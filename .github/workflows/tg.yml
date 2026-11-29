@@ -46,6 +46,11 @@ jobs:
         env:
           PYTHONIOENCODING: utf-8
         run: cd collector && python -u reports.py --all && python -u news.py
+      - name: 📊 GPM 증권사 추정 (새 리포트 PDF 의 추정 손익표 → gpm_est.json, 사용자 11/29)
+        if: always()
+        env:
+          PYTHONIOENCODING: utf-8
+        run: cd collector && python -u gpm_est.py --test && python -u gpm_est.py || true
       - name: 🔔 새 소식 (7일 변화 → feed.json, 사용자 11/11 — 리포트·수출 글이 들어온 뒤라 맨 끝)
         if: always()
         env:
@@ -58,7 +63,7 @@ jobs:
         run: |
           git config user.name "valuation-bot"
           git config user.email "valuation-bot@users.noreply.github.com"
-          git add site/data/tg_reports.json site/data/exp_ten.json site/data/feed.json site/data/feed_all.json site/data/timeline.json site/data/reports.json site/data/news.json cache/news.json cache/reports_pdf.json site/data/rep_all.json cache/ind_pages.json 2>/dev/null || true
+          git add site/data/tg_reports.json site/data/exp_ten.json site/data/feed.json site/data/feed_all.json site/data/timeline.json site/data/reports.json site/data/news.json cache/news.json cache/reports_pdf.json site/data/rep_all.json cache/ind_pages.json site/data/gpm_est.json cache/gpm_pdf.json 2>/dev/null || true
           if git diff --cached --quiet; then echo "변경 없음"; exit 0; fi
           git commit -m "리포트·뉴스 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')"
           for i in 1 2 3; do git push && exit 0; git pull --rebase -X theirs -q || exit 1; done
