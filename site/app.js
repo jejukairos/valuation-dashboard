@@ -1020,6 +1020,9 @@ function cmpCols(mk = MKT) {
   // 엑셀 '간단 벨류' 지표 (야후 연간 실적: 최근 / 1년 전 / 2년 전) — GPM 은 증권사 예상치가 무료 자료에 없어 확정 실적만 (머리글에 그 연도, tbl.fy)
   const fyL = usd ? [] : DASH.stocks.find((s) => s.market === "KR" && s.tbl?.fy?.length)?.tbl.fy || [], ago = ["최근 연간", "1년 전", "2년 전"].map((a, i) => (fyL[i] ? `${fyL[i]} 확정` : a));  // 미국은 회사마다 회계연도가 달라(엔비디아 1월 결산) 연도를 안 붙임
   const money3 = (v, s) => (v == null ? "-" : `<span class="${v < 0 ? "neg" : ""}">${s.currency === "USD" ? "$" + n(v / 1e9, 1) + "B" : Math.abs(v) >= 1e12 ? n(v / 1e12, 1) + "조" : n(v / 1e8, 0) + "억"}</span>`);
+  // GPM 26E~28E (사용자 11/29 "25 확정 + 26E·27E·28E, 나온 데까지"): 평균 컨센서스엔 없어서 최근 증권사 리포트 추정 손익표의 가운데값 (collector/gpm_est.py) — 칸에 마우스를 올리면 몇 곳인지
+  for (let i = 0; i < 3; i++) c["gpmE" + i] = { h: `GPM<br>${ys[i + 1]}`, v: (s) => GPMX?.stocks?.[PREF_COMMON[s.code] || s.code]?.y?.[ys[i + 1]]?.[0] ?? null,
+    f: (v, s) => { const g = GPMX?.stocks?.[PREF_COMMON[s.code] || s.code]; return v == null ? "-" : `<span class="${v < 0 ? "neg" : ""}" title="증권사 ${g.y[ys[i + 1]][1]}곳 추정의 가운데값 (${esc(g.firms.join("·"))} · ${esc(g.d)})">${n(v, 1)}%</span>`; } };
   for (let i = 0; i < 3; i++) {
     c["gpm" + i] = { h: `GPM<br>${ago[i]}`, v: t("gpm", i), f: R(1) };
     c["fcf" + i] = { h: `FCF<br>${ago[i]}`, v: t("fcf3", i), f: money3 };
@@ -1046,29 +1049,31 @@ function cmpCols(mk = MKT) {
   return c;
 }
 const GTAG = { 보유: "💼", 관심: "⭐", 공동: "🤝" };
+let GPMX = null;  // data/gpm_est.json (GPM 증권사 추정 · GPE 는 글로벌 동종 묶음이라 다른 이름)
+// "|이름" = 여기서 새 묶음 (세로 줄 + 머리글 위에 묶음 이름) — 사용자 11/29 "중복은 빼고 합치고 직관적으로":
+//   요약 34칸 → 16칸 (같은 칸이 두 번·다른 묶음과 겹치던 연도별 16칸은 수익성·밸류·재무에만) · 배당은 재무·배당에만 · 52주 고점 대비는 요약에만
 const CMP_GROUPS = [
   // 🌐 전체 탭 첫 화면 (사용자 11/20 "26E·27E PER · PEG · EPS·영업이익 증가율 · 시총 — 무엇이 싸고 성장률이 높은지") — 다른 탭엔 안 보임
-  ["scr", "스크리닝", ["grp", "cap", "gap", "per1", "per2", "per12", "peg", "|", "og0", "og1", "og2", "opC", "|", "eg0", "eg1", "eg2", "epsC"]],
-  // 앞쪽은 올해(26E) 한눈에, "|" 뒤로는 같은 지표를 연도순으로 이어서 (기울기·연속성 보기)
-  // 맨 앞 = 해외 증권사가 중요하게 보는 칸 (사용자 11/18): PEG · FCF · 영업이익·EPS 다음 해·그다음 해 증가율 · 내년 예상 PBR
-  ["sum", "요약", ["cap", "peg", "fcfT", "fcfY", "pf1", "og1", "og2", "eg1", "eg2", "pbr2",  // pf1 = 야후 FCF 가 비는 종목(삼성전자·현대차 등)도 와이즈리포트 예상 FCF 로 보이게
-    "|", "salesC", "opC", "per12", "opm1", "roe1", "debt1", "dy0", "dd",
-    "|", "opm0", "opm1", "opm2", "opm3", "|", "roe0", "roe1", "roe2", "roe3", "|", "debt0", "debt1", "debt2", "debt3", "|", "pf0", "pf1", "pf2", "pf3"]],
-  ["grow", "성장", ["salesC", "sg0", "sg1", "sg2", "opC", "og0", "og1", "og2", "epsC", "eg0", "eg1", "eg2", "op10", "px10", "rr10"]],
-  ["qual", "수익성", ["gpm2", "gpm1", "gpm0", "|", "opm0", "opm1", "opm2", "opm3", "|", "roe0", "roe1", "roe2", "roe3", "|", "roa0", "roa1", "roa2", "roa3", "lev", "|", "roic", "roicT", "roicE0", "roicE1", "roicE2"]],
-  ["val", "밸류", ["per12", "peg", "|", "per0", "per1", "per2", "per3", "|", "pbr0", "pbr1", "pbr2", "pbr3", "|", "psr0", "psr1", "psr2", "|", "pf0", "pf1", "pf2", "pf3", "|", "dyL", "dy0", "dy1", "dy2"]],
-  ["fin", "재무·배당", ["nc", "ncp", "ncx", "fcfT", "fcfY", "|", "fcf2", "fcf1", "fcf0", "fcfE0", "fcfE1", "fcfE2", "|", "debt0", "debt1", "debt2", "debt3", "|", "dyL", "dy0", "dy1", "dy2", "dd"]],
+  ["scr", "스크리닝", ["grp", "cap", "gap", "|싼가", "per1", "per2", "per12", "peg", "|영업이익 늘어나나", "og0", "og1", "og2", "opC", "|EPS 늘어나나", "eg0", "eg1", "eg2", "epsC"]],
+  // 맨 앞 = 해외 증권사가 중요하게 보는 칸 (사용자 11/18): PEG · FCF · 영업이익·EPS 다음 해·그다음 해 증가율 · 내년 예상 PBR — 순서 그대로
+  ["sum", "요약", ["cap", "|성장 대비 값 · 현금", "peg", "fcfT", "fcfY", "pf1",  // pf1 = 야후 FCF 가 비는 종목(삼성전자·현대차 등)도 와이즈리포트 예상 FCF 로 보이게
+    "|앞으로 이익 증가율", "og1", "og2", "eg1", "eg2", "|값", "pbr2", "per12", "|체력 (올해 예상)", "opm1", "roe1", "debt1", "dy0", "|주가", "dd"]],
+  ["grow", "성장", ["|매출", "salesC", "sg0", "sg1", "sg2", "|영업이익", "opC", "og0", "og1", "og2", "|EPS", "epsC", "eg0", "eg1", "eg2", "|지난 10년", "op10", "px10", "rr10"]],
+  ["qual", "수익성", ["|매출총이익률", "gpm0", "gpmE0", "gpmE1", "gpmE2", "|영업이익률", "opm0", "opm1", "opm2", "opm3", "|ROE (내 돈으로 번 비율)", "roe0", "roe1", "roe2", "roe3",
+    "|ROA (빚까지 합친 자산으로 번 비율)", "roa0", "roa1", "roa2", "roa3", "lev", "|ROIC (사업에 넣은 돈으로 번 비율)", "roic", "roicT", "roicE0", "roicE1", "roicE2"]],
+  ["val", "밸류", ["|한눈에", "per12", "peg", "|PER (이익의 몇 배)", "per0", "per1", "per2", "per3", "|PBR (순자산의 몇 배)", "pbr0", "pbr1", "pbr2", "pbr3", "|PSR (매출의 몇 배)", "psr0", "psr1", "psr2", "|P/FCF (남는 현금의 몇 배)", "pf0", "pf1", "pf2", "pf3"]],
+  ["fin", "재무·배당", ["|순현금", "nc", "ncp", "ncx", "|FCF (남는 현금)", "fcfT", "fcfY", "fcf2", "fcf1", "fcf0", "fcfE0", "fcfE1", "fcfE2", "|부채비율", "debt0", "debt1", "debt2", "debt3", "|배당률", "dyL", "dy0", "dy1", "dy2"]],
   ["som", "소몽", ["smS", "sm_wallet", "sm_oligopoly", "sm_anyone_wins", "sm_good_boss", "sm_giant", "ath", "nev"]],
   ["all", "전체", null],
 ];
 // 미국은 무료로 받을 수 있는 숫자가 달라서 (추정은 EPS·매출 위주, 나머지는 최근 실적) 칸 구성을 따로
 const CMP_GROUPS_US = [
-  ["scr", "스크리닝", ["grp", "cap", "gap", "per1", "per2", "per12", "peg", "|", "sg0", "sg1", "|", "eg0", "eg1", "eg2", "epsC"]],  // 미국은 영업이익 예상이 없어 매출·EPS
-  ["sum", "요약", ["cap", "peg", "pegF", "pegM", "fcfT", "fcfY", "eg1", "eg2", "pbr0", "|", "sg0", "sg1", "epsC", "per12", "gpm0", "opm0", "roic", "roicE1", "ncx", "dy0", "dd"]],
-  ["grow", "성장", ["sg0", "sg1", "epsC", "eg0", "eg1", "eg2", "op10", "px10", "rr10"]],
-  ["qual", "수익성", ["gpm2", "gpm1", "gpm0", "|", "opm0", "roe0", "roa0", "lev", "|", "roic", "roicT", "roicE0", "roicE1", "roicE2"]],
-  ["val", "밸류", ["per12", "peg", "pegF", "pegM", "|", "per0", "per1", "per2", "per3", "|", "pbr0", "psr0", "psr1"]],
-  ["fin", "재무·배당", ["nc", "ncp", "ncx", "ncxp", "fcfT", "fcfY", "fcf0", "fcf1", "fcf2", "debt0", "dy0", "dd"]],
+  ["scr", "스크리닝", ["grp", "cap", "gap", "|싼가", "per1", "per2", "per12", "peg", "|매출 늘어나나", "sg0", "sg1", "|EPS 늘어나나", "eg0", "eg1", "eg2", "epsC"]],  // 미국은 영업이익 예상이 없어 매출·EPS
+  ["sum", "요약", ["cap", "|성장 대비 값 · 현금", "peg", "pegF", "pegM", "fcfT", "fcfY", "|앞으로 증가율", "eg1", "eg2", "sg0", "sg1", "|값", "pbr0", "per12", "|체력", "gpm0", "opm0", "roic", "roicE1", "ncx", "dy0", "|주가", "dd"]],
+  ["grow", "성장", ["|매출", "sg0", "sg1", "|EPS", "epsC", "eg0", "eg1", "eg2", "|지난 10년", "op10", "px10", "rr10"]],
+  ["qual", "수익성", ["|매출총이익률", "gpm2", "gpm1", "gpm0", "|이익률 · 자본 수익", "opm0", "roe0", "roa0", "lev", "|ROIC (사업에 넣은 돈으로 번 비율)", "roic", "roicT", "roicE0", "roicE1", "roicE2"]],
+  ["val", "밸류", ["|한눈에", "per12", "peg", "pegF", "pegM", "|PER (이익의 몇 배)", "per0", "per1", "per2", "per3", "|PBR · PSR", "pbr0", "psr0", "psr1"]],
+  ["fin", "재무·배당", ["|순현금", "nc", "ncp", "ncx", "ncxp", "|FCF (남는 현금)", "fcfT", "fcfY", "fcf0", "fcf1", "fcf2", "|빚 · 배당", "debt0", "dy0"]],
   ["som", "소몽", ["smS", "sm_wallet", "sm_oligopoly", "sm_anyone_wins", "sm_good_boss", "sm_giant", "ath", "nev"]],
   ["all", "전체", null],
 ];
@@ -1095,9 +1100,13 @@ function renderCmp(T = CMP_T.main) {
   const ys = (DASH.stocks.find((c) => c.tbl && c.tbl.years) || {}).tbl?.years || ["25", "26E", "27E", "28E"];  // 아래 설명 줄의 연도 이름
   const ALL = T.grp === "전체", GROUPS = (MK === "US" ? CMP_GROUPS_US : CMP_GROUPS).filter((x) => ALL || x[0] !== "scr");
   const g = GROUPS.find((x) => x[0] === S.group) || GROUPS[0];
-  const raw = g[2] || [...new Set(GROUPS.slice(0, -1).flatMap((x) => x[2]))];
-  const sepAt = new Set(raw.map((k, i) => (i && raw[i - 1] === "|" ? i - raw.slice(0, i).filter((x) => x === "|").length : -1)));  // 구분선 칸 위치
-  const keys = raw.filter((k) => k !== "|");
+  const isSep = (k) => k[0] === "|", raw = g[2] || [...new Set(GROUPS.slice(0, -1).flatMap((x) => x[2]).filter((k) => !isSep(k)))];  // '전체' = 모든 칸 한 번씩 (묶음 이름 없이)
+  const keys = raw.filter((k) => !isSep(k)), sepAt = new Set(), blocks = [];  // 구분선 칸 위치 · 머리글 위 묶음 이름 줄
+  for (const k of raw) {
+    if (isSep(k)) { const i = blocks.reduce((a, b) => a + b.n, 0); if (i) sepAt.add(i); blocks.push({ l: k.slice(1), n: 0 }); }
+    else { if (!blocks.length) blocks.push({ l: "", n: 0 }); blocks.at(-1).n++; }
+  }
+  const blk = blocks.some((b) => b.l) ? `<tr class="blk"><th></th><th></th>${blocks.filter((b) => b.n).map((b, j) => `<th colspan="${b.n}"${j ? ' class="sep"' : ""}>${esc(b.l)}</th>`).join("")}</tr>` : "";
   if (!keys.includes(S.sort) && S.sort !== "name" && S.sort !== "ind") S.sort = keys[0];
   const mine = DASH.stocks.filter((s) => (ALL || inGrp(s, T.grp)) && (s.market === "US" ? "US" : "KR") === MK);
   const inds = ["전체", ...new Set(mine.map((s) => s.industry).filter(Boolean))];
@@ -1115,7 +1124,7 @@ function renderCmp(T = CMP_T.main) {
     return (typeof x === "string" ? x.localeCompare(y, "ko") : x - y) * S.dir;
   });
   const th = (k, h, i) => `<th data-k="${k}" class="${S.sort === k ? "on" : ""}${sepAt.has(i) ? " sep" : ""}">${h}${S.sort === k ? (S.dir > 0 ? " ▲" : " ▼") : ""}</th>`;
-  $(T.el.table).innerHTML = `<table class="cmp"><thead><tr>${th("name", "종목")}${th("ind", "산업")}${keys.map((k, i) => th(k, cols[k].h, i)).join("")}</tr></thead>
+  $(T.el.table).innerHTML = `<table class="cmp"><thead>${blk}<tr>${th("name", "종목")}${th("ind", "산업")}${keys.map((k, i) => th(k, cols[k].h, i)).join("")}</tr></thead>
     <tbody>${rows.map((s) => `<tr data-code="${esc(s.code)}"><td class="nm" title="${ALL ? "상세 화면" : `아래 ${esc(s.name)} 칸으로 이동`}">${esc(s.name)}${ALL ? "" : " ↓"}</td><td class="ind">${esc(s.industry || "")}</td>
       ${keys.map((k, i) => `<td${sepAt.has(i) ? ' class="sep"' : ""}>${cols[k].f(cols[k].v(s), s)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
   $(T.el.note).innerHTML = `${ALL ? `<b>구분</b> 💼 보유 · ⭐ 관심 · 🤝 공동 · <b>적정가 대비</b> = 지금 주가 ÷ 우리 적정주가(Base) − 1 — 마이너스(초록) = 적정가보다 쌈, +30% 넘으면 빨강, '-' = 적자·자료 부족으로 적정가 없음 · 줄을 누르면 상세 화면 · ` : ""}머리글을 누르면 정렬 (한 번 더 누르면 반대로) · ${ALL ? "" : "<b>종목 이름(↓)을 누르면 아래 그 종목 칸으로</b>, 숫자 칸을 누르면 상세 화면 · "}
@@ -1124,7 +1133,7 @@ function renderCmp(T = CMP_T.main) {
       : "PEG = 내년 예상 PER ÷ 앞으로 연평균 성장률 — 영업이익·EPS 중 낮은 쪽 · 25→28E 3년, 첫해가 +50% 넘게 뛰거나 작년이 적자면 26E→28E 2년") + " · ⚠ = 지표·출처끼리 차이가 크거나 성장률 50% 넘음 (아래 종목 칸 📐 줄에 이유)"
       : "PEG = 12MF PER ÷ EPS 3년 연평균 성장률(%)"} (1 아래면 성장에 비해 싼 편, 피터 린치 기준) · * = 이익이 크게 출렁이는 업종이라 PER·PEG 가 실제보다 싸 보일 수 있음 ·
     P/FCF = 지금 시가총액 ÷ 그해 잉여현금흐름 (25 = 확정 실적) · PSR = 시가총액 ÷ 올해 예상 매출 · 순현금 = 현금·단기투자 − 총차입금(최근 분기, 야후) · GPM·ROIC·FCF = 야후 연간 실적 ·
-    ${MK === "US" ? "미국: 추정치는 야후·나스닥 컨센서스(EPS·매출), 나머지는 최근 실적 · 25 PER 은 지금 주가 ÷ 작년 EPS" : "25 PER·PBR 은 그해 말 주가, 26E·27E·28E 는 지금 주가 기준 · <b>ROA</b> = 순이익 ÷ 총자산 — ROE 와 비슷하면 빚이 적고, <b>ROE÷ROA</b> 가 클수록(3배 넘으면 빨강) 빚으로 ROE 를 키운 회사 · <b>배당 26E~28E</b> = 증권사 예상 주당배당금(특별배당·증액 기대 포함) ÷ 지금 주가, <b>배당 25 확정</b> = 작년에 실제 준 배당 ÷ 지금 주가 — 둘 차이가 크면 특별배당 기대가 들어간 것 · 삼성전자우 = 실적 칸은 삼성전자와 같고 PER·PBR·배당률만 달라요 (주가가 달라서) · GPM 은 증권사 예상치가 무료 자료에 없어 확정 실적만 · 28E·ROA·예상 FCF 칸은 다음 자료 갱신 뒤 채워져요"}`;
+    ${MK === "US" ? "미국: 추정치는 야후·나스닥 컨센서스(EPS·매출), 나머지는 최근 실적 · 25 PER 은 지금 주가 ÷ 작년 EPS" : "25 PER·PBR 은 그해 말 주가, 26E·27E·28E 는 지금 주가 기준 · <b>ROA</b> = 순이익 ÷ 총자산 — ROE 와 비슷하면 빚이 적고, <b>ROE÷ROA</b> 가 클수록(3배 넘으면 빨강) 빚으로 ROE 를 키운 회사 · <b>배당 26E~28E</b> = 증권사 예상 주당배당금(특별배당·증액 기대 포함) ÷ 지금 주가, <b>배당 25 확정</b> = 작년에 실제 준 배당 ÷ 지금 주가 — 둘 차이가 크면 특별배당 기대가 들어간 것 · 삼성전자우 = 실적 칸은 삼성전자와 같고 PER·PBR·배당률만 달라요 (주가가 달라서) · <b>GPM 26E~28E</b> = 평균 컨센서스에는 매출총이익이 없어서, 최근 증권사 리포트의 추정 손익표에서 읽은 값의 가운데값 (종목마다 1~5곳, 칸에 마우스를 올리면 어느 증권사인지 · '-' = 리포트에 매출총이익 줄이 없거나 못 읽음)"}`;
   try { localStorage.setItem(T.save, JSON.stringify(S)); } catch (_) {}
 }
 // 아래 종목 칸으로 스크롤 + 잠깐 테두리 (jumpBar 와 같은 모양) — 칸이 없으면 false
@@ -1143,7 +1152,7 @@ for (const T of Object.values(CMP_T)) {
   $(T.el.ind)?.addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; S.ind = b.dataset.i; re(); });
   $(T.el.table)?.addEventListener("click", (e) => {
     const h = e.target.closest("th");
-    if (h) { const k = h.dataset.k; S.dir = S.sort === k ? -S.dir : (k === "name" || k === "ind" ? 1 : -1); S.sort = k; re(); return; }
+    if (h) { const k = h.dataset.k; if (!k) return; S.dir = S.sort === k ? -S.dir : (k === "name" || k === "ind" ? 1 : -1); S.sort = k; re(); return; }  // 묶음 이름 줄은 정렬 안 함
     const r = e.target.closest("tr[data-code]");
     if (!r) return;
     if (e.target.closest("td.nm") && jumpTo(T.cards, r.dataset.code)) return;  // 이름 → 아래 그 종목 칸
@@ -2657,7 +2666,7 @@ function compareHTML(span) {
   const wait = (what) => `<div class="note src">⏳ ${what} 자료를 모으는 중이에요 — 채워지면 그림이 나와요.</div>`;
   const opmOf = (rev, op) => rev.map((r, i) => (r && op[i] != null ? (op[i] / r) * 100 : null));
   const out = [cashHTML(), `<div class="seg cseg" style="margin:14px 0 10px">${LONG_TABS.map(([m, l]) => `<button data-cs="${m}" class="${m === span ? "on" : ""}">${l}</button>`).join("")}</div>`,
-    peerHTML(span), capexHTML()];
+    peerHTML(span), CAPEX?.cos?.length ? `<div class="note" style="margin:10px 0">🏗 <a href="#industry">빅테크 CapEx(데이터센터 투자) 그림은 🏭 산업 탭 → 🤖 AI·빅테크 칸에 있어요</a> <span class="src">두 탭에 똑같이 있어서 한 곳으로 모음 (11/29)</span></div>` : ""];
   // 1) 메모리 3사 — 분기, 달러 (억원 ÷ (그 분기 평균 환율 × 10) = 십억 달러)
   const hy = lq("000660"), mu = lq("MU"), ds = cfg.samsung_ds || {}, kU = (v, k) => (v == null || !fx(k) ? null : v / (fx(k) * 10));
   const mk = keysOf(hy, mu, ds.rev);
@@ -4590,10 +4599,15 @@ async function feedGet() {
 function feedBadge() {  // 탭 이름 옆 = 오늘 새 소식 수 (사이트 반영 빼고)
   const n = (FEED?.items || []).filter((x) => x.d === kstToday() && !SITE_KS.has(x.k)).length, a = document.querySelector('#tabbar a[data-view="feed"]');
   if (a) a.innerHTML = `🔔 새 소식${n ? ` <b style="color:var(--bad-ink)">${n}</b>` : ""}`;
+  const g = document.querySelector('#tabgrp button[data-g="t"]');  // 다른 묶음에 있어도 새 소식 수가 보이게
+  if (g) g.innerHTML = `📰 오늘${n ? ` <b>${n}</b>` : ""}`;
 }
 // 🏁 시총 순위 줄: 회사 이름 굵게 + 바로 옆에 작은 회색 '시총 ○조' (사용자 11/28 "시총이 얼마인지도 · 내용에 방해 안 되게")
-const feedT = (x) => (x.cap && x.nm && x.t.includes(x.nm) ? esc(x.t).replace(esc(x.nm), `<b>${esc(x.nm)}</b> <span class="src" style="white-space:nowrap">시총 ${srCap(x.cap)}</span>`) : esc(x.t));
-const feedRow = (x, noName) => `<div class="note" style="margin:6px 0;line-height:1.55${x.bad ? ";color:var(--bad-ink)" : ""}"><span class="pill">${esc(x.k)}</span> ${x.name && !noName ? `<a href="${esc(x.go || "#")}"><b>${esc(x.name)}</b></a> ` : ""}${feedT(x)}${!x.name && x.go ? ` <a href="${esc(x.go)}">보기</a>` : ""}${x.u ? ` <a href="${esc(x.u)}" target="_blank" rel="noopener">원문</a>` : ""}${x.hm ? ` <span class="src">${esc(x.hm)}</span>` : ""}</div>`
+// 종목 이름 옆 시총 (사용자 11/29 "새 소식 탭에 시총 보여 주기") — 내 종목은 대시보드 시총 (한국 조원 · 미국 $B)
+const feedCap = (code) => { const c = DASH.stocks.find((s) => s.code === code), t = c && (c.market_cap || c.market_cap_usd) ? capTxt(c) : "";
+  return t ? ` <span class="src" style="white-space:nowrap">시총 ${t}</span>` : ""; };  // 달러 옆 원화는 wonDOM 이 자동으로 붙임
+const feedT = (x, noName) => (!noName && x.cap && x.nm && x.t.includes(x.nm) ? esc(x.t).replace(esc(x.nm), `<b>${esc(x.nm)}</b> <span class="src" style="white-space:nowrap">시총 ${srCap(x.cap)}</span>`) : esc(x.t));
+const feedRow = (x, noName) => `<div class="note" style="margin:6px 0;line-height:1.55${x.bad ? ";color:var(--bad-ink)" : ""}"><span class="pill">${esc(x.k)}</span> ${x.name && !noName ? `<a href="${esc(x.go || "#")}"><b>${esc(x.name)}</b></a>${x.cap ? "" : feedCap(x.code)} ` : ""}${feedT(x, noName)}${!x.name && x.go ? ` <a href="${esc(x.go)}">보기</a>` : ""}${x.u ? ` <a href="${esc(x.u)}" target="_blank" rel="noopener">원문</a>` : ""}${x.hm ? ` <span class="src">${esc(x.hm)}</span>` : ""}</div>`
   + ((x.x || []).length ? `<ul class="irl" style="margin:-2px 0 8px">${x.x.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : "");
 // 사용자 11/13 "상세 화면이 아니라 오늘 있었던 일 그대로 · 실적발표면 내용 모두" → 실적은 🧾 실적 탭 카드 그대로, 리포트는 리포트 탭 줄 그대로 펼쳐서
 const feedOpen = (h) => h.replace(/<details class="(fvt|rpd)"/g, '<details open class="$1"');
@@ -4612,7 +4626,7 @@ function feedEst(ys) {
   if (!ys.length) return "";
   const P = (x) => +(x.t.match(/1주 ([+-]?[\d.]+)%/)?.[1] ?? 0), M = (x) => x.t.match(/1개월 ([+-]?[\d.]+)%/)?.[1], W = (x) => x.t.split(" 추정치")[0];
   const box = (L, up) => (L.length ? `<div style="flex:1 1 250px;border-radius:10px;padding:8px 12px;background:var(--${up ? "good" : "bad"}-bg)"><b style="font-size:15px;color:var(--${up ? "good" : "bad"}-ink)">${up ? "📈 이익 추정치 올림" : "📉 이익 추정치 내림"} ${L.length}곳</b>
-    ${L.map((x) => `<div style="margin-top:6px"><a href="${esc(x.go || "#")}"><b style="font-size:17px">${esc(x.name)}</b></a> <b style="font-size:15px;color:var(--${up ? "good" : "bad"}-ink)">${P(x) > 0 ? "+" : ""}${n(P(x), 1)}%</b> <span class="src">1주 · ${esc(W(x))}${M(x) ? ` · 1개월 ${+M(x) > 0 ? "+" : ""}${n(+M(x), 1)}%` : ""}</span></div>`).join("")}</div>` : "");
+    ${L.map((x) => `<div style="margin-top:6px"><a href="${esc(x.go || "#")}"><b style="font-size:17px">${esc(x.name)}</b></a> <b style="font-size:15px;color:var(--${up ? "good" : "bad"}-ink)">${P(x) > 0 ? "+" : ""}${n(P(x), 1)}%</b>${feedCap(x.code)} <span class="src">· 1주 · ${esc(W(x))}${M(x) ? ` · 1개월 ${+M(x) > 0 ? "+" : ""}${n(+M(x), 1)}%` : ""}</span></div>`).join("")}</div>` : "");
   return `<div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0">${box(ys.filter((x) => P(x) > 0).sort((a, b) => P(b) - P(a)), true)}${box(ys.filter((x) => P(x) <= 0).sort((a, b) => P(a) - P(b)), false)}</div>`;
 }
 // 🔎 지난 소식 찾기 (사용자 11/27 "7일 지나면 날아가는 게 아쉽다 — 에이피알을 검색하면 옛날 것까지 타임라인으로") ← data/feed_all.json (feed.py archive, 계속 쌓임)
@@ -4646,7 +4660,7 @@ async function renderFeed() {
   // 종목마다 이름을 크게 한 번 + 그 종목 줄들 (사용자 11/27 "보유 종목 이름이 너무 작다 · 번잡하다") — 리포트는 '한경 줄 + 요약 줄' 대신 합친 리포트 줄만
   const stock = (ys) => { const x0 = ys[0], reps = ys.filter((x) => REPK.includes(x.k)), more = reps.length ? feedMore(reps[0], seen) : "";
     const rest = ys.filter((x) => !(more && REPK.includes(x.k)));
-    return `<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--border)"><a href="#stock/${esc(x0.code)}"><b style="font-size:18px">${esc(x0.name)}</b></a> <span class="src">${[...new Set(ys.map((x) => x.k))].map(esc).join(" · ")}</span>
+    return `<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--border)"><a href="#stock/${esc(x0.code)}"><b style="font-size:18px">${esc(x0.name)}</b></a>${feedCap(x0.code)} <span class="src">· ${[...new Set(ys.map((x) => x.k))].map(esc).join(" · ")}</span>
       ${rest.map((x) => feedRow(x, true) + (REPK.includes(x.k) ? "" : feedMore(x, seen))).join("")}${more}</div>`; };
   const group = (ys) => { const est = ys.filter((x) => x.k === "📈 추정치"), oth = ys.filter((x) => x.k !== "📈 추정치"), codes = [...new Set(oth.filter((x) => x.code && x.name).map((x) => x.code))];
     return feedEst(est) + codes.map((c) => stock(oth.filter((x) => x.code === c))).join("") + oth.filter((x) => !(x.code && x.name)).map(row).join(""); };
@@ -5997,6 +6011,7 @@ function showView() {
   $("#mainView").hidden = !(view === "main" || view === "us");
   // 💼 보유 · ⭐ 관심 탭 하나씩, 안에서 🇰🇷 한국 · 🇺🇸 미국 (사용자 11/10: 실적 탭처럼) — #kr·#us·#watch·#uswatch 주소는 그대로
   document.querySelectorAll("#tabbar a").forEach((a) => a.classList.toggle("on", a.dataset.view === (eg ? "earn" : { us: "main", uswatch: "watch" }[view] || view)));
+  tabGrp(document.querySelector("#tabbar a.on")?.dataset.g);  // 종목 상세처럼 탭이 없는 화면은 마지막 묶음 그대로
   document.querySelectorAll(".mktseg a").forEach((a) => a.classList.toggle("on", a.dataset.v === view));
   $("#watchView").hidden = !(view === "watch" || view === "uswatch");
   $("#jointView").hidden = view !== "joint";
@@ -6005,6 +6020,17 @@ function showView() {
   if (view === "watch" || view === "uswatch") renderWatchTab(view === "uswatch" ? "US" : "KR");
   if (view === "joint") { renderGroup("공동", "#jointCards"); renderCmp(CMP_T.joint); }
 }
+// 탭 묶음 (사용자 11/29 "틀을 직관적으로"): 윗줄 묶음 5개 → 아랫줄엔 그 묶음 탭만. 묶음을 누르면 그 묶음의 첫 탭으로 (지금 탭이 그 묶음이면 그대로)
+function tabGrp(g) {
+  if (!g) return;
+  document.querySelectorAll("#tabgrp button").forEach((b) => b.classList.toggle("on", b.dataset.g === g));
+  document.querySelectorAll("#tabbar a").forEach((a) => { a.hidden = a.dataset.g !== g; });
+}
+$("#tabgrp")?.addEventListener("click", (e) => {
+  const g = e.target.closest("button")?.dataset.g;
+  if (!g || document.querySelector("#tabbar a.on")?.dataset.g === g) return tabGrp(g);
+  location.hash = document.querySelector(`#tabbar a[data-g="${g}"]`).getAttribute("href");
+});
 // ⭐ 관심 탭도 보유 탭처럼 🇰🇷/🇺🇸 따로 (같은 화면, 시장만 바꿈) — 2027 주도섹터 그림·빠른 판단 표는 한국 종목뿐이라 🇰🇷 에만, 🆕 상장 준비 회사는 🇺🇸 에만
 function renderWatchTab(mk) {
   CMPW.mkt = mk;
@@ -6489,7 +6515,8 @@ async function loadIndustry() {
     ["🛡 방산", () => consSec(["방산"]) + key("방산") + gpeCard("방산") + defenseHTML()], ["🤖 AI·빅테크", () => gpeCard("M7") + key("AI 자금줄") + capexHTML()],
     ["🏬 백화점", () => consSec(["유통"]) + gpeCard("백화점")], ["🎤 엔터", () => key("엔터")], ["🚗 자동차", () => autosalesHTML() + consSec(["자동차"]) + key("자동차") + expHTML("car") + gpeCard("자동차")], ["🦾 로봇", () => gpeCard("로봇")]]
     .map(([t, f]) => [t, (SR.sec || []).filter((s) => s.ind && t.includes(s.ind)).map((s) => srCard(s, false)).join("") + f()]);  // 🏁 시총 순위 = 업종 칸 맨 위 (sector_rank.yaml ind)
-  if ((SR.sec || []).length) secs.push(["🏁 업종 시총 순위 (전 업종)", `<div class="kidbox">🐣 업종 안 회사 몸값 순서가 바뀌는지 — 👑 1등 바뀜 · 🟢 10등 안 치고 올라옴 · 🔴 업종보다 많이 빠짐 (📡 신호 탭에 모아 보기)</div>` + SR.sec.map((s) => srCard(s, false)).join("")]);
+  // 🏁 전 업종 24장은 📡 신호 탭 카드와 똑같아서 뺌 (사용자 11/29 "중복 제외") — 여기엔 업종 칸 맨 위 그 업종 표만 + 신호 탭으로 가는 줄
+  if ((SR.sec || []).length) secs.push(["🏁 업종 시총 순위 (전 업종)", `<div class="note"><a href="#signal">24개 업종 시총 순위표는 📡 신호 탭 '🏁 업종 시총 순위 변화' 카드에 모아 뒀어요 →</a> <span class="src">우리 업종 표는 위 업종 칸마다 맨 위에 있어요</span></div>`]);
   secs.push(["🔑 그 밖의 업종", Object.keys(K).filter((k) => !used.has(k)).map((k) => keyGroup(k, K[k])).join("")], ["⚖️ 고정비·변동비 (전 업종)", costIndHTML()]);
   // 업종 칸은 모두 접어 둠 (사용자 11/18 "산업 탭이 너무 방대해") — 이름 아래 신호등 = 📡 신호 탭 추세판과 같은 숫자 · 바로가기(kcGo·jumpBar)는 openUp 으로 엶
   const TR = trendRows(), light = (t) => TR.filter((r) => r.sec === t).map((r) => `${TR_L[r.s.k][0]} ${esc(r.t)}`).join(" · ");
@@ -8046,7 +8073,7 @@ async function loadReports() {
   $("#reportsBody").innerHTML = find + (REP_CODE ? `<div class="note"><a href="#reports">← 전체 종목 리포트</a></div>` : `<div class="seg repmk" style="margin-bottom:8px"><button data-mk="KR" class="${REP_MKT === "KR" ? "on" : ""}">🇰🇷 한국 리포트</button><button data-mk="US" class="${REP_MKT === "US" ? "on" : ""}">🇺🇸 미국 리포트</button></div>
     <div class="chips repgrp" style="margin-bottom:10px">${grps.map((g) => `<button data-g="${esc(g)}" class="chip ${g === REP_GRP ? "on" : ""}">${g === "산업" ? "🏭 " : ""}${esc(g)}</button>`).join("")}</div>${REP_GRP === "산업" ? "" : repTopHTML(REP_MKT, REP_GRP) + tgWeekHTML(REP_MKT, REP_GRP)}`)
     + (REP_GRP === "산업" && !REP_CODE ? indRepHTML() : `<div class="grid g2">${list.map((r) => { const tg = tgHTML(r.code, 15); return `<div class="card" id="rep-${esc(r.code)}"><div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><a href="#stock/${esc(r.code)}" style="color:inherit;text-decoration:none" title="상세 화면으로"><b style="font-size:17px">${esc(r.name)}</b></a>
-      <span class="src">${esc(r.group)} · <a href="#stock/${esc(r.code)}">상세 화면</a></span></div>${repSum(r)}${repFlowHTML(r.code)}${repRowsHTML(r.code, r, 8)}${repFirmHTML(r.code, r)}
+      <span class="src">${esc(r.group)} · <a href="#stock/${esc(r.code)}">상세 화면</a></span></div>${repSum(r)}${repFlowHTML(r.code)}${repRowsHTML(r.code, r, REP_CODE ? 8 : 3)}${repFirmHTML(r.code, r)}
       ${tg ? `<details style="margin-top:6px"><summary class="src">📨 텔레그램 채널 글 전체 (시황·업종 글 포함)</summary>${tg}</details>` : ""}${ibHTML(r.code)}</div>`; }).join("") || `<div class="empty">리포트가 없어요.</div>`}</div>`);
 }
 // 🏭 산업 리포트 (reports.json industry ← 한경 컨센서스 산업 리포트 6개월, 제목 낱말로 우리 업종에 짝지음) — ⭐ 인뎁스(20쪽+) 먼저
@@ -8273,6 +8300,7 @@ async function load() {
     try { EARNINGS = await (await fetch("data/earnings.json?t=" + Date.now(), { cache: "no-store" })).json() || {}; } catch (_) { EARNINGS = {}; }
     try { IRCAL = await (await fetch("data/ir_calendar.json?t=" + Date.now(), { cache: "no-store" })).json() || { items: [] }; } catch (_) { IRCAL = { items: [] }; }
     try { IRB = await (await fetch("data/ir_brief.json?t=" + Date.now(), { cache: "no-store" })).json() || {}; } catch (_) { IRB = {}; }
+    try { GPMX = await (await fetch("data/gpm_est.json?t=" + Date.now(), { cache: "no-store" })).json() || {}; } catch (_) { GPMX = {}; }  // 📊 GPM 증권사 추정 (비교표 수익성)
     try { [EXP, TN, XT] = await Promise.all(["exports", "tour_nat", "exp_ten"].map((f) => fetch(`data/${f}.json?t=` + Date.now(), { cache: "no-store" }).then((r) => r.json()).catch(() => ({})))); } catch (_) { EXP = {}; TN = {}; XT = {}; }  // ‼️ 📦 카드 꼬리표 (1~10일 잠정 포함)
     feedGet().then(feedBadge);  // 🔔 탭 이름 옆 오늘 새 소식 수
     try { PBR = await (await fetch("data/pbr_watch.json?t=" + Date.now(), { cache: "no-store" })).json(); } catch (_) { /* 📌 코멘트·기준선만 빠짐 */ }

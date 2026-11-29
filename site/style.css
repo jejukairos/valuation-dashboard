@@ -79,6 +79,13 @@ header.top { flex-wrap: wrap; }
 .tabbar a { flex: 1 0 auto; text-align: center; text-decoration: none; color: var(--ink-2); font-size: 14px; white-space: nowrap;
   padding: 8px 9px; border-radius: 10px; background: var(--surface-2); min-height: 40px; }
 .tabbar a.on { background: var(--s1); color: #fff; font-weight: 700; }
+.tabbar a[hidden] { display: none; }
+/* 탭 묶음 줄 (윗줄 5개 — 누르면 아랫줄에 그 묶음 탭만) */
+.tabgrp { width: 100%; display: flex; gap: 4px; margin-bottom: 6px; }
+.tabgrp button { flex: 1 1 0; min-width: 0; min-height: 36px; padding: 6px 2px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--ink-2);
+  font: inherit; font-size: 14px; white-space: nowrap; cursor: pointer; }
+.tabgrp button.on { color: var(--ink); font-weight: 700; border-bottom-color: var(--s1); }
+.tabgrp button b { color: var(--bad-ink); }
 @media (min-width: 760px) { .tabbar a { flex: 0 0 auto; padding: 8px 18px; } }
 
 /* 관심종목 */
@@ -265,6 +272,7 @@ table.cmp { border-collapse: separate; border-spacing: 0; font-size: 12px; font-
 table.cmp th, table.cmp td { padding: 7px 8px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--grid); }
 table.cmp th { font-weight: 600; color: var(--ink-2); cursor: pointer; vertical-align: bottom; line-height: 1.25; background: var(--surface-2); user-select: none; }
 table.cmp th.on { color: var(--s1); }
+table.cmp tr.blk th { cursor: default; text-align: center; font-size: 11px; font-weight: 700; color: var(--ink); padding: 5px 8px 3px; border-bottom: 0; }  /* 머리글 위 묶음 이름 줄 */
 table.cmp th:first-child, table.cmp td:first-child { position: sticky; left: 0; z-index: 1; text-align: left; font-weight: 700;
   background: var(--surface); box-shadow: 1px 0 0 var(--grid); max-width: 7.5em; overflow: hidden; text-overflow: ellipsis; }
 table.cmp th:first-child { background: var(--surface-2); z-index: 2; }

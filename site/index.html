@@ -18,25 +18,29 @@
 <header class="top">
   <h1>🚦 밸류 신호등</h1>
   <div class="updated"><div id="updated">불러오는 중…</div><button id="statusChip" class="status-chip ok" hidden></button></div>
+  <!-- 탭 18개 → 묶음 5개 (사용자 11/29 "틀 전체를 직관적으로 · 합칠 건 합치기"): 윗줄 = 묶음, 아랫줄 = 그 묶음 탭만 (주소는 그대로) -->
+  <nav class="tabgrp" id="tabgrp">
+    <button data-g="t">📰 오늘</button><button data-g="m">💼 내 종목</button><button data-g="d">📚 자료</button><button data-g="c">📈 차트</button><button data-g="k">🚦 시장</button>
+  </nav>
   <nav class="tabbar" id="tabbar">
-    <a href="#feed" data-view="feed">🔔 새 소식</a>
-    <a href="#signal" data-view="pbr">📡 신호</a>
-    <a href="#earn" data-view="earn" class="on">🧾 실적</a>
-    <a href="#all" data-view="all">🌐 전체</a>
-    <a href="#kr" data-view="main">💼 보유</a>
-    <a href="#watch" data-view="watch">⭐ 관심</a>
-    <a href="#check" data-view="check">📝 체크</a>
-    <a href="#joint" data-view="joint">🤝 공동자산</a>
-    <a href="#reports" data-view="reports">📑 리포트</a>
-    <a href="#industry" data-view="industry">🏭 산업</a>
-    <a href="#exports" data-view="exports">📦 수출입</a>
-    <a href="#pattern" data-view="pattern">🧩 패턴</a>
-    <a href="#draw" data-view="draw">✏️ 내 차트</a>
-    <a href="#chart" data-view="chart">📈 차트</a>
-    <a href="#compare" data-view="compare">⚖️ 비교</a>
-    <a href="#score" data-view="score">✅ 점수</a>
-    <a href="#market" data-view="market">🚦 시장</a>
-    <a href="#policy" data-view="policy">🏛 정책·지정학</a>
+    <a href="#feed" data-view="feed" data-g="t">🔔 새 소식</a>
+    <a href="#signal" data-view="pbr" data-g="t">📡 신호</a>
+    <a href="#earn" data-view="earn" data-g="t" class="on">🧾 실적</a>
+    <a href="#kr" data-view="main" data-g="m">💼 보유</a>
+    <a href="#watch" data-view="watch" data-g="m">⭐ 관심</a>
+    <a href="#joint" data-view="joint" data-g="m">🤝 공동자산</a>
+    <a href="#all" data-view="all" data-g="m">🌐 전체</a>
+    <a href="#check" data-view="check" data-g="m">📝 체크</a>
+    <a href="#score" data-view="score" data-g="m">✅ 점수</a>
+    <a href="#reports" data-view="reports" data-g="d">📑 리포트</a>
+    <a href="#industry" data-view="industry" data-g="d">🏭 산업</a>
+    <a href="#exports" data-view="exports" data-g="d">📦 수출입</a>
+    <a href="#draw" data-view="draw" data-g="c">✏️ 내 차트</a>
+    <a href="#chart" data-view="chart" data-g="c">📈 차트</a>
+    <a href="#compare" data-view="compare" data-g="c">⚖️ 비교</a>
+    <a href="#market" data-view="market" data-g="k">🚦 시장</a>
+    <a href="#policy" data-view="policy" data-g="k">🏛 정책·지정학</a>
+    <a href="#pattern" data-view="pattern" data-g="k">🧩 패턴</a>
   </nav>
 </header>
 <div class="wrap" id="runAlert"></div>
