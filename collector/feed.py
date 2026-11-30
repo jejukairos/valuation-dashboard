@@ -45,6 +45,49 @@ def stocks():
     return out
 
 
+ALARM_MO = 6
+
+
+def base_day(d, dl=""):
+    """⏰ 기준일 (사용자 11/30): 날짜가 넓으면 그 기간 첫날 — '28년' → 28-01-01 · '27년 하반기' → 27-07-01 · '27년 4월' → 27-04-01 · '27년 말' → 27-12-01. 정확한 날짜(dl 없음)면 그날."""
+    m = re.search(r"(\d\d)년", dl or "")
+    if not m:
+        return d
+    s = re.split(r"[~(]", dl[m.end():])[0]  # '27년 하반기~28년 초' 는 앞쪽 · 괄호 안 설명('(FY27 하반기)')은 안 봄
+    mo, q = re.search(r"(\d{1,2})월", s), re.search(r"([1-4])\s*분기|([1-4])Q", s)
+    mm = int(mo[1]) if mo else 3 * int(q[1] or q[2]) - 2 if q else 7 if "하반기" in s else 1 if "상반기" in s else 6 if "중반" in s else 12 if "말" in s else 1
+    return f"20{m[1]}-{mm:02d}-01"
+
+
+def months_before(d, k=ALARM_MO):
+    y, m, dd = int(d[:4]), int(d[5:7]) - k, int(d[8:10])
+    if m <= 0:
+        y, m = y - 1, m + 12
+    return f"{y}-{m:02d}-{min(dd, 28):02d}"
+
+
+def alarms(today=None):
+    """⏰ 6개월 앞 일정 알림 (사용자 11/30 "주가는 6개월 전부터 반영 → 6개월 전에 알려 주고 신호 탭에 일주일 강조").
+    config/timeline.yaml 의 앞으로 줄마다 기준일(base_day) − 6개월 = 알림일(al). 보이기 시작하는 날 s = al, 줄에 add(넣은 날)가 있고 al 이 이미 지났으면 s = add (늦은 알림).
+    s 가 6일 전 이후인 줄만 (지금 떠 있는 것 + 앞으로 뜰 것). 종목 코드가 우리 목록에 없으면 열쇠 글자를 이름으로 (예: "LG전자")."""
+    today = today or now_kst().date()
+    td, cut, S, out = today.isoformat(), (today - timedelta(days=DAYS - 1)).isoformat(), stocks(), []
+    for code, rows in (load_yaml("timeline.yaml") or {}).items():
+        code = str(code)
+        for r in rows or []:
+            d, dl = str(r["d"]), r.get("dl") or ""
+            if d < td or "날짜 없음" in dl:
+                continue
+            d0 = str(r.get("d0") or base_day(d, dl))
+            al, ad = months_before(d0), str(r.get("add") or "")
+            s = max(al, ad)
+            if s >= cut:
+                out.append({k: v for k, v in {"code": code if code in S else "", "name": S[code][0] if code in S else code, "g": S[code][1] if code in S else "공통",
+                                              "d": d, "dl": dl, "k": r.get("k", "🗓 일정"), "t": r["t"], "u": r.get("u"), "src": r.get("src"),
+                                              "d0": d0, "al": al, "s": s, "late": int(ad > al)}.items() if v})
+    return sorted(out, key=lambda a: (a["s"], PRI.get(a["g"], 3), a["d"]))
+
+
 def build(today=None, days=DAYS, git=True):
     today = today or now_kst().date()
     cut = (today - timedelta(days=days - 1)).isoformat()
@@ -154,6 +197,11 @@ def build(today=None, days=DAYS, git=True):
             f"{lab} {r[k]:+.1f}%" for k, lab in (("y1", "올해 EPS 예상"), ("op", "올해 영업이익 예상"), ("px", "주가")) if r.get(k) is not None)) for r in R if r["n"] in NG]
         add(w["d"], "", "📊 주간 추정치", f"{w.get('wk', '')} 올해 영업이익 예상이 1주 새 {w.get('th', 30)}% 넘게 바뀐 회사 — " + (" · ".join(p for p in parts if p) or "없음"),
             u=w.get("u", ""), go="#signal", g="공통", x=mine)
+    # ⏰ 6개월 앞 일정 (alarms) — 보이기 시작한 날부터 7일
+    for a in alarms(today):
+        if cut <= a["s"] <= today.isoformat():
+            add(a["s"], a.get("code", ""), "⏰ 6개월 앞 일정", ("" if a.get("code") else a["name"] + " ") + f"{a.get('dl') or '%s년 %d/%d' % (a['d'][2:4], int(a['d'][5:7]), int(a['d'][8:10]))} — {a['t']}"
+                + (f" (늦게 넣은 일정 · 원래 알림일 {a['al']})" if a.get("late") else ""), u=a.get("u", ""), go="#signal", g=a["g"])
     # 📌 큰 사건 (events.json) · 📈 이익 추정치 1주 변화 (3% 넘게)
     for ev in _j("events") if isinstance(_j("events"), list) else []:
         if (ev.get("date") or "") >= cut and str(ev.get("code")) in S:
@@ -197,7 +245,7 @@ def timeline(today=None):
     put = lambda code, row: tl.setdefault(code, []).append({k: v for k, v in row.items() if v})  # noqa: E731
     for it in build(today, TL_DAYS, git=False)["items"]:
         k, t = it["k"], it["t"]
-        if k in ("🌏 증권사 요약", "📈 추정치", "📦 수출") or k.startswith("📢") or (k == "📑 리포트" and not re.search("상향|하향", t)):
+        if k in ("🌏 증권사 요약", "📈 추정치", "📦 수출", "⏰ 6개월 앞 일정") or k.startswith("📢") or (k == "📑 리포트" and not re.search("상향|하향", t)):
             continue  # 공시·수출은 아래에서 따로 묶음 · 목표가 그대로인 리포트는 뺌
         head, _, who = t.partition(" — ")
         if k == "📑 리포트":  # '리포트 3개 · 목표가 상향 2 · 하향 1' → '목표가 상향 2 · 하향 1 (리포트 3개)'
@@ -272,7 +320,7 @@ def timeline(today=None):
         past, up = [r for r in uniq if not r.get("up")], [r for r in uniq if r.get("up")]
         if past or up:
             out[code] = past[-30:] + up
-    return {"updated_at": now_kst().strftime("%Y-%m-%d %H:%M"), "days": TL_DAYS, "stocks": out}
+    return {"updated_at": now_kst().strftime("%Y-%m-%d %H:%M"), "days": TL_DAYS, "stocks": out, "alarm": alarms(today)}
 
 
 TRAILER = re.compile(r"^(Co-Authored-By|Claude-Session|Signed-off-by):", re.I)
@@ -330,6 +378,11 @@ if __name__ == "__main__":
         assert _eok(1962) == "1,962억" and _eok(12345) == "1.2조" and _won(1800000) == "180만원" and _won(52000) == "52,000원"
         assert BOT.match("데이터 갱신 2026-11-11 13:29") and not BOT.match("📦 수출입 탭: …") and AUTO.search("삼성전기 3Q26 실적발표 요약 (발표 자막)")
         assert body_lines("- 가 줄\n\n- 나 줄\nCo-Authored-By: x\nClaude-Session: y") == ["가 줄", "나 줄"]
+        bd = lambda dl: months_before(base_day("2099-12-31", dl))  # noqa: E731 - 사용자 11/30 예: 28년 → 27-07-01 · 27년 하반기 → 27-01-01 · 27년 4월 → 26-10-01
+        assert [bd(x) for x in ("28년 (회사 계획)", "27년 하반기", "27년 4월", "27년 1분기", "27년 말 (목표)", "2027년 3Q", "27년 상반기 (FY27 하반기)")] == [
+            "2027-07-01", "2027-01-01", "2026-10-01", "2026-07-01", "2027-06-01", "2027-01-01", "2026-07-01"], "기준일 − 6개월"
+        assert base_day("2027-01-06") == "2027-01-06" and months_before("2027-08-31") == "2027-02-28" and base_day("2027-01-31", "1월 말") == "2027-01-31"
+        assert all(a["s"] >= a["al"] and a["d0"] <= a["d"] for a in alarms()), "알림 줄"
         f = build()
         assert all(x["d"] >= f["items"][-1]["d"] for x in f["items"]) and all(x["g"] in PRI for x in f["items"]), "정렬·묶음"
         t = ["26-01-%02d" % (i % 28 + 1) for i in range(300)]

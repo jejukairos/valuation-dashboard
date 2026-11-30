@@ -4675,6 +4675,7 @@ async function renderFeed() {
       <li><b>📢 중요 공시</b> — DART 공시 목록</li>
       <li><b>📦 수출</b> — 관세청 수출입 통계 + 1~10일·20일 잠정치는 교보·다올·TRASS 텔레그램 글</li>
       <li><b>🏁 시총 순위</b> — 네이버 증권 업종별 시가총액 (평일 하루 두 번)</li>
+      <li><b>⏰ 6개월 앞 일정</b> — 앞으로 일정의 6개월 전 날에 7일 동안 (날짜가 넓으면 그 기간 첫날 기준) · 자세한 건 신호 탭 맨 위</li>
       <li><b>📊 주간 추정치</b> — 텔레그램 maddingStock '주간 EPS 컨센서스 리비전' 글(월요일 아침)에서 올해 영업이익 예상이 30% 넘게 바뀐 회사·적자 전환만 고름</li>
       <li><b>📌 사건·🗓 일정</b> — 손으로 적어 둔 메모 (받은 글·공시)</li>
       <li><b>⏱ 리포트 전 1개월 주가</b> — 우리 주가 자료(한국 네이버·미국 야후 종가)로 계산</li>
@@ -5868,6 +5869,7 @@ async function loadPBR() {
   quietHTML().then((h) => { $("#sigQuiet").innerHTML = h; }).catch(() => {});
   srSigHTML().then((h) => { $("#sigRank").innerHTML = h; }).catch(() => {});
   revWkHTML().then((h) => { $("#sigRev").innerHTML = h; }).catch(() => {});
+  cat6HTML().then((h) => { $("#sigCat").innerHTML = h; }).catch(() => {});
   etfHTML().then((h) => { $("#sigEtf").innerHTML = h; });
   const base = PBR.base_year;
   $("#pbrIntro").innerHTML = `연도별 추정 BPS(주당순자산) × PBR 배수로 가격을 계산해요. <b>${esc(base)}</b> 열이 기준 연도예요. 갱신 ${esc(PBR.updated_at)}`;
@@ -7968,6 +7970,26 @@ function revWkBody(w) {
     ${any ? `<div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0">${box(K("U"), true, `📈 영업이익 예상 ${w.th}%+ 올림`, opF)}${box(K("D"), false, `📉 영업이익 예상 ${w.th}%+ 내림`, opF)}</div>
     <div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0">${box(K("R"), false, "🔴 적자 전환 (흑자 예상 → 적자 예상)", epsF)}${box(K("B"), true, "🟢 흑자 전환 (적자 예상 → 흑자 예상)", epsF)}</div>` : `<div class="note">이번 주는 우리 기준에 걸린 회사가 없어요.</div>`}
     <div class="note">⭐ <b>내 종목</b> ${ours.length ? ours.map((r) => `<div style="margin-top:3px">${nm(r)} ${r.turn ? `${esc(r.turn)} ${epsF(r)}` : `${r.y1 != null ? `올해 EPS 예상 ${estP(r.y1)}` : ""}${r.op != null ? ` · 영업이익 예상 ${estP(r.op)}` : ""}${r.px != null ? ` · 주가 ${sg(r.px, 1)}` : ""}`}${r.k ? "" : ' <span class="src">(우리 기준에는 안 걸림)</span>'}</div>`).join("") : '<span class="src">— 이번 글에 이름이 나온 내 종목 없음</span>'}</div>`;
+}
+// ⏰ 6개월 앞 일정 알림 (사용자 11/30 "주가는 일정 6개월 전부터 반영 → 6개월 전에 알려 주고, 신호 탭에 일주일 강조") — timeline.json alarm ← feed.py alarms (config/timeline.yaml 앞으로 줄)
+//   s = 뜨기 시작한 날 (알림일, 늦게 넣은 줄은 넣은 날) · 오늘이 s ~ s+6일이면 형광펜으로 맨 위, 그 뒤는 '다음 알림'
+async function cat6HTML() {
+  if (!TL) { try { TL = await (await fetch(`data/timeline.json?t=${Date.now()}`, { cache: "no-store" })).json(); } catch (_) { TL = {}; } }
+  const A = TL.alarm || [], td = kstDay(), w0 = kstDay(6), P = { 보유: 0, 관심: 1, 공동: 2, 공통: 3 };
+  if (!A.length) return "";
+  const on = A.filter((a) => a.s <= td && a.s >= w0).sort((a, b) => P[a.g] - P[b.g] || a.d.localeCompare(b.d)), nx = A.filter((a) => a.s > td);
+  const ymd = (d) => `${d.slice(2, 4)}/${+d.slice(5, 7)}/${+d.slice(8, 10)}`;
+  const nm = (a) => (a.code ? `<a href="#stock/${esc(a.code)}"><b>${GTAG[a.g] || ""} ${esc(a.name)}</b></a>` : `<b>${esc(a.name)}</b>`);
+  const row = (a, hot) => `<li style="margin:6px 0">${upMark(a)} ${nm(a)} <span${hot ? ` style="${upHl(a)}"` : ""}>${upFix(a)} <b>${esc(a.dl || ymd(a.d))}</b> ${esc(a.t)}</span>
+    <div class="src">기준일 ${ymd(a.d0)} − 6개월 = 알림 ${ymd(a.al)}${a.late ? " · ⚠ 늦게 넣은 일정 (알림일이 이미 지남)" : ""}${a.src ? ` · ${esc(a.src)}` : ""}${a.u ? ` · <a href="${esc(a.u)}" target="_blank" rel="noopener">원문</a>` : ""}</div></li>`;
+  const main = on.filter((a) => on.length <= 8 || a.g === "보유" || a.late), rest = on.filter((a) => !main.includes(a));
+  const days = [...new Set(nx.map((a) => a.s))];
+  return `<div class="card" style="margin-bottom:10px${on.length ? ";border:2px solid #e0a800" : ""}"><div class="chart-title"><b>⏰ 6개월 앞 일정 알림</b> <span class="src">${on.length ? `이번 주 ${on.length}개 · 7일 동안 떠 있어요` : "이번 주 새 알림 없음"}${nx.length ? ` · 다음 = ${ymd(nx[0].s)}` : ""}</span></div>
+    <div class="kidbox" style="margin:4px 0;font-size:13px">🐣 주가는 일정보다 <b>6개월쯤 먼저</b> 움직인다고 보고, 일정 <b>6개월 전</b>에 여기에 띄워요. 날짜가 '28년'처럼 넓으면 그 기간 <b>첫날</b>(28년 = 1월 1일 · 하반기 = 7월 1일 · 4월 = 4월 1일)을 기준으로 해요.</div>
+    ${main.length ? `<ul class="irl">${main.map((a) => row(a, true)).join("")}</ul>` : ""}
+    ${rest.length ? `<details class="fvt"><summary class="chart-title">이번 주 알림 — 관심·공동 ${rest.length}개 더 보기</summary><ul class="irl">${rest.map((a) => row(a, true)).join("")}</ul></details>` : ""}
+    ${nx.length ? `<details class="fvt"><summary class="chart-title">다음에 뜰 알림 ${nx.length}개 — 눌러서 보기</summary>${days.map((d) => `<div style="margin-top:8px"><b>${ymd(d)}에 뜸</b> <span class="src">${nx.filter((a) => a.s === d).length}개</span><ul class="irl">${nx.filter((a) => a.s === d).map((a) => row(a)).join("")}</ul></div>`).join("")}</details>` : ""}
+    <div class="note src">일정은 종목 카드의 ⭐ 앞으로 일정과 같은 자료예요 · <b style="color:#d03b3b">★</b> 주가를 움직일 만한 재료 · 📌 날짜 확정 · ⏳ 예상(쯤) · 일정이 늦어지거나 바뀌면 알림도 같이 바뀌어요 · 사고팔 판단이 아니라 잊지 않게 하는 메모예요</div></div>`;
 }
 async function revWkHTML() {
   const W = (await tgGet().catch(() => null))?.revw || [];
