@@ -5871,6 +5871,7 @@ async function loadPBR() {
   srSigHTML().then((h) => { $("#sigRank").innerHTML = h; }).catch(() => {});
   revWkHTML().then((h) => { $("#sigRev").innerHTML = h; }).catch(() => {});
   big5HTML().then((h) => { $("#sigBig5").innerHTML = h; }).catch(() => {});
+  Promise.all([drGet(), keyLoad()]).then(() => { $("#sigDram").innerHTML = drHTML(); }).catch(() => {});  // 💾 D램 (사용자 11/30 "D램 데이터는 신호 탭에 트래킹") — 산업 탭엔 안내 줄만
   cat6HTML().then((h) => { $("#sigCat").innerHTML = h; }).catch(() => {});
   etfHTML().then((h) => { $("#sigEtf").innerHTML = h; });
   const base = PBR.base_year;
@@ -6571,7 +6572,7 @@ async function loadIndustry() {
   const xpL = (k, t) => `<div class="note" style="margin-top:8px"><a href="#exports" data-kc="xp-${k}">📦 ${t} (1~10일 잠정 · 월별 · 나라별, 1개월~전체) → 수출입 탭</a></div>`;  // 11/11 수출입 탭으로 옮김
   const secs = [["📈 업종 컨센서스 한눈에", consIndHTML], ["💄 화장품", () => key("화장품") + consSec(["화장품"]) + xpL("cosmetics", "화장품 수출") + gpeCard("화장품") + amzHTML()],
     ["🍜 라면·음식료", () => key("음식료") + consSec(["음식료"]) + xpL("ramen", "라면 수출") + expHTML("food")],
-    ["💾 반도체", () => memIndHTML() + drHTML() + `<div class="card" style="margin-top:8px">${cycHTML("005930")}${cycHTML("000660")}</div>` + consSec(["반도체"]) + expHTML("tech") + key("반도체")], ["🔧 전공정", () => febHTML() + key("전공정")], ["⚡ 전력기기", () => consSec(["전력기기"]) + expHTML("power")], ["🔋 2차전지·ESS", () => essHTML() + liHTML() + consSec(["2차전지", "ESS"]) + key("2차전지")], ["🧱 기판·CCL", () => cmp3HTML() + consSec(["기판"]) + key("기판") + gpeCard("CCL·기판")],
+    ["💾 반도체", () => memIndHTML() + `<div class="note" style="margin-top:8px">💾 D램 칩·모듈 현물 가격은 <a href="#signal">📡 신호 탭</a>에서 매일 추적해요 (사용자 11/30).</div>` + `<div class="card" style="margin-top:8px">${cycHTML("005930")}${cycHTML("000660")}</div>` + consSec(["반도체"]) + expHTML("tech") + key("반도체")], ["🔧 전공정", () => febHTML() + key("전공정")], ["⚡ 전력기기", () => consSec(["전력기기"]) + expHTML("power")], ["🔋 2차전지·ESS", () => essHTML() + liHTML() + consSec(["2차전지", "ESS"]) + key("2차전지")], ["🧱 기판·CCL", () => cmp3HTML() + consSec(["기판"]) + key("기판") + gpeCard("CCL·기판")],
     ["🛡 방산", () => consSec(["방산"]) + key("방산") + gpeCard("방산") + defenseHTML()], ["🤖 AI·빅테크", () => gpeCard("M7") + key("AI 자금줄") + capexHTML()],
     ["🏬 백화점", () => consSec(["유통"]) + gpeCard("백화점")], ["🎤 엔터", () => key("엔터")], ["🚗 자동차", () => autosalesHTML() + consSec(["자동차"]) + key("자동차") + expHTML("car") + gpeCard("자동차")], ["🦾 로봇", () => gpeCard("로봇")]]
     .map(([t, f]) => [t, (SR.sec || []).filter((s) => s.ind && t.includes(s.ind)).map((s) => srCard(s, false)).join("") + f()]);  // 🏁 시총 순위 = 업종 칸 맨 위 (sector_rank.yaml ind)
@@ -7055,9 +7056,21 @@ const drFix = () => {  // DDR5 고정거래가 = keychart.yaml 'ddr5-price' 카�
   const c = (KEYC?.industry?.반도체?.cards || []).find((x) => x.id === "ddr5-price")?.charts?.[0], l = c?.lines?.find((x) => x.n === "고정거래가");
   return l ? [l.v.at(-1), c.q.at(-1)] : null;
 };
+// 🧩 모듈 현물 (매주, 사용자 11/30 "DDR5 모듈 현물이 더 떨어진다 — 크로스체크하고 신호 탭에 트래킹") ← dram.json mhist (공개 화면은 한 주 늦은 날짜로 뜸)
+const DR_MOD = [["DDR5 RDIMM 32GB 4800/5600", "서버용 DDR5 32GB 모듈 (RDIMM)", "#2f6db5"], ["DDR5 UDIMM 16GB 4800/5600", "PC용 DDR5 16GB 모듈 (UDIMM)", "#d0652a"]];
+function drMod(D) {
+  return DR_MOD.map(([nm, lb, col]) => {
+    const h = D?.mhist?.[nm] || [], row = D?.secs?.module_spot?.rows?.find((r) => r.n === nm);
+    if (h.length < 2 || !row) return null;
+    const hi = h.reduce((a, b) => (b[1] >= a[1] ? b : a)), last = h.at(-1);
+    let down = 0; for (let i = h.length - 1; i > 0 && h[i][1] < h[i - 1][1]; i--) down++;  // 연속으로 내린 주
+    return { nm, lb, col, h, row, hi, last, down, dd: (last[1] / hi[1] - 1) * 100 };
+  }).filter(Boolean);
+}
 function drHTML(code) {
   const s = drStat(DR);
   if (!s) return "";
+  const M = drMod(DR), R5 = M.find((m) => m.nm.startsWith("DDR5 RDIMM"));
   const sec = DR.secs, ds = sec.dram_spot, d4 = ds.rows.find((r) => r.n.startsWith("DDR4 16Gb (2Gx8) 3200")), c4 = sec.dram_contract?.rows?.find((r) => r.n === "DDR4 16Gb 2Gx8"), fx = drFix();
   const usd = (v) => "$" + n(v, v >= 100 ? 0 : 2), md = (dt) => `${+dt.slice(5, 7)}/${+dt.slice(8, 10)}`;
   const dates = s.h.map((x) => x[0]), ser = [{ n: "DDR5 16Gb", v: s.h.map((x) => x[1]), col: "var(--s1)" }];  // DDR5 하나만 — 여러 개를 한 눈금에 그리면 -2% 꺾임이 평평하게 보임 (DDR4 는 아래 표)
@@ -7065,20 +7078,27 @@ function drHTML(code) {
     + x.rows.map((r) => `<tr><td style="text-align:left">${esc(r.n)}</td><td>${usd(r.avg)}</td><td class="${kcol(r.chg)}">${r.chg == null ? "-" : sg(r.chg, 2)}</td><td class="src">${esc(r.mk || "")}</td></tr>`).join("")).join("");
   const gap = (a, b) => sg((a / b - 1) * 100, 0);
   const me = code ? `<div class="note">🔗 ${esc(DASH?.stocks?.find((c) => c.code === code)?.name || "")}는 D램을 <b>파는</b> 회사예요 → 값이 오르면 이익이 늘고, 꺾이면 몇 달 뒤 고정거래가·이익에 반영돼요.</div>` : "";
-  return `<div class="card" style="margin-top:8px" data-jump="dram" data-jname="💾 D램 가격"><div class="chart-title"><b>💾 D램 현물 가격 (매일)</b> <span class="src">${esc(ds.date)} (대만 시각) · <b style="color:var(${s.tr[2]})">${s.tr[0]} ${s.tr[1]}</b></span></div>
+  const modH = M.length ? `<div class="chart-title" style="margin-top:12px"><b>🧩 모듈 현물 (매주)</b> <span class="src">트렌드포스 표 날짜 ${esc(sec.module_spot.date.slice(0, 10))} · 공개 화면은 한 주 늦게 떠요</span></div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;margin:4px 0">${M.map((m) => `<div style="flex:1 1 220px;border:1px solid var(--border);border-radius:10px;padding:6px 10px"><div class="src">${esc(m.lb)}</div>
+      <b style="font-size:19px">${usd(m.row.avg)}</b> <span class="${kcol(m.row.chg)}">${m.row.chg == null ? "" : sg(m.row.chg, 1)}</span> <span class="src">지난 집계보다</span>
+      <div>고점 ${usd(m.hi[1])} (${md(m.hi[0])}) 대비 <b class="${kcol(m.dd)}">${sg(m.dd, 1)}</b>${m.down >= 2 ? ` · <b>${m.down}주 연속 하락</b>` : ""}</div></div>`).join("")}</div>
+    ${M.map((m) => lineChart({ t: `${m.lb} — 주간 평균 (달러)`, labels: m.h.map((x) => x[0]), s: [{ n: m.lb, v: m.h.map((x) => x[1]), col: m.col }], fl: (v) => n(v, 0), tick: (i) => md(m.h[i][0]) })).join("")}` : "";
+  return `<div class="card" style="margin-top:8px" data-jump="dram" data-jname="💾 D램 가격"><div class="chart-title"><b>💾 D램 가격 — 칩 현물 (매일) · 모듈 현물 (매주)</b> <span class="src">${esc(ds.date)} (대만 시각) · <b style="color:var(${s.tr[2]})">${s.tr[0]} 칩 ${s.tr[1]}</b>${R5 && R5.dd <= -5 ? ` · <b style="color:var(--bad)">🔻 서버 모듈 고점 대비 ${sg(R5.dd, 1)}</b>` : ""}</span></div>
     <div style="font-size:20px;margin:4px 0"><b>${usd(s.row.avg)}</b> <span class="src">DDR5 16Gb 칩 1개 · 세션 평균</span> <span class="${kcol(s.row.chg)}">${sg(s.row.chg, 2)}</span> <span class="src">지난 세션</span></div>
     <ul class="irl">
       <li>${s.dd < 0 ? "🔻" : "🔺"} 기록 중 고점 ${usd(s.hi[1])} (${md(s.hi[0])}) → 지금 ${usd(s.last[1])} = <b class="${kcol(s.dd)}">${sg(s.dd, 1)}</b>${s.down ? ` · 기록된 날 기준 <b>${s.down}번 연속 하락</b>` : ""}</li>
       ${fx ? `<li>⚖️ DDR5 현물 ${usd(s.row.avg)} vs 고정거래가 ${usd(fx[0])} (${esc(fx[1])}, 산업부) → 현물이 <b>${gap(s.row.avg, fx[0])}</b> 위 · 현물이 고정가 아래로 내려오면 보통 고정가도 꺾여요</li>` : ""}
       ${d4 && c4 ? `<li>🧓 DDR4 16Gb 현물 ${usd(d4.avg)} vs 고정거래가 ${usd(c4.avg)} (${esc(sec.dram_contract.date.slice(0, 7))}) → 현물이 ${gap(d4.avg, c4.avg)} 위</li>` : ""}
     </ul>
-    ${lineChart({ t: "DDR5 16Gb 현물 (세션 평균, 달러) — 받은 날마다 쌓임", labels: dates, s: ser, fl: (v) => n(v, 2), tick: (i) => md(dates[i]) })}
-    <details class="fvt"><summary class="chart-title">📋 트렌드포스 표 전체 (현물·고정거래가·모듈·GDDR)</summary><div class="tbl-wrap"><table class="compact"><thead><tr><th style="text-align:left">제품</th><th>평균값</th><th>변화</th><th>만드는 곳</th></tr></thead><tbody>${tbl}</tbody></table></div></details>
-    <div class="kidbox" style="margin-top:6px">🐣 컴퓨터·서버에 들어가는 메모리 칩 값이에요. 그날그날 시장에서 사고파는 값(현물)이 최근 조금씩 내렸어요. 큰 회사끼리 한 달 단위로 정하는 값(고정거래가)은 아직 오르는 중이라, 현물이 고정가 쪽으로 계속 내려오는지가 '꺾였나'를 가르는 신호예요.</div>
+    ${lineChart({ t: "DDR5 16Gb 칩 현물 (세션 평균, 달러) — 받은 날마다 쌓임", labels: dates, s: ser, fl: (v) => n(v, 2), tick: (i) => md(dates[i]) })}
+    ${modH}
+    <details class="fvt"><summary class="chart-title">📋 트렌드포스 표 전체 (현물·고정거래가·모듈·GDDR)</summary><div class="tbl-wrap"><table class="compact"><thead><tr><th style="text-align:left">제품</th><th>평균값</th><th>변화</th><th>만드는 곳</th></tr></thead><tbody>${tbl}</tbody></table></div>
+      <div class="src">고정거래가 표는 공개 화면에서 ${esc(sec.dram_contract?.date?.slice(0, 10) || "-")} 뒤로 안 바뀌었어요 — 위 ⚖️ 줄의 DDR5 고정가는 산업부 월별 숫자예요.</div></details>
+    <div class="kidbox" style="margin-top:6px">🐣 컴퓨터·서버에 들어가는 메모리 값이에요. 칩 하나 값(현물)은 고점보다 <b>${sg(s.dd, 1)}</b>로 조금 내렸어요.${R5 ? ` 칩을 여러 개 붙인 <b>서버용 모듈</b> 값은 고점보다 <b>${sg(R5.dd, 1)}</b>로 훨씬 크게 빠졌어요.` : ""} 큰 회사끼리 한 달 단위로 정하는 값(고정거래가)이 따라 꺾이는지가 다음 신호예요.</div>
     <ul class="irl" style="margin-top:6px">
-      <li>🔎 볼 것 ①: 현물이 며칠·몇 주 연속으로 내리는지 (하루 이틀 -1% 는 흔한 흔들림)</li>
-      <li>🔎 볼 것 ②: 11월 고정거래가 (11월 말 발표) — 한 달 오름폭 +3~4% 가 0%·마이너스로 바뀌는지</li>
-      <li>🔎 볼 것 ③: 트렌드포스 10월 고정가 글 요약 — 4분기에도 PC D램 값은 오르지만 오름폭이 줄어드는 중, 노트북 판매 약세·재고 증가가 협상을 빡빡하게 함</li></ul>${me}
+      <li>🔎 볼 것 ①: 칩 현물이 며칠·몇 주 연속으로 내리는지 (하루 이틀 -1% 는 흔한 흔들림)</li>
+      ${R5 ? `<li>🔎 볼 것 ②: 서버 모듈 값이 계속 빠지는지 — 지금 ${R5.down >= 2 ? `<b>${R5.down}주 연속 하락</b>` : "직전 집계 대비"} ${sg(R5.row.chg, 1)} · 칩 값은 아직 고점보다 ${sg(s.dd, 1)}뿐이라, 모듈 하락이 칩·고정가로 번지는지가 관건</li>` : ""}
+      <li>🔎 볼 것 ③: 11월 고정거래가 (11월 말~12월 초 발표) — 한 달 오름폭 +3~4% 가 0%·마이너스로 바뀌는지</li></ul>${me}
     <div class="note src">출처: <a href="${esc(DR.u)}" target="_blank" rel="noopener">${esc(DR.src)}</a> · ${esc(DR.updated_at)} 받음 · ${esc(DR.seed || "")} · 꺾임 = 지난 세션 하락 + 기록 중 고점보다 1% 넘게 아래 (예측 아님) · 원화는 오늘 환율로 바꾼 대략</div></div>`;
 }
 // 종목 상세의 '자세한 내용 →' 링크: 산업 탭으로 가서 그 카드(id="kc-…")를 펼치고 스크롤
