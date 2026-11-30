@@ -38,6 +38,7 @@
     <a href="#draw" data-view="draw" data-g="c">✏️ 내 차트</a>
     <a href="#chart" data-view="chart" data-g="c">📈 차트</a>
     <a href="#compare" data-view="compare" data-g="c">⚖️ 비교</a>
+    <a href="#fv" data-view="fv" data-g="c">📊 핀비즈식</a>
     <a href="#market" data-view="market" data-g="k">🚦 시장</a>
     <a href="#scenario" data-view="scenario" data-g="k">🎬 시나리오</a>
     <a href="#policy" data-view="policy" data-g="k">🏛 정책·지정학</a>
@@ -127,6 +128,24 @@
     · <b>십자선</b>: 빈 곳을 누르면 점선이 생기고 아래에 그 날짜가 나와요 (미래 칸도). 같은 자리를 다시 누르면 사라져요<br>
     · 봉 끝(고가·저가·시가·종가) 가까이를 누르면 그 값에 딱 붙어요 · 그은 선은 저절로 저장돼요 — <b id="dwSync">이 기기(브라우저)에 저장</b> ·일·주·월·연봉 어디서나 같은 선이 보여요<br>
     · 한국 종목·코스피·코스닥 = 네이버 일봉 (KRX 만, 넥스트레이드 뺌) · 미국 내 종목 = 야후 · 검색한 미국 종목 = 네이버 · 미래 날짜는 주말만 건너뛰어요 (공휴일은 몰라요) · 참고용 (매수·매도 추천 아님)
+    </div></details>
+</main>
+<main class="wrap" id="fvView" hidden>
+  <div id="fvPick"></div>
+  <div class="fvhead" id="fvHead"></div>
+  <div class="fvbox" id="fvBox"><canvas id="fvCv"></canvas></div>
+  <div class="note" id="fvAuto" style="line-height:1.8" hidden></div>
+  <div class="note src" id="fvSrc"></div>
+  <details class="note src" style="margin-top:8px"><summary>📊 핀비즈식 차트 읽는 법 (눌러서 보기)</summary>
+    <div style="line-height:1.8">
+    · 미국 차트 사이트 핀비즈(Finviz) 화면을 본뜬 <b>보기만 하는</b> 일봉 차트예요. 손으로 선을 긋는 건 ✏️ 내 차트에서 해요 (서로 따로라 그은 선은 안 섞여요)<br>
+    · <b>색이 다른 탭과 반대예요</b>: 초록 = 오른 날 · 빨강 = 내린 날 (핀비즈 색 그대로)<br>
+    · <b>이동평균선</b> 5개: 5일(회색) · 20일(검정) · 50일(빨강) · 100일(초록) · 200일(파랑). 왼쪽 위 숫자 = 그날 값<br>
+    · <b>▤ 매물대</b>: 보이는 기간에 어느 가격대에서 거래가 많았는지 보여 주는 가로 막대예요 (초록 = 오른 날 거래 · 빨강 = 내린 날 거래). 단추를 누르면 숨겨져요<br>
+    · <b>RSI 14</b> (아래 칸): 최근 14일 동안 오른 힘과 내린 힘의 비율이에요. 70 위 = 많이 오른 쪽 · 30 아래 = 많이 내린 쪽 (색칠)<br>
+    · <b>📐 자동 선</b>: 보라 실선 = 꺾인 고점끼리·저점끼리 이은 추세선 · 주황 점선 = 꺾인 자리가 2번 넘게 모인 가격 (가로 지지·저항). <b>우리 규칙으로 계산한 선</b>이라 핀비즈가 그린 선과 똑같진 않아요. 기간을 바꾸면 선도 다시 계산돼요<br>
+    · 차트를 누르면 (컴퓨터는 마우스를 올리면) 그날 시가·고가·저가·종가·거래량이 위에 나와요<br>
+    · 가격 자료는 ✏️ 내 차트와 같아요 (한국·검색 종목·지수 = 네이버 일봉 · 미국 내 종목 = 야후). 핀비즈에서 가져온 자료가 아니에요 · 참고용 (매수·매도 추천 아님)
     </div></details>
 </main>
 <main class="wrap" id="chartView" hidden>
@@ -284,6 +303,7 @@
 </section>
 
 <script src="draw.js"></script>
+<script src="fv.js"></script>
 <script src="app.js"></script>
 <script>
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
