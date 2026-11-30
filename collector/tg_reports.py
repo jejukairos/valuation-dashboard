@@ -161,8 +161,41 @@ def rev_week(text):
         elif abs(r.get("op") or 0) >= REV_OP:
             r["k"] = "U" if r["op"] > 0 else "D"
         rows.append(r)
+    secs = {k: [x.strip() for x in m[1].split("·") if x.strip()] for k, w in (("up_sec", "상향"), ("dn_sec", "하향")) if (m := re.search(rf"^\s*{w} 우세\s+(.+)$", text, re.M))}  # 11/30~ 글: 업종별 우세
     return {"wk": f"{wk[1]}→{wk[2]}" if wk else "", "n": int(tot[1].replace(",", "")) if tot else None,
-            "up_n": int(cnt[1]) if cnt else None, "dn_n": int(cnt[2]) if cnt else None, "th": REV_OP, "rows": rows}
+            "up_n": int(cnt[1]) if cnt else None, "dn_n": int(cnt[2]) if cnt else None, "th": REV_OP, **secs, "rows": rows}
+
+
+def big5(text):
+    """🏦 '5% 대량보유 보고 · 자산운용사 동향' 주간 글 (maddingStock 월요일, 사용자 11/30 "국내·해외 운용사가 국내 종목을 담는 걸 우리도 추적") →
+    {wk, all_n 전체 보고 수, n 운용사 보고 수, rows: [{s 국내/해외/참고, m 운용사, n 종목, a 보고 전 % (신규면 없음), b 보고 후 %, d 'M/D', x 꼬리 설명}]}.
+    줄 모양: '🔴 미래에셋자산운용 (2건, 11/27) · 전부 매수' → '• 케이씨텍  4.82 → 5.1' · '그 외 1건씩' → '• 디에스자산운용 · 유니퀘스트  신규 5.04 (11/27)' · '외 3건' 은 이름이 없어 못 씀."""
+    if "대량보유" not in text.strip().split("\n", 1)[0]:
+        return None
+    wk, cnt = re.search(r"(\d{4})\.(\d{1,2})\.(\d{1,2})\s*~\s*(\d{1,2})\.(\d{1,2})", text), re.search(r"전체\s*([\d,]+)건\s*중\s*운용사\s*(\d+)건", text)
+    rows, side, mgr, md = [], "", None, None
+    for s in (x.strip() for x in text.split("\n")):
+        if s.startswith("▌"):
+            side = "참고" if "참고" in s else "국내" if "국내" in s else "해외" if "해외" in s else ""  # '참고: 연기금·해외 IB' 에도 '해외'가 있어서 참고 먼저
+            mgr = None
+            continue
+        if s.startswith("그 외"):
+            mgr, md = None, None
+            continue
+        if (h := re.match(r"^[🔴🔵⚪🟢🟡]?\s*([^•].*?)\s*\((\d+)건([^)]*)\)", s)) and not s.startswith("•"):
+            mgr, md = h[1].strip(), (re.search(r"(\d{1,2}/\d{1,2})", h[3]) or [None, None])[1]
+            continue
+        b = re.match(r"^•\s*(.+?)\s+(?:신규\s*([\d.]+)|([\d.]+)\s*→\s*([\d.]+))\s*(?:\(([^)]*)\))?\s*[▲▼]?\s*$", s)
+        if not b or not side:
+            continue
+        who, nm = (b[1].split(" · ", 1) if mgr is None and " · " in b[1] else (mgr, b[1]))
+        tail = b[5] or ""
+        d = (re.search(r"(\d{1,2}/\d{1,2})", tail) or [None, md])[1]
+        x = " · ".join(p.strip() for p in tail.split("·") if p.strip() and not re.fullmatch(r"\d{1,2}/\d{1,2}", p.strip()))
+        rows.append({k: v for k, v in {"s": side, "m": (who or "").strip(), "n": nm.strip(), "a": float(b[3]) if b[3] else None,
+                                       "b": float(b[2] or b[4]), "d": d, "x": x}.items() if v not in (None, "")})
+    return {"wk": f"{int(wk[2])}/{int(wk[3])}~{int(wk[4])}/{int(wk[5])}" if wk else "", "all_n": int(cnt[1].replace(",", "")) if cnt else None,
+            "n": int(cnt[2]) if cnt else None, "rows": rows}
 
 
 def collect():
@@ -203,8 +236,24 @@ def collect():
     except Exception as e:  # noqa: BLE001
         fails.append(f"maddingStock 주간 리비전: {str(e)[:50]}")
     revw = revw or (read_json(DATA / "tg_reports.json", {}) or {}).get("revw") or []  # 못 받으면 지난 것 그대로
+    b5w = []
+    try:  # 🏦 운용사 5% 대량보유 — 같은 채널 월요일 글, 최근 5주
+        c40 = (now_kst() - pd.Timedelta(days=40)).strftime("%Y-%m-%d")
+        by = {int(x["id"].rsplit("/", 1)[1]): x for q in ("대량보유 보고", "보유목적은") for x in search("maddingStock", q, c40)}
+        for i, x in sorted(by.items(), reverse=True):  # 글이 길면 두 개로 나뉘어 올라옴 ('▌ 해외 운용사'부터 다음 글) → 맺음말이 나올 때까지 다음 번호 글을 이어 붙임
+            if not big5(x["text"]):
+                continue
+            txt, j = x["text"], i + 1
+            while "보유목적은 별도" not in txt and j in by and j - i <= 3:  # shortcut: 맺음말이 없는 가운데 글(세 개로 나뉨)은 검색에 안 걸려 못 붙임
+                txt, j = txt + "\n" + by[j]["text"], j + 1
+            if (r := big5(txt))["rows"]:
+                b5w.append({"d": x["d"], "u": f"https://t.me/{x['id']}", **r})
+        b5w = b5w[:5]
+    except Exception as e:  # noqa: BLE001
+        fails.append(f"maddingStock 대량보유: {str(e)[:50]}")
+    b5w = b5w or (read_json(DATA / "tg_reports.json", {}) or {}).get("b5w") or []
     return {"updated_at": now_kst().strftime("%Y-%m-%d %H:%M"), "days": DAYS, "kr": KR_CH, "us": US_CH, "off": OFF,
-            "fails": fails[:30], "stocks": out, "peers": peers, "revw": revw}
+            "fails": fails[:30], "stocks": out, "peers": peers, "revw": revw, "b5w": b5w}
 
 
 def peer_hit(text, q):
@@ -240,6 +289,19 @@ if __name__ == "__main__":
                                                              ("DI동일", "D"), ("SBS", "B"), ("대주전자재료", "R"), ("케이카", "D")], w["rows"]
         assert w["rows"][1] == {"n": "TYM", "y1": 27.9, "op": 30.7, "px": 8.2, "k": "U"} and w["rows"][8]["e0"] == 1728 and w["rows"][8]["e1"] == -3 and "y1" not in w["rows"][9]
         assert rev_week("삼성전자 리포트") is None
+        w = rev_week("주간 EPS 컨센서스 리비전\n11/23 → 11/29 · 연간 추정 · 798종목\n\n상향 25 · 하향 46 · 상향비율 35%\n상향 우세  바이오 · 2차전지\n하향 우세  IT/플랫폼 · 전력/에너지 · 지주사\n"
+                     "▲ 상향 TOP\n핌스 +400.0%/+400.0%  주가 -14.4%\n▼ 하향 TOP\n크레버스 -36.4%  영익 보합  주가 +3.6%\n세아홀딩스 -28.4%/-50.8%  영익 -33.5%  주가 +5.2%")
+        assert w["up_sec"] == ["바이오", "2차전지"] and w["dn_sec"] == ["IT/플랫폼", "전력/에너지", "지주사"] and [r.get("k") for r in w["rows"]] == [None, None, "D"], w
+        b = big5("5% 대량보유 보고 · 자산운용사 동향\n2026.11.23 ~ 11.29 접수 기준 · 전체 210건 중 운용사 14건\n\n▌ 국내 운용사 7건\n\n🔴 미래에셋자산운용 (2건, 11/27) · 전부 매수\n• 케이씨텍  4.82 → 5.1\n"
+                 "\n🔴 에셋플러스자산운용 (2건) · 전부 매수\n• 엔에프씨  신규 6.35 (11/26)\n\n그 외 1건씩\n• 아트만자산운용 · 디알텍  10.98 → 3.91 (CB 관련 · 5% 이탈 · 11/24)\n"
+                 "\n▌ 해외 운용사 7건\n\n🔴 JP모건자산운용 (3건, 11/24)\n• 성광벤드  7.21 → 6.23 ▼\n반도체 소부장 7종목에서 대거 이탈\n\n그 외 1건씩\n• 미리캐피탈 · JYP Ent.  6.31 → 7.87 (11/26)\n"
+                 "\n▌ 참고: 연기금·해외 IB\n\nJ.P.모건증권 (9건)\n• 유진로봇  신규 5.44 (11/26)\n외 3건\n보유목적은 별도 표기가 없으면 단순투자")
+        assert (b["wk"], b["all_n"], b["n"]) == ("11/23~11/29", 210, 14) and len(b["rows"]) == 6, b
+        assert b["rows"][0] == {"s": "국내", "m": "미래에셋자산운용", "n": "케이씨텍", "a": 4.82, "b": 5.1, "d": "11/27"}, b["rows"][0]
+        assert b["rows"][1] == {"s": "국내", "m": "에셋플러스자산운용", "n": "엔에프씨", "b": 6.35, "d": "11/26"}, b["rows"][1]
+        assert b["rows"][2] == {"s": "국내", "m": "아트만자산운용", "n": "디알텍", "a": 10.98, "b": 3.91, "d": "11/24", "x": "CB 관련 · 5% 이탈"}, b["rows"][2]
+        assert b["rows"][3]["m"] == "JP모건자산운용" and b["rows"][3]["s"] == "해외" and b["rows"][4]["n"] == "JYP Ent." and b["rows"][4]["m"] == "미리캐피탈"
+        assert b["rows"][5] == {"s": "참고", "m": "J.P.모건증권", "n": "유진로봇", "b": 5.44, "d": "11/26"} and big5("주간 EPS 컨센서스 리비전") is None
         p = parse("[✨ 리서치] 목표주가 상향/하향 보고서\n- 롯데쇼핑 | 120,000 | 하나증권\n- 롯데케미칼 | 60,000 | 하나증권", ["롯데쇼핑"])
         assert p["tp"] == 120000 and p["firm"] == "하나증권" and "dir" not in p, p
         assert "est_w" not in parse("[퀀트 시그널] 12M Fwd 영업이익 추정치 변화 | 1주간 변화\n1. 롯데에너지머티리얼즈 +3.1%", ["롯데쇼핑"])

@@ -4677,6 +4677,7 @@ async function renderFeed() {
       <li><b>🏁 시총 순위</b> — 네이버 증권 업종별 시가총액 (평일 하루 두 번)</li>
       <li><b>⏰ 6개월 앞 일정</b> — 앞으로 일정의 6개월 전 날에 7일 동안 (날짜가 넓으면 그 기간 첫날 기준) · 자세한 건 신호 탭 맨 위</li>
       <li><b>📊 주간 추정치</b> — 텔레그램 maddingStock '주간 EPS 컨센서스 리비전' 글(월요일 아침)에서 올해 영업이익 예상이 30% 넘게 바뀐 회사·적자 전환만 고름</li>
+      <li><b>🏦 5% 큰손</b> — 내 종목의 DART '주식등의 대량보유상황보고' (5% 넘게 가진 투자자의 지분 변화) · <b>🏦 운용사 5%</b> — maddingStock 월요일 '자산운용사 동향' 글 (자세한 건 신호 탭)</li>
       <li><b>📌 사건·🗓 일정</b> — 손으로 적어 둔 메모 (받은 글·공시)</li>
       <li><b>⏱ 리포트 전 1개월 주가</b> — 우리 주가 자료(한국 네이버·미국 야후 종가)로 계산</li>
       <li><b>🛠 사이트 반영</b> — 이 사이트를 고친 기록</li>
@@ -5869,6 +5870,7 @@ async function loadPBR() {
   quietHTML().then((h) => { $("#sigQuiet").innerHTML = h; }).catch(() => {});
   srSigHTML().then((h) => { $("#sigRank").innerHTML = h; }).catch(() => {});
   revWkHTML().then((h) => { $("#sigRev").innerHTML = h; }).catch(() => {});
+  big5HTML().then((h) => { $("#sigBig5").innerHTML = h; }).catch(() => {});
   cat6HTML().then((h) => { $("#sigCat").innerHTML = h; }).catch(() => {});
   etfHTML().then((h) => { $("#sigEtf").innerHTML = h; });
   const base = PBR.base_year;
@@ -8021,11 +8023,43 @@ function revWkBody(w) {
   const epsF = (r) => `<span class="src">올해 예상 EPS ${n(r.e0)}원 → ${n(r.e1)}원</span>`;
   const ours = R.filter((r) => mine.has(r.n)), tot = (w.up_n || 0) + (w.dn_n || 0), up = tot ? Math.round((w.up_n / tot) * 100) : null;
   const any = ["U", "D", "R", "B"].some((k) => K(k).length);
-  return `${up != null ? `<div class="note" style="margin:6px 0">시장 분위기: 예상을 올린 회사 <b style="color:var(--good-ink)">${w.up_n}곳</b> · 내린 회사 <b style="color:var(--bad-ink)">${w.dn_n}곳</b> <span class="src">(채널 기준 = EPS 3% 넘게 · ${n(w.n)}종목 가운데)</span>
+  const secs = w.up_sec || w.dn_sec ? `<div style="margin-top:3px">${w.up_sec ? `올린 곳이 많은 업종 <b style="color:var(--good-ink)">${w.up_sec.map(esc).join(" · ")}</b>` : ""}${w.dn_sec ? ` · 내린 곳이 많은 업종 <b style="color:var(--bad-ink)">${w.dn_sec.map(esc).join(" · ")}</b>` : ""}</div>` : "";
+  return `${up != null ? `<div class="note" style="margin:6px 0">시장 분위기: 예상을 올린 회사 <b style="color:var(--good-ink)">${w.up_n}곳</b> · 내린 회사 <b style="color:var(--bad-ink)">${w.dn_n}곳</b> <span class="src">(채널 기준 = EPS 3% 넘게 · ${n(w.n)}종목 가운데)</span>${secs}
       <div style="display:flex;height:8px;border-radius:4px;overflow:hidden;margin-top:4px;max-width:420px"><span style="width:${up}%;background:var(--good-ink)"></span><span style="flex:1;background:var(--bad-ink)"></span></div></div>` : ""}
     ${any ? `<div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0">${box(K("U"), true, `📈 영업이익 예상 ${w.th}%+ 올림`, opF)}${box(K("D"), false, `📉 영업이익 예상 ${w.th}%+ 내림`, opF)}</div>
     <div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0">${box(K("R"), false, "🔴 적자 전환 (흑자 예상 → 적자 예상)", epsF)}${box(K("B"), true, "🟢 흑자 전환 (적자 예상 → 흑자 예상)", epsF)}</div>` : `<div class="note">이번 주는 우리 기준에 걸린 회사가 없어요.</div>`}
     <div class="note">⭐ <b>내 종목</b> ${ours.length ? ours.map((r) => `<div style="margin-top:3px">${nm(r)} ${r.turn ? `${esc(r.turn)} ${epsF(r)}` : `${r.y1 != null ? `올해 EPS 예상 ${estP(r.y1)}` : ""}${r.op != null ? ` · 영업이익 예상 ${estP(r.op)}` : ""}${r.px != null ? ` · 주가 ${sg(r.px, 1)}` : ""}`}${r.k ? "" : ' <span class="src">(우리 기준에는 안 걸림)</span>'}</div>`).join("") : '<span class="src">— 이번 글에 이름이 나온 내 종목 없음</span>'}</div>`;
+}
+// 🏦 운용사 5% 대량보유 (사용자 11/30 "국내·해외 운용사가 국내 종목을 담는 걸 우리도 추적") — tg_reports.json b5w ← maddingStock 월요일 글 (tg_reports.big5)
+//   ⭐ 내 종목 = 새 소식의 '🏦 5% 큰손' 줄 (DART 대량보유 보고 전부, holders.py) → 이번 주 칸에선 내 종목을 빼서 같은 사실을 두 번 안 씀
+async function big5HTML() {
+  const W = (await tgGet().catch(() => null))?.b5w || [];
+  if (!W.length) return "";
+  const F = await feedGet().catch(() => ({})), mine = (F.items || []).filter((x) => x.k === "🏦 5% 큰손"), MY = new Map(DASH.stocks.map((c) => [c.name, c]));
+  const short = (m) => (m || "").replace(/(자산운용투자일임|자산운용|투자자문|인터내셔널)$/, "");
+  const kind = (r) => (r.a == null ? 0 : r.b > r.a ? 1 : r.b < r.a ? 2 : 3);  // 0 신규 · 1 늘림 · 2 줄임 · 3 그대로
+  const dup = (r) => mine.some((x) => x.name === r.n && x.t.includes(`${(+r.b).toFixed(2)}%`));  // 위 ⭐ 칸(DART)에 같은 보고가 있으면 아래에선 뺌 — 7일 밖이라 ⭐ 에 없는 건 그대로
+  const row = (r) => { const k = kind(r), c = MY.get(r.n), col = k < 2 ? "irU" : k === 2 ? "irD" : "";
+    return `<div style="margin-top:4px">${c ? `${GTAG[grp(c)] || "⭐"}<a href="#stock/${esc(c.code)}"><b>${esc(r.n)}</b></a>` : `<b>${esc(r.n)}</b>`} <b class="${col}">${k === 0 ? `🆕 ${n(r.b, 2)}%` : `${n(r.a, 2)} → ${n(r.b, 2)}%${r.b < 5 && k === 2 ? " (5% 아래로)" : ""}`}</b>
+      <span class="src">${esc(short(r.m))}${r.d ? ` · ${esc(r.d)}` : ""}${r.x ? ` · ${esc(r.x)}` : ""}</span></div>`; };
+  const SIDE = [["국내", "🇰🇷 국내 운용사"], ["해외", "🌍 해외 운용사"], ["참고", "🏛 참고 — 연기금·해외 증권사"]];
+  const body = (w, hideMine) => { const R = (w.rows || []).filter((r) => !(hideMine && dup(r))), all = (w.rows || []).filter((r) => r.s !== "참고");
+    const cnt = [0, 1, 2].map((k) => all.filter((r) => kind(r) === k).length), out = all.filter((r) => kind(r) === 2 && r.b < 5).length;
+    return `<div class="note" style="margin:6px 0">운용사 보고 <b>${w.n ?? "-"}건</b> <span class="src">(전체 5% 보고 ${n(w.all_n)}건 가운데)</span> · <b class="irU">🆕 새로 5% 넘김 ${cnt[0]}</b> · <b class="irU">▲ 늘림 ${cnt[1]}</b> · <b class="irD">▼ 줄임 ${cnt[2]}</b>${out ? ` <span class="src">(그중 5% 아래로 ${out})</span>` : ""}</div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin:6px 0">${SIDE.map(([s, h]) => { const L = R.filter((r) => r.s === s).sort((a, b) => kind(a) - kind(b));
+        return L.length ? `<div style="flex:1 1 250px;border:1px solid var(--border);border-radius:10px;padding:8px 12px"><b style="font-size:15px">${h}</b> <span class="src">${L.length}건</span>${L.map(row).join("")}</div>` : ""; }).join("")}</div>`; };
+  const w = W[0], hd = (x) => `${esc(x.wk)} 접수 <span class="src">${mdDay(x.d)} 글 · <a href="${esc(x.u)}" target="_blank" rel="noopener">원문</a></span>`;
+  return `<div class="card" style="margin-bottom:10px"><div class="chart-title"><b>🏦 운용사 5% 대량보유 — 누가 새로 담고 덜어냈나</b> <span class="src">${hd(w)} · 매주 월요일 아침</span></div>
+    <div class="kidbox" style="margin:4px 0;font-size:13px">🐣 한 회사 주식을 <b>5% 넘게</b> 가진 투자자는 처음 넘을 때와 <b>1%p 넘게</b> 바뀔 때마다 공시해야 해요. 그래서 큰 운용사가 어떤 종목을 <b>새로 담고 덜어냈는지</b> 한 주 단위로 볼 수 있어요. 보고는 5일 안에 하면 돼서 실제 매매보다 며칠 늦어요.</div>
+    <div class="note">⭐ <b>내 종목 (최근 7일)</b> <span class="src">DART 보고 전부 — 운용사가 아닌 곳, 채널 글에 없는 것도</span>${mine.length ? mine.map((x) => `<div style="margin-top:3px">${GTAG[x.g] || ""}<a href="#stock/${esc(x.code)}"><b>${esc(x.name)}</b></a> <span class="${x.bad ? "irD" : "irU"}">${esc(x.t)}</span> <span class="src">${mdDay(x.d)}${x.u ? ` · <a href="${esc(x.u)}" target="_blank" rel="noopener">공시</a>` : ""}</span></div>`).join("") : ' <span class="src">— 이번 주 내 종목에 5% 보고 없음</span>'}</div>
+    ${body(w, true)}
+    ${W.length > 1 ? `<details class="fvt"><summary class="chart-title">지난 주들 (${W.length - 1}주) — 눌러서 보기</summary>${W.slice(1).map((x) => `<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--border)"><b>${hd(x)}</b>${body(x, false)}</div>`).join("")}</details>` : ""}
+    <details class="fvt"><summary class="chart-title">ⓘ 읽는 법</summary><ul class="irl">
+      <li>지분율은 <b>보고 전 → 보고 후</b>예요. 🆕 = 이번에 처음 5%를 넘긴 것 · 빨강 = 늘림 · 파랑 = 줄임 (한국식 색)</li>
+      <li>보유 목적은 따로 적지 않으면 <b>단순 투자</b>예요. '경영권'은 회사 경영에 참여하려는 목적이에요.</li>
+      <li>'CB 관련'·'콜옵션 행사'·'전환가 조정'은 사고판 게 아니라 사채나 계약 때문에 숫자가 바뀐 것일 수 있어요.</li>
+      <li>🏛 참고 칸의 해외 증권사(JP모건증권 등)는 고객 거래를 대신 한 몫이 섞여 있을 수 있어서 운용사 판단과 다를 수 있어요.</li>
+      <li>위 ⭐ 칸(최근 7일)에 이미 있는 내 종목 보고는 아래 칸에서 뺐어요. 채널 글은 '외 3건'처럼 이름을 안 쓴 줄이 있어서 다 볼 수는 없어요. 사고팔 판단이 아니라 살펴볼 목록이에요.</li></ul></details></div>`;
 }
 // ⏰ 6개월 앞 일정 알림 (사용자 11/30 "주가는 일정 6개월 전부터 반영 → 6개월 전에 알려 주고, 신호 탭에 일주일 강조") — timeline.json alarm ← feed.py alarms (config/timeline.yaml 앞으로 줄)
 //   s = 뜨기 시작한 날 (알림일, 늦게 넣은 줄은 넣은 날) · 오늘이 s ~ s+6일이면 형광펜으로 맨 위, 그 뒤는 '다음 알림'

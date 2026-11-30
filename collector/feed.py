@@ -45,6 +45,18 @@ def stocks():
     return out
 
 
+WHO5 = {"FIL": "피델리티(FIL)", "FIDELITY": "피델리티", "M&GINVEST": "M&G", "MIRICAPITAL": "미리캐피탈", "JPMORGAN": "JP모건", "BLACKROCK": "블랙록", "VANGUARD": "뱅가드",
+        "CAPITALGROUP": "캐피탈그룹", "CAPITALRESEARCH": "캐피탈그룹", "NORGES": "노르웨이 국부펀드", "GOVERNMENTOFSINGAPORE": "싱가포르 GIC", "GIC": "싱가포르 GIC",
+        "GOLDMANSACHS": "골드만삭스", "MORGANSTANLEY": "모건스탠리", "TEMPLETON": "템플턴", "SCHRODER": "슈로더", "UBS": "UBS", "THEBANKOFNEWYORK": "BNY멜론"}
+
+
+def who5(nm):
+    """DART 대량보유 보고자 이름 → 읽기 쉬운 이름 ('FILLIMITED' → '피델리티(FIL)', 'MiriCapitalManagementLLC' → '미리캐피탈'). 모르는 영어 이름은 대문자 앞에 띄어쓰기."""
+    key = re.sub(r"[\s.,]", "", nm or "").upper()
+    hit = next((v for k, v in WHO5.items() if key.startswith(k)), None)
+    return hit or (re.sub(r"(?<=[a-z])(?=[A-Z])", " ", nm) if re.search(r"[a-z][A-Z]", nm or "") else nm)
+
+
 ALARM_MO = 6
 
 
@@ -195,8 +207,30 @@ def build(today=None, days=DAYS, git=True):
                  seg("R", "🔴 적자 전환", lambda r: r["n"]), seg("B", "🟢 흑자 전환", lambda r: r["n"])]
         mine = [f"{NG[r['n']]} {r['n']}: " + (f"{r['turn']} (EPS {r['e0']:,}→{r['e1']:,}원)" if r.get("turn") else " · ".join(
             f"{lab} {r[k]:+.1f}%" for k, lab in (("y1", "올해 EPS 예상"), ("op", "올해 영업이익 예상"), ("px", "주가")) if r.get(k) is not None)) for r in R if r["n"] in NG]
+        mine = ([f"업종: 예상을 올린 곳이 많은 업종 {'·'.join(w['up_sec'])}" + (f" / 내린 곳이 많은 업종 {'·'.join(w['dn_sec'])}" if w.get("dn_sec") else "")] if w.get("up_sec") else []) + mine
         add(w["d"], "", "📊 주간 추정치", f"{w.get('wk', '')} 올해 영업이익 예상이 1주 새 {w.get('th', 30)}% 넘게 바뀐 회사 — " + (" · ".join(p for p in parts if p) or "없음"),
             u=w.get("u", ""), go="#signal", g="공통", x=mine)
+    # 🏦 5% 큰손 (사용자 11/30 "국내·해외 운용사가 국내 종목 담는 걸 추적") — ① 내 종목: DART 대량보유 보고 전부 (holders.py → holders.json, 운용사 아닌 곳·채널 글에 없는 것도)
+    for code, h in (_j("holders").get("companies") or {}).items():
+        for c in (h or {}).get("changes") or []:
+            if code in S and (c.get("date") or "") >= cut and c.get("ratio") is not None:
+                r, ch = c["ratio"], c.get("chg_ratio") or 0
+                new = r >= 5 and r - ch < 5  # 보고 전이 5% 아래였으면 = 새로 5% 넘김 (4.73 → 5.66 도)
+                items.append({"d": c["date"], "hm": "", "code": code, "name": S[code][0], "g": S[code][1], "k": "🏦 5% 큰손", "go": f"#stock/{code}",
+                              "t": f"{who5(c.get('name'))} 지분 {r:.2f}% (" + ("🆕 새로 5% 넘김" if new else f"{ch:+.2f}%p") + (" · 5% 아래로" if r < 5 else "") + ")"
+                              + (f" — {re.sub(r'^[-\s]+', '', c['reason'])[:40]}" if c.get("reason") else ""), **({"u": c["url"]} if c.get("url") else {}), **({"bad": 1} if ch < 0 else {})})
+    # ② 시장 전체: maddingStock 월요일 '5% 대량보유 · 자산운용사 동향' (tg_reports.big5) → 한 줄 요약, 자세한 건 신호 탭
+    short = lambda m: re.sub(r"(자산운용투자일임|자산운용|투자자문|인터내셔널)$", "", m or "")  # noqa: E731
+    for w in _j("tg_reports").get("b5w") or []:
+        if (w.get("d") or "") < cut:
+            continue
+        R = [r for r in w.get("rows") or [] if r.get("s") != "참고"]
+        new, up = [r for r in R if r.get("a") is None], [r for r in R if r.get("a") is not None and r["b"] > r["a"]]
+        dn = [r for r in R if r.get("a") is not None and r["b"] < r["a"]]
+        add(w["d"], "", "🏦 운용사 5%", f"{w.get('wk', '')} 접수 — 운용사 보고 {w.get('n')}건 (전체 {w.get('all_n')}건)"
+            + (f" · 🆕 새로 5% 넘김 {len(new)}곳 ({', '.join(f'{r['n']}·{short(r['m'])}' for r in new)})" if new else "")
+            + f" · ▲ 늘림 {len(up)} · ▼ 줄임 {len(dn)}" + (f" (5% 아래로 {sum(r['b'] < 5 for r in dn)})" if any(r["b"] < 5 for r in dn) else ""),
+            u=w.get("u", ""), go="#signal", g="공통")
     # ⏰ 6개월 앞 일정 (alarms) — 보이기 시작한 날부터 7일
     for a in alarms(today):
         if cut <= a["s"] <= today.isoformat():
@@ -383,6 +417,8 @@ if __name__ == "__main__":
             "2027-07-01", "2027-01-01", "2026-10-01", "2026-07-01", "2027-06-01", "2027-01-01", "2026-07-01"], "기준일 − 6개월"
         assert base_day("2027-01-06") == "2027-01-06" and months_before("2027-08-31") == "2027-02-28" and base_day("2027-01-31", "1월 말") == "2027-01-31"
         assert all(a["s"] >= a["al"] and a["d0"] <= a["d"] for a in alarms()), "알림 줄"
+        assert [who5(x) for x in ("FILLIMITED", "MiriCapitalManagementLLC", "M&GINVESTMENTMANAGEMENTLIMITED", "국민연금공단", "SomeNewFundLLC")] == [
+            "피델리티(FIL)", "미리캐피탈", "M&G", "국민연금공단", "Some New Fund LLC"], "5% 보고자 이름"
         f = build()
         assert all(x["d"] >= f["items"][-1]["d"] for x in f["items"]) and all(x["g"] in PRI for x in f["items"]), "정렬·묶음"
         t = ["26-01-%02d" % (i % 28 + 1) for i in range(300)]
