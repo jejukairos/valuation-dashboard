@@ -5973,7 +5973,7 @@ function showView() {
   NEWS_CODE = nc ? nc[1] : "";
   REP_CODE = rc ? rc[1] : "";
   // 처음 열면 🧾 실적 보유 탭 (사용자 11/5) — 🇰🇷 보유는 #kr · 🧾 실적 관심은 #earnw (11/8, 같은 화면을 관심 종목으로)
-  const view = { "": "earn", "#": "earn", "#kr": "main", "#pbr": "pbr", "#signal": "pbr", "#watch": "watch", "#uswatch": "uswatch", "#joint": "joint", "#market": "market", "#us": "us", "#earn": "earn", "#earnw": "earnw", "#earnj": "earnj", "#score": "score", "#news": "news", "#reports": "reports", "#industry": "industry", "#chart": "chart", "#compare": "compare", "#policy": "policy", "#pattern": "pattern", "#check": "check", "#exports": "exports", "#feed": "feed", "#all": "all", "#draw": "draw" }[nc ? "#news" : rc ? "#reports" : dc ? "#draw" : location.hash] || "main";
+  const view = { "": "feed", "#": "feed", "#scenario": "scenario", "#kr": "main", "#pbr": "pbr", "#signal": "pbr", "#watch": "watch", "#uswatch": "uswatch", "#joint": "joint", "#market": "market", "#us": "us", "#earn": "earn", "#earnw": "earnw", "#earnj": "earnj", "#score": "score", "#news": "news", "#reports": "reports", "#industry": "industry", "#chart": "chart", "#compare": "compare", "#policy": "policy", "#pattern": "pattern", "#check": "check", "#exports": "exports", "#feed": "feed", "#all": "all", "#draw": "draw" }[nc ? "#news" : rc ? "#reports" : dc ? "#draw" : location.hash] || "main";
   $("#drawView").hidden = view !== "draw";
   if (view === "draw") dwOpen(dc[1], !!dc[2]);
   const eg = { earn: "보유", earnw: "관심", earnj: "공동" }[view];  // 🧾 실적 보유 · 관심 · 공동 (같은 화면, 종목 묶음만 바꿈)
@@ -5983,6 +5983,8 @@ function showView() {
   if (view === "chart") loadAlign();
   $("#patternView").hidden = view !== "pattern";
   if (view === "pattern") loadPattern();
+  $("#scenarioView").hidden = view !== "scenario";
+  if (view === "scenario") loadScenario();
   $("#checkView").hidden = view !== "check";
   if (view === "check") renderCheck();
   $("#reportsView").hidden = view !== "reports";
@@ -6380,6 +6382,60 @@ async function loadPattern() {
     ${(p.cases || []).length ? `<div class="tbl-wrap" style="margin-top:6px"><table class="compact" style="width:100%"><thead><tr><th>시기</th><th style="text-align:left">무슨 일</th><th style="text-align:left">그 뒤</th></tr></thead><tbody>${p.cases.map(([a, b, c]) => `<tr><td style="white-space:nowrap">${esc(a)}</td><td style="text-align:left;white-space:normal">${esc(b)}</td><td style="text-align:left;white-space:normal">${esc(c || "")}</td></tr>`).join("")}</tbody></table></div>` : ""}
     ${p.now ? `<div class="kidbox" style="margin-top:6px">👀 ${esc(p.now)}</div>` : ""}${p.src ? `<div class="note src">출처: ${esc(p.src)}</div>` : ""}</details>`).join("")
     || `<div class="empty">config/keychart.yaml 의 pattern 에 넣으면 여기에 보여요.</div>`;
+}
+// 🎬 시나리오 탭 (사용자 11/30 "오르든 내리든 누가 가장 이득인가 · 정책이 받쳐 주는가를 늘 묻고, 핵심 차트만으로 시나리오를 계속 그려 보자") ← config/scenario.yaml (feed.py 가 scenario.json 으로)
+//   핵심 차트 = 지수 일봉 13년(/px, 내 차트와 같은 dwLoad)으로 화면에서 매번 계산: dd 1년 고점 대비 · ev 사건일 앞뒤 n거래일 수익률 · yr 한 해 수익률
+let SCN = null;
+const scnPx = async (code) => (await dwLoad(code))?.d || null;
+const scnV = (v, d = 1) => (v == null ? "-" : `<b style="color:var(${v >= 0 ? "--good-ink" : "--bad-ink"})">${sg(v, d)}</b><span style="display:inline-block;height:8px;width:${Math.min(50, Math.abs(v) * 1.2)}px;background:var(${v >= 0 ? "--good-ink" : "--bad-ink"});border-radius:2px;vertical-align:middle;margin-left:4px;opacity:.6"></span>`);
+const scnTbl = (hd, rows) => `<div class="tbl-wrap"><table class="compact" style="width:100%"><thead><tr>${hd.map((h, i) => `<th${i ? "" : ' style="text-align:left"'}>${h}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr>${r.map((c, i) => `<td style="white-space:nowrap${i ? "" : ";text-align:left"}">${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+const scnYmd = (t) => `${t.slice(0, 2)}/${+t.slice(3, 5)}/${+t.slice(6, 8)}`;
+function scnEvRows(D, events, k = 120) {  // 사건일(휴장이면 그 전 거래일) 종가 기준 앞 k거래일 · 뒤 k거래일 수익률 — done = 뒤 k일이 다 지남
+  return events.map(([d, l]) => {
+    const i = D.t.findLastIndex((t) => t <= d.slice(2)), j = Math.min(i + k, D.c.length - 1);
+    return i < 0 ? { l, d } : { l, d, pre: i >= k ? (D.c[i] / D.c[i - k] - 1) * 100 : null, post: j > i ? (D.c[j] / D.c[i] - 1) * 100 : null, done: i + k <= D.c.length - 1, k: j - i };
+  });
+}
+async function scnChart(c) {
+  if (c.kind === "dd") {
+    const R = await Promise.all(c.codes.map(async ([code, nm]) => {
+      const D = await scnPx(code); if (!D) return [esc(nm), "자료 없음", "", ""];
+      const k = D.c.length; let hi = 0, hd = "";
+      for (let i = Math.max(0, k - 252); i < k; i++) if (D.h[i] > hi) { hi = D.h[i]; hd = D.t[i]; }
+      return [`<a href="#draw/${esc(code)}">${esc(nm)}</a>`, `${n(hi, 0)} <span class="src">${scnYmd(hd)}</span>`, `${n(D.c[k - 1], 0)} <span class="src">${scnYmd(D.t[k - 1])}</span>`, scnV((D.c[k - 1] / hi - 1) * 100)];
+    }));
+    return scnTbl(["지수", "1년 고점", "지금", "고점 대비"], R);
+  }
+  const D = await scnPx(c.code);
+  if (!D) return `<div class="src">지수 자료를 못 받았어요 (잠시 뒤 다시 열어 주세요)</div>`;
+  if (c.kind === "ev") {
+    const k = c.n || 120, R = scnEvRows(D, c.events, k), P = R.filter((r) => r.pre != null), Q = R.filter((r) => r.done), B = Q.filter((r) => r.pre != null), avg = (L, f) => (L.length ? L.reduce((s, r) => s + r[f], 0) / L.length : null);
+    return scnTbl(["사건", `앞 ${k}거래일 (약 6개월)`, `뒤 ${k}거래일`], R.map((r) => [`${esc(r.l)} <span class="src">${esc(r.d.slice(2).replace(/-0?/g, "/"))}</span>`, scnV(r.pre), r.post == null ? "-" : scnV(r.post) + (r.done ? "" : ` <span class="src">진행 중 ${r.k}일</span>`)]))
+      + `<div class="note">📌 ${esc(c.name)} — <b>앞 6개월에 오른 적 ${P.filter((r) => r.pre > 0).length}/${P.length}번</b> (평균 ${sg(avg(P, "pre"), 1)}) · <b>뒤 6개월에 오른 적 ${Q.filter((r) => r.post > 0).length}/${Q.length}번</b> (평균 ${sg(avg(Q, "post"), 1)}, 끝난 것만) · 앞이 뒤보다 좋았던 적 ${B.filter((r) => r.pre > r.post).length}/${B.length}번</div>`;
+  }
+  const yEnd = (y) => D.t.findLastIndex((t) => t.startsWith(String(y).slice(2) + "-")), now = +kstDay().slice(0, 4);  // yr: 그 해 마지막 종가 ÷ 앞 해 마지막 종가
+  const R = c.years.map(([y, l]) => { const e = yEnd(y), s = yEnd(y - 1); return { y, l, r: e > s && s >= 0 ? (D.c[e] / D.c[s] - 1) * 100 : null }; }), G = R.filter((r) => r.r != null && r.y < now);
+  return scnTbl(["해", "한 해 수익률"], R.map((r) => [`${r.y}년 <span class="src">${esc(r.l)}</span>`, scnV(r.r) + (r.y >= now ? ' <span class="src">진행 중</span>' : "")]))
+    + `<div class="note">📌 ${esc(c.name)} — ${G.length}번 가운데 <b>오른 해 ${G.filter((r) => r.r > 0).length}번</b></div>`;
+}
+async function loadScenario() {
+  if (!SCN) { try { SCN = await (await fetch("data/scenario.json?t=" + Date.now(), { cache: "no-store" })).json(); } catch (_) { SCN = {}; } }
+  const L = SCN.items || [], td = kstDay(), li = (a) => (a || []).map((x) => `<li>${esc(x)}</li>`).join("");
+  const dd = (d) => { const k = Math.round((new Date(d) - new Date(td)) / 864e5); return k > 0 ? `D-${k}` : k === 0 ? "오늘" : `${-k}일 지남`; };
+  const box = (h, a, ok) => ((a || []).length ? `<div style="flex:1 1 240px;border:1px solid var(--border);border-left:4px solid var(${ok ? "--good-ink" : "--bad-ink"});border-radius:8px;padding:6px 10px"><b>${h}</b><ul class="irl" style="margin-top:2px">${li(a)}</ul></div>` : "");
+  $("#scnBody").innerHTML = ((SCN.ask || []).length ? `<div class="kidbox" style="margin-bottom:10px"><b>🧭 늘 던질 질문</b><ol style="margin:4px 0 0 18px;padding:0">${li(SCN.ask)}</ol></div>` : "")
+    + (L.map((x, i) => `<div class="card" style="margin-top:10px"><div class="chart-title"><b style="font-size:16px">${esc(x.t)}</b> <span class="src">${mdDay(x.d)} 적음</span></div>
+      ${x.q ? `<div class="kidbox" style="margin:4px 0">❓ <b>${esc(x.q)}</b></div>` : ""}
+      ${x.who ? `<div class="note">🎯 <b>누가 가장 이득인가</b> — ${esc(x.who)}</div>` : ""}${x.pol ? `<div class="note">🏛 <b>정책이 받쳐 주나</b> — ${esc(x.pol)}</div>` : ""}
+      ${(x.base || []).length ? `<div class="note"><b>📝 시나리오</b><ul class="irl" style="margin-top:2px">${li(x.base)}</ul></div>` : ""}
+      ${x.when ? `<div class="note">⏰ <b>움직일 때 (예상)</b> <span style="${UP_HL2}">${esc(x.when.l || x.when.d)}</span> <b>${dd(x.when.d)}</b></div>` : ""}
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0">${box("✅ 맞아 가는 신호", x.hit, true)}${box("❌ 틀렸다는 신호", x.miss, false)}</div>
+      ${x.alt ? `<div class="note">🔄 ${esc(x.alt)}</div>` : ""}
+      ${(x.log || []).length ? `<div class="note"><b>🗒 지나며 적은 것</b><ul class="irl" style="margin-top:2px">${x.log.map(([d, t]) => `<li><b>${esc(d)}</b> ${esc(t)}</li>`).join("")}</ul></div>` : ""}
+      ${(x.charts || []).map((c, j) => `<div style="margin-top:12px;padding-top:8px;border-top:1px solid var(--border)"><div class="chart-title"><b>📈 ${esc(c.t)}</b></div><div class="scnc" data-i="${i}" data-j="${j}"><div class="src">계산하는 중…</div></div>${c.e ? `<div class="kidbox" style="margin-top:4px;font-size:13px">🐣 ${esc(c.e)}</div>` : ""}</div>`).join("")}
+      ${x.src ? `<div class="note src">출처: ${esc(x.src)}</div>` : ""}</div>`).join("") || `<div class="empty">config/scenario.yaml 에 넣으면 여기에 보여요.</div>`)
+    + `<div class="note src" style="margin-top:10px">수익률 = 지수 종가 기준 (네이버 일봉 13년치) · 사건일이 휴장이면 그 전 거래일 · 사례가 적어서 '늘 그렇다'는 뜻은 아니에요 · 관련 탭: <a href="#policy">🏛 정책·지정학</a> · <a href="#pattern">🧩 패턴</a></div>`;
+  for (const el of document.querySelectorAll("#scnBody .scnc")) scnChart(L[el.dataset.i].charts[el.dataset.j]).then((h) => { el.innerHTML = h; }).catch(() => { el.innerHTML = `<div class="src">계산을 못 했어요</div>`; });
 }
 // 📚 돌파 vs 눌림목 (사용자 11/4: 블로그 '요약하는 고잉' 글을 차트 탭 맨 아래에) — 글의 그림은 같은 모양으로 다시 그리고, 지금 그 자리에 있는 종목을 붙임
 const PB_Z = [[35, 625], [175, 460], [232, 538], [348, 392], [407, 495], [512, 312], [583, 440], [683, 227], [754, 365], [848, 138], [910, 292]];  // 계단처럼 오르는 지그재그 (홀수 번째 = 고점)
@@ -8274,10 +8330,12 @@ function watchCard(r) {
 // 🚨 데이터 갱신이 끝까지 안 됐을 때 모든 탭 맨 위에 (data/run_status.json ← update.yml '갱신 상태 기록') + 시간이 모자라 직전 값으로 둔 종목
 let RUNST = null;
 function runAlertHTML(rs, s) {
-  const st = s?.stale || [];
-  if (rs && !rs.ok) return `<div class="warnbox" style="margin-top:8px;border-color:var(--bad);background:var(--bad-bg)">🚨 <b>데이터 갱신이 끝까지 안 됐어요</b> <span class="src">(${esc(rs.at)} · ${rs.attempt}/${rs.max}번째 시도${rs.outcome === "cancelled" ? " · 시간 초과" : ""})</span><br>
+  const st = s?.stale || [], fl = s?.failures || [];
+  // 사용자 11/30 "갱신 안 된 것들은 지금처럼 제일 위에" → 못 받은 항목 이름도 모든 탭 맨 위에 (자세한 이유는 보유 탭 ⚠ 칸)
+  const fails = fl.length ? `<div class="warnbox" style="margin-top:8px">⚠ 이번 갱신에서 못 받은 항목 ${fl.length}개 (직전 값으로 보여 줘요): ${fl.map((f) => `<b>${esc(f.item)}</b>`).join(" · ")}</div>` : "";
+  if (rs && !rs.ok) return fails + `<div class="warnbox" style="margin-top:8px;border-color:var(--bad);background:var(--bad-bg)">🚨 <b>데이터 갱신이 끝까지 안 됐어요</b> <span class="src">(${esc(rs.at)} · ${rs.attempt}/${rs.max}번째 시도${rs.outcome === "cancelled" ? " · 시간 초과" : ""})</span><br>
     화면 숫자는 <b>${esc(rs.data_at || "-")}</b> 갱신 기준이에요. ${rs.attempt < rs.max ? "자동으로 다시 시도하고 있어요." : `${rs.max}번 다 실패해서 다음 예약 갱신(평일 07:30·18:30) 때 다시 해요.`}${rs.last_ok ? ` · 마지막 성공 ${esc(rs.last_ok)}` : ""} · <a href="${esc(rs.url)}" target="_blank" rel="noopener">작업 기록</a></div>`;
-  return st.length ? `<div class="warnbox" style="margin-top:8px">⏱ 이번 갱신은 시간이 모자라 ${st.length}종목(${st.map(esc).join("·")})을 직전 값으로 뒀어요 — 다음 갱신 때 다시 계산해요.</div>` : "";
+  return fails + (st.length ? `<div class="warnbox" style="margin-top:8px">⏱ 이번 갱신은 시간이 모자라 ${st.length}종목(${st.map(esc).join("·")})을 직전 값으로 뒀어요 — 다음 갱신 때 다시 계산해요.</div>` : "");
 }
 function renderAll() {
   const s = DASH.status;

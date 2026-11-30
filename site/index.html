@@ -23,9 +23,9 @@
     <button data-g="t">📰 오늘</button><button data-g="m">💼 내 종목</button><button data-g="d">📚 자료</button><button data-g="c">📈 차트</button><button data-g="k">🚦 시장</button>
   </nav>
   <nav class="tabbar" id="tabbar">
-    <a href="#feed" data-view="feed" data-g="t">🔔 새 소식</a>
+    <a href="#feed" data-view="feed" data-g="t" class="on">🔔 새 소식</a>
     <a href="#signal" data-view="pbr" data-g="t">📡 신호</a>
-    <a href="#earn" data-view="earn" data-g="t" class="on">🧾 실적</a>
+    <a href="#earn" data-view="earn" data-g="t">🧾 실적</a>
     <a href="#kr" data-view="main" data-g="m">💼 보유</a>
     <a href="#watch" data-view="watch" data-g="m">⭐ 관심</a>
     <a href="#joint" data-view="joint" data-g="m">🤝 공동자산</a>
@@ -39,6 +39,7 @@
     <a href="#chart" data-view="chart" data-g="c">📈 차트</a>
     <a href="#compare" data-view="compare" data-g="c">⚖️ 비교</a>
     <a href="#market" data-view="market" data-g="k">🚦 시장</a>
+    <a href="#scenario" data-view="scenario" data-g="k">🎬 시나리오</a>
     <a href="#policy" data-view="policy" data-g="k">🏛 정책·지정학</a>
     <a href="#pattern" data-view="pattern" data-g="k">🧩 패턴</a>
   </nav>
@@ -138,6 +139,11 @@
   <h2>📝 체크</h2>
   <p class="sub">종목마다 스스로 답할 수 있어야 하는 질문 5개예요. 종목을 누르면 빈칸이 열려요 · 적은 답은 <b>이 기기(브라우저)에만</b> 저장돼요 · 보유 → 관심 → 공동 순서</p>
   <div id="chkBody"><div class="empty">불러오는 중…</div></div>
+</main>
+<main class="wrap" id="scenarioView" hidden>
+  <h2>🎬 시나리오</h2>
+  <p class="sub">"지금 누가 가장 이득인가 · 정책이 받쳐 주는가"를 묻고, 핵심 차트만으로 앞일을 그려 보는 칸이에요. 최신이 위 · 가설은 가설일 뿐이라 '틀렸다는 신호'를 같이 적어요 · 숫자는 지수 일봉으로 매번 다시 계산 (매수·매도 추천 아님)</p>
+  <div id="scnBody"><div class="empty">불러오는 중…</div></div>
 </main>
 <main class="wrap" id="patternView" hidden>
   <h2>🧩 패턴</h2>

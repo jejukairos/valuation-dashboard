@@ -392,8 +392,11 @@ if __name__ == "__main__":
         assert not any(x["k"].startswith(("🛠", "🤖")) for x in a) and all(x["d"] >= y["d"] for x, y in zip(a, a[1:])), "지난 소식 = 커밋 줄 없이 최신 먼저"
         tl = timeline()
         assert all(r["d"] <= s[i + 1]["d"] or r.get("up") or s[i + 1].get("up") for s in tl["stocks"].values() for i, r in enumerate(s[:-1])), "타임라인 날짜순"
+        sc = load_yaml("scenario.yaml") or {}
+        assert all(c["kind"] in ("dd", "ev", "yr") for x in sc.get("items") or [] for c in x.get("charts") or []) and all(x.get("t") and x.get("d") for x in sc.get("items") or []), "시나리오 카드"
         print("ok", len(f["items"]), "· 타임라인", len(tl["stocks"]), "종목")
     else:
+        write_json(DATA / "scenario.json", load_yaml("scenario.yaml") or {})  # 🎬 시나리오 탭 (손으로 쓰는 config/scenario.yaml 을 그대로 옮김)
         f = build()
         write_json(DATA / "feed.json", f)
         print(f"■ 새 소식 {len(f['items'])}개 (7일)")
