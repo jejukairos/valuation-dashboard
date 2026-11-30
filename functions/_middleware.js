@@ -45,13 +45,14 @@ async function serveSite(ctx) {
 const NV = { headers: { "user-agent": "Mozilla/5.0" } };
 const J = (v, status = 200, age = 0) => new Response(JSON.stringify(v), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": age ? `private, max-age=${age}` : "no-store" } });
 async function px(code) {
-  const fx = /^[A-Za-z0-9]{1,10}\.[A-Za-z]{0,3}$/.test(code);  // 해외 종목 = 네이버 해외 코드에 점 (NVDA.O · 점 없는 뉴욕 종목은 끝에 점: KO.) — 사용자 11/25 '검색하면 다 보이게'
+  const ix = /^\.[A-Z]{2,6}$/.test(code);  // 해외 지수 = 앞에 점 (.INX S&P 500 · .NDX 나스닥100 · .DJI 다우 · .SOX 필라델피아 반도체) — 사용자 11/30 '지수·ETF 묶음'
+  const fx = ix || /^[A-Za-z0-9]{1,10}\.[A-Za-z]{0,3}$/.test(code);  // 해외 종목 = 네이버 해외 코드에 점 (NVDA.O · 점 없는 뉴욕 종목은 끝에 점: KO.) — 사용자 11/25 '검색하면 다 보이게'
   if (!fx && !/^[A-Z0-9]{2,12}$/.test(code)) return J({ err: "잘못된 코드" }, 400);
   const now = new Date(Date.now() + 9 * 36e5), ymd = (d) => d.toISOString().slice(0, 10).replace(/-/g, ""), from = ymd(new Date(now - 13 * 365.25 * 864e5));
   const o = { t: [], o: [], h: [], l: [], c: [], v: [] };
   const add = (d8, op, hi, lo, cl, v) => { const c = +cl; if (!(c > 0)) return; o.t.push(`${d8.slice(2, 4)}-${d8.slice(4, 6)}-${d8.slice(6)}`); o.o.push(+op || c); o.h.push(+hi || c); o.l.push(+lo || c); o.c.push(c); o.v.push(+v || 0); };
   if (fx) {
-    const r = await fetch(`https://api.stock.naver.com/chart/foreign/item/${code.replace(/\.$/, "")}/day?startDateTime=${from}0000&endDateTime=${ymd(now)}0000`, NV);
+    const r = await fetch(`https://api.stock.naver.com/chart/foreign/${ix ? "index/" + code : "item/" + code.replace(/\.$/, "")}/day?startDateTime=${from}0000&endDateTime=${ymd(now)}0000`, NV);
     if (!r.ok) return J({ err: "가격 없음" }, 404);
     for (const x of await r.json()) add(String(x.localDate), x.openPrice, x.highPrice, x.lowPrice, x.closePrice, x.accumulatedTradingVolume);
   } else {
@@ -120,7 +121,7 @@ s+='쿠키 사용: '+navigator.cookieEnabled+'\\n';o.textContent=s;})();</script
     // 공개돼도 괜찮은 파일(아이콘·화면 틀)이 실제로 올라가 있는지만 확인
     const out = [];
     // ✏️ 내 차트: 이 서버에서 네이버가 열리는지 (공개 시세의 개수만 — 로그인 없이 확인하려고)
-    for (const [label, f] of [["/px 한국 일봉", () => px("005930")], ["/px 해외 일봉", () => px("NVDA.O")], ["/pxq 검색", () => pxq("삼성전자")]]) {
+    for (const [label, f] of [["/px 한국 일봉", () => px("005930")], ["/px 해외 일봉", () => px("NVDA.O")], ["/px 해외 지수", () => px(".INX")], ["/pxq 검색", () => pxq("삼성전자")]]) {
       try { const r = await f(), d = await r.json(); out.push(`${label} → ${r.status} (${d.t ? d.t.length + "봉" : Array.isArray(d) ? d.length + "개" : d.err})`); } catch (_) { out.push(`${label} → 네이버 응답 없음`); }
     }
     for (const p of ["/", "/icon.svg", "/style.css", "/app.js", "/draw.js"]) {  // app.js 는 글자 수만 (배포가 됐는지 Claude 가 로그인 없이 확인)

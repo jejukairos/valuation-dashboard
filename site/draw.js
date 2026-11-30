@@ -405,15 +405,32 @@ function dwToolPos() {  // 저장해 둔 자리 (차트 밖으로 못 나가게)
   $("#dwFs").style.right = DWG.ax + 6 + "px";  // 오른쪽 가격 눈금 바로 왼쪽
 }
 
-// 종목 고르기: 보유 · 관심 · 공동 · 🔎 지수·검색 (찾은 한국 종목은 이 기기에 남음) + 일·주·월·연
+// 📊 지수·ETF 묶음 (사용자 11/30 "종목 검색 왼쪽에 — 대표 지수, 그 밑에 미국·한국 업종 대표 ETF, 업종마다 시총이 가장 큰 것 하나, 겹치지 않게")
+//   [코드, 칩 글자, ETF 이름] — 코드 = /px 가 받는 네이버 코드 (해외 지수는 앞에 점 · 미국 ETF 는 네이버 해외 코드, 뉴욕은 끝에 점)
+//   shortcut: 11/30 네이버 시총으로 손으로 고름 (큰 순서) — 업종 1등 ETF 가 바뀌면 여기만 고침 · 한국은 신호 탭 📊 섹터별 대표 ETF(sector_etf.py)와 거의 같은 목록
+const DW_IDX = [
+  ["대표 지수", [[".INX", "S&P 500"], [".NDX", "나스닥100"], [".DJI", "다우존스"], [".SOX", "필라델피아 반도체"], ["KOSPI", "코스피"], ["KOSDAQ", "코스닥"]]],
+  ["🇺🇸 미국 업종 ETF", [["VGT.", "기술", "VGT"], ["SMH.O", "반도체", "SMH"], ["XLF.", "금융", "XLF"], ["XLV.", "헬스케어", "XLV"], ["VNQ.", "리츠", "VNQ"], ["XLE.", "에너지", "XLE"], ["XLI.", "산업재", "XLI"],
+    ["GDX.", "금광", "GDX"], ["XLU.", "유틸리티", "XLU"], ["XLY.", "경기소비재", "XLY"], ["XLC.", "통신·미디어", "XLC"], ["XLP.", "필수소비재", "XLP"], ["IGV.", "소프트웨어", "IGV"], ["ITA.", "방산·항공", "ITA"],
+    ["XBI.", "바이오", "XBI"], ["XLB.", "소재", "XLB"], ["URA.", "우라늄·원전", "URA"]]],
+  ["🇰🇷 한국 업종 ETF", [["069500", "코스피200", "KODEX 200"], ["229200", "코스닥150", "KODEX 코스닥150"], ["396500", "반도체", "TIGER 반도체TOP10"], ["487240", "전력기기", "KODEX AI전력핵심설비"],
+    ["305720", "2차전지", "KODEX 2차전지산업"], ["329200", "리츠", "TIGER 리츠부동산인프라"], ["445290", "로봇", "KODEX 로봇액티브"], ["466940", "은행", "TIGER 은행고배당플러스TOP10"],
+    ["466920", "조선", "SOL 조선TOP3플러스"], ["449450", "방산", "PLUS K방산"], ["102970", "증권", "KODEX 증권"], ["0091P0", "원자력", "TIGER 코리아원자력"], ["462900", "바이오", "KoAct 바이오헬스케어액티브"],
+    ["091180", "자동차", "KODEX 자동차"], ["385510", "신재생에너지", "KODEX 신재생에너지액티브"], ["228790", "화장품", "TIGER 화장품"], ["421320", "우주항공", "PLUS 우주항공"], ["117700", "건설", "KODEX 건설"],
+    ["475050", "엔터", "ACE KPOP포커스"], ["228800", "여행·레저", "TIGER 여행레저"], ["157490", "소프트웨어", "TIGER 소프트웨어"], ["438900", "음식료", "HANARO Fn K-푸드"]]],
+];
+const DW_IDXL = DW_IDX.flatMap(([, L]) => L.map(([code, s, etf]) => ({ code, name: etf ? `${s} · ${etf}` : s, idx: /^\d/.test(code) ? 0 : 1 })));  // idx = 가격에 소수점 (한국 ETF 만 원 단위)
+// 종목 고르기: 보유 · 관심 · 공동 · 📊 지수·ETF · 🔎 검색 (찾은 종목은 이 기기에 남음) + 일·주·월·연
 function dwPickDraw() {
   const list = DW.grp === "검색" ? DW.extra : DASH.stocks.filter((c) => (c.group || "보유") === DW.grp);
-  const has = (code) => (dwGet("draw:" + code, []) || []).length;
-  $("#dwPick").innerHTML = `<div class="dwbar"><div class="seg">${["보유", "관심", "공동", "검색"].map((g) => `<button data-g="${g}" class="${g === DW.grp ? "on" : ""}">${g === "검색" ? "🔎 종목 검색" : g}</button>`).join("")}</div>
+  const has = (code) => (dwGet("draw:" + code, []) || []).length, GL = { 검색: "🔎 종목 검색", 지수: "📊 지수·ETF" };
+  const chip = (code, name, sub) => `<button class="chip${code === DW.code ? " on" : ""}" data-code="${esc(code)}"${sub ? ` title="${esc(sub)}"` : ""}>${has(code) ? "✏️ " : ""}${esc(name)}${sub && /^[A-Z]+$/.test(sub) ? ` <span class="src">${esc(sub)}</span>` : ""}</button>`;
+  $("#dwPick").innerHTML = `<div class="dwbar"><div class="seg">${["보유", "관심", "공동", "지수", "검색"].map((g) => `<button data-g="${g}" class="${g === DW.grp ? "on" : ""}">${GL[g] || g}</button>`).join("")}</div>
     <div class="seg">${DW_TF.map(([k, l]) => `<button data-tf="${k}" class="${k === DW.tf ? "on" : ""}">${l}</button>`).join("")}</div></div>
     ${DW.grp === "검색" ? `<div class="dwq"><input id="dwQ" class="sel" type="search" placeholder="종목 이름·코드 (한국·미국, 예: 하나머티, 엔비디아)" autocomplete="off"><div class="dwlist" id="dwQr"></div></div>` : ""}
-    <div class="dwlist">${list.map((c) => `<button class="chip${c.code === DW.code ? " on" : ""}" data-code="${esc(c.code)}">${has(c.code) ? "✏️ " : ""}${esc(c.name)}</button>`).join("")}
-    ${DW.grp === "검색" && DW.extra.some((c) => c.code === DW.code && !c.keep) ? `<button class="chip" data-rm="${esc(DW.code)}">− 목록에서 빼기</button>` : ""}</div>`;
+    ${DW.grp === "지수" ? DW_IDX.map(([h, L]) => `<div class="src" style="margin:6px 2px 2px">${h}${/ETF/.test(h) ? " — 업종마다 시총이 가장 큰 것 하나" : ""}</div><div class="dwlist">${L.map(([code, s, etf]) => chip(code, s, etf)).join("")}</div>`).join("")
+    : `<div class="dwlist">${list.map((c) => chip(c.code, c.name)).join("")}
+    ${DW.grp === "검색" && DW.extra.some((c) => c.code === DW.code && !c.keep) ? `<button class="chip" data-rm="${esc(DW.code)}">− 목록에서 빼기</button>` : ""}</div>`}`;
 }
 let dwQT = 0;
 async function dwSearch(q) {
@@ -432,7 +449,7 @@ async function dwLoad(code, us) {
   let s = null;
   if (!us) try {  // 한국: 네이버 일봉 13년 (서버가 대신 받음) → 주봉·월봉은 여기서 묶음
     const r = await fetch("/px/" + encodeURIComponent(code));
-    if (r.ok) { const d = await r.json(); if (d?.c?.length) s = { d, w: dwAgg(d, dwFri), m: dwAgg(d, dwMonEnd), at: "네이버 일봉 (KRX)" }; }
+    if (r.ok) { const d = await r.json(); if (d?.c?.length) s = { d, w: dwAgg(d, dwFri), m: dwAgg(d, dwMonEnd), at: code.includes(".") ? "네이버 일봉 (해외)" : "네이버 일봉 (KRX)" }; }
   } catch (_) { /* 아래 파일로 */ }
   if (!s) try { OHLC[code] = OHLC[code] || await (await fetch(`data/ohlc/${code}.json?v=${encodeURIComponent(DASH.updated_at)}`)).json(); s = OHLC[code]; } catch (_) { /* 자료 없음 */ }
   return (DW.src[code] = s);
@@ -442,11 +459,11 @@ async function dwOpen(code, full) {
   if (full) { $("#dwBox").classList.add("full"); dwUi(); }
   const own = (c) => DASH.stocks.find((x) => x.code === c), last = dwGet("draw:last", {});
   code = code || DW.code || last.code || DASH.stocks[0].code;
-  const o = own(code), ex = DW.extra.find((x) => x.code === code);
+  const o = own(code), ex0 = DW.extra.find((x) => x.code === code), ix = DW_IDXL.find((x) => x.code === code), ex = ex0 || ix;
   if (!o && !ex) return dwOpen(DASH.stocks[0].code);
   if (code !== DW.code || !DW.B) {
     DW.code = code; DW.name = (o || ex).name; DW.dec = o ? (o.currency === "USD" ? 2 : 0) : ex.idx ? 2 : 0;
-    DW.grp = !o || (DW.grp === "검색" && ex) ? "검색" : DASH.stocks.some((x) => x.code === code && (x.group || "보유") === DW.grp) ? DW.grp : o.group || "보유";  // 보유·공동 둘 다 있는 종목은 보던 묶음 그대로
+    DW.grp = ix && (DW.grp === "지수" || (!o && !ex0)) ? "지수" : !o || (DW.grp === "검색" && ex0) ? "검색" : DASH.stocks.some((x) => x.code === code && (x.group || "보유") === DW.grp) ? DW.grp : o.group || "보유";  // 보유·공동 둘 다 있는 종목은 보던 묶음 그대로
     DW.dr = dwGet("draw:" + code, []) || []; DW.hist = []; DW.snap = JSON.stringify(DW.dr); DW.inv = !!(dwGet("draw:inv", null) || {})[code]; DW.sel = -1; DW.pend = null; DW.cross = null; DW.tool = ""; DW.B = null; DW.head = ""; DW.fl = []; DW.fm = []; dwInfo(null);
     dwPickDraw(); dwUi();
     dwFilLoad().then(() => { if (DW.code === code) { DW.fl = dwFilRows(code); dwUi(); } });
