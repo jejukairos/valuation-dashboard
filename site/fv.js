@@ -7,7 +7,7 @@
 const FV_MA = [[5, "#8d8d8d"], [20, "ink"], [50, "#e0453a"], [100, "#1fb141"], [200, "#2962ff"]], FV_240 = [240, "#00a3b4"];
 const FV_TF = { d: ["일봉", "일", 190], w: ["주봉", "주", 160], m: ["월봉", "개월", 160], y: ["연봉", "년", 40] };  // 이름 · 이동평균 단위 · 한 화면 봉 수 (일봉 190개 = 핀비즈 일봉 화면쯤)
 const FV_UP = "#1e9e55", FV_DN = "#d8443c", FV_TR = "#9c27b0", FV_HZ = "#f08c00";
-const FV = { init: false, code: "", name: "", dec: 0, grp: "보유", tf: "d", m240: false, vp: true, al: true, extra: [], S: null, B: null, cur: -1, G: null, raf: 0, head: "" };
+const FV = { init: false, code: "", name: "", dec: 0, grp: "보유", tf: "d", m240: false, vp: true, al: true, full: false, extra: [], S: null, B: null, cur: -1, G: null, raf: 0, head: "" };
 const fvMas = () => (FV.m240 && "dw".includes(FV.tf) ? [...FV_MA, FV_240] : FV_MA);  // 월봉·연봉은 240개가 안 돼서 단추도 숨김
 const fvGet = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (_) { return d; } };
 const fvSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) { /* 저장 공간이 없으면 그냥 넘어감 */ } };
@@ -105,7 +105,8 @@ function fvRender() {
   FV.raf = 0;
   const b = FV.B, cv = $("#fvCv"), W = $("#fvBox").clientWidth;
   if (!b || !W || $("#fvView").hidden) return;
-  const dpr = window.devicePixelRatio || 1, top = 8, ph = Math.round(Math.max(280, Math.min(520, W * 0.6))), rh = 110, ry0 = top + ph + 12, bx = 22, H = ry0 + rh + bx;
+  const dpr = window.devicePixelRatio || 1, top = 8, rh = 110, bx = 22;
+  const ph = FV.full ? Math.max(200, innerHeight - $("#fvBox").offsetTop - top - 12 - rh - bx - 10) : Math.round(Math.max(280, Math.min(520, W * 0.6))), ry0 = top + ph + 12, H = ry0 + rh + bx;  // 전체 화면 = 단추·머리글 아래를 차트가 꽉 채움
   if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.height = H + "px"; }
   const c = cv.getContext("2d"), K = { bg: css("--surface"), ink: css("--ink"), ink2: css("--ink-2"), grid: css("--grid"), mut: css("--muted") };
   const col = (v) => (v === "ink" ? K.ink : v), fmt = (v) => n(v, FV.dec);
@@ -196,9 +197,12 @@ function fvRender() {
 function fvPickDraw() {
   const list = FV.grp === "검색" ? FV.extra : DASH.stocks.filter((c) => (c.group || "보유") === FV.grp), GL = { 검색: "🔎 종목 검색", 지수: "📊 지수·ETF" };
   const chip = (code, name, sub) => `<button class="chip${code === FV.code ? " on" : ""}" data-code="${esc(code)}">${esc(name)}${sub ? ` <span class="src">${esc(sub)}</span>` : ""}</button>`;
+  const bar = `<div class="seg">${Object.entries(FV_TF).map(([k, [l]]) => `<button data-tf="${k}" class="${k === FV.tf ? "on" : ""}">${l}</button>`).join("")}</div>
+    <div class="seg"><button data-tg="vp" class="${FV.vp ? "on" : ""}" aria-pressed="${FV.vp}">▤ 매물대</button><button data-tg="al" class="${FV.al ? "on" : ""}" aria-pressed="${FV.al}">📐 자동 선</button>${"dw".includes(FV.tf) ? `<button data-tg="m240" class="${FV.m240 ? "on" : ""}" aria-pressed="${FV.m240}">240${FV_TF[FV.tf][1]}선</button>` : ""}</div>
+    <div class="seg"><button data-fs="1" class="${FV.full ? "on" : ""}" aria-pressed="${FV.full}">${FV.full ? "✕ 전체 화면 끄기" : "⤢ 전체 화면"}</button></div>`;
+  if (FV.full) { $("#fvPick").innerHTML = `<div class="dwbar">${bar}</div>`; return; }  // 전체 화면: 종목 고르는 줄은 숨김 (차트 자리 넓게)
   $("#fvPick").innerHTML = `<div class="dwbar"><div class="seg">${["보유", "관심", "공동", "지수", "검색"].map((g) => `<button data-g="${g}" class="${g === FV.grp ? "on" : ""}">${GL[g] || g}</button>`).join("")}</div>
-    <div class="seg">${Object.entries(FV_TF).map(([k, [l]]) => `<button data-tf="${k}" class="${k === FV.tf ? "on" : ""}">${l}</button>`).join("")}</div>
-    <div class="seg"><button data-tg="vp" class="${FV.vp ? "on" : ""}" aria-pressed="${FV.vp}">▤ 매물대</button><button data-tg="al" class="${FV.al ? "on" : ""}" aria-pressed="${FV.al}">📐 자동 선</button>${"dw".includes(FV.tf) ? `<button data-tg="m240" class="${FV.m240 ? "on" : ""}" aria-pressed="${FV.m240}">240${FV_TF[FV.tf][1]}선</button>` : ""}</div></div>
+    ${bar}</div>
     ${FV.grp === "검색" ? `<div class="dwq"><input id="fvQ" class="sel" type="search" placeholder="종목 이름·코드 (한국·미국, 예: 엔비디아, 블룸에너지)" autocomplete="off"><div class="dwlist" id="fvQr"></div></div>` : ""}
     ${FV.grp === "지수" ? DW_IDX.map(([h, L]) => `<div class="src" style="margin:6px 2px 2px">${h}</div><div class="dwlist">${L.map(([code, s, etf]) => chip(code, s, /^[A-Z]+$/.test(etf || "") ? etf : "")).join("")}</div>`).join("")
     : `<div class="dwlist">${list.map((c) => chip(c.code, c.name)).join("")}${FV.grp === "검색" && FV.extra.some((c) => c.code === FV.code) ? `<button class="chip" data-rm="${esc(FV.code)}">− 목록에서 빼기</button>` : ""}</div>`}`;
@@ -238,8 +242,17 @@ function fvBuild() {
   FV.B = { ...d, N: d.c.length, ma: Object.fromEntries([...FV_MA, FV_240].map(([p]) => [p, fvSma(d.c, p)])), rsi: fvRsi(d.c) }; FV.cur = -1;
   $("#fvSrc").textContent = `자료: ${/네이버/.test(s.at || "") ? s.at : "야후 (" + (s.at || "") + " 받음)"} · 마지막 봉 20${d.t.at(-1)} · ${nm} ${n(d.c.length)}개${FV.tf === "d" ? "" : " (일봉을 묶어서 만듦 · 마지막 봉은 아직 덜 찬 봉일 수 있어요)"}`;
 }
+// 전체 화면: 이 탭을 화면 가득 (봉 종류·켜고 끄는 단추·머리글·차트). 내 차트와 같은 식 — 브라우저의 진짜 전체 화면은 안 씀 · 폰 뒤로 가기 = 끄기 (popstate)
+function fvFull(on) {
+  if (on === FV.full) return;
+  FV.full = on; $("#fvView").classList.toggle("full", on);
+  if (on) { history.pushState({ fvFull: 1 }, ""); $("#fvView").scrollTop = 0; } else if (history.state?.fvFull) history.back();
+  fvPickDraw(); fvAsk();
+}
 function fvInit() {
   FV.init = true;
+  window.addEventListener("popstate", () => fvFull(false));
+  window.addEventListener("keydown", (e) => { if (e.key === "Escape") fvFull(false); });
   const o = fvGet("fv:opt", {});
   FV.extra = fvGet("fv:extra", []); FV.vp = o.vp !== false; FV.al = o.al !== false; FV.m240 = !!o.m240; if (FV_TF[o.tf]) FV.tf = o.tf;
   const save = () => fvSet("fv:opt", { vp: FV.vp, al: FV.al, m240: FV.m240, tf: FV.tf });
@@ -249,6 +262,7 @@ function fvInit() {
     if (d.g) { FV.grp = d.g; fvPickDraw(); if (d.g === "검색") $("#fvQ")?.focus(); }
     else if (d.tf) { FV.tf = d.tf; save(); if (FV.S) fvBuild(); fvPickDraw(); fvAsk(); }
     else if (d.tg) { FV[d.tg] = !FV[d.tg]; save(); fvPickDraw(); fvAsk(); }
+    else if (d.fs) fvFull(!FV.full);
     else if (d.add) { if (!FV.extra.some((x) => x.code === d.add)) { FV.extra.push({ code: d.add, name: d.nm, idx: d.idx ? 1 : 0 }); fvSet("fv:extra", FV.extra); } fvOpen(d.add); }
     else if (d.rm) { FV.extra = FV.extra.filter((x) => x.code !== d.rm); fvSet("fv:extra", FV.extra); fvPickDraw(); }
     else if (d.code) fvOpen(d.code);

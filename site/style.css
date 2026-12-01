@@ -182,6 +182,7 @@ table.flow tr.now td { background: var(--surface-2); }
 .fvbox { border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--surface); }  /* 📊 핀비즈식 차트 (fv.js) */
 .fvbox canvas { display: block; width: 100%; touch-action: pan-y; cursor: crosshair; }
 .fvhead { margin: 2px 2px 6px; min-height: 44px; } .fvh1 { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; font-size: 17px; } .fvh1 b:last-child { margin-left: auto; font-size: 15px; font-variant-numeric: tabular-nums; }
+#fvView.full { position: fixed; inset: 0; z-index: 1000; max-width: none; margin: 0; padding: 6px 8px 16px; overflow-y: auto; overscroll-behavior: contain; background: var(--page); }  /* 📊 핀비즈식 전체 화면 (사용자 12/1) */
 .dwbox.full { position: fixed; inset: 0; z-index: 1000; height: auto; border: 0; border-radius: 0; }  /* 전체 화면 (사용자 11/25) */
 .dwfs { position: absolute; top: 6px; width: 40px; height: 40px; display: grid; place-items: center; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--ink); cursor: pointer; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12); }
 .dwmc { position: relative; height: 250px; margin-top: 6px; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }  /* 종목 카드의 작은 캔들 */
