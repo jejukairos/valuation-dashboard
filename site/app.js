@@ -4577,12 +4577,28 @@ function sggHTML() {
   return `<section data-jump="🏙 내 종목 시군구" data-jname="🏙 내 종목 시군구 수출" style="margin-top:8px"><h2 style="border-bottom:2px solid var(--border);padding-bottom:4px">🏙 내 종목 시군구 수출 ${isNew ? `<span class="pill red">‼️ ${+last.ym.slice(5)}월 확정치 새로 나옴</span>` : ""}</h2>
     <div class="card">${tbl}<div class="qgrid">${ch.join("")}</div><div class="note src">${esc(last.src)} · <a href="${esc(last.u)}" target="_blank" rel="noopener">원문</a> · 시군구 수출 = 그 지역 회사들 합계라 회사 매출과 딱 맞진 않아요 (증권가가 회사 신호로 보는 칸) · 관세청 시군구 API 승인 전이라 다올 글로 채움</div></div></section>`;
 }
+// 🇰🇷 전체 수출입 (산업통상부 매달 1일 · exports.yaml kr_all — 사용자 12/1 "시장 예상치도 앞으로 · 나오면 계속 보내줄게") — 달마다 한 줄씩 쌓임
+function krAllHTML() {
+  const A = EXP?.kr_all, ms = Object.keys(A?.rows || {}).sort().reverse();
+  if (!ms.length) return "";
+  const mo = +ms[0].slice(5), isNew = kDays(A.d) >= -1 && kDays(A.d) <= 7, v1 = (v) => (v == null ? "-" : n(v, 1));
+  const beat = (r) => (r.c == null ? `<span class="src">-</span>` : `<b class="${kcol(r.y - r.c)}">${r.y > r.c ? "예상보다 높음" : r.y < r.c ? "예상보다 낮음" : "예상과 같음"} (${sg(r.y - r.c, 1, "%p")})</b>`);
+  const row = (m) => { const r = A.rows[m], s = r.semi || [];
+    return `<tr><td style="text-align:left">${m.slice(2, 4)}년 ${+m.slice(5)}월</td><td><b>${v1(r.x)}</b></td><td class="${kcol(r.y)}">${sg(r.y, 1)}</td><td>${r.c == null ? "-" : sg(r.c, 1)}</td><td>${beat(r)}</td><td>${v1(s[0])}${s[2] == null ? "" : ` <span class="src">(${n(s[2], 1)}%)</span>`}</td><td class="${kcol(s[1])}">${sg(s[1], 1)}</td><td class="${kcol(r.ex)}">${sg(r.ex, 0)}</td><td>${v1(r.im)}</td><td>${v1(r.bal)}</td></tr>`; };
+  const top = (A.top || []).length ? chgChart({ t: `${mo}월 한눈에 — 품목·지역 (1년 전보다)`, qh: "지난달보다", rows: A.top.map(([nm, v, y]) => ({ n: nm, now: v, u: "억$", d: 1, yoy: y })) }) : "";
+  return `<section data-jump="🇰🇷 전체 수출" data-jname="🇰🇷 전체 수출" style="margin-top:8px"><h2 style="border-bottom:2px solid var(--border);padding-bottom:4px">🇰🇷 전체 수출 <span class="src">매달 1일 발표</span> ${isNew ? `<span class="pill red">‼️ ${mo}월 새로 나옴</span>` : ""}</h2>
+    <div class="card">${A.kid ? `<div class="kidbox" style="margin-top:0">🐣 ${esc(A.kid)}</div>` : ""}
+    <div class="tbl-wrap"><table class="compact"><thead><tr><th style="text-align:left">달</th><th>수출 (억$)</th><th>1년 전보다</th><th>시장 예상</th><th>예상 대비</th><th>반도체 (억$ · 비중)</th><th>반도체 1년 전보다</th><th>반도체 뺀 수출</th><th>수입 (억$)</th><th>무역수지 (억$)</th></tr></thead><tbody>${ms.map(row).join("")}</tbody></table></div>
+    ${A.ytd ? `<div class="note">📦 ${esc(A.ytd.p)} 누적: 수출 <b>${n(A.ytd.x)}억 달러</b> · 무역흑자 <b>${n(A.ytd.bal)}억 달러</b></div>` : ""}
+    ${top}${(A.notes || []).length ? `<ul class="irl" style="margin-top:6px">${A.notes.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
+    <div class="note src">출처: ${esc(A.src)}${A.u ? ` · <a href="${esc(A.u)}" target="_blank" rel="noopener">기사 원문</a>` : ""} · 시장 예상 = 발표 전에 증권가가 미리 내놓은 전망 (예상보다 높으면 '서프라이즈') · 달마다 받은 글로 한 줄씩 쌓아요 (자동 아님) · 매수·매도 추천 아님</div></div></section>`;
+}
 async function renderExports() {
   const get = (f) => fetch(`data/${f}.json?t=` + Date.now(), { cache: "no-store" }).then((r) => r.json()).catch(() => ({}));
   if (!EXP || !EXP.ramen) EXP = await get("exports");
   if (!XT) XT = await get("exp_ten");
   const h = XP_ITEMS.map(xpItem).join("");
-  $("#exportsBody").innerHTML = h ? expBanner() + sggHTML() + h : `<div class="empty">수출 데이터를 불러오지 못했어요.</div>`;
+  $("#exportsBody").innerHTML = h ? expBanner() + krAllHTML() + sggHTML() + h : `<div class="empty">수출 데이터를 불러오지 못했어요.</div>`;
   jumpBar("#exportsBody", "#expJump", "🔎 품목 검색 (예: 화장품) → Enter");
   setTimeout(kcGo, 50);
 }

@@ -100,6 +100,15 @@ def alarms(today=None):
     return sorted(out, key=lambda a: (a["s"], PRI.get(a["g"], 3), a["d"]))
 
 
+def kr_all_line(ka):
+    """전체 수출 한 줄: 최신 달 금액·전년비 + 시장 예상 대비 (예상치를 모르는 달은 그 부분 없이)."""
+    ym = max(ka["rows"])
+    r = ka["rows"][ym]
+    c = r.get("c")
+    vs = "" if c is None else f" · 시장 예상 {c:+.1f}% 보다 {'높음' if r['y'] > c else '낮음' if r['y'] < c else '같음'}"
+    return f"{int(ym[5:])}월 전체 수출 {r['x']:,.1f}억 달러 — 1년 전보다 {r['y']:+.1f}%{vs}"
+
+
 def build(today=None, days=DAYS, git=True):
     today = today or now_kst().date()
     cut = (today - timedelta(days=days - 1)).isoformat()
@@ -188,6 +197,10 @@ def build(today=None, days=DAYS, git=True):
         ks = [k for k, s in seen.items() if d in s.values() and k in SN]  # 기초·색조는 화장품 안이라 뺌
         ym = max(m for k in ks for m, v in seen[k].items() if v == d)
         add(d, "", "📦 수출", f"관세청 {int(ym[5:])}월 확정치 들어옴 — " + "·".join(SN[k] for k in ks), go="#exports", g=best(ks), cs=xcs(ks))
+    # 🇰🇷 전체 수출입 (산업부 매달 1일 · exports.yaml kr_all — 사용자 12/1 "시장 예상치도 앞으로")
+    KA = _j("exports").get("kr_all") or {}
+    if KA.get("rows") and str(KA.get("d", "")) >= cut:
+        add(str(KA["d"]), "", "📦 수출", kr_all_line(KA), u=KA.get("u", ""), go="#exports", g="공통", x=KA.get("notes"), cs=xcs(["tech"]))
     # 🏁 업종 시총 순위 변화 (sector_rank.py log = 처음 본 날만 · 첫날 한꺼번에 잡힌 seed 는 뺌) — 사용자 11/27 "밑에 있던 게 위로 올라오면 무조건 말해줘 · 빠지는 건 위험으로"
     CAP = {r["code"]: r.get("cap") for s in _j("sector_rank").get("sec") or [] for r in s.get("rows") or []}  # 지금 시총 (억원) — 사용자 11/28 "시총이 얼마인지도"
     for e in _j("sector_rank").get("log") or []:
@@ -410,6 +423,8 @@ def archive(items):
 if __name__ == "__main__":
     if sys.argv[1:] == ["--test"]:
         assert _eok(1962) == "1,962억" and _eok(12345) == "1.2조" and _won(1800000) == "180만원" and _won(52000) == "52,000원"
+        assert kr_all_line({"rows": {"2026-10": {"x": 1, "y": 1}, "2026-11": {"x": 1216.4, "y": 100.2, "c": 96.8}}}) == "11월 전체 수출 1,216.4억 달러 — 1년 전보다 +100.2% · 시장 예상 +96.8% 보다 높음"
+        assert kr_all_line({"rows": {"2026-12": {"x": 900, "y": -3.25}}}) == "12월 전체 수출 900.0억 달러 — 1년 전보다 -3.2%"
         assert BOT.match("데이터 갱신 2026-11-11 13:29") and not BOT.match("📦 수출입 탭: …") and AUTO.search("삼성전기 3Q26 실적발표 요약 (발표 자막)")
         assert body_lines("- 가 줄\n\n- 나 줄\nCo-Authored-By: x\nClaude-Session: y") == ["가 줄", "나 줄"]
         bd = lambda dl: months_before(base_day("2099-12-31", dl))  # noqa: E731 - 사용자 11/30 예: 28년 → 27-07-01 · 27년 하반기 → 27-01-01 · 27년 4월 → 26-10-01
