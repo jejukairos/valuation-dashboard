@@ -8538,4 +8538,12 @@ try {
   const s = localStorage.getItem("sort");
   if (s) { sortMode = s; document.querySelectorAll("#sortSeg button").forEach((x) => x.classList.toggle("on", x.dataset.sort === s)); }
 } catch (_) {}
+// ↑ 맨 위로 단추 (사용자 12/1): 한 화면쯤 내리면 보임 · 종목 상세가 열려 있으면 상세 안에서 맨 위로
+(() => {
+  const b = $("#toTop"), sh = $("#sheet"), box = () => (sh.classList.contains("open") ? sh : document.scrollingElement);
+  const upd = () => { b.hidden = box().scrollTop < innerHeight * 0.8; };
+  document.addEventListener("scroll", upd, { capture: true, passive: true });  // capture = 상세 시트 안 스크롤도 잡음
+  new MutationObserver(upd).observe(sh, { attributes: true, attributeFilter: ["class"] });  // 상세 열고 닫을 때
+  b.addEventListener("click", () => box().scrollTo({ top: 0, behavior: "smooth" }));
+})();
 load();

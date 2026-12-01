@@ -404,6 +404,9 @@ details.post a { color: var(--s1); font-size: 12px; }
   -webkit-overflow-scrolling: touch; display: none;
 }
 .sheet.open { display: block; }
+/* ↑ 맨 위로 (사용자 12/1, 모든 탭 + 종목 상세) — 상세 시트(20) 위, 차트 전체 화면(1000) 아래 */
+.to-top { position: fixed; right: 14px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 30; width: 46px; height: 46px; border-radius: 50%;
+  border: 1px solid var(--border); background: var(--surface); color: var(--ink); font-size: 22px; font-weight: 700; line-height: 1; cursor: pointer; box-shadow: 0 2px 10px rgba(0,0,0,.2); }
 .sheet-head {
   position: sticky; top: 0; z-index: 2; background: var(--page); border-bottom: 1px solid var(--border);
   display: flex; align-items: center; gap: 8px; padding: 8px 12px;
