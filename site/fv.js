@@ -7,7 +7,7 @@
 const FV_MA = [[5, "#8d8d8d"], [20, "ink"], [50, "#e0453a"], [100, "#1fb141"], [200, "#2962ff"]], FV_240 = [240, "#00a3b4"];
 const FV_TF = { d: ["일봉", "일", 190], w: ["주봉", "주", 160], m: ["월봉", "개월", 160], y: ["연봉", "년", 40] };  // 이름 · 이동평균 단위 · 한 화면 봉 수 (일봉 190개 = 핀비즈 일봉 화면쯤)
 const FV_UP = "#1e9e55", FV_DN = "#d8443c", FV_TR = "#9c27b0", FV_HZ = "#f08c00";
-const FV = { init: false, code: "", name: "", dec: 0, grp: "보유", tf: "d", m240: false, vp: true, al: true, full: false, extra: [], S: null, B: null, cur: -1, G: null, raf: 0, head: "" };
+const FV = { init: false, code: "", name: "", dec: 0, grp: "보유", tf: "d", m240: false, vp: true, al: true, full: false, emb: null, extra: [], S: null, B: null, cur: -1, G: null, raf: 0, head: "" };
 const fvMas = () => (FV.m240 && "dw".includes(FV.tf) ? [...FV_MA, FV_240] : FV_MA);  // 월봉·연봉은 240개가 안 돼서 단추도 숨김
 const fvGet = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (_) { return d; } };
 const fvSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) { /* 저장 공간이 없으면 그냥 넘어감 */ } };
@@ -104,7 +104,7 @@ const fvAsk = () => { if (!FV.raf) FV.raf = requestAnimationFrame(fvRender); };
 function fvRender() {
   FV.raf = 0;
   const b = FV.B, cv = $("#fvCv"), W = $("#fvBox").clientWidth;
-  if (!b || !W || $("#fvView").hidden) return;
+  if (!b || !W) return;  // 숨은 화면이면 폭이 0
   const dpr = window.devicePixelRatio || 1, top = 8, rh = 110, bx = 22;
   const ph = FV.full ? Math.max(200, innerHeight - $("#fvBox").offsetTop - top - 12 - rh - bx - 10) : Math.round(Math.max(280, Math.min(520, W * 0.6))), ry0 = top + ph + 12, H = ry0 + rh + bx;  // 전체 화면 = 단추·머리글 아래를 차트가 꽉 채움
   if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.height = H + "px"; }
@@ -200,6 +200,7 @@ function fvPickDraw() {
   const bar = `<div class="seg">${Object.entries(FV_TF).map(([k, [l]]) => `<button data-tf="${k}" class="${k === FV.tf ? "on" : ""}">${l}</button>`).join("")}</div>
     <div class="seg"><button data-tg="vp" class="${FV.vp ? "on" : ""}" aria-pressed="${FV.vp}">▤ 매물대</button><button data-tg="al" class="${FV.al ? "on" : ""}" aria-pressed="${FV.al}">📐 자동 선</button>${"dw".includes(FV.tf) ? `<button data-tg="m240" class="${FV.m240 ? "on" : ""}" aria-pressed="${FV.m240}">240${FV_TF[FV.tf][1]}선</button>` : ""}</div>
     <div class="seg"><button data-fs="1" class="${FV.full ? "on" : ""}" aria-pressed="${FV.full}">${FV.full ? "✕ 전체 화면 끄기" : "⤢ 전체 화면"}</button></div>`;
+  if (FV.emb) { $("#fvPick").innerHTML = `<div class="dwbar">${bar}</div><div class="dwlist">${FV.emb.map((c) => chip(c.code, c.name)).join("")}</div>`; return; }  // 신호 탭 ETF 표 아래: 그 표의 ETF 만 칩으로 (표로 안 올라가도 바로 바꿈)
   if (FV.full) { $("#fvPick").innerHTML = `<div class="dwbar">${bar}</div>`; return; }  // 전체 화면: 종목 고르는 줄은 숨김 (차트 자리 넓게)
   $("#fvPick").innerHTML = `<div class="dwbar"><div class="seg">${["보유", "관심", "공동", "지수", "검색"].map((g) => `<button data-g="${g}" class="${g === FV.grp ? "on" : ""}">${GL[g] || g}</button>`).join("")}</div>
     ${bar}</div>
@@ -218,22 +219,26 @@ async function fvSearch(q) {
       : `<span class="src">검색이 안 돼요 (서버 응답 ${r.status})</span>`;
   } catch (_) { box.innerHTML = `<span class="src">검색이 안 돼요 (인터넷 확인)</span>`; }
 }
-async function fvOpen(code) {
+// emb = [{code, name}] 이면 📡 신호 탭 ETF 표 아래(#sigEtfCh)에 이 차트 묶음(#fvWrap)을 옮겨서 엶 (사용자 12/1 "ETF 마다 차트를 바로바로") — 핀비즈식 탭으로 돌아오면 묶음도 돌아오고 원래 보던 종목으로
+async function fvOpen(code, emb) {
   if (!FV.init) fvInit();
+  const host = emb ? $("#sigEtfCh") : $("#fvView"), wr = $("#fvWrap");
+  if (wr.parentNode !== host) { host.prepend(wr); FV.code = ""; FV.B = null; if (!emb) $("#sigEtfCh").hidden = true; }
+  FV.emb = emb || null;
   const own = (c) => DASH.stocks.find((x) => x.code === c);
   code = code || FV.code || fvGet("fv:last", {}).code || DASH.stocks[0].code;
-  const o = own(code), ex0 = FV.extra.find((x) => x.code === code), ix = DW_IDXL.find((x) => x.code === code), ex = ex0 || ix;
-  if (!o && !ex) return fvOpen(DASH.stocks[0].code);
+  const o = emb ? null : own(code), ex0 = emb ? null : FV.extra.find((x) => x.code === code), ix = emb ? null : DW_IDXL.find((x) => x.code === code), ex = emb ? emb.find((x) => x.code === code) : ex0 || ix;
+  if (!o && !ex) return emb ? null : fvOpen(DASH.stocks[0].code);
   if (code === FV.code && FV.B) return fvAsk();
   const say = (t) => { FV.head = ""; $("#fvHead").innerHTML = `<div class="fvh1"><b>${esc(FV.name)}</b></div><div class="src">${t}</div>`; };
   FV.code = code; FV.name = (o || ex).name; FV.dec = o ? (o.currency === "USD" ? 2 : 0) : ex.idx ? 2 : 0; FV.B = null; FV.cur = -1;
-  if (!(FV.grp === "검색" && ex0) && !(FV.grp === "지수" && ix) && !DASH.stocks.some((x) => x.code === code && (x.group || "보유") === FV.grp)) FV.grp = o ? o.group || "보유" : ex0 ? "검색" : "지수";
+  if (!emb && !(FV.grp === "검색" && ex0) && !(FV.grp === "지수" && ix) && !DASH.stocks.some((x) => x.code === code && (x.group || "보유") === FV.grp)) FV.grp = o ? o.group || "보유" : ex0 ? "검색" : "지수";
   fvPickDraw(); say("불러오는 중…");
   const s = await dwLoad(code, o?.market === "US");
   if (FV.code !== code) return;  // 그 사이 다른 종목을 누름
   if (!s?.d?.c?.length) return say("캔들 자료를 못 받았어요");
   FV.S = s; fvBuild();
-  fvSet("fv:last", { code });
+  if (!emb) fvSet("fv:last", { code });
   fvAsk();
 }
 // 고른 봉 종류로 봉·이동평균·RSI 다시 계산 (연봉 = 월봉을 해마다 묶음, 내 차트와 같은 식)
@@ -245,8 +250,8 @@ function fvBuild() {
 // 전체 화면: 이 탭을 화면 가득 (봉 종류·켜고 끄는 단추·머리글·차트). 내 차트와 같은 식 — 브라우저의 진짜 전체 화면은 안 씀 · 폰 뒤로 가기 = 끄기 (popstate)
 function fvFull(on) {
   if (on === FV.full) return;
-  FV.full = on; $("#fvView").classList.toggle("full", on);
-  if (on) { history.pushState({ fvFull: 1 }, ""); $("#fvView").scrollTop = 0; } else if (history.state?.fvFull) history.back();
+  FV.full = on; $("#fvWrap").classList.toggle("full", on);
+  if (on) { history.pushState({ fvFull: 1 }, ""); $("#fvWrap").scrollTop = 0; } else if (history.state?.fvFull) history.back();
   fvPickDraw(); fvAsk();
 }
 function fvInit() {
@@ -265,7 +270,7 @@ function fvInit() {
     else if (d.fs) fvFull(!FV.full);
     else if (d.add) { if (!FV.extra.some((x) => x.code === d.add)) { FV.extra.push({ code: d.add, name: d.nm, idx: d.idx ? 1 : 0 }); fvSet("fv:extra", FV.extra); } fvOpen(d.add); }
     else if (d.rm) { FV.extra = FV.extra.filter((x) => x.code !== d.rm); fvSet("fv:extra", FV.extra); fvPickDraw(); }
-    else if (d.code) fvOpen(d.code);
+    else if (d.code) { if (FV.emb) etfPick(d.code, true); else fvOpen(d.code); }
   });
   $("#fvPick").addEventListener("input", (e) => { if (e.target.id !== "fvQ") return; clearTimeout(fvQT); const q = e.target.value; fvQT = setTimeout(() => fvSearch(q), 250); });
   const cv = $("#fvCv"), at = (e) => { const g = FV.G; if (!g) return; const i = g.i0 + Math.floor((e.clientX - cv.getBoundingClientRect().left) / g.bw), k = i > g.i1 || i < g.i0 ? -1 : i; if (k !== FV.cur) { FV.cur = k; fvAsk(); } };

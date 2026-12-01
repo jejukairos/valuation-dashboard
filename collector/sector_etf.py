@@ -14,29 +14,34 @@ ETF = [("069500", "KODEX 200"), ("229200", "KODEX 코스닥150"), ("396500", "TI
        ("117700", "KODEX 건설"), ("466940", "TIGER 은행고배당플러스TOP10"), ("102970", "KODEX 증권")]
 
 
-def row(code, name, df, cap=None):
-    """일봉 마지막 두 줄 → 화면 한 줄 (등락률 = 전일 종가 대비)."""
-    t, y = df.iloc[-1], df.iloc[-2]
+def row(code, name, df, cap=None, amt=None):
+    """일봉 → 화면 한 줄 (등락률 = 전일 종가 대비). 흐름 (사용자 12/1): m20 = 20일선 · w20 = 20주선 (금요일 종가, 이번 주 포함) · m100 = 100일선 (두 분기 심리) — 봉이 모자라면 None.
+    amt = 거래대금(억원)."""
+    t, y, c = df.iloc[-1], df.iloc[-2], df["Close"]
+    w = c.resample("W-FRI").last().dropna()
+    ma = lambda s, k: round(float(s.iloc[-k:].mean()), 2) if len(s) >= k else None  # noqa: E731
     return {"c": code, "n": name, "d": f"{df.index[-1]:%Y-%m-%d}", "p": float(t["Close"]), "o": float(t["Open"]), "h": float(t["High"]),
-            "l": float(t["Low"]), "pc": float(y["Close"]), "r": round((t["Close"] / y["Close"] - 1) * 100, 2), "cap": cap}
+            "l": float(t["Low"]), "pc": float(y["Close"]), "r": round((t["Close"] / y["Close"] - 1) * 100, 2), "cap": cap, "amt": amt,
+            "m20": ma(c, 20), "w20": ma(w, 20), "m100": ma(c, 100)}
 
 
 def collect():
     from board import HTTP, kr_ohlcv
-    caps = {}
-    try:  # 시가총액(억원)은 네이버 ETF 목록에만 있음 — 못 받아도 가격·일봉은 그대로
+    caps, amts = {}, {}
+    try:  # 시가총액(억원)·거래대금은 네이버 ETF 목록에만 있음 — 못 받아도 가격·일봉은 그대로
         j = HTTP.get("https://finance.naver.com/api/sise/etfItemList.nhn", params={"etfType": 0}, timeout=20,
                      headers={"Referer": "https://finance.naver.com/sise/etf.naver"}).json()
         caps = {x["itemcode"]: x.get("marketSum") for x in j["result"]["etfItemList"]}
+        amts = {x["itemcode"]: round(x["amonut"] / 100) for x in j["result"]["etfItemList"] if x.get("amonut") is not None}  # 네이버 칸 이름이 'amonut' (백만원) → 억원
     except Exception as e:  # noqa: BLE001
         REPORT.block("📊 섹터별 대표 ETF 시가총액", str(e)[:60])
     rows = []
     for code, name in ETF:
         try:
-            df = kr_ohlcv(code, years=0.05)  # 약 4주 — 마지막 두 거래일만 씀
+            df = kr_ohlcv(code, years=0.8)  # 약 190거래일 — 100일선·20주선까지
             if len(df) < 2:
                 raise RuntimeError("일봉 2개 미만")
-            rows.append(row(code, name, df, caps.get(code)))
+            rows.append(row(code, name, df, caps.get(code), amts.get(code)))
         except Exception as e:  # noqa: BLE001 - 한 ETF 가 안 돼도 나머지는
             REPORT.block("📊 섹터별 대표 ETF", f"{name}: {str(e)[:50]}")
     if not rows:
@@ -51,6 +56,11 @@ if __name__ == "__main__":
         df = pd.DataFrame({"Open": [100, 101], "High": [102, 106], "Low": [99, 100], "Close": [100, 104.5]}, index=pd.to_datetime(["2026-11-12", "2026-11-13"]))
         r = row("069500", "KODEX 200", df, 217159)
         assert (r["r"], r["pc"], r["o"], r["d"], r["cap"]) == (4.5, 100.0, 101.0, "2026-11-13", 217159), r
+        assert (r["m20"], r["w20"], r["m100"], r["amt"]) == (None, None, None, None), r  # 봉이 모자라면 비움
+        ix = pd.bdate_range("2026-06-01", periods=120)  # 100 → 219 로 하루 1씩 오름: 20일선 = 마지막 20일 평균 · 20주선 = 금요일 종가 20개 평균
+        r = row("x", "x", pd.DataFrame({"Open": 1.0, "High": 1.0, "Low": 1.0, "Close": [100.0 + i for i in range(120)]}, index=ix), 1, 5)
+        wk = pd.Series([100.0 + i for i in range(120)], index=ix).resample("W-FRI").last()
+        assert (r["m20"], r["m100"], r["w20"], r["amt"]) == (209.5, 169.5, round(float(wk.iloc[-20:].mean()), 2), 5) and r["p"] > r["m20"] > r["w20"], r
         assert len({c for c, _ in ETF}) == len(ETF) == 23
         print("ok")
     else:

@@ -131,11 +131,13 @@
     </div></details>
 </main>
 <main class="wrap" id="fvView" hidden>
+  <div id="fvWrap"><!-- 이 묶음째로 📡 신호 탭 ETF 표 아래(#sigEtfCh)로 옮겨 갔다 돌아옴 (fv.js fvOpen) -->
   <div id="fvPick"></div>
   <div class="fvhead" id="fvHead"></div>
   <div class="fvbox" id="fvBox"><canvas id="fvCv"></canvas></div>
   <div class="note" id="fvAuto" style="line-height:1.8" hidden></div>
   <div class="note src" id="fvSrc"></div>
+  </div>
   <details class="note src" style="margin-top:8px"><summary>📊 핀비즈식 차트 읽는 법 (눌러서 보기)</summary>
     <div style="line-height:1.8">
     · 미국 차트 사이트 핀비즈(Finviz) 화면을 본뜬 <b>보기만 하는</b> 차트예요. <b>일봉·주봉·월봉·연봉</b> 단추로 봉 종류를 바꿔요 (봉 하나 = 하루·한 주·한 달·한 해). 손으로 선을 긋는 건 ✏️ 내 차트에서 해요 (서로 따로라 그은 선은 안 섞여요)<br>
@@ -241,6 +243,7 @@
   <div class="seg sigmk" style="margin-bottom:8px"><button data-mk="KR" class="on">🇰🇷 한국</button><button data-mk="US">🇺🇸 미국</button></div>
   <div id="sigKR">
   <div id="sigEtf"></div>
+  <div id="sigEtfCh" class="card" style="margin-bottom:12px;scroll-margin-top:110px" hidden></div>
   <p class="sub">코스피·코스닥·삼성전자·SK하이닉스: 지수(주가)가 얼마면 PBR·PER 이 몇 배인지 · 매수·매도 추천 아님</p>
   <div id="signalBody"><div class="empty">불러오는 중…</div></div>
   <h2 style="margin-top:18px">🧮 PBR 계산기</h2>
