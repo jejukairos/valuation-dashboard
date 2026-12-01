@@ -108,12 +108,15 @@ NVDA:
   - {d: "2027-12-31", dl: "27년 (보도)", k: "⭐ 재료", t: "미국 테일러 공장에서 테슬라 AI5 칩(2나노) 본격 양산 — 파운드리 적자 줄일 첫 큰 물량", src: "디지털데일리 8/19", u: "https://www.ddaily.co.kr/page/view/2026081915021003509"}
   - {d: "2027-01-06", k: "⭐ 재료", t: "CES 2027 (1/6~9) 에서 휴머노이드(사람 모양 로봇) 공개", src: "사용자 전달 그림 11/30 (로봇 로드맵 @going_tothe_moon)", add: "2026-11-30"}
   - {d: "2027-12-31", dl: "27년 하반기", k: "⭐ 재료", t: "휴머노이드를 DX부문 제조·물류 현장에 넣어 실증", src: "사용자 전달 그림 11/30 (로봇 로드맵 @going_tothe_moon)", add: "2026-11-30"}
+  - {d: "2027-06-30", dl: "27년 2분기부터 (1분기 셋업 완료)", k: "⭐ 재료", t: "평택 P4 풀가동 — 1c D램 월 10~12만 장 목표 · HBM4", src: "유안타증권 12월 Preview 그림 2 (사용자 전달 12/1)", add: "2026-12-01"}
+  - {d: "2028-12-31", dl: "27년 3분기 장비 반입 → 28년 가동 (업계 추정)", k: "⭐ 재료", t: "평택 P5 팹1 장비 반입 시작 → 28년 가동 목표 (건물 준공 28년 3분기 · 팹2 는 29년) — 유안타 '3Q27 부터 P5·용인 등 새 팹 장비 반입 본격화'", src: "유안타증권 12월 Preview 그림 2 (사용자 전달 12/1)", add: "2026-12-01"}
 
 # 🔎 첫 전 종목 점검 11/26 — 미국 반도체·AI 인프라 (이후 매주 tools/catalyst_week.ps1)
 "MU":
   - {d: "2027-03-31", dl: "27년 초 (회사)", k: "⭐ 재료", t: "싱가포르 HBM 포장 공장(70억$) 첫 생산 시작 — 11/19 첫 생산 장비 들어감", src: "TNGlobal 11/20", u: "https://technode.global/2026/11/20/us-micron-moves-first-tool-into-singapore-hbm-packaging-plant-output-due-early-2027/"}
+  - {d: "2027-06-30", dl: "27년 중반 (회사)", k: "⭐ 재료", t: "대만 퉁뤄 D램 공장 셋업 끝 → 의미 있는 출하 본격화 (아이다호 1공장 첫 웨이퍼와 같은 시기)", src: "유안타증권 12월 Preview 그림 2 (사용자 전달 12/1)", add: "2026-12-01"}
   - {d: "2027-06-30", dl: "27년 중반 (회사 목표)", k: "⭐ 재료", t: "미국 아이다호 1공장 첫 D램 웨이퍼 생산 — 27년 하반기에서 중반으로 앞당김", src: "TrendForce 5/27", u: "https://www.trendforce.com/news/2026/05/27/news-inside-microns-1-trillion-market-cap-leap-a-global-fab-expansion-overview-across-the-u-s-and-asia/"}
-  - {d: "2028-12-31", dl: "28년 하반기 (회사)", k: "🗓 일정", t: "싱가포르 낸드 공장(28년 하반기)·아이다호 2공장(28년 말) 첫 생산 예정 · 대만 타오위안 공장은 노조 갈등이 이어져 확장이 늦어질 수 있음", src: "TrendForce 11/20", u: "https://www.trendforce.com/news/2026/11/20/news-micron-singapore-hbm-plant-receives-first-equipment-ahead-of-2027-output-as-taoyuan-labor-dispute-persists"}
+  - {d: "2028-12-31", dl: "28년 하반기 (회사)", k: "🗓 일정", t: "싱가포르 낸드 공장(28년 하반기)·아이다호 2공장(28년 말) 첫 생산 예정 · 일본 히로시마 D램 클린룸 확장도 28년 말 · 뉴욕 1공장은 2030년 · 대만 타오위안 공장은 노조 갈등이 이어져 확장이 늦어질 수 있음", src: "TrendForce 11/20", u: "https://www.trendforce.com/news/2026/11/20/news-micron-singapore-hbm-plant-receives-first-equipment-ahead-of-2027-output-as-taoyuan-labor-dispute-persists"}
   - {d: "2027-12-31", dl: "27년 하반기~28년 초 (트렌드포스 전망)", k: "⚠ 위험", bad: 1, t: "트렌드포스: D램 계약 가격이 27년 하반기에 멈추고 28년 초부터 내릴 전망 (나쁘면 27년 말부터) — 마이크론 CEO 는 11/18 '27·28년이 26년보다 더 빠듯하고 27년 물량의 75%는 이미 팔렸다'고 해 서로 엇갈림", src: "Benzinga 11/27", u: "https://www.benzinga.com/markets/prediction-markets/26/11/63685667/micron-trendforce-memory-price-outlook"}
 "ORCL":
   - {d: "2026-11-25", k: "📰 이슈", bad: 1, t: "주가가 한때 100$ 아래(1년 최저 99.34$)로 — 은행들이 오라클 데이터센터 공사 대출을 원금보다 싸게 팔았다는 보도(HSBC 약 3억$ 를 1$ 당 85센트쯤에), 부도 보험료(CDS)도 최고 · 11/27 은 107$ 로 반등", src: "24/7 Wall St. 11/26", u: "https://247wallst.com/investing/2026/11/26/oracle-stock-dipped-under-100-as-banks-try-to-unload-its-data-center-loans/"}
@@ -262,6 +265,8 @@ NVDA:
   - {d: "2027-12-31", dl: "27년", k: "⭐ 재료", t: "HBM5·고객 맞춤형 HBM4E 생산 시작", src: "JP모건 11/23 (repo rep_digest)", u: "https://t.me/bumgore/55280"}
   - {d: "2027-12-31", dl: "27년 4분기 (목표, 늦어짐: 원래 27년 초)", k: "⭐ 재료", t: "용인 클러스터 1기 팹 첫 양산 (공정률 85% 넘음)", src: "전자신문 11/16", u: "https://www.etnews.com/20261116000037"}
   - {d: "2026-12-31", dl: "26년 안 (보도 · 회사 확정 전)", k: "⭐ 재료", t: "미국 오하이오(뉴올버니) D램 팹 착공 추진 — 실현되면 한국 회사의 첫 미국 D램 전공정 공장 · 올해 안에 착공해야 미국 정부의 첨단 제조 투자 세액공제를 받을 수 있어 서두른다는 보도, 정부와 협의 예정 · 회사는 7월 '인텔 오하이오 공장 인수 추진 안 함' 공시, 9월 임대 검토 보도엔 '정해진 것 없음'", src: "매일경제 11/30 (사용자 전달) · 체인캐처 인용 기사 · 네이트 7/23·9/16", u: "https://www.mk.co.kr/news/business/12221810", add: "2026-11-30"}
+  - {d: "2027-05-31", dl: "27년 2월 클린룸 오픈 · 5월 준공 목표", k: "⭐ 재료", t: "용인 1기 팹 클린룸 오픈 → 준공 → 장비 투자·램프업, 28년 생산능력 확대 (첫 양산 27년 4분기 줄과 같은 공장)", src: "유안타증권 12월 Preview 그림 2 (사용자 전달 12/1)", add: "2026-12-01"}
+  - {d: "2028-06-30", dl: "27년 말 완공 → 28년 가동", k: "🗓 일정", t: "청주 P&T7 (HBM 패키징 공장) 건설 끝 → 28년 가동", src: "유안타증권 12월 Preview 그림 2 (사용자 전달 12/1)", add: "2026-12-01"}
   - {d: "2029-09-30", dl: "29년 3분기 (목표)", k: "🗓 일정", t: "미국 인디애나 패키징 공장(38.7억 달러) HBM4E 양산 — 땅 용도 소송 합의로 끝남, 28년 하반기 클린룸", src: "트렌드포스 11/24", u: "https://www.trendforce.com/news/2026/11/24/news-sk-hynixs-indiana-plant-clears-nearly-two-year-rezoning-dispute-ahead-of-2029-production/"}
 "035420":
   - {d: "2026-12-31", dl: "26년 안 (공정위 목표)", k: "⭐ 재료", t: "공정위가 네이버파이낸셜·두나무 결합 결론 — 10개 시장에 경쟁 제한 우려, 조건부 승인 전망 · 11/18 전원회의는 열렸지만 결과 발표는 아직", src: "지디넷 11/10 · 비즈니스포스트 (11/18 회의)", u: "https://zdnet.co.kr/view?no=20261110120040"}
