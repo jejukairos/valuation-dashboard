@@ -321,6 +321,7 @@ function dwRender(mini) {  // mini = 종목 카드의 작은 캔들 캔버스 (d
       c.fillStyle = K.ink2; c.fillRect(tx, ph + 1, tw, DWG.bx - 2); c.fillStyle = "#fff"; c.textAlign = "center"; c.fillText(t, tx + tw / 2, ph + DWG.bx / 2); }
   }
   if (mini) return;
+  dwEditPos();
   // 왼쪽 위 글: 이름 · 봉 종류 / 지금 주가·등락 / 십자선이 봉 위면 그 봉 시·고·저·종·거래량
   const ch = last - prev, i = X && X.i < b.N ? X.i : -1;
   const head = `<b>${esc(DW.name)}</b> · 1${{ d: "일", w: "주", m: "달", y: "년" }[b.tf]}${DW.inv ? ' · <b style="color:var(--s1)">⇅ 거꾸로 보는 중</b>' : ""}<br><span style="color:${nowCol}">${dwFmt(last)} ${ch >= 0 ? "+" : "−"}${dwFmt(Math.abs(ch))} (${ch >= 0 ? "+" : "−"}${n(Math.abs(ch / prev) * 100, 2)}%)</span>`
@@ -389,15 +390,29 @@ function dwUi() {
   $("#dwTools").innerHTML = `<span class="dwgrip" title="잡고 옮기기">⋮⋮</span>` + DW_TOOL.map(([k, t]) => `<button data-tool="${k}" class="${DW.tool === k ? "on" : ""}" title="${t}" aria-label="${t}"><svg viewBox="0 0 28 28" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.6">${DW_ICON[k]}</svg></button>`).join("");
   const d = DW.dr[DW.sel], e = $("#dwEdit");
   e.hidden = !d;
-  // 선을 고르면 작은 단추 둘(🎨·🗑)만 — 색·굵기 막대는 🎨 를 눌러야 펼쳐짐 (사용자 11/25: 막대가 차트를 가림)
-  if (d && DW.pal !== DW.sel) e.innerHTML = `<button data-pal="1" title="색·굵기 바꾸기" aria-label="색·굵기 바꾸기">🎨</button><button data-del="1" title="이 선 지우기" aria-label="이 선 지우기">🗑</button>`;
+  // 선을 고르면 작은 단추 셋(🎨·📋·🗑)만, 그 선 바로 옆에 (dwEditPos) — 색·굵기 막대는 🎨 를 눌러야 펼쳐짐 (사용자 11/25: 막대가 차트를 가림)
+  if (d && DW.pal !== DW.sel) e.innerHTML = `<button data-pal="1" title="색·굵기 바꾸기" aria-label="색·굵기 바꾸기">🎨</button><button data-cp="1" title="이 선 복사 — 옆에 똑같은 선이 생겨요, 끌어서 옮기세요" aria-label="이 선 복사">📋</button><button data-del="1" title="이 선 지우기" aria-label="이 선 지우기">🗑</button>`;
   else if (d) e.innerHTML = DW_COL.map((v) => `<button data-c="${v}" class="dwsw${d.c === v ? " on" : ""}" style="background:${v === "ink" ? "var(--ink)" : v}" aria-label="색"></button>`).join("")
     + [1, 2, 3, 4].map((w) => `<button data-w="${w}" class="${(d.w || 1) === w ? "on" : ""}" aria-label="굵기 ${w}"><i style="border-top-width:${w}px"></i>${w}px</button>`).join("") + `<button data-del="1" title="이 선 지우기">🗑</button><button data-x="1" title="이 막대 닫기" aria-label="닫기">✕</button>`;
   const full = $("#dwBox").classList.contains("full");
   $("#dwFs").innerHTML = `<svg viewBox="0 0 28 28" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8">${DW_FS[+full]}</svg>`;
   $("#dwFs").title = full ? "전체 화면 끄기" : "전체 화면";
   $("#dwBtns").innerHTML = `${full ? DW_TF.map(([k, l]) => `<button data-tf="${k}" class="${k === DW.tf ? "on" : ""}">${l}</button>`).join("") : ""}<button data-inv="1" class="${DW.inv ? "on" : ""}" title="가격 눈금 뒤집기: 싼 가격이 위로">⇅ 거꾸로</button>${DW.fl.length ? `<button data-fil="1" class="${DW.fil ? "on" : ""}" title="중요 공시 표시 켜기·끄기">📢 공시</button>` : ""}${DW.hist.length ? `<button data-undo="1" title="방금 한 것 되돌리기">↶ 이전</button>` : ""}${DW.fix ? `<button data-auto="1">↕ 눈금 자동</button>` : ""}<button data-fit="1">↺ 처음 화면</button>${DW.dr.some((d) => d.k === "p") ? `<button data-pen="1" title="형광펜으로 칠한 것만 지우기 (선은 그대로 · ↶ 이전으로 되돌릴 수 있어요)">🧽 형광펜 지우기</button>` : ""}${DW.dr.length ? `<button data-all="1">${DW.arm ? "한 번 더 누르면 전부 지움" : "🗑 선 전부"}</button>` : ""}`;
+  dwEditPos();
   dwAsk();
+}
+// 작은 단추(🎨·📋·🗑)는 고른 선의 오른쪽 끝 바로 옆 (사용자 12/2) · 차트를 움직이면 따라감 (dwRender) · 색 막대를 펼치면 원래 자리(아래 왼쪽)
+function dwEditPos() {
+  const e = $("#dwEdit"), d = DW.dr[DW.sel];
+  if (!d || DW.pal === DW.sel || !DW.B || !DWG.pw) { e.style.left = e.style.top = e.style.bottom = ""; return; }
+  const P = (d.k === "p" ? d.pts.map((q) => [dwX(dwIdxF(q[0])), dwY(q[1])]) : d.k === "h" ? [[DW.selX ?? DWG.pw / 2, dwY(d.a[1])]] : [dwPx(d.a), dwPx(d.b)]).sort((a, b) => a[0] - b[0]);
+  const [x, y] = P.at(-1), up = y <= P[0][1], w = e.offsetWidth, h = e.offsetHeight, side = x + 18 + w <= DWG.pw - 4;
+  // 오른쪽에 자리가 없으면 끝점 위(오르는 선)·아래(내리는 선) — 끝점 손잡이를 가리면 끝을 못 잡음
+  let top = side ? y - h / 2 : up ? y - h - 18 : y + 18;
+  if (!side && (top < 4 || top + h > DWG.ph - 4)) top = up ? y + 18 : y - h - 18;
+  e.style.bottom = "auto";
+  e.style.left = dwClamp(side ? x + 18 : x - w / 2, 4, Math.max(4, DWG.pw - w - 4)) + "px";
+  e.style.top = dwClamp(top, 4, Math.max(4, DWG.ph - h - 4)) + "px";
 }
 function dwToolPos() {  // 저장해 둔 자리 (차트 밖으로 못 나가게)
   const t = $("#dwTools"), p = dwGet("draw:tb", null) || { x: 10, y: 66 };
@@ -561,7 +576,7 @@ function dwInit() {
     dwInfo(f ? f.rs : null);
     if (f) { DW.sel = -1; DW.cross = null; return dwUi(); }
     const k = dwFind(p.x, p.y);
-    if (k >= 0) { DW.sel = k; DW.pal = -1; DW.cross = null; }
+    if (k >= 0) { DW.sel = k; DW.pal = -1; DW.cross = null; DW.selX = p.x; }
     else { const q = dwPos(p.x, p.y, false), X = DW.cross; DW.sel = -1; DW.cross = X && Math.hypot(dwX(X.i) - p.x, dwY(X.p) - p.y) < 14 ? null : q; }  // 십자선 자리를 다시 누르면 숨김
     dwUi();
   };
@@ -574,10 +589,20 @@ function dwInit() {
   $("#dwTools").addEventListener("pointerdown", (e) => { if (!e.target.closest(".dwgrip")) return; const t = $("#dwTools"); t.setPointerCapture(e.pointerId); tb = { x: e.clientX - t.offsetLeft, y: e.clientY - t.offsetTop }; });
   $("#dwTools").addEventListener("pointermove", (e) => { if (!tb) return; dwSet("draw:tb", { x: e.clientX - tb.x, y: e.clientY - tb.y }); dwToolPos(); });
   $("#dwTools").addEventListener("pointerup", () => { tb = null; });
+  // 차트 밖(옆 화면)을 눌러도 고른 선·작은 단추가 사라짐 (사용자 12/2) — 차트 안 빈 곳은 원래도 사라짐
+  document.addEventListener("pointerdown", (e) => { if (DW.sel >= 0 && !e.target.closest?.("#dwBox")) { DW.sel = DW.pal = -1; dwUi(); } });
   $("#dwEdit").addEventListener("click", (e) => {
     const b = e.target.closest("button"), d = DW.dr[DW.sel]; if (!b || !d) return;
     if (b.dataset.pal) { DW.pal = DW.sel; return dwUi(); }  // 🎨 = 색·굵기 펼치기
     if (b.dataset.x) { DW.pal = -1; return dwUi(); }  // ✕ = 다시 작은 단추로
+    if (b.dataset.cp) {  // 📋 복사 (사용자 12/2): 조금 오른쪽에 똑같은 선 → 바로 골라 둠, 끌어서 옮기면 '이만큼 오르내림'을 다른 자리에 대 봄
+      const c = JSON.parse(JSON.stringify(d)), T = DW.B.T, di = Math.max(2, Math.round(40 / DW.bw));
+      if (c.k === "p") c.pts = c.pts.map((q) => [Math.round(dwDayF(dwIdxF(q[0]) + di) * 100) / 100, q[1]]);
+      else if (c.k === "h") c.a[1] = dwTick(dwP(dwY(c.a[1]) - 24));  // 가로줄은 옆으로 옮겨도 겹쳐서 조금 위로
+      else for (const k of ["a", "b"]) c[k] = [T[dwClamp(dwIdx(c[k][0]) + di, 0, T.length - 1)], c[k][1]];
+      DW.dr.push(c); DW.sel = DW.dr.length - 1; DW.pal = -1; DW.selX = (DW.selX ?? DWG.pw / 2) + (c.k === "h" ? 0 : di * DW.bw);
+      dwSave(); return dwUi();
+    }
     if (b.dataset.c) d.c = b.dataset.c; else if (b.dataset.w) d.w = +b.dataset.w; else { DW.dr.splice(DW.sel, 1); DW.sel = DW.pal = -1; }
     if (!b.dataset.del) { DW.def[d.k] = { c: d.c, w: d.w || dwDef(d.k).w }; dwSet("draw:def", DW.def); }  // 다음에 긋는 같은 도구의 선도 이 색·굵기로
     dwSave(); dwUi(); if (b.dataset.del) dwPickDraw();
