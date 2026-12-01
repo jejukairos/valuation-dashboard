@@ -7312,13 +7312,17 @@ function amzStockHTML(code) {
     ${prods.slice(0, 10).map(prow).join("")}</tbody></table></div>
     ${prods.length > 10 ? `<details><summary class="src">나머지 ${prods.length - 10}개 제품 더 보기</summary><div class="tbl-wrap"><table class="compact" style="${fx}">${cg}<tbody>${prods.slice(10).map(prow).join("")}</tbody></table></div></details>` : ""}` : "";
   const now = v(ds[L]), w0 = wk >= 0 && wk < L ? v(ds[wk]) : null;
+  // 🌍 이탈리아까지 6개국 (사용자 12/1 브릴러 글): 교보 매일 6개국 합계 + 브릴러가 나라별로 센 날 (가끔) — 한투는 이탈리아가 없어서
+  const KD = Object.keys(AMZ.days || {}).sort().filter((d) => AMZ.days[d]?.kyobo?.brands?.[b] != null), kyN = (d) => AMZ.days[d].kyobo.brands[b];
+  const BR = AMZ.briller || {}, bd = Object.keys(BR).filter((d) => BR[d].brands?.[b]).sort().at(-1), bm = bd && BR[bd].brands[b], bsum = bm ? Object.values(bm).reduce((a, x) => a + x, 0) : 0;
+  const six = KD.length || bm ? `<div class="src" style="font-size:13px;margin-top:2px">🌍 <b>이탈리아까지 6개국</b>: ${KD.length ? `교보 ${md(KD.at(-1))} <b style="color:var(--ink)">${kyN(KD.at(-1))}개</b>${KD.length > 1 ? dt(kyN(KD.at(-1)), kyN(KD.at(-2))) : ""}` : ""}${bm ? `${KD.length ? " · " : ""}<a href="${esc(BR[bd].url?.[b] || "")}" target="_blank" rel="noopener">브릴러</a> ${md(bd)} ${[...AMZ_C5, ["이탈리아", "🇮🇹"]].map(([c, f]) => `${f} ${bm[c] ?? 0}`).join(" · ")} = <b style="color:var(--ink)">${bsum}개</b>${BR[bd].other?.[b] != null ? ` (기타 K뷰티 전체 ${BR[bd].other[b]}개)` : ""}` : ""}</div>` : "";
   return `<details class="fvt" open><summary class="chart-title"><b>💄 아마존 뷰티 Top100 안 ${esc(b)}(${esc(co)}) 제품 수 — ${md(ds[L])} ${T[L]}개</b> <span class="src">5개국 합계 · 매일 자동 (한투 김명주 텔레그램)</span></summary>
     <div style="margin:4px 0 2px;font-size:14px">어제(${md(ds[L - 1])}) ${T[L - 1]}개${dt(T[L], T[L - 1])}${w0 ? ` · 1주 전(${md(ds[wk])}) ${T[wk]}개${dt(T[L], T[wk])}` : ""} · ${N}일 평균 ${n(avg, 0)}개 · 최고 ${T[imx]}개 (${md(ds[imx])}) · 최저 ${T[imn]}개 (${md(ds[imn])})</div>
-    <div class="src" style="font-size:13px">${AMZ_C5.map(([c, f], j) => `${f} ${c} <b style="color:var(--ink)">${now[j]}</b>${w0 ? dt(now[j], w0[j]) : ""}`).join(" · ")}${w0 ? " <span class=\"src\">(▲▼ = 1주 전보다)</span>" : ""}</div>
+    <div class="src" style="font-size:13px">${AMZ_C5.map(([c, f], j) => `${f} ${c} <b style="color:var(--ink)">${now[j]}</b>${w0 ? dt(now[j], w0[j]) : ""}`).join(" · ")}${w0 ? " <span class=\"src\">(▲▼ = 1주 전보다)</span>" : ""}</div>${six}
     <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="아마존 Top100 안 ${esc(b)} 제품 수">${g}</svg>
     <div class="src">${AMZ_C5.map(([c, f, col]) => `<span style="color:${col}">■</span> ${c}`).join(" · ")} · 점선 = ${N}일 평균</div>
     ${ptbl}
-    <div class="kidbox" style="margin-top:6px">🐣 미국·영국·독일·프랑스·스페인 아마존의 '뷰티 베스트셀러 100위' 안에 ${esc(b)} 제품이 몇 개 있는지예요. 많을수록 잘 팔린다는 뜻이에요. 블랙프라이데이(11/19~) 같은 할인 행사 때는 크게 늘어요.</div>
+    <div class="kidbox" style="margin-top:6px">🐣 미국·영국·독일·프랑스·스페인 아마존의 '뷰티 베스트셀러 100위' 안에 ${esc(b)} 제품이 몇 개 있는지예요. 많을수록 잘 팔린다는 뜻이에요. 블랙프라이데이(11/19~) 같은 할인 행사 때는 크게 늘어요. 그림은 5개국(한투)이고, 이탈리아까지 넣은 6개국 숫자는 위 🌍 줄이에요 (센 시각이 달라 나라별로 1~2개씩 다를 수 있어요).</div>
     <div class="note src">출처: <a href="${esc(K[ds[L]].u || AMZ.channels?.kmj || "")}" target="_blank" rel="noopener">한투 김명주 텔레그램 '주요 국가 아마존 뷰티 Top 100 내 브랜드별 제품 수'</a> (각국 Best Sellers in Beauty Top100) · 한투 의견(11/23): 오프라인·틱톡샵으로 판매 채널이 넓어져서 아마존 순위와 실적의 연관성은 예전보다 약해졌어요 · 브랜드 전체·이탈리아는 🏭 산업 탭 💄 화장품</div></details>`;
 }
 // 세 채널(다올·교보·한투)은 같은 아마존 순위를 세는 거라 표는 위 하나만 (사용자 11/5 '3개 채널 동일한 거 1개만, 중복 빼고')

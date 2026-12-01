@@ -14,7 +14,8 @@ from street import _text
 C6 = ["미국", "영국", "독일", "프랑스", "스페인", "이탈리아"]
 FLAG = {"🇺🇸": "미국", "🇬🇧": "영국", "🇩🇪": "독일", "🇫🇷": "프랑스", "🇪🇸": "스페인", "🇮🇹": "이탈리아"}
 SRC = {"daol": ("alexppark", "Amazon K-Beauty 데일리"), "kyobo": ("kyobofnbcosmetic", "아마존 K-뷰티 데일리"),
-       "kmj": ("kmj_retailcosmetics", "브랜드별 제품 수")}
+       "kmj": ("kmj_retailcosmetics", "브랜드별 제품 수"), "briller": ("BRILLER_Research", "Top 100")}
+BR_BRAND = {"메디큐브": "메디큐브", "medicube": "메디큐브", "달바": "달바", "d'alba": "달바"}  # 브릴러 글 첫 줄에 나온 브랜드 → 우리 이름
 
 
 def _posts(channel, q, days=30):
@@ -91,6 +92,22 @@ def parse_kmj(t, year):
     return f"{year}-{int(m.group(1)):02d}-{int(m.group(2)):02d}", {"brands": brands, "ranks": ranks}
 
 
+def parse_briller(t, year, month):
+    """브릴러 (BRILLER_Research, 사용자 12/1) '…M월 D일 기준 아마존 Beauty Top 100 국가별 진입 현황' — 한 브랜드의 6개국 개수 (이탈리아 포함, 제이퀀트 집계).
+    해는 글 날짜로 (1월에 올라온 12월 글 = 작년)."""
+    m = re.search(r"(\d{1,2})월 (\d{1,2})일 기준 아마존 Beauty Top 100 국가별 진입 현황", t)
+    head = t.strip().split("\n")[0].lower()
+    b = next((v for k, v in BR_BRAND.items() if k.lower() in head), None)
+    if not m or not b:
+        return None
+    cnt = {FLAG[f]: int(n) for f, n in re.findall(r"(🇺🇸|🇬🇧|🇩🇪|🇫🇷|🇪🇸|🇮🇹) \S+ (\d+)개", t)}
+    if not cnt:
+        return None
+    oth = re.search(r"기타 K뷰티 브랜드 전체 (\d+)개", t)
+    y = year - (1 if int(m.group(1)) > month else 0)
+    return f"{y}-{int(m.group(1)):02d}-{int(m.group(2)):02d}", {"brands": {b: cnt}, **({"other": {b: int(oth.group(1))}} if oth else {})}
+
+
 def build(cache, cfg):
     """날짜별 나라×브랜드 표: 손으로 옮긴 날 > 다올 글의 품목 수 > 전날 − 탈락 + 신규."""
     alias = cfg.get("aliases") or {}
@@ -98,7 +115,8 @@ def build(cache, cfg):
     img = read_json(CACHE / "kbeauty_img.json") or {}  # 다올 그림 표를 내 컴퓨터의 Claude 가 옮긴 것 (tools/amazon_img.py)
     manual = cfg.get("days") or {}
     days, prev = {}, None
-    for d in sorted(set(cache["daol"]) | set(manual) | set(img)):
+    br = cache.get("briller") or {}
+    for d in sorted(set(cache["daol"]) | set(manual) | set(img) | set(br)):
         dl, man = cache["daol"].get(d) or {}, manual.get(d) or img.get(d) or {}
         if man.get("counts"):
             counts = {nm(b): list(v) for b, v in man["counts"].items()}
@@ -133,6 +151,10 @@ def build(cache, cfg):
                 row = counts.get(nm(b), [0] * 6)
                 counts[nm(b)] = [row[i] if c == "이탈리아" else m.get(c, 0) for i, c in enumerate(C6)]
             how += " · 한투 글에 있는 브랜드는 한투 5개국 숫자"
+        if d not in manual and br.get(d):  # 브릴러가 이탈리아까지 직접 센 날은 그 브랜드 6개국 전부 그 값 (11/30 메디큐브 이탈리아 추정 12 vs 브릴러 20)
+            for b, m in br[d]["brands"].items():
+                counts[b] = [m.get(c, 0) for c in C6]
+            how += f" · {'·'.join(br[d]['brands'])} = 브릴러 6개국 숫자"
         counts = {b: v for b, v in counts.items() if any(v)}
         moves = man.get("moves") or [{**m, "b": nm(m["b"])} for m in dl.get("moves") or []]
         days[d] = {"counts": counts, "how": how, "moves": moves, "derived": man.get("derived"), **({"fix": fix} if fix else {}),
@@ -152,8 +174,13 @@ def collect():
     for k, (ch, q) in SRC.items():
         try:
             for pid, dt, t in _posts(ch, q, days=30 if not cache[k] else 4):
-                r = parse_daol(t) if k == "daol" else parse_kyobo(t) if k == "kyobo" else parse_kmj(t, dt.year)
-                if r:
+                r = parse_daol(t) if k == "daol" else parse_kyobo(t) if k == "kyobo" else parse_kmj(t, dt.year) if k == "kmj" else parse_briller(t, dt.year, dt.month)
+                if r and k == "briller":  # 같은 날 브랜드별로 글이 따로 올 수 있어 합침
+                    e = cache[k].setdefault(r[0], {"brands": {}, "other": {}, "url": {}})
+                    for b in r[1]["brands"]:
+                        e["brands"][b], e["url"][b] = r[1]["brands"][b], f"https://t.me/{pid}"
+                    e["other"].update(r[1].get("other") or {})
+                elif r:
                     cache[k][r[0]] = {**r[1], "url": f"https://t.me/{pid}"}
         except Exception as e:  # noqa: BLE001 - 한 채널이 막혀도 쌓아 둔 값으로 보여준다
             fails.append(f"{ch}: {str(e)[:60]}")
@@ -163,7 +190,7 @@ def collect():
     else:
         REPORT.success("아마존 K-뷰티 (텔레그램)")
     return {**{k: v for k, v in cfg.items() if k not in ("days", "aliases")}, "countries": C6, "days": build(cache, cfg),
-            "channels": {k: f"https://t.me/{ch}" for k, (ch, _) in SRC.items()}, "kmj": kmj_series(cache["kmj"], cfg.get("aliases") or {})}
+            "channels": {k: f"https://t.me/{ch}" for k, (ch, _) in SRC.items()}, "kmj": kmj_series(cache["kmj"], cfg.get("aliases") or {}), "briller": cache["briller"]}
 
 
 def kmj_series(km, alias, rank_days=2):
@@ -181,6 +208,14 @@ def _test():
              "kmj": {"2026-11-23": {"brands": {"에이피알": {"미국": 14, "프랑스": 12}}, "ranks": {"에이피알": {"제로모공패드": {"미국": 1}}}, "url": "u"}}}
     d = build(cache, cfg)["2026-11-23"]
     assert d["counts"]["메디큐브"] == [14, 0, 0, 12, 0, 5] and "한투" in d["how"], d  # 추정한 날 → 한투 5개국, 이탈리아는 전날 그대로
+    t = ("에이피알 메디큐브, 아마존 뷰티 시장에서 압도적인 존재감🔥\n\n11월 30일 기준 아마존 Beauty Top 100 국가별 진입 현황입니다.\n\n🇺🇸 미국 15개\n🇬🇧 영국 14개\n"
+         "🇫🇷 프랑스 12개\n🇩🇪 독일 7개\n🇪🇸 스페인 16개\n🇮🇹 이탈리아 20개\n\n총 6개국에서 84개 제품이 Top 100에 진입해 있습니다.\n\n특히 비교 대상인 기타 K뷰티 브랜드 전체 49개를 크게 웃도는 수치입니다.")
+    r = parse_briller(t, 2026, 12)
+    assert r == ("2026-11-30", {"brands": {"메디큐브": {"미국": 15, "영국": 14, "프랑스": 12, "독일": 7, "스페인": 16, "이탈리아": 20}}, "other": {"메디큐브": 49}}), r
+    assert parse_briller(t.replace("11월 30일", "12월 31일"), 2027, 1)[0] == "2026-12-31" and parse_briller("메디큐브 아마존 랭킹 추이 👍", 2026, 12) is None
+    cache["briller"] = {"2026-11-23": r[1]}
+    d = build(cache, cfg)["2026-11-23"]
+    assert d["counts"]["메디큐브"] == [15, 14, 7, 12, 16, 20] and "브릴러" in d["how"], d  # 브릴러 날은 6개국 전부 (한투 5개국보다 먼저)
     s = kmj_series(cache["kmj"], cfg["aliases"])
     assert s["2026-11-23"]["b"]["메디큐브"]["미국"] == 14 and s["2026-11-23"]["r"]["메디큐브"]["제로모공패드"]["미국"] == 1, s
     print("ok")
