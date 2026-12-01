@@ -2,11 +2,13 @@
 // 📊 핀비즈식 차트 (사용자 12/1 "핀비즈 유료 화면처럼 — 이동평균 5·20·50·100·200일, 매물대는 단추로 켜고 끄고, 아래 RSI, 추세선·지지선·저항선은 알아서, 기존 차트엔 방해 안 되게 따로 탭")
 //   ✏️ 내 차트(draw.js)와 따로: 여기선 손으로 못 긋고 저장도 안 함. 가격은 내 차트와 같은 곳에서 받음 (dwLoad — 핀비즈에서 가져오지 않음, 그쪽 약관이 자동 수집을 막음).
 //   색은 핀비즈 그대로: 초록 = 오른 날 · 빨강 = 내린 날 (다른 탭과 반대)
-//   shortcut: 일봉만 · 기간 단추로만 바꿈 (끌어서 옮기기·벌려서 키우기 없음), 필요하면 내 차트처럼 손가락 움직임 붙이기
-const FV_MA = [[5, "#8d8d8d"], [20, "ink"], [50, "#e0453a"], [100, "#1fb141"], [200, "#2962ff"]];
-const FV_RNG = [[63, "3개월"], [126, "6개월"], [252, "1년"], [504, "2년"]];
+//   사용자 12/1 (2): 기간 단추(3개월~2년) 대신 일봉·주봉·월봉·연봉 · 이동평균은 봉 종류 그대로 (5·20·50·100·200주선 …) · 240선은 단추로 켜고 끔
+//   shortcut: 보이는 봉 수는 봉 종류마다 정해 둠 (끌어서 옮기기·벌려서 키우기 없음), 필요하면 내 차트처럼 손가락 움직임 붙이기
+const FV_MA = [[5, "#8d8d8d"], [20, "ink"], [50, "#e0453a"], [100, "#1fb141"], [200, "#2962ff"]], FV_240 = [240, "#00a3b4"];
+const FV_TF = { d: ["일봉", "일", 190], w: ["주봉", "주", 160], m: ["월봉", "개월", 160], y: ["연봉", "년", 40] };  // 이름 · 이동평균 단위 · 한 화면 봉 수 (일봉 190개 = 핀비즈 일봉 화면쯤)
 const FV_UP = "#1e9e55", FV_DN = "#d8443c", FV_TR = "#9c27b0", FV_HZ = "#f08c00";
-const FV = { init: false, code: "", name: "", dec: 0, grp: "보유", rng: 126, vp: true, al: true, extra: [], B: null, cur: -1, G: null, raf: 0, head: "" };
+const FV = { init: false, code: "", name: "", dec: 0, grp: "보유", tf: "d", m240: false, vp: true, al: true, extra: [], S: null, B: null, cur: -1, G: null, raf: 0, head: "" };
+const fvMas = () => (FV.m240 && "dw".includes(FV.tf) ? [...FV_MA, FV_240] : FV_MA);  // 월봉·연봉은 240개가 안 돼서 단추도 숨김
 const fvGet = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (_) { return d; } };
 const fvSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) { /* 저장 공간이 없으면 그냥 넘어감 */ } };
 const fvVol = (v) => (v >= 1e8 ? n(v / 1e8, 1) + "억" : v >= 1e4 ? n(v / 1e4, v >= 1e6 ? 0 : 1) + "만" : n(v));
@@ -42,16 +44,16 @@ function fvPivots(b, i0, i1, k) {
 // 추세선: 꺾인 자리 두 곳을 이은 선 가운데, 그 뒤 종가가 선을 1.2%(출렁이는 종목은 4%까지) 넘게 벗어난 적이 없는 것 (맨 끝 3봉은 봐줌 = 막 넘어선 것도 보이게).
 //   가장 최근 꺾인 자리를 지나는 선부터 찾음 (옛날 고점끼리 이은 먼 선보다 지금 주가 가까운 선) → 같으면 닿은 횟수가 많은 것 → 더 긴 것.
 //   top = 고점 잇는 선 (종가가 위로 못 넘음) · 아니면 저점 잇는 선
+function fvTol(b, i0, i1) { let rg = 0; for (let i = i0; i <= i1; i++) rg += (b.h[i] - b.l[i]) / b.c[i] / (i1 - i0 + 1); return Math.max(0.012, Math.min(0.04, rg / 2)); }  // 많이 출렁이는 종목은 더 봐줌 (봉 하나 평균 오르내림의 절반, 1.2~4%)
 function fvTrend(b, P, i0, i1, top, lo, hi) {
-  let rg = 0; for (let i = i0; i <= i1; i++) rg += (b.h[i] - b.l[i]) / b.c[i] / (i1 - i0 + 1);
-  const sg = top ? 1 : -1, gap = Math.max(8, Math.round((i1 - i0) / 8)), tol = Math.max(0.012, Math.min(0.04, rg / 2));  // 많이 출렁이는 종목은 더 봐줌 (하루 평균 오르내림의 절반, 1.2~4%)
+  const sg = top ? 1 : -1, gap = Math.max(8, Math.round((i1 - i0) / 8)), tol = fvTol(b, i0, i1);
   for (let y = P.length - 1; y > 0 && y >= P.length - 2; y--) {  // 가장 최근 꺾인 자리 2곳까지만 — 거기에 맞는 선이 없으면 '지금은 없음' (옛 선을 억지로 안 그림)
     let best = null;
     for (let x = 0; x < y; x++) {
       const [ia, pa] = P[x], [ib, pb] = P[y];
       if (ib - ia < gap) continue;
       const m = (pb - pa) / (ib - ia), at = (j) => pa + m * (j - ia), end = at(i1);
-      if (!(end > lo - (hi - lo) * 0.1 && end < hi + (hi - lo) * 0.1)) continue;  // 지금 화면 밖으로 나간 선은 뺌
+      if (!(end > lo - (hi - lo) * 0.1 && end < hi + (hi - lo) * 0.1) || end > b.c[i1] * 2 || end < b.c[i1] / 2) continue;  // 지금 화면 밖으로 나간 선 · 지금 주가의 2배 위 / 절반 아래로 멀어진 선은 뺌 (월봉에서 10배 오른 종목의 옛 선)
       let ok = true;
       for (let j = ia; j <= i1 - 3 && ok; j++) if (sg * (b.c[j] - at(j)) > at(j) * tol) ok = false;
       if (!ok) continue;
@@ -69,11 +71,32 @@ function fvLevels(H, L, last) {
   const ok = G.filter((g) => g.n >= 2);
   return { res: ok.filter((g) => g.p > last).slice(0, 2), sup: ok.filter((g) => g.p <= last).slice(-2) };
 }
+// 모양 이름 — 핀비즈 도움말(finviz.com/help/technical-analysis/charts-patterns)의 정의 그대로: 두 선이 나란히 = 채널 · 모이면 = 쐐기 · 모이는데 한쪽이 평평 = 삼각형 · 선 하나뿐 = 추세선
+//   기울기 = 보이는 기간 동안 선이 움직인 폭 ÷ 화면 가격 폭(sp). 12% 안쪽 = 평평 · 두 선 차이 20% 안쪽 = 나란히 (이 숫자는 우리가 정함 — 핀비즈 계산식은 공개 안 됨)
+function fvPattern(top, bot, nv, sp) {
+  if (!top || !bot) return top ? "고점 추세선 (TL Resistance)" : bot ? "저점 추세선 (TL Support)" : "";
+  const ft = (top.m * nv) / sp, fb = (bot.m * nv) / sp, dir = (f) => (Math.abs(f) < 0.12 ? 0 : f > 0 ? 1 : -1), dt = dir(ft), db = dir(fb);
+  if (Math.abs(ft - fb) < 0.2) return ["하락 채널 (Channel Down)", "수평 채널 (Channel)", "상승 채널 (Channel Up)"][dir((ft + fb) / 2) + 1];
+  if (ft > fb) return "두 선이 벌어지는 모양 (핀비즈엔 없는 이름)";
+  if (!dt && fb > 0) return "상승 삼각형 (Triangle Ascending)";
+  if (!db && ft < 0) return "하락 삼각형 (Triangle Descending)";
+  return dt > 0 && db > 0 ? "상승 쐐기 (Wedge Up)" : dt < 0 && db < 0 ? "하락 쐐기 (Wedge Down)" : "쐐기 (Wedge)";
+}
+// 쌍봉·쌍바닥 (핀비즈 Double / Multiple Top·Bottom): 보이는 기간에서 가장 높은(낮은) 꺾인 자리와 2% 안에 꺾인 자리가 또 있고, 그 사이에 값이 dep 넘게 꺼졌다(솟았다) 돌아온 횟수.
+//   ext = 보이는 기간의 최고가(최저가) — 지금 그 자리를 2% 넘게 벗어났으면 이미 깨진 모양이라 0
+function fvTwin(b, P, top, ext, dep) {
+  const near = P.filter(([, p]) => Math.abs(p - ext) <= ext * 0.02);
+  let cnt = near.length ? 1 : 0;
+  for (let k = 1; k < near.length; k++) { let m = ext; for (let j = near[k - 1][0]; j <= near[k][0]; j++) m = top ? Math.min(m, b.l[j]) : Math.max(m, b.h[j]); if (Math.abs(m - ext) >= ext * dep) cnt++; }
+  return cnt;
+}
 function fvAuto(b, i0, i1) {
   let lo = Infinity, hi = -Infinity;
   for (let i = i0; i <= i1; i++) { lo = Math.min(lo, b.l[i]); hi = Math.max(hi, b.h[i]); }
   const { H, L } = fvPivots(b, i0, i1, Math.max(4, Math.min(12, Math.round((i1 - i0 + 1) / 25))));
-  return { top: fvTrend(b, H, i0, i1, true, lo, hi), bot: fvTrend(b, L, i0, i1, false, lo, hi), ...fvLevels(H, L, b.c[i1]) };
+  const top = fvTrend(b, H, i0, i1, true, lo, hi), bot = fvTrend(b, L, i0, i1, false, lo, hi), dep = Math.max(0.06, 4 * fvTol(b, i0, i1)), tw = (c, a, z) => (c >= 3 ? a : c === 2 ? z : "");
+  const pat = [fvPattern(top, bot, i1 - i0 + 1, hi - lo || 1), tw(fvTwin(b, H, true, hi, dep), "여러 번 천정 (Multiple Top)", "쌍봉 (Double Top)"), tw(fvTwin(b, L, false, lo, dep), "여러 번 바닥 (Multiple Bottom)", "쌍바닥 (Double Bottom)")].filter(Boolean);
+  return { top, bot, pat, ...fvLevels(H, L, b.c[i1]) };
 }
 
 // ── 화면
@@ -88,7 +111,8 @@ function fvRender() {
   const col = (v) => (v === "ink" ? K.ink : v), fmt = (v) => n(v, FV.dec);
   c.setTransform(dpr, 0, 0, dpr, 0, 0); c.fillStyle = K.bg; c.fillRect(0, 0, W, H);
   c.font = "11px system-ui, sans-serif"; c.textBaseline = "middle";
-  const i1 = b.N - 1, i0 = Math.max(0, b.N - FV.rng), nv = i1 - i0 + 1;
+  const [, U, base] = FV_TF[FV.tf], MAS = fvMas();
+  const i1 = b.N - 1, i0 = Math.max(0, b.N - Math.min(base, Math.max(110, Math.round((W - 70) / 4)))), nv = i1 - i0 + 1;  // 좁은 화면은 봉을 덜 보여 줌 (봉 하나 4px 쯤, 적어도 110개)
   let lo = Infinity, hi = -Infinity, vmax = 1;
   for (let i = i0; i <= i1; i++) { lo = Math.min(lo, b.l[i]); hi = Math.max(hi, b.h[i]); vmax = Math.max(vmax, b.v[i]); }
   const ax = Math.ceil(c.measureText(fmt(hi)).width) + 14, pw = W - ax, bw = pw / (nv + 3), sp = hi - lo || hi * 0.1;
@@ -98,16 +122,17 @@ function fvRender() {
   const tag = (y, t, bg, fg) => { c.fillStyle = bg; c.fillRect(pw, y - 9, ax, 18); c.fillStyle = fg; c.textAlign = "left"; c.fillText(t, pw + 5, y + 0.5); };
   const clip = (y, h, f) => { c.save(); c.beginPath(); c.rect(0, y, pw, h); c.clip(); f(); c.restore(); };
   const path = (arr, yf) => { c.beginPath(); let on = false; for (let i = i0; i <= i1; i++) { if (arr[i] == null) { on = false; continue; } if (on) c.lineTo(X(i), yf(arr[i])); else c.moveTo(X(i), yf(arr[i])); on = true; } c.stroke(); };
-  // 가격 눈금 (점선) · 달 세로줄
+  // 가격 눈금 (점선) · 세로줄 (일봉 = 달마다 · 주봉 = 분기마다 · 월봉·연봉 = 해마다)
+  const part = (i) => { const [y, m] = dwYmd(dwDay(b.t[i])), yy = String(y).slice(2) + "년"; return FV.tf === "d" ? [y * 12 + m, m ? `${m + 1}월` : yy] : FV.tf === "w" ? [y * 4 + Math.floor(m / 3), m < 3 ? yy : `${m - (m % 3) + 1}월`] : [y, yy]; };
   const raw = (p1 - p0) / 6, e10 = 10 ** Math.floor(Math.log10(raw)), fr = raw / e10, st = (fr < 1.5 ? 1 : fr < 3.5 ? 2 : fr < 7.5 ? 5 : 10) * e10;
   c.strokeStyle = K.grid; c.lineWidth = 1; c.setLineDash([3, 3]);
   for (let p = Math.max(st, Math.ceil(p0 / st) * st); p < p1; p += st) { line(0, Y(p), pw, Y(p)); c.fillStyle = K.ink2; c.textAlign = "left"; c.fillText(fmt(p), pw + 5, Y(p)); }
   let lx = -99;
   for (let i = i0 + 1; i <= i1; i++) {
-    const [y, m] = dwYmd(dwDay(b.t[i])), pm = dwYmd(dwDay(b.t[i - 1]))[1];
-    if (m === pm) continue;
+    const [k, lab] = part(i);
+    if (k === part(i - 1)[0]) continue;
     line(X(i), top, X(i), ry0 + rh);
-    if (X(i) - lx > 30) { c.fillStyle = K.ink2; c.textAlign = "center"; c.fillText(m === 0 ? `${String(y).slice(2)}년` : `${m + 1}월`, Math.max(14, X(i)), H - bx / 2); lx = X(i); }
+    if (X(i) - lx > 30) { c.fillStyle = K.ink2; c.textAlign = "center"; c.fillText(lab, Math.max(14, X(i)), H - bx / 2); lx = X(i); }
   }
   c.setLineDash([]);
   // 매물대 (왼쪽에서 가로 막대: 초록 = 오른 날 거래 · 빨강 = 내린 날 거래)
@@ -126,8 +151,8 @@ function fvRender() {
     const u = b.c[i] >= b.o[i], x = X(i), y1 = Y(Math.max(b.o[i], b.c[i])), y2 = Y(Math.min(b.o[i], b.c[i]));
     c.strokeStyle = c.fillStyle = u ? FV_UP : FV_DN; c.lineWidth = 1; line(x, Y(b.h[i]), x, Y(b.l[i])); c.fillRect(x - cw / 2, y1, cw, Math.max(1, y2 - y1));
   }
-  // 이동평균선 5개
-  clip(top, ph, () => { for (const [p, cl] of FV_MA) { c.strokeStyle = col(cl); c.lineWidth = p >= 50 ? 1.6 : 1.2; path(b.ma[p], Y); } });
+  // 이동평균선 5개 (+ 240선 단추)
+  clip(top, ph, () => { for (const [p, cl] of MAS) { c.strokeStyle = col(cl); c.lineWidth = p >= 50 ? 1.6 : 1.2; path(b.ma[p], Y); } });
   // 자동 선: 보라 = 추세선 (실선) · 주황 = 가로 지지·저항 (점선)
   const A = FV.al ? fvAuto(b, i0, i1) : null;
   if (A) clip(top, ph, () => {
@@ -140,7 +165,8 @@ function fvRender() {
   // 지금 가격 꼬리표 (핀비즈처럼 노란 칸) · 이동평균 이름표 (왼쪽 위, 고른 날 값)
   const j = FV.cur >= i0 && FV.cur <= i1 ? FV.cur : i1;
   tag(Y(b.c[i1]), fmt(b.c[i1]), "#ffe600", "#111");
-  const LG = [...FV_MA].reverse().map(([p, cl]) => [`${p}일선 · ${b.ma[p][j] == null ? "자료 모자람" : fmt(b.ma[p][j])}`, col(cl)]);
+  const has = (p) => b.ma[p][i1] != null, LG = [...MAS].reverse().filter(([p]) => has(p)).map(([p, cl]) => [`${p}${U}선 · ${b.ma[p][j] == null ? "-" : fmt(b.ma[p][j])}`, col(cl)]);
+  if (LG.length < MAS.length) LG.push([`봉이 모자란 선: ${MAS.filter(([p]) => !has(p)).map(([p]) => p).join("·")}${U}`, K.mut]);
   c.textAlign = "left"; c.globalAlpha = 0.72; c.fillStyle = K.bg; c.fillRect(2, top, Math.max(...LG.map(([t]) => c.measureText(t).width)) + 8, LG.length * 15 + 4); c.globalAlpha = 1;
   LG.forEach(([t, cl], k) => { c.fillStyle = cl; c.fillText(t, 6, top + 10 + k * 15); });
   // RSI 14 (아래 칸): 70 위 = 과열 쪽 · 30 아래 = 침체 쪽
@@ -157,12 +183,12 @@ function fvRender() {
   if (j !== i1) { c.strokeStyle = K.mut; c.lineWidth = 1; c.setLineDash([2, 3]); line(X(j), top, X(j), ry0 + rh); c.setLineDash([]); }
   // 머리글 (이름 · 날짜 · 그날 오르내림 · 시고저종 · 거래량) — 글자가 바뀔 때만 다시 씀
   const ch = j ? b.c[j] - b.c[j - 1] : 0, pc = j ? (ch / b.c[j - 1]) * 100 : 0, sgn = ch >= 0 ? "+" : "";
-  const head = `<div class="fvh1"><b>${esc(FV.name)}</b><span class="src">${dwDateLab(dwDay(b.t[j]), "d")}</span><b style="color:${ch >= 0 ? FV_UP : FV_DN}">${sgn}${fmt(ch)} (${sgn}${n(pc, 2)}%)</b></div>
+  const head = `<div class="fvh1"><b>${esc(FV.name)}</b><span class="src">${dwDateLab(dwDay(b.t[j]), FV.tf)}</span><b style="color:${ch >= 0 ? FV_UP : FV_DN}">${sgn}${fmt(ch)} (${sgn}${n(pc, 2)}%)</b></div>
     <div class="src">시 ${fmt(b.o[j])} · 고 ${fmt(b.h[j])} · 저 ${fmt(b.l[j])} · 종 <b>${fmt(b.c[j])}</b> · 거래량 ${fvVol(b.v[j])}${j !== i1 ? " · 빈 곳을 벗어나면 오늘로" : ""}</div>`;
   if (head !== FV.head) { FV.head = head; $("#fvHead").innerHTML = head; }
   const pos = (t) => { const v = t.end, d = ((b.c[i1] - v) / v) * 100; return `지금 자리 ${fmt(v)} (종가가 그보다 ${n(Math.abs(d), 1)}% ${d >= 0 ? "위" : "아래"} · ${t.t}번 닿음)`; };
   const lv = (L) => L.map((g) => `${fmt(g.p)} (${g.n}번)`).join(" · ");
-  const note = !FV.al ? "" : `<b>📐 자동 선</b> (우리 규칙으로 계산 · 참고용)<br><span style="color:${FV_TR}">━</span> 고점 잇는 선: ${A.top ? pos(A.top) : "지금은 없음"}<br><span style="color:${FV_TR}">━</span> 저점 잇는 선: ${A.bot ? pos(A.bot) : "지금은 없음"}<br>
+  const note = !FV.al ? "" : `<b>📐 자동 선</b> (우리 규칙으로 계산 · 참고용)${A.pat.length ? ` · 🔖 모양: <b>${A.pat.join(" · ")}</b>` : ""}<br><span style="color:${FV_TR}">━</span> 고점 잇는 선: ${A.top ? pos(A.top) : "지금은 없음"}<br><span style="color:${FV_TR}">━</span> 저점 잇는 선: ${A.bot ? pos(A.bot) : "지금은 없음"}<br>
     <span style="color:${FV_HZ}">┅</span> 가로 저항: ${lv(A.res) || "보이는 기간 안엔 없음"} · 가로 지지: ${lv(A.sup) || "보이는 기간 안엔 없음"}`;
   if (note !== FV.note) { FV.note = note; $("#fvAuto").innerHTML = note; $("#fvAuto").hidden = !note; }
 }
@@ -171,8 +197,8 @@ function fvPickDraw() {
   const list = FV.grp === "검색" ? FV.extra : DASH.stocks.filter((c) => (c.group || "보유") === FV.grp), GL = { 검색: "🔎 종목 검색", 지수: "📊 지수·ETF" };
   const chip = (code, name, sub) => `<button class="chip${code === FV.code ? " on" : ""}" data-code="${esc(code)}">${esc(name)}${sub ? ` <span class="src">${esc(sub)}</span>` : ""}</button>`;
   $("#fvPick").innerHTML = `<div class="dwbar"><div class="seg">${["보유", "관심", "공동", "지수", "검색"].map((g) => `<button data-g="${g}" class="${g === FV.grp ? "on" : ""}">${GL[g] || g}</button>`).join("")}</div>
-    <div class="seg">${FV_RNG.map(([k, l]) => `<button data-rng="${k}" class="${k === FV.rng ? "on" : ""}">${l}</button>`).join("")}</div>
-    <div class="seg"><button data-tg="vp" class="${FV.vp ? "on" : ""}" aria-pressed="${FV.vp}">▤ 매물대</button><button data-tg="al" class="${FV.al ? "on" : ""}" aria-pressed="${FV.al}">📐 자동 선</button></div></div>
+    <div class="seg">${Object.entries(FV_TF).map(([k, [l]]) => `<button data-tf="${k}" class="${k === FV.tf ? "on" : ""}">${l}</button>`).join("")}</div>
+    <div class="seg"><button data-tg="vp" class="${FV.vp ? "on" : ""}" aria-pressed="${FV.vp}">▤ 매물대</button><button data-tg="al" class="${FV.al ? "on" : ""}" aria-pressed="${FV.al}">📐 자동 선</button>${"dw".includes(FV.tf) ? `<button data-tg="m240" class="${FV.m240 ? "on" : ""}" aria-pressed="${FV.m240}">240${FV_TF[FV.tf][1]}선</button>` : ""}</div></div>
     ${FV.grp === "검색" ? `<div class="dwq"><input id="fvQ" class="sel" type="search" placeholder="종목 이름·코드 (한국·미국, 예: 엔비디아, 블룸에너지)" autocomplete="off"><div class="dwlist" id="fvQr"></div></div>` : ""}
     ${FV.grp === "지수" ? DW_IDX.map(([h, L]) => `<div class="src" style="margin:6px 2px 2px">${h}</div><div class="dwlist">${L.map(([code, s, etf]) => chip(code, s, /^[A-Z]+$/.test(etf || "") ? etf : "")).join("")}</div>`).join("")
     : `<div class="dwlist">${list.map((c) => chip(c.code, c.name)).join("")}${FV.grp === "검색" && FV.extra.some((c) => c.code === FV.code) ? `<button class="chip" data-rm="${esc(FV.code)}">− 목록에서 빼기</button>` : ""}</div>`}`;
@@ -201,23 +227,27 @@ async function fvOpen(code) {
   fvPickDraw(); say("불러오는 중…");
   const s = await dwLoad(code, o?.market === "US");
   if (FV.code !== code) return;  // 그 사이 다른 종목을 누름
-  const d = s?.d;
-  if (!d?.c?.length) return say("캔들 자료를 못 받았어요");
-  FV.B = { ...d, N: d.c.length, ma: Object.fromEntries(FV_MA.map(([p]) => [p, fvSma(d.c, p)])), rsi: fvRsi(d.c) };
-  $("#fvSrc").textContent = `자료: ${/네이버/.test(s.at || "") ? s.at : "야후 일봉 (" + (s.at || "") + " 받음)"} · 마지막 봉 20${d.t.at(-1)} · 일봉 ${n(d.c.length)}개`;
+  if (!s?.d?.c?.length) return say("캔들 자료를 못 받았어요");
+  FV.S = s; fvBuild();
   fvSet("fv:last", { code });
   fvAsk();
+}
+// 고른 봉 종류로 봉·이동평균·RSI 다시 계산 (연봉 = 월봉을 해마다 묶음, 내 차트와 같은 식)
+function fvBuild() {
+  const s = FV.S, d = FV.tf === "y" ? dwAgg(s.m, dwYearEnd) : s[FV.tf], nm = FV_TF[FV.tf][0];
+  FV.B = { ...d, N: d.c.length, ma: Object.fromEntries([...FV_MA, FV_240].map(([p]) => [p, fvSma(d.c, p)])), rsi: fvRsi(d.c) }; FV.cur = -1;
+  $("#fvSrc").textContent = `자료: ${/네이버/.test(s.at || "") ? s.at : "야후 (" + (s.at || "") + " 받음)"} · 마지막 봉 20${d.t.at(-1)} · ${nm} ${n(d.c.length)}개${FV.tf === "d" ? "" : " (일봉을 묶어서 만듦 · 마지막 봉은 아직 덜 찬 봉일 수 있어요)"}`;
 }
 function fvInit() {
   FV.init = true;
   const o = fvGet("fv:opt", {});
-  FV.extra = fvGet("fv:extra", []); FV.vp = o.vp !== false; FV.al = o.al !== false; if (FV_RNG.some(([k]) => k === o.rng)) FV.rng = o.rng;
-  const save = () => fvSet("fv:opt", { vp: FV.vp, al: FV.al, rng: FV.rng });
+  FV.extra = fvGet("fv:extra", []); FV.vp = o.vp !== false; FV.al = o.al !== false; FV.m240 = !!o.m240; if (FV_TF[o.tf]) FV.tf = o.tf;
+  const save = () => fvSet("fv:opt", { vp: FV.vp, al: FV.al, m240: FV.m240, tf: FV.tf });
   $("#fvPick").addEventListener("click", (e) => {
     const t = e.target.closest("button"); if (!t) return;
     const d = t.dataset;
     if (d.g) { FV.grp = d.g; fvPickDraw(); if (d.g === "검색") $("#fvQ")?.focus(); }
-    else if (d.rng) { FV.rng = +d.rng; FV.cur = -1; save(); fvPickDraw(); fvAsk(); }
+    else if (d.tf) { FV.tf = d.tf; save(); if (FV.S) fvBuild(); fvPickDraw(); fvAsk(); }
     else if (d.tg) { FV[d.tg] = !FV[d.tg]; save(); fvPickDraw(); fvAsk(); }
     else if (d.add) { if (!FV.extra.some((x) => x.code === d.add)) { FV.extra.push({ code: d.add, name: d.nm, idx: d.idx ? 1 : 0 }); fvSet("fv:extra", FV.extra); } fvOpen(d.add); }
     else if (d.rm) { FV.extra = FV.extra.filter((x) => x.code !== d.rm); fvSet("fv:extra", FV.extra); fvPickDraw(); }
@@ -246,6 +276,13 @@ function fvTest() {
   ok(fvTrend(z, H, 0, N - 1, true, 99, 100 + N + 13)?.m > 0.9, "고점 잇는 선");
   const pf = fvProfile(z, 0, N - 1, 99, 100 + N + 13), sum = (a) => a.reduce((x, y) => x + y, 0);
   ok(near(sum(pf.up) + sum(pf.dn), 10 * N) && sum(pf.dn) === 0, "매물대 합 = 거래량 합");
+  const T = (m) => ({ m }), pt = (a, c) => fvPattern(a == null ? null : T(a), c == null ? null : T(c), 100, 100);  // 기울기 m × 100봉 ÷ 폭 100 = 화면 폭 대비 움직임
+  ok(/Channel Up/.test(fvAuto(z, 0, N - 1).pat[0]) && /Channel Down/.test(pt(-0.5, -0.45)) && /\(Channel\)/.test(pt(0.05, -0.05)), "채널");
+  ok(/Ascending/.test(pt(0, 0.5)) && /Descending/.test(pt(-0.5, 0)) && /Wedge Up/.test(pt(0.3, 0.8)) && /Wedge Down/.test(pt(-0.8, -0.3)) && /\(Wedge\)/.test(pt(-0.4, 0.4)) && /벌어/.test(pt(0.4, -0.4)), "삼각형·쐐기");
+  ok(/TL Resistance/.test(pt(1, null)) && /TL Support/.test(pt(null, 1)) && pt(null, null) === "", "선 하나");
+  // 쌍봉: 고점 110 두 번, 사이에 90 까지 꺼짐 → 2 · 사이가 얕으면(105) 1 · 지금 최고가가 120 이면(이미 넘어섬) 0
+  const tb = (dip) => ({ l: [100, 108, dip, 108, 100], h: [102, 110, dip + 2, 110, 102] });
+  ok(fvTwin(tb(90), [[1, 110], [3, 110]], true, 110, 0.06) === 2 && fvTwin(tb(105), [[1, 110], [3, 110]], true, 110, 0.06) === 1 && fvTwin(tb(90), [[1, 110], [3, 110]], true, 120, 0.06) === 0, "쌍봉");
   const lv = fvLevels([[1, 100], [9, 101], [20, 120]], [[5, 90], [15, 90.5], [30, 80]], 95);
   ok(lv.res.length === 1 && near(lv.res[0].p, 100.5) && lv.res[0].n === 2 && lv.sup.length === 1 && near(lv.sup[0].p, 90.25), "가로 지지·저항");
   return "fvTest ok";
