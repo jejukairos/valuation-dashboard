@@ -202,7 +202,7 @@ def kospi_forward():
     write_json(path, h)
     return {"value": round(per, 2), "date": date, "used": used, "total": len(stocks), "missing": missing[:20],
             "level": level, "years": years,
-            "fwd_pbr": round(eq_cap / fwd_eq, 2) if fwd_eq else None,
+            "fwd_pbr": round(eq_cap / fwd_eq, 3) if fwd_eq else None,  # 소수 셋째 자리: 둘째에서 자르면 기준선 지수가 ±0.5% 흔들림
             "fwd_roe": round(fwd_ni / fwd_eq * 100, 1) if fwd_eq else None,
             "fwd_ni_jo": round(fwd_ni / 1e4, 1), "cap_jo": round(cap_sum / 1e4),
             "ni_jo": {lab(y): round(ni[y] / 1e4, 1) for y in ys},
