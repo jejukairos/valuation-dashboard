@@ -190,7 +190,8 @@ def build(today=None, days=DAYS, git=True):
         if not d or d.group(0) < cut or not ks:
             continue
         main = lambda k: e[k].get("전체") or next(iter(e[k].values()))  # noqa: E731
-        t = f"{e['p']} 수출 ({e.get('who', '')}): " + " · ".join(f"{EXP_NAME[k]} {main(k)[1]:+.0f}%" for k in ks) + " (1년 전보다)"
+        ath = "·".join(n for k in ks for n in (e.get("ath") or {}).get(k, []))  # 글에 (ATH) 가 붙은 줄 = 수출액 역대 최대
+        t = f"{e['p']} 수출 ({e.get('who', '')}): " + " · ".join(f"{EXP_NAME[k]} {main(k)[1]:+.0f}%" for k in ks) + " (1년 전보다)" + (f" · 🏆 역대 최대: {ath}" if ath else "")
         add(d.group(0), "", "📦 수출", t + (f" — {names(ks)}" if names(ks) else ""), u=e.get("u", ""), go="#exports", g=best(ks), cs=xcs(ks))
     seen, SN = _j("exports").get("seen") or {}, {**EXP_NAME, "power": "전력기기", "food": "소스·아이스크림", "car": "자동차"}
     for d in sorted({v for s in seen.values() for v in s.values() if v >= cut}):

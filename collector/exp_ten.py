@@ -32,7 +32,8 @@ TROW = re.compile(r"^-\s*(.+?):\s*(?:수출액\s*\$([\d,.]+)mn,\s*)?(?:Y/Y\s*([+
 TUP = re.compile(r"^-\s*(.+?)\s*수출단가는\s*\$([\d,.]+)/kg로\s*전년 대비\s*([+-]?[\d.]+)%,\s*전월 대비\s*([+-]?[\d.]+)%")
 TNAME = {"디램(모듈포함)": "디램", "디램(모듈제외)": "디램 (모듈 제외)", "플래시메모리(낸드)": "낸드", "대형변압기(10,000KVA이상)": "대형변압기 (10,000kVA 이상)"}  # 키 = 빈칸 뺀 이름
 TITEM = {"디램": "tech", "디램 (모듈 제외)": "tech", "낸드": "tech", "SSD": "tech", "MCP(HBM)": "tech", "반도체장비": "tech", "MLCC": "tech", "PCB": "tech",
-         "대형변압기 (10,000kVA 이상)": "power", "화장품": "cosmetics", "라면": "ramen"}  # 동·휘발유·경유·가전 같은 줄은 우리 종목과 멀어서 뺌
+         "대형변압기 (10,000kVA 이상)": "power", "화장품": "cosmetics", "라면": "ramen",
+         "가정용 미용기기": "cosmetics"}  # 가정용 미용기기 = 에이피알(메디큐브 기기) 쪽이라 화장품 칸에 제 이름 줄로 (사용자 12/1 글) · 동·휘발유·경유·가전 같은 줄은 우리 종목과 멀어서 뺌
 
 
 def parse_trass(text):
@@ -50,7 +51,7 @@ def parse_trass(text):
             k = TITEM.get(nm)
             if not k:
                 continue
-            key = "전체" if k in ("ramen", "cosmetics") else nm
+            key = "전체" if nm in ("라면", "화장품") else nm
             items.setdefault(k, {})[key] = [float(r.group(2).replace(",", "")) if r.group(2) else None, float(r.group(3) or r.group(4)), float(r.group(5) or r.group(6))]
             if "ATH" in r.group(7):
                 ath.setdefault(k, []).append(key)
@@ -256,6 +257,8 @@ if __name__ == "__main__":
                         "- 대형변압기(10,000KVA 이상): +193% Y/Y, +28% M/M\n- 화장품: +68% Y/Y, +24% M/M")
         assert (r["p"], r["items"], r["ath"]) == ("11월 1~10일", {"tech": {"디램": [None, 631, 45]}, "power": {"대형변압기 (10,000kVA 이상)": [None, 193, 28]},
                                                                  "cosmetics": {"전체": [None, 68, 24]}}, {"tech": ["디램"]}), r
+        r = parse_trass("(TRASS-BF) 잠정 수출 | 2026년 11월 30일\n디램 및 SSD 최대 수출액 기록\n- 화장품: +53% Y/Y, -1% M/M\n- 가정용 미용기기: +272% Y/Y, +35% M/M (ATH)\n- 라면: +32% Y/Y, -4% M/M")
+        assert (r["p"], r["items"], r["ath"]) == ("11월 한 달", {"cosmetics": {"전체": [None, 53, -1], "가정용 미용기기": [None, 272, 35]}, "ramen": {"전체": [None, 32, -4]}}, {"cosmetics": ["가정용 미용기기"]}), r
         r = parse_trass("(TRASS-BF) 반도체 수출 | 2026년 8월 31일\n[수출금액]\n- 디램(모듈포함): 수출액 $23,569mn, Y/Y +412%, M/M +11%\n"
                         "- 디램(모듈제외): 수출액 $15,733mn, Y/Y +501%, M/M +16%\n- DRAM(모듈 제외)수출단가는 $88,523/kg로 전년 대비 +401%, 전월 대비 -4%")
         assert (r["p"], r["items"]["tech"]) == ("8월 한 달", {"디램": [23569, 412, 11], "디램 (모듈 제외)": [15733, 501, 16], "D램 단가 (모듈 제외, 천$/kg)": [88.5, 401, -4]}), r
