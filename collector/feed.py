@@ -193,6 +193,11 @@ def build(today=None, days=DAYS, git=True):
         ath = "·".join(n for k in ks for n in (e.get("ath") or {}).get(k, []))  # 글에 (ATH) 가 붙은 줄 = 수출액 역대 최대
         t = f"{e['p']} 수출 ({e.get('who', '')}): " + " · ".join(f"{EXP_NAME[k]} {main(k)[1]:+.0f}%" for k in ks) + " (1년 전보다)" + (f" · 🏆 역대 최대: {ath}" if ath else "")
         add(d.group(0), "", "📦 수출", t + (f" — {names(ks)}" if names(ks) else ""), u=e.get("u", ""), go="#exports", g=best(ks), cs=xcs(ks))
+    for e in (_j("exp_ten").get("sk") or [])[-3:]:  # 💾 SK증권 반도체 수출액 잠정치 (사용자 12/1) — 지난달 같은 기간보다
+        if e.get("d", "") < cut:
+            continue
+        t = f"{e['p']} 반도체 수출액 (SK증권): " + " · ".join(f"{k} {v[0]:,.1f}억 달러 ({v[1]:+.0f}%)" for k, v in e["rows"].items() if k in ("DRAM", "MCP", "SSD")) + " (지난달보다)"
+        add(e["d"], "", "📦 수출", t + (f" — {names(['tech'])}" if names(["tech"]) else ""), u=e.get("u", ""), go="#exports", g=best(["tech"]), cs=xcs(["tech"]))
     seen, SN = _j("exports").get("seen") or {}, {**EXP_NAME, "power": "전력기기", "food": "소스·아이스크림", "car": "자동차"}
     for d in sorted({v for s in seen.values() for v in s.values() if v >= cut}):
         ks = [k for k, s in seen.items() if d in s.values() and k in SN]  # 기초·색조는 화장품 안이라 뺌

@@ -4549,6 +4549,26 @@ function cosHeroHTML() {
     <div class="qgrid">${c1}${c2}${c3}${c4}${c5}${eu.join("")}</div>
     <div class="note src">${ck ? `${esc(ck)}<br>` : ""}🔁 자동: 총 수출액·증가율 (관세청, 매일) · 영국·폴란드·네덜란드 월별 (관세청 나라별 API 승인 전이라 26년 1~8월은 빈칸 — 승인되면 저절로 채워짐) · ✋ 손으로: 나라 비중·지역별 누적 증가율·미국 수입 비중·역직구·세계 점유율 (${esc(H?.src || "")}) — 새 그림을 받으면 바꿔요</div></div>`;
 }
+// 💾 SK증권 반도체 수출액 잠정치 (사용자 12/1 "월별로 비교 + 분기별로도 비교 — 반도체는 이렇게도 팔로우") ← exp_ten.json sk (collector/exp_ten.py, 1~10일·1~20일·한 달 글 자동)
+//   지난달 = 이번 금액 ÷ (1 + 지난달 대비 %) · 3달 전 = ÷ (1 + QoQ %) — SK 그림과 같은 '같은 기간끼리' 막대
+const SK_COL = { DRAM: "var(--s1)", "DRAM 모듈": "var(--s2)", NAND: "var(--s3)", MCP: "var(--bad)", SSD: "var(--s4)" };
+function skSemiHTML() {
+  const L = XT?.sk || [];
+  if (!L.length) return "";
+  const T = L.at(-1), mo = +T.ym.slice(5), ma = (k) => ((mo - k + 11) % 12) + 1, part = /1~/.test(T.p), it = Object.keys(T.rows), isNew = kDays(T.d) >= -1 && kDays(T.d) <= 7;
+  const was = (i, j) => T.rows[i][0] / (1 + T.rows[i][j] / 100), lab = (k) => `${ma(k)}월${part ? ` 1~${T.upto}일` : ""}`;
+  const pair = (j, k, t) => keyChart({ t, u: "억$", d: 1, side: true, tbl: true, q: it, col: ["#f39a3c", "#e0251b"], bars: [{ n: lab(k), v: it.map((i) => was(i, j)) }, { n: lab(0), v: it.map((i) => T.rows[i][0]) }] });
+  const rows = it.map((i) => { const [v, m, q] = T.rows[i]; return `<tr><td style="text-align:left">${esc(i)}</td><td><b>${n(v, 1)}</b></td><td class="${kcol(m)}">${sg(m, 0)}</td><td class="${kcol(q)}">${sg(q, 0)}</td></tr>`; }).join("");
+  const F = L.filter((x) => !/1~/.test(x.p)).slice(-12), fl = F.map((x) => x.ym);
+  const hist = lineChart({ t: "달마다 (한 달 잠정치)", why: `억$ · 예) ${F.length ? `${+F.at(-1).ym.slice(5)}월 DRAM ${n(F.at(-1).rows.DRAM?.[0] ?? 0, 1)}억$` : ""}`, labels: fl, zero: true, tick: (i) => `${fl[i].slice(2, 4)}.${+fl[i].slice(5)}`,
+    fl: (v) => n(v, 0), s: Object.keys(SK_COL).map((i) => ({ n: i, v: F.map((x) => x.rows[i]?.[0] ?? null), col: SK_COL[i] })) });
+  const big = [...it].sort((a, b) => T.rows[b][1] - T.rows[a][1])[0];
+  return `<div class="card" style="margin-top:8px"><div class="chart-title" style="margin-top:0"><b>📊 SK증권 반도체 수출액 — ${esc(T.p)}</b> ${isNew ? `<span class="pill red">‼️ 새로 나옴</span>` : ""} <span class="src">${esc(T.d)} · 억$ · 잠정치</span></div>
+    <div class="kidbox" style="margin-top:0">🐣 ${esc(T.p)} 메모리 반도체 수출을 <b>지난달</b>·<b>3달 전(한 분기 전)</b>의 ${part ? "같은 기간" : "한 달"}과 견줬어요. 지난달보다 가장 많이 는 건 <b>${esc(big)} ${sg(T.rows[big][1], 0)}</b>예요.</div>
+    <div class="tbl-wrap"><table class="compact"><thead><tr><th style="text-align:left">품목</th><th>억$</th><th>지난달보다</th><th>3달 전보다</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="qgrid">${pair(1, 1, `지난달 vs 이번 — ${lab(1)} → ${lab(0)}`)}${pair(2, 3, `한 분기 전 vs 이번 — ${lab(3)} → ${lab(0)}`)}${hist}</div>
+    <div class="note src">출처: <a href="${esc(T.u)}" target="_blank" rel="noopener">SK증권 반도체 한동희·손 건 텔레그램</a> (관세청 잠정치, 매달 11일·21일·1일쯤 자동) · 지난달·3달 전 막대 = 이번 금액과 % 로 거꾸로 계산 (SK 그림과 같은 값) · 한 달 숫자는 다음 달 중순 관세청 확정치로 바뀔 수 있어요 · DRAM 모듈은 모듈째 수출 · HBM 은 MCP 칸 · 위 TRASS-BF 표와 품목 나눔이 달라요 · 매수·매도 추천 아님</div></div>`;
+}
 function xpItem(k) {
   const K = EXPW_K[k];
   if (!K.s()?.[K.m] && !xTen().some((t) => t[k])) return "";
@@ -4557,7 +4577,7 @@ function xpItem(k) {
   const extra = k === "ramen" ? syExpHTML() + expHTML("ramen") + ramenYtdHTML() : k === "cosmetics" ? expHTML("cosmetics")
     : k === "medx" && MT ? `<h3>🏥 외국인 의료관광 소비 <span class="src">${esc(MT.ym)} · 억원 · ${esc(MT.src)}</span></h3><div class="card">${chgChart({ t: `${+MT.ym.slice(5)}월 의료관광 카드 소비`, qh: "지난달보다",
       rows: Object.entries(MT.rows).map(([c, [v, y, m]]) => ({ n: c, now: v, u: "억원", d: 0, yoy: y, qoq: m })) })}${(MT.notes || []).length ? `<ul class="irl">${MT.notes.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}</div>`
-    : k === "tech" ? `${DN ? `<div class="card" style="margin-top:8px"><div class="chart-title"><b>📝 ${esc(DN.p || DN.ym)} 증권사 코멘트</b> <span class="src">${esc(DN.src)}</span></div><ul class="irl">${DN.notes.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}<div class="note"><a href="#industry" data-kc="exp-tech">💾 반도체·IT 품목 전체 월별 그림 → 산업 탭</a></div>`
+    : k === "tech" ? `${skSemiHTML()}${DN ? `<div class="card" style="margin-top:8px"><div class="chart-title"><b>📝 ${esc(DN.p || DN.ym)} 증권사 코멘트</b> <span class="src">${esc(DN.src)}</span></div><ul class="irl">${DN.notes.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}<div class="note"><a href="#industry" data-kc="exp-tech">💾 반도체·IT 품목 전체 월별 그림 → 산업 탭</a></div>`
     : k === "power" ? `<div class="note"><a href="#industry" data-kc="exp-power">⚡ 전력기기 품목 전체 월별 그림 → 산업 탭</a></div>` : "";
   const nw = expRel(k), isNew = nw && kDays(nw.d) >= -1 && kDays(nw.d) <= 7;
   return `<section data-jump="${esc(K.t)}" data-jname="${esc(K.t)}" id="kc-xp-${k}" style="margin-top:18px"><h2 style="border-bottom:2px solid var(--border);padding-bottom:4px">${K.t} ${isNew ? `<span class="pill red">‼️ ${esc(nw.p || `${+nw.ym.slice(5)}월`)} 새로 나옴</span>` : ""}</h2>

@@ -22,7 +22,7 @@ ROW = re.compile(r"^>?\s*([^$>]+?)\s*\$([\d,.]+)m\s*\(yy\s*([+-]?[\d.]+)%,\s*mm\
 WD = re.compile(r"\d+월 영업일수\s*:\s*(\d+)일\s*/\s*\d+월 영업일수\s*:\s*(\d+)일\s*/\s*작년\s*(?:\d+월\s*)?영업일수\s*:\s*(\d+)일")  # 한 달 글은 '작년 영업일수' (달 이름 없음, 사용자 12/1 글)
 DTITLE = re.compile(r"★\s*(\d{4})\.(\d{1,2})월\s*(?:1-(\d{1,2})일|전월전체)\s*(의료기기|화장품)\s*수출데이터")
 # '1. 톡신 38.0 (+21.5% / -11.5%)' · '- 미국 0.4 (…)' (11월~) 또는 '1. 톡신 42.7백만달러 (YoY +3.4%, MoM -18.0%)' · '> 미국 …' (10월까지)
-DROW = re.compile(r"^(?:(\d+)\.|[->])\s*(.+?)\s+([\d,.]+)(?:백만달러)?\s*\((?:YoY\s*)?([+-]?[\d.]+)%\s*[,/]\s*(?:MoM\s*)?([+-]?[\d.]+)%\)")
+DROW = re.compile(r"^(?:(\d+)\.|[->])\s*(.+?)\s+([\d,.]+)(?:백만달러)?\s*\((?:YoY\s*)?([+-]?[\d.]+%|-)\s*[,/]\s*(?:MoM\s*)?([+-]?[\d.]+%|-)\)")
 
 
 TRASS = "ked_epic_ai"  # (TRASS-BF) 잠정 수출 — 반도체·전자부품·변압기·화장품·라면 성장률 + '반도체 수출' 글은 금액·D램 단가 (사용자 11/11 "엄청 빨리 올라옴")
@@ -31,6 +31,29 @@ TTITLE = re.compile(r"\(TRASS-BF\)\s*(잠정|반도체)\s*수출\s*\|\s*(\d{4})�
 TROW = re.compile(r"^-\s*(.+?):\s*(?:수출액\s*\$([\d,.]+)mn,\s*)?(?:Y/Y\s*([+-]?[\d.]+)%|([+-]?[\d.]+)%\s*Y/Y),\s*(?:M/M\s*([+-]?[\d.]+)%|([+-]?[\d.]+)%\s*M/M)(.*)$")
 TUP = re.compile(r"^-\s*(.+?)\s*수출단가는\s*\$([\d,.]+)/kg로\s*전년 대비\s*([+-]?[\d.]+)%,\s*전월 대비\s*([+-]?[\d.]+)%")
 TNAME = {"디램(모듈포함)": "디램", "디램(모듈제외)": "디램 (모듈 제외)", "플래시메모리(낸드)": "낸드", "대형변압기(10,000KVA이상)": "대형변압기 (10,000kVA 이상)"}  # 키 = 빈칸 뺀 이름
+SK = "skitteam"  # SK증권 반도체 한동희 '[M월 (1~D일)] 반도체 수출액 잠정치' — 품목별 금액 + 지난달·3달 전 같은 기간 대비 (사용자 12/1 "월별·분기별로 이렇게 비교, 반도체는 이렇게도 팔로우")
+SKTITLE = re.compile(r"(\d{1,2})월\s*(?:1~(\d{1,2})일\s*)?반도체 수출액 잠정치")
+SKROW = re.compile(r"^(DRAM 모듈|DRAM|NAND|MCP|SSD)\s+([\d,.]+)억달러\s*\(([+-]?[\d.]+)%\s*MoM,\s*([+-]?[\d.]+)%\s*QoQ\)")
+
+
+def parse_sk(text, d):
+    """SK증권 글 → {ym, upto, p, rows {DRAM·DRAM 모듈·NAND·MCP·SSD: [억$, 지난달 같은 기간보다 %, 3달 전 같은 기간보다 %]}} · 제목에 해가 없어 글 날짜(d)로 (1월에 올라온 12월 글 = 작년)."""
+    m = SKTITLE.search(" ".join(text.strip().split("\n")[:4]))
+    if not m:
+        return None
+    mo, upto = int(m.group(1)), m.group(2)
+    y = int(d[:4]) - (1 if mo > int(d[5:7]) else 0)
+    rows = {}
+    for line in text.split("\n"):
+        r = SKROW.match(line.strip())
+        if r:
+            rows[r.group(1)] = [float(r.group(2).replace(",", "")), float(r.group(3)), float(r.group(4))]
+    if not rows:
+        return None
+    ym, up, p = _ym(y, mo, upto)
+    return {"ym": ym, "upto": up, "p": p, "rows": rows}
+
+
 TITEM = {"디램": "tech", "디램 (모듈 제외)": "tech", "낸드": "tech", "SSD": "tech", "MCP(HBM)": "tech", "반도체장비": "tech", "MLCC": "tech", "PCB": "tech",
          "대형변압기 (10,000kVA 이상)": "power", "화장품": "cosmetics", "라면": "ramen",
          "가정용 미용기기": "cosmetics"}  # 가정용 미용기기 = 에이피알(메디큐브 기기) 쪽이라 화장품 칸에 제 이름 줄로 (사용자 12/1 글) · 동·휘발유·경유·가전 같은 줄은 우리 종목과 멀어서 뺌
@@ -113,7 +136,8 @@ def parse_daol(text):
             top = nm
         if top in SKIP:
             continue
-        rows[nm if r.group(1) else f"{top} · {nm}"] = [float(r.group(3).replace(",", "")), float(r.group(4)), float(r.group(5))]
+        pct = lambda g: None if g == "-" else float(g.rstrip("%"))  # noqa: E731 - 작년에 없던 나라는 '-' (12/1 톡신 독일)
+        rows[nm if r.group(1) else f"{top} · {nm}"] = [float(r.group(3).replace(",", "")), pct(r.group(4)), pct(r.group(5))]
     if not rows:
         return None
     ym, upto, p = _ym(y, mo, d)
@@ -188,7 +212,8 @@ def collect():
                     r = f(x["text"])
                     if not r:
                         continue
-                    e = ten.setdefault((who, r["ym"], r["upto"]), {"p": r["p"], "ym": r["ym"], "upto": r["upto"], "how": how, "who": who,
+                    hw = "same" if how == "run" and "1~" not in r["p"] else how  # 다올 '전월전체' 글은 한 달 실제 값 (늘린 값 아님)
+                    e = ten.setdefault((who, r["ym"], r["upto"]), {"p": r["p"], "ym": r["ym"], "upto": r["upto"], "how": hw, "who": who,
                                                                    "src": f"{who} 텔레그램 {x['d']} (자동)", "u": f"https://t.me/{x['id']}"})
                     for k, rows in (r["items"] if "items" in r else {r["item"]: r["rows"]}).items():
                         old = e.setdefault(k, {})
@@ -218,6 +243,14 @@ def collect():
                 sy[r["ym"]] = {**r, "d": x["d"], "u": f"https://t.me/{x['id']}"}
     except Exception as e:  # noqa: BLE001
         fails.append(f"{HANWHA} 삼양: {str(e)[:60]}")
+    sk = {}
+    try:
+        for x in sorted(tg_reports.search(SK, "수출액 잠정치", cut), key=lambda x: x["id"]):  # 같은 기간 글이 또 오면 나중 글로
+            r = parse_sk(x["text"], x["d"])
+            if r:
+                sk[(r["ym"], r["upto"])] = {**r, "d": x["d"], "u": f"https://t.me/{x['id']}"}
+    except Exception as e:  # noqa: BLE001
+        fails.append(f"{SK}: {str(e)[:60]}")
     posts = {}
     for ch in CROSS:
         try:
@@ -228,7 +261,7 @@ def collect():
         except Exception as e:  # noqa: BLE001
             fails.append(f"{ch}: {str(e)[:60]}")
     return {"updated_at": now.strftime("%Y-%m-%d %H:%M"), "ten": sorted(ten.values(), key=lambda e: (e["ym"], e["upto"], e["how"]), reverse=True),
-            "sgg": [sgg[k] for k in sorted(sgg)], "sy": [sy[k] for k in sorted(sy)], "posts": sorted(posts.values(), key=lambda p: p["d"] + p["hm"], reverse=True)[:40], "fails": fails}
+            "sgg": [sgg[k] for k in sorted(sgg)], "sy": [sy[k] for k in sorted(sy)], "sk": [sk[k] for k in sorted(sk)], "posts": sorted(posts.values(), key=lambda p: p["d"] + p["hm"], reverse=True)[:40], "fails": fails}
 
 
 if __name__ == "__main__":
@@ -254,6 +287,13 @@ if __name__ == "__main__":
         r = parse_daol("[다올 의료기기/화장품 박종현]\n★ 2026.11월 1-10일 의료기기 수출데이터\n(백만달러, YoY / MoM)\n\n1. 톡신 38.0 (+21.5% / -11.5%)\n- 미국 0.4 (-33.0% / -52.7%)\n\n"
                        "3. 임플란트 59.3 (-7.0% / -15.8%)\n- 중국 16.6 (-17.4% / -25.0%)\n\n5. 필러 351.8 (+40.1% / -17.6%)")
         assert (r["p"], r["item"], r["rows"]) == ("11월 1~10일", "medx", {"톡신": [38.0, 21.5, -11.5], "톡신 · 미국": [0.4, -33.0, -52.7], "필러": [351.8, 40.1, -17.6]}), r
+        r = parse_daol("[다올 의료기기/화장품 박종현]\n★ 2026.11월 전월전체 의료기기 수출데이터\n(백만달러, YoY / MoM)\n\n1. 톡신 36.4 (+16.5% / -15.2%)\n- 미국 0.5 (-11.1% / -37.4%)\n- 독일 3.0 (- / +10533.1%)\n- 네덜란드 0.2 (- / -)")
+        assert (r["p"], r["rows"]) == ("11월 한 달", {"톡신": [36.4, 16.5, -15.2], "톡신 · 미국": [0.5, -11.1, -37.4], "톡신 · 독일": [3.0, None, 10533.1], "톡신 · 네덜란드": [0.2, None, None]}), r
+        r = parse_sk("[SK증권 반도체 한동희, 손 건]\n\n11월 반도체 수출액 잠정치\n\nDRAM 218.0억달러 (+21% MoM, +39% QoQ)\nDRAM 모듈 166.5억달러 (+5% MoM, +113% QoQ)\nSSD 68.5억달러 (+22% MoM, +15% QoQ)\n\n* 위 내용은", "2026-12-01")
+        assert r == {"ym": "2026-11", "upto": 30, "p": "11월 한 달", "rows": {"DRAM": [218.0, 21, 39], "DRAM 모듈": [166.5, 5, 113], "SSD": [68.5, 22, 15]}}, r
+        r = parse_sk("[SK증권 반도체 한동희, 손 건]\n\n12월 1~10일 반도체 수출액 잠정치\n\nNAND 9.0억달러 (+11% MoM, +15% QoQ)\n\n[12월 1~10일/11월]전월 대비 비중\n\nDRAM 37%", "2027-01-02")
+        assert (r["ym"], r["upto"], r["p"], r["rows"]) == ("2026-12", 10, "12월 1~10일", {"NAND": [9.0, 11, 15]}), r
+        assert parse_sk("[SK증권] 삼성전자 실적 리뷰", "2026-12-01") is None
         r = parse_daol("[다올]\n★ 2026.9월 전월전체 화장품 수출데이터\n\n1. 기초 화장품 575.9백만달러 (YoY +24.4%, MoM +8.7%)\n > 중국 1,033.2백만달러 (YoY -1.0%, MoM +2.0%)")
         assert (r["p"], r["item"], r["rows"]) == ("9월 한 달", "cosmetics", {"기초 화장품": [575.9, 24.4, 8.7], "기초 화장품 · 중국": [1033.2, -1.0, 2.0]}), r
         r = parse_trass("(TRASS-BF) 잠정 수출 | 2026년 11월 10일\n※ 매월 1-10일까지의 수치 기준\n- 디램: +631% Y/Y, +45% M/M (*ATH*)\n- 동: +113% Y/Y, +59% M/M\n"
