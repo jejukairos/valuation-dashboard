@@ -7405,8 +7405,9 @@ function amzStockHTML(code) {
   const now = v(ds[L]), w0 = wk >= 0 && wk < L ? v(ds[wk]) : null;
   // 🌍 이탈리아까지 6개국 (사용자 12/1 브릴러 글): 교보 매일 6개국 합계 + 브릴러가 나라별로 센 날 (가끔) — 한투는 이탈리아가 없어서
   const KD = Object.keys(AMZ.days || {}).sort().filter((d) => AMZ.days[d]?.kyobo?.brands?.[b] != null), kyN = (d) => AMZ.days[d].kyobo.brands[b];
+  const DD = Object.keys(AMZ.days || {}).sort().filter((d) => AMZ.days[d]?.daishin?.brands?.[b] != null), dsx = DD.at(-1) && `대신 ${md(DD.at(-1))} <b style="color:var(--ink)">${AMZ.days[DD.at(-1)].daishin.brands[b]}개</b>`;  // 대신 김다혜 6개국 합계 (12/2~)
   const BR = AMZ.briller || {}, bd = Object.keys(BR).filter((d) => BR[d].brands?.[b]).sort().at(-1), bm = bd && BR[bd].brands[b], bsum = bm ? Object.values(bm).reduce((a, x) => a + x, 0) : 0;
-  const six = KD.length || bm ? `<div class="src" style="font-size:13px;margin-top:2px">🌍 <b>이탈리아까지 6개국</b>: ${KD.length ? `교보 ${md(KD.at(-1))} <b style="color:var(--ink)">${kyN(KD.at(-1))}개</b>${KD.length > 1 ? dt(kyN(KD.at(-1)), kyN(KD.at(-2))) : ""}` : ""}${bm ? `${KD.length ? " · " : ""}<a href="${esc(BR[bd].url?.[b] || "")}" target="_blank" rel="noopener">브릴러</a> ${md(bd)} ${[...AMZ_C5, ["이탈리아", "🇮🇹"]].map(([c, f]) => `${f} ${bm[c] ?? 0}`).join(" · ")} = <b style="color:var(--ink)">${bsum}개</b>${BR[bd].other?.[b] != null ? ` (기타 K뷰티 전체 ${BR[bd].other[b]}개)` : ""}` : ""}</div>` : "";
+  const six = KD.length || bm ? `<div class="src" style="font-size:13px;margin-top:2px">🌍 <b>이탈리아까지 6개국</b>: ${KD.length ? `교보 ${md(KD.at(-1))} <b style="color:var(--ink)">${kyN(KD.at(-1))}개</b>${KD.length > 1 ? dt(kyN(KD.at(-1)), kyN(KD.at(-2))) : ""}` : ""}${dsx ? ` · ${dsx}` : ""}${bm ? `${KD.length ? " · " : ""}<a href="${esc(BR[bd].url?.[b] || "")}" target="_blank" rel="noopener">브릴러</a> ${md(bd)} ${[...AMZ_C5, ["이탈리아", "🇮🇹"]].map(([c, f]) => `${f} ${bm[c] ?? 0}`).join(" · ")} = <b style="color:var(--ink)">${bsum}개</b>${BR[bd].other?.[b] != null ? ` (기타 K뷰티 전체 ${BR[bd].other[b]}개)` : ""}` : ""}</div>` : "";
   return `<details class="fvt" open><summary class="chart-title"><b>💄 아마존 뷰티 Top100 안 ${esc(b)}(${esc(co)}) 제품 수 — ${md(ds[L])} ${T[L]}개</b> <span class="src">5개국 합계 · 매일 자동 (한투 김명주 텔레그램)</span></summary>
     <div style="margin:4px 0 2px;font-size:14px">어제(${md(ds[L - 1])}) ${T[L - 1]}개${dt(T[L], T[L - 1])}${w0 ? ` · 1주 전(${md(ds[wk])}) ${T[wk]}개${dt(T[L], T[wk])}` : ""} · ${N}일 평균 ${n(avg, 0)}개 · 최고 ${T[imx]}개 (${md(ds[imx])}) · 최저 ${T[imn]}개 (${md(ds[imn])})</div>
     <div class="src" style="font-size:13px">${AMZ_C5.map(([c, f], j) => `${f} ${c} <b style="color:var(--ink)">${now[j]}</b>${w0 ? dt(now[j], w0[j]) : ""}`).join(" · ")}${w0 ? " <span class=\"src\">(▲▼ = 1주 전보다)</span>" : ""}</div>${six}
@@ -7419,23 +7420,23 @@ function amzStockHTML(code) {
 // 세 채널(다올·교보·한투)은 같은 아마존 순위를 세는 거라 표는 위 하나만 (사용자 11/5 '3개 채널 동일한 거 1개만, 중복 빼고')
 //   → 다른 채널과 몇 칸 다른지 한 줄 + 우리 종목 브랜드(메디큐브·달바) 제품별 순위만 접어서 (한투)
 function amzCross(day, cur) {
-  const K = day.kyobo, M = day.kmj, ci = AMZ.countries, IT = ci.indexOf("이탈리아");
-  if (!K && !M) return "";
+  const K = day.kyobo, M = day.kmj, DS = day.daishin, ci = AMZ.countries, IT = ci.indexOf("이탈리아");  // DS = 대신 김다혜 (12/2 추가, 교보와 같은 모양)
+  if (!K && !M && !DS) return "";
   let bad = 0, cmp = 0;
   const chk = (v, ref) => { if (v != null && ref != null) { cmp++; bad += v !== ref; } };
   const col = (i) => Object.values(cur).reduce((s, a) => s + (a[i] || 0), 0), all = ci.reduce((s, _, i) => s + col(i), 0);
-  if (K) { ci.forEach((c, i) => chk(K.countries?.[c], col(i))); chk(K.total, all); }
-  for (const b of new Set([...Object.keys(M?.brands || {}), ...Object.keys(K?.brands || {}).filter((x) => cur[x])])) {
+  for (const X of [K, DS]) if (X) { ci.forEach((c, i) => chk(X.countries?.[c], col(i))); chk(X.total, all); }
+  for (const b of new Set([...Object.keys(M?.brands || {}), ...[K, DS].flatMap((X) => Object.keys(X?.brands || {})).filter((x) => cur[x])])) {
     const v = cur[b] || ci.map(() => 0), m = M?.brands?.[b];
     if (m) { ci.forEach((c, i) => i !== IT && chk(m[c] || 0, v[i])); chk(amzSum(Object.values(m)), amzSum(v) - v[IT]); }
-    if (K?.brands?.[b] != null) chk(K.brands[b], amzSum(v));
+    for (const X of [K, DS]) if (X?.brands?.[b] != null) chk(X.brands[b], amzSum(v));
   }
   const R = M?.ranks || {}, ours = Object.keys(R).filter((b) => DASH.stocks.some((x) => x.code === AMZ.brands?.[b]?.stock));
   const rk = ours.map((b) => `<details style="margin-top:6px"><summary><b>${esc(b)}</b> 제품별 순위 <span class="src">${esc(AMZ.brands[b].company)} · 숫자 = 그 나라 Top100 순위 · 눌러서 보기</span></summary>
     <div class="tbl-wrap"><table class="compact" style="width:100%;text-align:center"><thead><tr><th style="text-align:left">제품</th>${ci.slice(0, IT).map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead>
     <tbody>${Object.entries(R[b]).map(([p, r]) => `<tr><td style="text-align:left">${esc(p)}</td>${ci.slice(0, IT).map((c) => `<td>${r[c] ? (r[c] <= 10 ? `<b>${r[c]}</b>` : r[c]) : '<span class="src">–</span>'}</td>`).join("")}</tr>`).join("")}</tbody></table></div></details>`).join("");
   const fx = (day.fix || []).length ? `<br>✏️ 다올 표와 다르고 교보·한투 둘이 같은 숫자라서 둘을 따랐어요: ${day.fix.map(esc).join(" · ")} (이탈리아 칸은 한투에 없어 다올 그대로)` : "";
-  return `<div class="note src" style="margin-top:10px">🔍 같은 날 ${[K && "교보", M && "한투"].filter(Boolean).join("·")} 숫자와 비교: ${bad ? `${cmp}칸 중 ${bad}칸이 조금 달라요 (채널마다 순위를 잰 시각이 달라서)` : `${cmp}칸 모두 같아요`}${fx}</div>${rk}`;
+  return `<div class="note src" style="margin-top:10px">🔍 같은 날 ${[K && "교보", M && "한투", DS && "대신"].filter(Boolean).join("·")} 숫자와 비교: ${bad ? `${cmp}칸 중 ${bad}칸이 조금 달라요 (채널마다 순위를 잰 시각이 달라서)` : `${cmp}칸 모두 같아요`}${fx}</div>${rk}`;
 }
 function drawAmz() {
   const C = themeColors(), A = AMZ, ds = Object.keys(A.days).sort(), last = A.days[ds[ds.length - 1]].counts;

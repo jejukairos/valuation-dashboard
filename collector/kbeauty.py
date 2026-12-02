@@ -2,6 +2,8 @@
 - 다올 박종현 (alexppark) 'Amazon K-Beauty 데일리': 나라별 순위 변동(⚡⚠️❌🆕) + 가끔 '📌 브랜드별 품목 수' 글
 - 교보 (kyobofnbcosmetic) '아마존 K-뷰티 데일리': 나라별 K-뷰티 품목 수(= Top100 내 비중 %) + 6개국 브랜드별 합계
 - 한투 김명주 (kmj_retailcosmetics) '브랜드별 제품 수': 에이피알·달바 등 나라별 품목 수 + 제품별 순위
+- 대신 김다혜 (cosmeticsS2DS, 12/2~) 'Daily Amazon K-Beauty Ranking': 교보와 같은 모양 (나라별 % + 6개국 합계 + 브랜드 10곳) → 같은 날 비교에만 씀
+- 브릴러 (BRILLER_Research): 가끔 한 브랜드의 6개국 개수 (이탈리아 포함)
 나라×브랜드 표 = 다올 글의 품목 수가 있으면 그 값, 없으면 전날 표 − 탈락 + 신규 (config/amazon_kbeauty.yaml 에 손으로 옮긴 날이 우선)."""
 import re
 from datetime import timedelta
@@ -14,7 +16,8 @@ from street import _text
 C6 = ["미국", "영국", "독일", "프랑스", "스페인", "이탈리아"]
 FLAG = {"🇺🇸": "미국", "🇬🇧": "영국", "🇩🇪": "독일", "🇫🇷": "프랑스", "🇪🇸": "스페인", "🇮🇹": "이탈리아"}
 SRC = {"daol": ("alexppark", "Amazon K-Beauty 데일리"), "kyobo": ("kyobofnbcosmetic", "아마존 K-뷰티 데일리"),
-       "kmj": ("kmj_retailcosmetics", "브랜드별 제품 수"), "briller": ("BRILLER_Research", "Top 100")}
+       "kmj": ("kmj_retailcosmetics", "브랜드별 제품 수"), "briller": ("BRILLER_Research", "Top 100"),
+       "daishin": ("cosmeticsS2DS", "Daily Amazon K-Beauty Ranking")}  # 대신 김다혜 (사용자 12/2) — 교보와 같은 모양: 나라별 % + 6개국 합계 + 브랜드 10곳 합계 (14곳 나라별 표는 그림이라 안 읽음)
 BR_BRAND = {"메디큐브": "메디큐브", "medicube": "메디큐브", "달바": "달바", "d'alba": "달바"}  # 브릴러 글 첫 줄에 나온 브랜드 → 우리 이름
 
 
@@ -72,6 +75,17 @@ def parse_kyobo(t):
     share = {FLAG[f]: int(v) for f, v in re.findall(r"(🇺🇸|🇬🇧|🇩🇪|🇫🇷|🇪🇸|🇮🇹) \S+ (?:잠정 )?(\d+)%", t)}
     tot = re.search(r"6개국 합계 (?:잠정 )?[\d.]+% \((\d+)개\)", t)
     brands = {b.strip(): int(n) for b, n in re.findall(r"^\d+위 (.+?) (\d+)개", t, re.M)}
+    return f"20{m.group(1)}-{m.group(2)}-{m.group(3)}", {"countries": share, "total": int(tot.group(1)) if tot else None, "brands": brands}
+
+
+def parse_daishin(t):
+    """대신 김다혜 '(26/12/02) Daily Amazon K-Beauty Ranking' → 교보와 같은 모양 {countries 나라별 개수(= Top100 안 %), total, brands 6개국 합계}."""
+    m = re.search(r"\((\d{2})/(\d{2})/(\d{2})\)\s*Daily Amazon K-Beauty Ranking", t)
+    if not m:
+        return None
+    share = {c: int(v) for c, v in re.findall(r"^(미국|영국|독일|프랑스|스페인|이탈리아) (\d+)%", t, re.M)}
+    tot = re.search(r"6개국 합계 [\d.]+% · (\d+)개", t)
+    brands = {b.strip(): int(n) for b, n in re.findall(r"^([^\d\n][^\n]*?) (\d+)개 \((?:▲|▼|–|-)", t, re.M)}
     return f"20{m.group(1)}-{m.group(2)}-{m.group(3)}", {"countries": share, "total": int(tot.group(1)) if tot else None, "brands": brands}
 
 
@@ -137,7 +151,7 @@ def build(cache, cfg):
                         row[i] = max(0, row[i] + (1 if mv.get("new") else -1))
         else:
             continue
-        ky, km, fix = cache["kyobo"].get(d), cache["kmj"].get(d), []
+        ky, km, fix, dsn = cache["kyobo"].get(d), cache["kmj"].get(d), [], (cache.get("daishin") or {}).get(d)
         if d not in manual and ky and km:  # 다올 표가 교보·한투 둘과 다르고 교보·한투끼리 같으면 둘을 따름 (11/13 달바 다올 7 vs 교보·한투 9) · 한투엔 이탈리아 칸이 없어 그 칸은 그대로
             kb = {nm(b): n for b, n in ky["brands"].items()}
             for b, m in km["brands"].items():
@@ -159,6 +173,7 @@ def build(cache, cfg):
         moves = man.get("moves") or [{**m, "b": nm(m["b"])} for m in dl.get("moves") or []]
         days[d] = {"counts": counts, "how": how, "moves": moves, "derived": man.get("derived"), **({"fix": fix} if fix else {}),
                    "kyobo": ky and {**ky, "brands": {nm(b): n for b, n in ky["brands"].items()}},
+                   "daishin": dsn and {**dsn, "brands": {nm(b): n for b, n in dsn["brands"].items()}},
                    "kmj": km and {**km, "brands": {nm(b): v for b, v in km["brands"].items()},
                                   "ranks": {nm(b): v for b, v in km["ranks"].items()}}}
         prev = counts
@@ -174,7 +189,7 @@ def collect():
     for k, (ch, q) in SRC.items():
         try:
             for pid, dt, t in _posts(ch, q, days=30 if not cache[k] else 4):
-                r = parse_daol(t) if k == "daol" else parse_kyobo(t) if k == "kyobo" else parse_kmj(t, dt.year) if k == "kmj" else parse_briller(t, dt.year, dt.month)
+                r = parse_daol(t) if k == "daol" else parse_kyobo(t) if k == "kyobo" else parse_kmj(t, dt.year) if k == "kmj" else parse_daishin(t) if k == "daishin" else parse_briller(t, dt.year, dt.month)
                 if r and k == "briller":  # 같은 날 브랜드별로 글이 따로 올 수 있어 합침
                     e = cache[k].setdefault(r[0], {"brands": {}, "other": {}, "url": {}})
                     for b in r[1]["brands"]:
@@ -216,6 +231,12 @@ def _test():
     cache["briller"] = {"2026-11-23": r[1]}
     d = build(cache, cfg)["2026-11-23"]
     assert d["counts"]["메디큐브"] == [15, 14, 7, 12, 16, 20] and "브릴러" in d["how"], d  # 브릴러 날은 6개국 전부 (한투 5개국보다 먼저)
+    ds = ("(26/12/02)\nDaily Amazon K-Beauty Ranking\n\n국가별 Top 100 내 K-뷰티\n\n미국 29% (▼5%p)\n영국 26% (–)\n독일 26% (–)\n프랑스 19% (▼1%p)\n스페인 29% (▲1%p)\n이탈리아 27% (▲2%p)\n\n"
+          "6개국 합계 25.5% · 156개\n전일 대비 ▼3개\n\n브랜드별 6개국 합산\n\n메디큐브 87개 (▲1개)\n바이오던스 12개 (–)\n달바 8개 (▼1개)\n센텔리안24 3개 (–)\n\n전체 14개 브랜드의 국가별 현황은 첨부 표 참조.")
+    r = parse_daishin(ds)
+    assert r == ("2026-12-02", {"countries": {"미국": 29, "영국": 26, "독일": 26, "프랑스": 19, "스페인": 29, "이탈리아": 27}, "total": 156,
+                                "brands": {"메디큐브": 87, "바이오던스": 12, "달바": 8, "센텔리안24": 3}}), r
+    assert sum(r[1]["countries"].values()) == r[1]["total"] and parse_daishin("Daily Amazon K-Beauty Ranking") is None
     s = kmj_series(cache["kmj"], cfg["aliases"])
     assert s["2026-11-23"]["b"]["메디큐브"]["미국"] == 14 and s["2026-11-23"]["r"]["메디큐브"]["제로모공패드"]["미국"] == 1, s
     print("ok")

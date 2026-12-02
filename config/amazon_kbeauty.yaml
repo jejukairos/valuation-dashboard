@@ -25,6 +25,8 @@ aliases:  # 채널마다 다른 이름 → 표 이름 (교보는 영어, 한투�
   Mizon: 미즈온
   NIDA: 니다
   Purito Seoul: 퓨리토서울
+  코스알엑스: COSRX   # 대신 (한글 이름)
+  퓨리토: 퓨리토서울
 brands:   # 상장 회사와 연결 (stock = 종목 코드, 보유·관심이면 표시)
   메디큐브: {company: 에이피알, stock: "278470"}
   달바: {company: 달바글로벌, stock: "483650"}
