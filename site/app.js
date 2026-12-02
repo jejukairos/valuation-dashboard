@@ -4815,9 +4815,10 @@ function gapSeries(d, yrs = "5", key = "eps") {
   if (!f || A.length < 2) return null;
   const at = (t) => { if (t >= A.at(-1)[0]) return A.at(-1)[1]; for (let i = 1; i < A.length; i++) if (t >= A[i - 1][0] && t <= A[i][0]) return A[i - 1][1] + ((A[i][1] - A[i - 1][1]) * (t - A[i - 1][0])) / (A[i][0] - A[i - 1][0]); return null; };
   const P = f.pts.filter((p) => p[1] != null).map(([ds, p, e]) => { const b = at(Date.parse(ds)); return [ds, b > 0 ? p / b : null, p / e]; }), L = P.at(-1);
-  // 그림에서 비우는 PER 상한: 보통 100배 · 지금 12MF 가 그보다 높은 종목(테슬라·팔란티어)은 지금 값이 보이게 올림 (300배까지)
-  const cap = key === "eps" ? Math.max(DASH.settings.band.per_cap || 100, Math.min(300, 1.2 * L[2])) : 1e9, ok = (v) => (v != null && v <= cap ? v : null);
+  // 그림에서 비우는 PER 상한: 보통 100배 · 지금 두 선 중 하나라도 그보다 높으면(테슬라·팔란티어·ARM·두산에너빌리티) 지금 값이 보이게 올림 (300배까지, 12/2 지난 실적 선도)
+  const cap = key === "eps" ? Math.max(DASH.settings.band.per_cap || 100, Math.min(300, 1.2 * Math.max(L[1] || 0, L[2]))) : 1e9, ok = (v) => (v != null && v <= cap ? v : null);
   const pts = P.map(([ds, a, b]) => [ds, ok(a), ok(b)]);
+  if (!pts.some((p) => p[1] != null || p[2] != null)) return null;  // 둘 다 다 비면 빈 그림 대신 칸을 뺌 (네비우스: 12MF 이익이 거의 0)
   const g = pts.filter((p) => p[1] != null && p[2] != null).map((p) => (p[1] / p[2] - 1) * 100).sort((a, b) => a - b);
   return { pts, tr: L[1], fw: L[2], cap, gmed: g.length >= 20 ? g[g.length >> 1] : null, asof: new Date(A.at(-1)[0]).toISOString().slice(0, 10) };  // tr·fw = 자르기 전 지금 값 (tr null = 지난 12개월 적자)
 }
