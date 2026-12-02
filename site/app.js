@@ -5780,9 +5780,35 @@ function srCard(s, open) {
     ${s.rows.map((r) => `<tr${mine.has(r.code) ? ' style="background:var(--warn-bg)"' : ""}><td><b>${r.r0}</b></td><td style="text-align:left;white-space:nowrap">${mine.has(r.code) ? `<a href="#stock/${esc(r.code)}"><b>${esc(r.name)}</b></a> <span class="src">${esc(mine.get(r.code))}</span>` : esc(r.name)}</td><td style="min-width:5.5em">${srCap(r.cap)}<div style="height:5px;margin-left:auto;width:${Math.max(3, Math.round((r.cap / s.rows[0].cap) * 100))}%;background:var(--s1);border-radius:2px" title="1등 시총을 100으로 본 크기"></div></td>${[5, 20, 60].map((h) => `<td style="white-space:nowrap">${dr(r, h)}${pp(r[`p${h}`])}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
     <div class="note src">${a && b ? `1등 ${esc(a.name)} − 2등 ${esc(b.name)} = ${srCap(a.cap - b.cap)} 차이 · ` : ""}▲▼ = 그때보다 순위가 몇 칸 올랐나·내렸나 · 작은 % = 그 사이 시총 변화 · 그때 시총 = 지금 시총 × 그때 종가 ÷ 지금 종가 (그 사이 주식 수가 바뀌면 조금 달라요) · 노란 줄 = 우리 종목 · 네이버 증권 업종 기준 (묶음은 손으로 조정) · 신호일 뿐 사고팔 판단이 아니에요</div></details>`;
 }
+// 📊 업종 시총판 (사용자 12/2 MTS '화장품' 업종 화면: "보유 종목 업종은 10~15곳을 시총 순으로 한눈에 · 관심 업종도") — 보유 → 관심 → 공동, 업종마다 상자 하나
+//   줄 = 순위 · 이름(1주 순위 ▲▼) · 오늘 등락률 · 작은 캔들 · 시총 · 우리 종목이 12등 밖이면 밑에 덧붙임 · 이미 앞 상자에 다 나온 우리 종목뿐이면 그 업종은 건너뜀
+function srMini(k) {  // [전일 종가, 시가, 고가, 저가, 종가] · 점선 = 어제 종가
+  if (!k) return "<span></span>";
+  const [pc, o, h, l, c] = k, lo = Math.min(l, pc), hi = Math.max(h, pc), Y = (v) => (1 + (hi > lo ? ((hi - v) / (hi - lo)) * 14 : 7)).toFixed(1), col = c >= o ? "#d63b3b" : "#2f6fdb";
+  return `<svg width="12" height="16" viewBox="0 0 12 16" aria-hidden="true"><line x1="0" x2="12" y1="${Y(pc)}" y2="${Y(pc)}" stroke="var(--muted)" stroke-dasharray="2 1" stroke-width=".8"/><line x1="6" x2="6" y1="${Y(h)}" y2="${Y(l)}" stroke="${col}"/><rect x="2.5" y="${Math.min(Y(o), Y(c))}" width="7" height="${Math.max(1, Math.abs(Y(o) - Y(c))).toFixed(1)}" fill="${col}"/></svg>`;
+}
+function srBoard(R) {
+  const KR = DASH.stocks.filter((c) => c.market !== "US"), G = new Map(KR.map((c) => [c.code, c.group || "보유"])), IX = new Map(KR.map((c, i) => [c.code, i])), GO = ["보유", "관심", "공동"];
+  const S = (R.sec || []).map((s) => { const o = s.rows.filter((r) => G.has(r.code)); return { s, o, g: Math.min(9, ...o.map((r) => GO.indexOf(G.get(r.code)))), i: Math.min(...o.map((r) => IX.get(r.code))) }; })
+    .filter((x) => x.g < 9).sort((a, b) => a.g - b.g || a.i - b.i), seen = new Set();
+  const box = ({ s }) => {
+    const top = s.rows.slice(0, 12), L = [...top, ...s.rows.slice(12).filter((r) => G.has(r.code))], d1 = top.filter((r) => r.d1 != null), w = d1.reduce((a, r) => a + r.cap, 0), avg = w ? d1.reduce((a, r) => a + r.cap * r.d1, 0) / w : null;
+    const row = (r, i) => { const g = G.get(r.code), d = r.r5 != null ? r.r5 - r.r0 : 0;
+      return `${i === top.length ? '<div class="srb-r src" style="justify-content:center;display:block;text-align:center">⋯</div>' : ""}<div class="srb-r"${g ? ` style="background:var(${g === "보유" ? "--warn-bg" : "--surface-2"})"` : ""}><span class="src">${r.r0}</span><span class="srb-n">${g ? `<a href="#stock/${esc(r.code)}"><b>${esc(r.name)}</b></a>` : esc(r.name)}${d ? ` <b style="font-size:10px;color:var(${d > 0 ? "--good-ink" : "--bad-ink"})">${d > 0 ? "▲" : "▼"}${Math.abs(d)}</b>` : ""}</span><span class="${kcol(r.d1)}">${r.d1 == null ? "-" : sg(r.d1, 2)}</span>${srMini(r.k)}<span>${srCap(r.cap)}</span></div>`; };
+    return `<div class="srb-b"><div class="srb-h"><span>${esc(s.n)}</span><span class="${kcol(avg)}" style="font-size:13px">${avg == null ? "" : sg(avg, 2)}</span></div>${L.map(row).join("")}</div>`;
+  };
+  const grp = (g, open) => { const B = S.filter((x) => GO[x.g] === g && !x.o.every((r) => seen.has(r.code))); B.forEach((x) => x.o.forEach((r) => seen.add(r.code)));
+    return B.length ? `<details class="fvt"${open ? " open" : ""}><summary class="chart-title"><b>${g === "보유" ? "💼 보유" : g === "관심" ? "⭐ 관심" : "🤝 공동"} 종목 업종 ${B.length}개</b> <span class="src">${B.map((x) => esc(x.s.n)).join(" · ")}</span></summary><div class="srb">${B.map(box).join("")}</div></details>` : ""; };
+  const h = grp("보유", true) + grp("관심", false) + grp("공동", false);
+  return h ? `<div class="card" style="margin-bottom:10px"><div class="chart-title"><b>📊 업종 시총판 — 내 종목 업종을 시총 순으로</b> <span class="src">한국 · ${esc(R.date || "")} 종가 · 평일 아침·장 마감 뒤</span></div>${h}
+    <div class="note src">줄 = 시총 순위 · 이름 옆 ▲▼ = 1주 전보다 순위가 몇 칸 올랐나·내렸나 · % = 오늘(그날) 등락률 · 작은 캔들 = 그날 시가·고가·저가·종가 (점선 = 전날 종가) · 업종 옆 % = 상자 안 12곳 시총 가중 평균 · 노란 줄 = 💼 보유 · 회색 줄 = ⭐ 관심·🤝 공동 (12등 밖이면 ⋯ 밑에) · 미국 종목·묶음에 없는 업종(정유·전력·지주 등)은 아직 없음 · 네이버 증권 업종 기준</div></div>` : "";
+}
 async function srSigHTML() {
   const R = await srGet(), S = R.sec || [];
   if (!S.length) return "";
+  return srBoard(R) + await srSigBody(R, S);
+}
+async function srSigBody(R, S) {
   const mine = new Set(DASH.stocks.map((c) => c.code)), all = S.flatMap((s) => s.ev.map((e) => ({ ...e, sec: s.n })));
   const ours = all.filter((e) => mine.has(e.code)), today = (R.log || []).filter((e) => e.d === R.date && !e.seed);
   const cnt = (t) => all.filter((e) => e.typ === t).length;

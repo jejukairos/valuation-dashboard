@@ -45,11 +45,17 @@ def industries(ses):
 
 
 def closes(ses, code, days=130):
-    """네이버 일봉 종가 (오래된 것 → 최근)."""
+    """네이버 일봉 (날짜, 종가, 시가, 고가, 저가) — 오래된 것 → 최근. [1] = 종가 (순위 계산), 나머지는 시총판 작은 캔들."""
     end, start = now_kst(), now_kst() - timedelta(days=days)
     t = ses.get(f"https://api.finance.naver.com/siseJson.naver?symbol={code}&requestType=1&startTime={start:%Y%m%d}&endTime={end:%Y%m%d}&timeframe=day",
                 headers=UA, timeout=20).text
-    return [(d, float(c)) for d, c in re.findall(r'\["(\d{8})",\s*[\d.]+,\s*[\d.]+,\s*[\d.]+,\s*([\d.]+)', t) if float(c) > 0]
+    return [(d, float(c), float(o), float(h), float(lo)) for d, o, h, lo, c in re.findall(r'\["(\d{8})",\s*([\d.]+),\s*([\d.]+),\s*([\d.]+),\s*([\d.]+)', t) if float(c) > 0]
+
+
+def ours():
+    """우리 한국 종목 코드 (보유·관심·공동) — 시총판에서 15등 밖이어도 표에 넣으려고."""
+    sy = load_yaml("stocks.yaml") or {}
+    return {str(h["code"]) for k in ("holdings", "watchlist", "joint") for h in sy.get(k) or [] if str(h.get("market", "KR")).upper() == "KR"}
 
 
 def ranks(caps):
@@ -120,7 +126,8 @@ def build():
             print(f"  🏁 {s['n']}: 종목 없음 (업종 이름 확인: {s.get('up')})")
             continue
         plan.append((s, sorted(mem.items(), key=lambda kv: -kv[1][1])))
-    need = sorted({c for _, mem in plan for c, _ in mem[:FETCH_TOP]})
+    mine = ours()
+    need = sorted({c for _, mem in plan for c, _ in mem[:FETCH_TOP]} | {c for _, mem in plan for c, _ in mem if c in mine})
     with ThreadPoolExecutor(8) as ex:
         px = dict(zip(need, ex.map(lambda c: _safe(closes, ses, c), need)))
     secs, log_new, today = [], [], now_kst().strftime("%Y-%m-%d")
@@ -130,6 +137,9 @@ def build():
         for c, (nm, cap) in mem:
             r = {"code": c, "name": nm, "cap": round(cap)}
             cl = px.get(c) or []
+            if len(cl) > 1:  # 📊 시총판 (사용자 12/2 MTS 업종 화면): 오늘 등락률 + 작은 캔들 [전일 종가, 시가, 고가, 저가, 종가]
+                r["d1"] = round((cl[-1][1] / cl[-2][1] - 1) * 100, 2)
+                r["k"] = [cl[-2][1], cl[-1][2], cl[-1][3], cl[-1][4], cl[-1][1]]
             for h in H:
                 if len(cl) > h:
                     r[f"c{h}"] = cap * cl[-1 - h][1] / cl[-1][1]
@@ -146,10 +156,12 @@ def build():
             for h in H:
                 r.pop(f"c{h}", None)
         rows.sort(key=lambda r: r["r0"])
-        ev = events(rows, top)
+        ev = [] if s.get("quiet") else events(rows, top)  # quiet = 시총판에만 쓰는 묶음 (같은 회사가 다른 묶음에서 이미 신호를 냄)
         for e in ev:
             e["t"] = text(s["n"], e)
-        secs.append({"n": s["n"], "ind": s.get("ind", ""), "top": top, "n_all": len(rows), "rows": rows[:max(top, 15)], "ev": ev})
+        cut = max(top, 15)
+        secs.append({"n": s["n"], "ind": s.get("ind", ""), "top": top, "n_all": len(rows), "rows": rows[:cut] + [r for r in rows[cut:] if r["code"] in mine], "ev": ev,
+                     **({"quiet": 1} if s.get("quiet") else {})})
         log_new += [{"d": today, "sec": s["n"], **{k: e[k] for k in ("typ", "h", "code", "name", "r0", "rh", "t")}, **({"p": e["p"]} if e.get("p") is not None else {})} for e in ev]
     # log = 처음 본 날만 (같은 묶음·회사·종류·지금 순위면 다시 안 적음) — 🔔 새 소식이 이걸 읽음
     prev = read_json(DATA / "sector_rank.json", {}) or {}

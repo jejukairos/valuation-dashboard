@@ -450,6 +450,13 @@ ul.news li .src, ul.news li .note { display: block; margin-top: 2px; }
 .bchip { font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 6px; background: var(--na-bg); color: var(--ink-2); border: 1.5px solid transparent; }
 .bchip.up { background: var(--bad-bg); color: var(--bad-ink); } .bchip.down { background: #e3ecfb; color: #1f4f96; } .bchip.chg { border-color: var(--s2); }
 .kup { color: var(--bad-ink); } .kdn { color: #2a5fb0; }
+/* 📊 업종 시총판 (srBoard) — 휴대폰 한 줄에 상자 하나, 넓은 화면은 여러 개 */
+.srb { display: grid; grid-template-columns: repeat(auto-fill, minmax(262px, 1fr)); gap: 8px; margin-top: 6px; }
+.srb-b { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--surface); }
+.srb-h { display: flex; justify-content: space-between; align-items: center; padding: 5px 8px; background: var(--surface-2); font-weight: 700; font-size: 14px; }
+.srb-r { display: grid; grid-template-columns: 16px minmax(0, 1fr) 50px 12px 50px; gap: 4px; align-items: center; padding: 2px 6px; font-size: 12.5px; border-top: 1px solid var(--border); }
+.srb-r > :nth-child(3), .srb-r > :nth-child(5) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.srb-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sbadge { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 6px; margin: 0 3px 3px 0; background: var(--na-bg); color: var(--ink-2); }
 .sbadge.k { background: var(--ink); color: var(--surface); } .sbadge.y { background: var(--warn-bg); color: var(--warn-ink); }
 .sbadge.r { background: var(--bad-bg); color: var(--bad-ink); } .sbadge.p { background: #ece9fb; color: var(--s7); }
