@@ -5771,6 +5771,18 @@ function macLine(c) {  // 달별 선 + 기준선(50): 기준선 위 = 초록 점
     ${ms.map((m, i) => (m.endsWith("-01") ? `<text x="${X(i)}" y="${bot + 16}" text-anchor="middle" class="qx">${esc(m.slice(2, 4))}년 1월</text>` : "")).join("")}
     ${tipCols(X, (W - 2 * x0) / (N - 1), 0, 152, ms.map((m, i) => `${m.slice(2, 4)}년 ${+m.slice(5)}월: ${n(M[i], 1)}${i ? ` (지난달보다 ${M[i] - M[i - 1] >= 0 ? "+" : ""}${n(M[i] - M[i - 1], 1)})` : ""}`))}</svg></div>`;
 }
+// 🌦 경제 날씨 4칸 (사용자 12/2 블룸버그 'ISM 신규주문 vs Prices Paid — ISM 만 보면 골디락스'): 이번 달이 최근 3달 평균보다 높나 낮나로 칸을 고름
+function macWx(ch) {
+  const [a, b] = ch.lines || [], av = (v) => (v.at(-2) + v.at(-3) + v.at(-4)) / 3;
+  if (!a || !b || a.v.length < 4) return "";
+  const ou = a.v.at(-1) > av(a.v), pu = b.v.at(-1) > av(b.v), ar = (x, v) => `${n(v.at(-1), 1)} <span class="src">(최근 3달 평균 ${n(av(v), 1)}보다 ${x ? "▲" : "▼"})</span>`;
+  const C = [[1, 0, "🌤 골디락스", "주문 ↑ · 원가 ↓ — 장사는 잘되는데 물가는 얌전 (딱 좋은 날씨)"], [1, 1, "🔥 과열", "주문 ↑ · 원가 ↑ — 물가 걱정 → 금리 올릴까 걱정"],
+    [0, 0, "🧊 식는 중", "주문 ↓ · 원가 ↓ — 경기가 식어 가요"], [0, 1, "⛈ 스태그플레이션", "주문 ↓ · 원가 ↑ — 제일 나쁜 날씨"]];
+  return `<div class="qp"><div class="qt"><b>🌦 경제 날씨 4칸 — ISM 만 보면 지금은?</b></div>
+    <div class="tiles" style="margin:6px 4px">${C.map(([o, p, t, s]) => { const on = !!o === ou && !!p === pu; return `<div class="tile" style="${on ? "outline:3px solid var(--ink);background:var(--good-bg)" : "opacity:.5"}"><div style="font-weight:700;font-size:15px">${t}${on ? " ← 지금" : ""}</div><div class="tl">${s}</div></div>`; }).join("")}</div>
+    <div class="src" style="padding:0 4px">${esc(a.n)} ${ar(ou, a.v)} · ${esc(b.n)} ${ar(pu, b.v)}</div>
+    <div class="kidbox" style="margin:4px;font-size:13px">🐣 원가 ${n(b.v.at(-1), 1)} 은 아직 50보다 한참 높아요 = 재료값이 '내려간' 게 아니라 '덜 빨리 오르는' 중이에요. 그리고 ISM 하나만 본 날씨예요 — 물가·일자리 숫자는 따로 봐야 해요.</div></div>`;
+}
 function macHTML(K) {
   const L = K.macro || [], li = (x) => `<li>${esc(x)}</li>`, today = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10), md = (d) => `${+d.slice(5, 7)}/${+d.slice(8)}`;
   const df = (a, b, w) => (b == null ? "" : `<div class="tl">${w} ${n(b, 1)} → <b style="color:${a > b ? "var(--good-ink)" : a < b ? "var(--bad-ink)" : "inherit"}">${a === b ? "같음" : `${a > b ? "▲" : "▼"}${n(Math.abs(a - b), 1)}`}</b></div>`);
@@ -5779,8 +5791,8 @@ function macHTML(K) {
     return `<div class="card" id="kc-mac-${esc(c.id)}"><div class="chart-title" style="margin-top:0"><b>${esc(c.t)}</b> <span class="src">${esc(c.ym.slice(2, 4))}년 ${mo}월치 · ${md(c.d)} 발표${up > 1 ? ` · <b>${up}개월째 ${c.base} 위</b>` : ""}</span>
       ${c.next && today > c.next ? ` <span class="pill red">⏰ ${mo % 12 + 1}월치가 나왔을 때예요 — 아직 안 고침</span>` : ""}</div>
     <div class="kidbox" style="margin-bottom:8px">🐣 ${esc(c.kid || "")}</div>
-    <div class="tiles">${(c.tiles || []).map((t) => `<div class="tile"><div class="tl">${esc(t.n)}</div><div class="tv">${n(t.v, 1)}</div>${df(t.v, t.est, "예상")}${df(t.v, t.prev, "지난달")}<div class="tl" style="margin-top:4px">${esc(t.say || "")}</div></div>`).join("")}</div>
-    <div class="qgrid">${macLine(c)}${(c.rulers || []).map(macRuler).join("")}</div>
+    <div class="tiles t3">${(c.tiles || []).map((t) => `<div class="tile"><div class="tl">${esc(t.n)}</div><div class="tv">${n(t.v, 1)}</div>${df(t.v, t.est, "예상")}${df(t.v, t.prev, "지난달")}<div class="tl" style="margin-top:4px">${esc(t.say || "")}</div></div>`).join("")}</div>
+    <div class="qgrid">${macLine(c)}${(c.charts || []).map((ch) => keyChart({ ...ch, q: ch.q || ch.lines[0].v.map((_, i) => ymAdd(c.m0, i).slice(2).replace("-", ".")) }) + (ch.wx ? macWx(ch) : "")).join("")}${(c.rulers || []).map(macRuler).join("")}</div>
     ${(c.story || []).length ? `<div class="chart-title"><b>📖 이번 달 이야기 — 쉽게</b></div><ul class="irl">${c.story.map(li).join("")}</ul>` : ""}
     ${(c.watch || []).length ? `<div class="kidbox" style="margin-top:6px">🔄 <b>다음 달에 볼 것</b><ul class="irl">${c.watch.map(li).join("")}</ul></div>` : ""}
     <div class="note src">${c.next ? `다음 발표: ${md(c.next)} 밤 12시쯤 (${mo % 12 + 1}월치) · ` : ""}출처: ${esc(c.src || "")} · 매수·매도 추천 아님</div></div>`; }).join("");
