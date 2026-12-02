@@ -6806,7 +6806,26 @@ function perxChart(ch) {
     <div class="src" style="padding:4px">💼 보유 · ⭐ 관심 = 노란 줄 · 이익↑ = ${esc(h0)} PER ÷ ${esc(h1)} PER − 1 = 내년 예상 이익 증가율 · 우리 계산 = ${esc(h0)} · ${esc(h1)} (우리 종목은 매일 바뀜), ✅ = ${esc(h1)} 차이 10% 안${ch.note ? ` · ${esc(ch.note)}` : ""}</div>
     ${ch.kid ? `<div class="kidbox" style="margin:4px;font-size:13px">🐣 ${esc(ch.kid)}</div>` : ""}</div>`;
 }
+// 🔋 kind: ptmix — 100대 중 몇 대가 전기차·PHEV·하이브리드·내연기관인지 (사용자 12/2 "BEV·HEV·내연기관 다 나눠서, 가장 직관적으로")
+//   rows [{n, tot 대수 글, ty 전체 1년 전보다 %, tya 일한 날 맞춘 %, s [전기차, PHEV, 하이브리드, 내연기관] 비중 %, ly 1년 전 비중, y 1년 전보다 % (같은 순서), ya 일한 날 맞춘 %, evsum: s[0] = 전기차+PHEV 합, note}]
+//   s 가 없으면 증가율 줄만 (비중 숫자가 없는 지역)
+const PT_K = [["전기차", "#2e9e5b"], ["PHEV", "#8cc63f"], ["하이브리드", "#3b7dd8"], ["내연기관", "#9e9e9e"]];
+function ptmixChart(ch) {
+  const nm = (r, i) => (r.evsum && i === 0 ? "전기차+PHEV" : PT_K[i][0]);
+  const bar = (r, s, h, lab) => `<div style="display:flex;height:${h}px;border-radius:4px;overflow:hidden;background:var(--surface-2)${lab ? "" : ";opacity:.55;margin-top:2px"}">${s.map((v, i) => (v ? `<i title="${nm(r, i)} ${n(v, 1)}%" style="width:${v}%;background:${PT_K[i][1]};color:#fff;font-style:normal;font-size:11.5px;font-weight:700;line-height:1;display:flex;align-items:center;justify-content:center;overflow:hidden;white-space:nowrap">${lab && v >= 5 ? `${n(v, v < 10 ? 1 : 0)}%` : ""}</i>` : "")).join("")}</div>`;
+  const gr = (r, a, tot) => [...(tot != null ? [`전체 <b class="${kcol(tot)}">${sg(tot, 1)}</b>`] : []), ...(a || []).map((v, i) => (v == null ? "" : `<span style="color:${PT_K[i][1]}">■</span> ${nm(r, i)} <b class="${kcol(v)}">${sg(v, Math.abs(v) < 10 ? 1 : 0)}</b>`)).filter(Boolean)].join(" · ");
+  const row = (r) => `<div style="margin:10px 0 0"><div style="font-size:14px"><b>${esc(r.n)}</b>${r.tot ? ` <span class="src">${esc(r.tot)}</span>` : ""}</div>
+    ${r.s ? bar(r, r.s, 24, true) + (r.ly ? bar(r, r.ly, 9, false) : "") : ""}
+    <div style="font-size:12.5px;margin-top:3px">${r.s ? `<span class="src">1년 전보다</span> ` : ""}${gr(r, r.y, r.ty)}</div>
+    ${r.ya || r.tya != null ? `<div class="src" style="font-size:12px">일한 날 맞추면: ${gr(r, r.ya, r.tya)}</div>` : ""}${r.note ? `<div class="src" style="font-size:12px">${esc(r.note)}</div>` : ""}</div>`;
+  return `<div class="qp" style="grid-column:1/-1"><div class="qt"><b>${esc(ch.t)}</b></div>${ch.why ? `<div class="src">${esc(ch.why)}</div>` : ""}
+    <div style="display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12.5px;margin-top:4px">${PT_K.map(([k, c]) => `<span><span style="color:${c}">■</span> ${k}</span>`).join("")}</div>
+    ${(ch.rows || []).map(row).join("")}
+    <div class="src" style="margin-top:8px">굵은 막대 = 이번 달 · 얇은 흐린 막대 = 1년 전 같은 달 · 막대 밑 % = 판매 대수가 1년 전보다 몇 % 늘었나${ch.note ? ` · ${esc(ch.note)}` : ""}</div>
+    ${ch.kid ? `<div class="kidbox" style="margin:6px 0 0;font-size:13px">🐣 ${esc(ch.kid)}</div>` : ""}</div>`;
+}
 function keyChart(ch) {
+  if (ch.kind === "ptmix") return ptmixChart(ch);
   if (ch.kind === "ipomc") return ipoMcap(ch);
   if (ch.kind === "perx") return perxChart(ch);
   if (ch.kind === "mcap" || ch.kind === "ccsi" || ch.kind === "pbr12") return evLine(ch);  // pbr12 = 12MF PBR 주간 선 + 사건 (keyBlock 이 채움, 11/17 삼성SDI 사이클)
