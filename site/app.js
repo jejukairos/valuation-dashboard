@@ -6759,14 +6759,14 @@ function autosalesHTML() {
     const qRows = [0, 1, 2, 3, 4, 5].map((k) => addM(qE, -3 * k)).filter((e) => sum3(e) != null)
       .map((e) => [`${e.slice(2, 4)}.${(+e.slice(5)) / 3}Q`, sum3(e), pc(sum3(e), sum3(addM(e, -3))), pc(sum3(e), sum3(addM(e, -12)))]);
     const yt = (y, upto) => { const v = Array.from({ length: upto }, (_, i) => tot(`${y}-${String(i + 1).padStart(2, "0")}`)); return v.every((x) => x != null) ? v.reduce((a, b) => a + b, 0) : null; };
-    const Y0 = +L.slice(0, 4), yRows = [Y0 - 3, Y0 - 2, Y0 - 1].filter((y) => yt(y, 12) != null).map((y) => [`${y}년`, yt(y, 12), pc(yt(y, 12), yt(y - 1, 12))]);
+    const Y0 = +L.slice(0, 4), yRows = [Y0 - 5, Y0 - 4, Y0 - 3, Y0 - 2, Y0 - 1].filter((y) => yt(y, 12) != null).map((y) => [`${y}년`, yt(y, 12), pc(yt(y, 12), yt(y - 1, 12))]);
     if (mo < 12) yRows.push([`${Y0}년 1~${mo}월`, yt(Y0, mo) ?? c.last?.ytd, pc(yt(Y0, mo) ?? c.last?.ytd, yt(Y0 - 1, mo) ?? c.last?.ytd_ly)]);
     const mini = (h, rs, cols) => `<div class="tbl-wrap"><table class="compact"><thead><tr><th style="text-align:left">${h}</th><th>판매 (대)</th>${cols.map((x) => `<th>${x}</th>`).join("")}</tr></thead><tbody>
       ${rs.map(([k, v, ...p]) => `<tr><td style="text-align:left">${esc(k)}</td><td>${v == null ? "-" : n(v)}</td>${p.map((x) => `<td>${cell(x)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
     const qy = `<div class="grid g2" style="margin-top:6px">${qRows.length ? mini("분기별", qRows, ["QoQ", "YoY"]) : ""}${yRows.length ? mini("연도별", yRows, ["YoY"]) : ""}</div>`;
     const split = r ? `<div class="note">${mo}월 국내 <b>${n(r[1])}</b>대 (${sg(pc(r[1], lyR?.[1]), 1)}) · 해외 <b>${n(r[2])}</b>대 (${sg(pc(r[2], lyR?.[2]), 1)})${r[3] ? ` · 특수 ${n(r[3])}대` : ""} <span class="src">괄호 = 작년 같은 달 대비</span></div>` : "";
-    // 그림: 최근 36개월 막대 (같은 달 = 주황) · 점선 = 이번 달 · 막대에 손을 대면 그달 숫자
-    const rs = c.months.slice(-36).filter((x) => x[4]), N = rs.length, W = 600, H = 196, x0 = 52, x1 = 592, top = 14, bot = 166;
+    // 그림: 2021년 1월부터 막대 (같은 달 = 주황) · 점선 = 이번 달 · 막대에 손을 대면 그달 숫자 (사용자 12/2 증권사 그림 '21~ 모양, 전엔 36개월)
+    const rs = c.months.filter((x) => x[4] && x[0] >= "2021-01"), N = rs.length, W = 600, H = 196, x0 = 52, x1 = 592, top = 14, bot = 166;
     const vs = rs.map((x) => x[4]), lo = Math.floor((Math.min(...vs) * 0.92) / 1e4) * 1e4, hi = Math.max(...vs) * 1.02;
     const X = (i) => x0 + ((x1 - x0) * (i + 0.5)) / N, bw = ((x1 - x0) / N) * 0.72, Y = (v) => bot - ((v - lo) / (hi - lo)) * (bot - top);
     let g = [lo, (lo + hi) / 2, hi].map((v) => `<line x1="${x0}" x2="${x1}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)"/><text x="${x0 - 4}" y="${Y(v) + 4}" text-anchor="end" class="qx">${n(v / 1e4, 0)}만</text>`).join("");
@@ -6778,7 +6778,7 @@ function autosalesHTML() {
     g += tipCols(X, (x1 - x0) / N, top, bot, rs.map((x) => `${x[0]}\n${n(x[4])}대 (국내 ${n(x[1])} · 해외 ${n(x[2])})\n전월 ${sg(pc(x[4], tot(addM(x[0], -1))), 1)} · 작년 같은 달 ${sg(pc(x[4], tot(addM(x[0], -12))), 1)}`));
     return `<div class="card" style="padding:8px 10px"><div class="bhd"><a href="#stock/${esc(c.code)}" style="color:inherit;text-decoration:none" title="상세 화면으로"><b style="font-size:17px">${esc(c.name)}</b></a> <span class="src">${esc(c.code)} · ${esc(L)} 판매</span>${c.last?.url ? `<span class="bchd"><a href="${esc(c.last.url)}" target="_blank" rel="noopener" class="src">DART 공시 ${esc(c.last.date.slice(5))}</a></span>` : ""}</div>
       ${tbl}${split}${qy}<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(c.name)} 월별 판매">${g}</svg>
-      <div class="src">최근 36개월 · <span style="color:var(--s2)">■</span> 매년 ${mo}월 · 점선 = 이번 달 · 세로축은 ${n(lo / 1e4, 0)}만 대부터 (차이가 잘 보이게)</div></div>`;
+      <div class="src">${esc(rs[0][0].slice(0, 4))}년 ${+rs[0][0].slice(5)}월부터 ${N}개월 · <span style="color:var(--s2)">■</span> 매년 ${mo}월 · 점선 = 이번 달 · 세로축은 ${n(lo / 1e4, 0)}만 대부터 (차이가 잘 보이게)</div></div>`;
   };
   return `<h3>🚗 현대차·기아 글로벌 도매판매 <span class="src">DART 월 판매 공시 (매달 1~2일) · 공시가 올라오면 다음 갱신 때 자동 · ${esc(AUTOS.updated_at || "")}</span></h3>
     <div class="grid g2">${cars.map(card).join("")}</div>

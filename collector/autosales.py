@@ -5,7 +5,7 @@ import io
 import re
 import sys
 import zipfile
-from datetime import timedelta
+from datetime import date, timedelta
 
 from common import CACHE, HTTP, REPORT, now_kst, read_json, write_json
 
@@ -90,7 +90,9 @@ def collect():
             d = db.setdefault(code, {"months": {}, "seen": []})
             if not d["months"] or fresh:
                 d["seen"], d["months"] = [], {}  # 처음부터 다시 (11/3 첫 실행은 칸 나누기를 잘못해 38건 모두 놓침)
-            days = 40 if len(d["months"]) > 24 else 365 * 3 + 40  # 처음 한 번은 3년 치
+            # 처음 한 번은 3년 치 · 2021년 1월이 없으면 22년 1월 공시부터 한 번 더 (그 공시의 '전년동기' = 21년 같은 달 — 사용자 12/2 증권사 그림처럼 21년부터)
+            back = bool(d["months"]) and min(d["months"]) > "2021-01"
+            days = (now_kst().date() - date(2021, 12, 20)).days if back else 40 if len(d["months"]) > 24 else 365 * 3 + 40
             miss = 0
             for f in sorted(_filings(code, days), key=lambda r: r["rcept_dt"]):
                 if f["rcept_no"] in d["seen"]:
@@ -101,12 +103,13 @@ def collect():
                     continue  # 분기 잠정실적 등 다른 공시 — seen 에 안 넣어 읽는 법을 고치면 다시 읽음
                 d["seen"].append(f["rcept_no"])
                 M = d["months"]  # 공시는 날짜 순으로 읽으니 나중 공시(회사가 고친 값)가 덮어씀 — 예: 현대차 25년 10월 351,753 → 1년 뒤 공시 352,083
-                M[p["ym"]] = {**p["cur"], "src": "공시"}
-                for ym, v in ((_ym_add(p["ym"], -1), p["prev"]), (_ym_add(p["ym"], -12), p["ly"])):
-                    if v.get("tot"):
-                        M[ym] = {**v, "src": "다음 공시(고친 값)"}
-                d["last"] = {"ym": p["ym"], "date": f"{f['rcept_dt'][:4]}-{f['rcept_dt'][4:6]}-{f['rcept_dt'][6:]}", "ytd": p["ytd"], "ytd_ly": p["ytd_ly"],
-                             "url": f"https://dart.fss.or.kr/dsaf001/main.do?rcpNo={f['rcept_no']}"}
+                old = back and p["ym"] < (d.get("last") or {}).get("ym", "")  # 옛 공시를 채우는 중: 이미 있는 달(나중 공시가 고친 값)은 덮지 않음
+                for ym, v, src in ((p["ym"], p["cur"], "공시"), (_ym_add(p["ym"], -1), p["prev"], "다음 공시(고친 값)"), (_ym_add(p["ym"], -12), p["ly"], "다음 공시(고친 값)")):
+                    if v.get("tot") and not (old and ym in M):
+                        M[ym] = {**v, "src": src}
+                if not old:
+                    d["last"] = {"ym": p["ym"], "date": f"{f['rcept_dt'][:4]}-{f['rcept_dt'][4:6]}-{f['rcept_dt'][6:]}", "ytd": p["ytd"], "ytd_ly": p["ytd_ly"],
+                                 "url": f"https://dart.fss.or.kr/dsaf001/main.do?rcpNo={f['rcept_no']}"}
             print(f"  월 판매 {nm}: {len(d['months'])}개월 · 못 읽은 공시 {miss}건")
         if not any(db[c]["months"] for c in CARS):
             raise ValueError("판매 공시를 하나도 못 읽음 — 표 모양이 바뀌었는지 확인")
