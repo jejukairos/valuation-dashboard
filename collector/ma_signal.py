@@ -1,0 +1,203 @@
+"""📶 차트 신호 — 이동평균선 신호를 중요한 순서로 (사용자 2026-12-02 "보유 종목이 가장 우선 → 관심·공동 → 나머지는 업종 시총판 종목 중 큰 신호만").
+정배열(5>20>50>100>200일선)이 막 갖춰짐·역배열 · 200일선 돌파·이탈 (미국은 더 중요) · 50/200·20/50·5/20 골든·데드크로스 · 100일선(≈20주선) 회복·이탈 ·
+내려가던 50일선·20일선이 고개를 듦 · 곧 정배열 — 점수 = 중요도 − 지난 날 수 (최근일수록 큼). 지지·저항은 사용자가 직접 봄 (계산 안 함).
+한국 = 네이버 일봉 (sector_rank.closes) · 미국 = 야후 (board.us_ohlcv) → site/data/ma_signals.json · scan.yml 의 board.py 가 업종 시총 순위 다음에 부름.
+  python collector/ma_signal.py [--test]"""
+import sys
+from concurrent.futures import ThreadPoolExecutor
+
+import pandas as pd
+import requests
+
+from common import DATA, load_yaml, now_kst, read_json, write_json
+
+MAS = (5, 20, 50, 100, 200)
+OTHER_MIN = 92  # 우리 종목이 아닌 업종 시총판 종목은 이 점수 이상만 (정배열·역배열 막 완성 · 200일선 돌파·이탈 1일 안 · 50/200 교차) — 84 로는 하루 54곳이라 너무 많았음
+# (열쇠, 기본 점수, 날마다 빼는 점수, 며칠 안까지) — 사용자 말 + 큰손들이 보는 순서: 추세가 확정되는 신호 → 장기선 → 중기 교차 → 짧은 교차
+RULE = {"align": (100, 4, 5), "rev": (100, 4, 5), "p200": (96, 4, 5), "x50_200": (92, 2, 10), "x20_50": (84, 3, 5), "p100": (78, 3, 5),
+        "turn50": (72, 3, 5), "turn20": (64, 3, 5), "near": (60, 0, 0), "x5_20": (50, 5, 3)}
+
+
+def _when(d):
+    return "오늘" if d == 0 else f"{d}일 전"
+
+
+def _last_cross(diff, w):
+    """diff 가 최근 w 거래일 안에 0 을 지나간 마지막 자리 → (지난 날 수, 위로?) · 지금 방향과 같은 것만 (지났다가 바로 되돌아간 건 버림)."""
+    v = diff.dropna().values
+    n = len(v)
+    for k in range(min(w, n - 1)):
+        i = n - 1 - k
+        if (v[i - 1] <= 0 < v[i]) or (v[i - 1] > 0 >= v[i]):
+            up = v[i] > 0
+            return (k, up) if (v[-1] > 0) == up else None
+    return None
+
+
+def _turn_up(ma, look, need):
+    """내려가던 선이 고개를 듦: 지금 2~5일째 오름 + 그 전 look 일 가운데 need 일 이상 내림 → 오른 날 수."""
+    s = ma.diff().dropna().values
+    if len(s) < look + 6:
+        return None
+    up = 0
+    while up < len(s) and s[-1 - up] > 0:
+        up += 1
+    if not 2 <= up <= 5:
+        return None
+    before = s[-1 - up - look:-1 - up]
+    return up if (before < 0).sum() >= need else None
+
+
+def signals(close, us=False):
+    """종가 Series (날짜 순) → {st 지금 상태, ev 신호 목록 (점수 큰 순)}."""
+    c = close.dropna().astype(float)
+    m = {n: c.rolling(n).mean() for n in MAS if len(c) >= n + 2}
+    ev, st = [], {"px": round(float(c.iloc[-1]), 2)}
+
+    def add(k, d, up, t, bonus=0):
+        b, per, _ = RULE[k]
+        ev.append({"k": k, "d": d, "up": up, "s": b - per * d + bonus, "t": t})
+
+    def streak(mask):
+        n = 0
+        for x in reversed(mask.values):
+            if not x:
+                break
+            n += 1
+        return n
+
+    if len(m) == len(MAS):
+        a = m[5]
+        ok = pd.Series(True, index=c.index)
+        rv = pd.Series(True, index=c.index)
+        for x, y in zip(MAS, MAS[1:]):
+            ok &= m[x] > m[y]
+            rv &= m[x] < m[y]
+        ok &= a.notna() & m[200].notna()
+        rv &= a.notna() & m[200].notna()
+        na, nr = streak(ok), streak(rv)
+        st["align"] = "정배열" if na else "역배열" if nr else "섞임"
+        st["ad"] = na or nr or 0
+        if 1 <= na <= RULE["align"][2] + 1:
+            add("align", na - 1, True, f"정배열 시작 {na}일째 — 5·20·50·100·200일선이 위에서부터 차례로 (상승 추세가 갖춰짐)")
+        if 1 <= nr <= RULE["rev"][2] + 1:
+            add("rev", nr - 1, False, f"역배열 시작 {nr}일째 — 이동평균선이 아래에서부터 차례로 (하락 추세)")
+        if not na and not nr:  # 곧 정배열: 네 쌍 중 세 쌍이 차례대로 + 남은 한 쌍이 2% 안으로 붙음
+            L = {n: float(m[n].iloc[-1]) for n in MAS}
+            bad = [(x, y) for x, y in zip(MAS, MAS[1:]) if not L[x] > L[y]]
+            if len(bad) == 1:
+                x, y = bad[0]
+                gap = (L[y] - L[x]) / L[y] * 100
+                if gap < 2:
+                    st["near"] = f"{x}일선이 {y}일선 바로 아래 ({gap:.1f}%)"
+                    add("near", 0, True, f"곧 정배열 — 남은 것: {x}일선이 {y}일선 위로 (차이 {gap:.1f}%)")
+    for n, key in ((200, "p200"), (100, "p100")):
+        if n not in m:
+            continue
+        diff = c - m[n]
+        side = streak(diff > 0) or streak(diff <= 0)
+        st[f"a{n}"], st[f"d{n}"] = bool(diff.iloc[-1] > 0), side
+        x = _last_cross(diff, RULE[key][2] + 1)
+        if x:
+            d, up = x
+            nm = "200일선" if n == 200 else "100일선(≈20주선)"
+            t = (f"{nm} 위로 올라섬 ({_when(d)}) — " + ("큰 지지선 회복" if n == 200 else "두 분기 동안 산 사람들 평균값 위로")) if up \
+                else (f"{nm} 아래로 내려감 ({_when(d)}) — " + ("큰 지지선이 깨짐, 급락 조심" if n == 200 else "두 분기 평균값 아래"))
+            add(key, d, up, t, bonus=4 if (us and n == 200) else 0)
+    for a_, b_, key in ((50, 200, "x50_200"), (20, 50, "x20_50"), (5, 20, "x5_20")):
+        if a_ not in m or b_ not in m:
+            continue
+        x = _last_cross(m[a_] - m[b_], RULE[key][2] + 1)
+        if x:
+            d, up = x
+            low = up and 200 in m and c.iloc[-1] < m[200].iloc[-1]  # 차트가 다 깨진 자리에서 나온 골든크로스 (사용자: 이때가 먹을 게 많음)
+            add(key, d, up, f"{a_}일선이 {b_}일선 {'위로 — 골든크로스' if up else '아래로 — 데드크로스'} ({_when(d)})" + (" · 200일선 아래 (바닥에서 돌아섬)" if low else ""), bonus=3 if low else 0)
+    for n, key, look, need in ((50, "turn50", 20, 15), (20, "turn20", 15, 10)):
+        if n in m:
+            u = _turn_up(m[n], look, need)
+            if u:
+                add(key, u - 1, True, f"{n}일선이 내려가다 고개를 듦 — {look}일 중 {need}일 넘게 내리다 {u}일째 오름")
+    ev.sort(key=lambda e: -e["s"])
+    return {"st": st, "ev": ev}
+
+
+def universe():
+    """우리 종목 (보유·관심·공동, 우선주 뺌) + 업종 시총판 종목 (sector_rank.json 업종마다 15곳)."""
+    sy, out = load_yaml("stocks.yaml") or {}, {}
+    for k, g in (("holdings", "보유"), ("watchlist", "관심"), ("joint", "공동")):
+        for h in sy.get(k) or []:
+            c = str(h["code"])
+            if h.get("data_code") or c in out:  # 우선주(보통주 코드로 실적을 받는 종목)는 보통주와 같은 그림
+                continue
+            out[c] = {"code": c, "name": h["name"], "g": g, "mkt": str(h.get("market", "KR")).upper()}
+    for s in (read_json(DATA / "sector_rank.json", {}) or {}).get("sec") or []:
+        for r in s["rows"][:15]:
+            out.setdefault(r["code"], {"code": r["code"], "name": r["name"], "g": "업종", "mkt": "KR", "sec": s["n"]})
+    return list(out.values())
+
+
+def build():
+    from board import us_ohlcv
+    from sector_rank import closes
+    U = universe()
+    kr = [u for u in U if u["mkt"] == "KR"]
+    ses = requests.Session()
+
+    def kr_close(code):
+        try:
+            cl = closes(ses, code, days=440)  # 약 300 거래일 = 200일선 + 신호 볼 여유
+            return pd.Series([x[1] for x in cl], index=pd.to_datetime([x[0] for x in cl]))
+        except Exception:  # noqa: BLE001 — 한 종목 실패는 빠짐
+            return None
+    with ThreadPoolExecutor(8) as ex:
+        px = dict(zip([u["code"] for u in kr], ex.map(kr_close, [u["code"] for u in kr])))
+    usd = us_ohlcv([u["code"] for u in U if u["mkt"] == "US"], period="2y")
+    px.update({t: d["Close"] for t, d in usd.items()})
+    rows, last = [], {}
+    for u in U:
+        s = px.get(u["code"])
+        if s is None or len(s.dropna()) < 60:
+            continue
+        r = signals(s, us=u["mkt"] == "US")
+        top = r["ev"][0]["s"] if r["ev"] else 0
+        if u["g"] == "업종" and top < OTHER_MIN:
+            continue
+        d = s.dropna().index[-1].strftime("%Y-%m-%d")
+        last[u["mkt"]] = max(last.get(u["mkt"], ""), d)
+        rows.append({**u, "d": d, "score": top, **r})
+    return {"updated_at": now_kst().strftime("%Y-%m-%d %H:%M"), "date": last, "n": len(U), "rows": rows}
+
+
+def main():
+    out = build()
+    write_json(DATA / "ma_signals.json", out)
+    mine = [r for r in out["rows"] if r["g"] != "업종"]
+    print(f"■ 📶 차트 신호 {out['date']}: 우리 {len(mine)} · 업종 큰 신호 {len(out['rows']) - len(mine)} (전체 {out['n']})")
+    for r in sorted(mine, key=lambda r: -r["score"])[:8]:
+        if r["ev"]:
+            print(f"    {r['g']} {r['name']}: {r['ev'][0]['t']}")
+
+
+def _test():
+    import numpy as np
+    idx = pd.bdate_range("2025-01-01", periods=320)
+    down = np.linspace(200, 100, 260)
+    up = np.linspace(100, 190, 60)  # 260일 내리다 60일 크게 오름
+    r = signals(pd.Series(np.r_[down, up], index=idx))
+    ks = {e["k"]: e for e in r["ev"]}
+    assert "near" in ks and r["st"]["a100"] and r["st"]["a200"] and r["st"]["align"] == "섞임", r  # 60일째: 교차는 5일보다 옛날, 100일선만 200일선 아래 1.7%
+    turn = signals(pd.Series(np.r_[down, up[:6]], index=idx[:266]))  # 길게 내리다 6일째 오름 → 아직 100·200일선 아래, 정배열 아님
+    assert turn["st"]["align"] != "정배열" and not turn["st"]["a200"] and not turn["st"]["a100"], turn["st"]
+    flat = pd.Series(np.r_[np.linspace(100, 200, 300), [200] * 2], index=pd.bdate_range("2025-01-01", periods=302))
+    f = signals(flat)
+    assert f["st"]["align"] == "정배열" and f["st"]["ad"] > 50 and not any(e["k"] == "align" for e in f["ev"]), f  # 오래된 정배열은 신호 아님
+    v = pd.Series([1, -1, -2, 1, 2], dtype=float)
+    assert _last_cross(v, 5) == (1, True) and _last_cross(pd.Series([1, 2, -1, 3], dtype=float), 5) == (0, True)
+    assert _last_cross(pd.Series([-1, 1, -1], dtype=float), 5) == (0, False)
+    fresh = pd.Series(np.r_[np.linspace(150, 100, 250), np.linspace(100, 160, 70)], index=pd.bdate_range("2025-01-01", periods=320))
+    fr = signals(fresh)
+    print("ok", fr["st"], [e["t"] for e in fr["ev"]][:4])
+
+
+if __name__ == "__main__":
+    _test() if "--test" in sys.argv else main()

@@ -838,6 +838,11 @@ def main():
             sector_rank.main()
         except Exception as e:  # noqa: BLE001
             print("■ 🏁 업종 시총 순위 실패:", str(e)[:200])
+        try:  # 📶 차트 신호 (사용자 12/2) — 업종 시총판 종목을 쓰니 시총 순위 다음
+            import ma_signal
+            ma_signal.main()
+        except Exception as e:  # noqa: BLE001
+            print("■ 📶 차트 신호 실패:", str(e)[:200])
     if "--board" not in sys.argv and "--align" not in sys.argv:
         s = scan()
         write_json(DATA / "scan.json", {"updated_at": now_kst().strftime("%Y-%m-%d %H:%M"), **s})

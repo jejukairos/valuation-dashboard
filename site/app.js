@@ -6051,13 +6051,56 @@ function renderCheck() {
     card.querySelector(".chkn").textContent = `${chkCnt(a)} / 5`;
   });
 }
+// 📶 차트 신호 (사용자 12/2 "보유 종목이 가장 우선 · 골든크로스·정배열·200일선·20주선… 큰손이 보는 중요한 순서대로 먼저 · 데드크로스·역배열도 · 나머지는 업종 시총판 종목 중 큰 신호만")
+//   ← data/ma_signals.json (collector/ma_signal.py, scan.yml 평일 아침·장 마감 뒤) · 점수 = 중요도 − 지난 날 수 · 초록 ▲ = 오르는 쪽 신호 · 빨강 ▼ = 내리는 쪽 신호
+let MAS_D = null;
+const MA_K = { align: "정배열 시작", rev: "역배열 시작", p200: "200일선", x50_200: "50·200일선 교차", x20_50: "20·50일선 교차", p100: "100일선(≈20주선)", turn50: "50일선 고개 듦", turn20: "20일선 고개 듦", near: "곧 정배열", x5_20: "5·20일선 교차" };
+const MA_G = { 보유: "💼", 관심: "⭐", 공동: "🤝", 업종: "🏁" };
+async function renderMaSig() {
+  const box = $("#masigBody");
+  if (!MAS_D) MAS_D = await fetch("data/ma_signals.json?t=" + Date.now(), { cache: "no-store" }).then((r) => r.json()).catch(() => ({}));
+  const R = MAS_D.rows || [];
+  if (!R.length) { box.innerHTML = `<div class="empty">아직 신호 자료가 없어요 (평일 아침·장 마감 뒤에 만들어져요).</div>`; return; }
+  const pill = (e, big) => `<span class="pill ${e.up ? "green" : "red"}" style="font-size:${big ? 13 : 11.5}px;white-space:nowrap">${e.up ? "▲" : "▼"} ${esc(MA_K[e.k] || e.k)}</span>`;
+  const nm = (r) => `${r.g !== "업종" ? `<a href="#stock/${esc(r.code)}"><b style="font-size:16px">${esc(r.name)}</b></a>` : `<b style="font-size:16px">${esc(r.name)}</b>`} <span class="src">${r.mkt === "US" ? "🇺🇸" : "🇰🇷"}${r.sec ? ` ${esc(r.sec)}` : ""}</span>`;
+  const chips = (s) => [s.align ? `<span class="qtag" style="${s.align === "정배열" ? "background:var(--good-bg);color:var(--good-ink)" : s.align === "역배열" ? "background:var(--bad-bg);color:var(--bad-ink)" : ""}">${s.align}${s.ad ? ` ${s.ad}일째` : ""}</span>` : "",
+    ...[[100, "100일선(≈20주선)"], [200, "200일선"]].map(([n, t]) => (s[`a${n}`] == null ? "" : `<span class="qtag">${t} ${s[`a${n}`] ? "위" : "아래"} ${s[`d${n}`]}일</span>`))].join(" ");
+  const card = (r) => `<div style="padding:9px 0;border-top:1px solid var(--border)"><div>${nm(r)} ${pill(r.ev[0], true)}</div>
+    <div style="margin-top:3px;font-size:14.5px"><b>${esc(r.ev[0].t)}</b></div>
+    ${r.ev.slice(1).map((e) => `<div class="src" style="margin-top:2px">${pill(e)} ${esc(e.t)}</div>`).join("")}
+    <div style="margin-top:4px">${chips(r.st)}</div></div>`;
+  const by = (gs) => R.filter((r) => gs.includes(r.g)), hot = (L) => L.filter((r) => r.ev.length).sort((a, b) => b.score - a.score);
+  const sect = (title, gs) => {
+    const L = by(gs), H = hot(L), Q = L.filter((r) => !r.ev.length);
+    return L.length ? `<div class="card" style="margin-top:10px"><div class="chart-title"><b>${title}</b> <span class="src">신호 ${H.length}곳 / ${L.length}곳 · 중요한 순서</span></div>${H.map(card).join("") || `<div class="note">새 신호 없음</div>`}
+      ${Q.length ? `<details class="fvt"${H.length ? "" : " open"}><summary class="chart-title">새 신호 없는 종목 ${Q.length}곳 — 지금 상태만</summary>${Q.map((r) => `<div style="padding:5px 0;border-top:1px solid var(--border)">${nm(r)} ${chips(r.st)}</div>`).join("")}</details>` : ""}</div>` : "";
+  };
+  // 🔥 먼저 볼 것: 보유 → 관심·공동, 점수 70 이상 (정배열·역배열·200일선·50/200·20/50·100일선 · 50일선 고개 듦)
+  const top = [...hot(by(["보유"])).filter((r) => r.score >= 70).slice(0, 6), ...hot(by(["관심", "공동"])).filter((r) => r.score >= 70).slice(0, 4)];
+  const others = hot(by(["업종"])).slice(0, 20), D = MAS_D.date || {};
+  box.innerHTML = `<div class="kidbox">🐣 이동평균선 = 최근 며칠 종가의 평균을 이은 선이에요. <b>정배열</b> = 5·20·50·100·200일선이 위에서부터 차례로 = 올라가는 힘이 갖춰짐, <b>역배열</b> = 거꾸로. <b>골든크로스</b> = 짧은 선이 긴 선을 뚫고 위로, <b>데드크로스</b> = 아래로. 초록 ▲ = 오르는 쪽 신호 · 빨강 ▼ = 내리는 쪽 신호 · 막 생긴 신호일수록 위에 와요.</div>
+    ${top.length ? `<div class="card" style="margin-top:10px;border:2px solid var(--bad)"><div class="chart-title"><b>🔥 먼저 볼 것</b> <span class="src">💼 보유 → ⭐ 관심·🤝 공동 · 큰 신호만</span></div>
+      ${top.map((r) => `<div style="padding:6px 0;border-top:1px solid var(--border)">${MA_G[r.g]} ${nm(r)} ${pill(r.ev[0], true)}<div style="font-size:14.5px;margin-top:2px"><b>${esc(r.ev[0].t)}</b></div></div>`).join("")}</div>` : `<div class="note">오늘 보유·관심·공동 종목에 큰 신호는 없어요.</div>`}
+    ${sect("💼 보유", ["보유"])}${sect("⭐ 관심 · 🤝 공동", ["관심", "공동"])}
+    ${others.length ? `<div class="card" style="margin-top:10px"><div class="chart-title"><b>🏁 업종 시총판 종목 — 가장 큰 신호만</b> <span class="src">우리 종목이 든 업종의 시총 15등 안 · 정배열·역배열 막 완성 · 200일선 돌파·이탈 · 50/200 교차 · 큰 순 ${others.length}곳</span></div>${others.map(card).join("")}</div>` : ""}
+    <details class="fvt" style="margin-top:10px"><summary class="chart-title">ⓘ 왜 이 순서? · 어떻게 셌나 (눌러서 보기)</summary><ol class="irl" style="font-size:13px">
+      <li><b>정배열·역배열이 막 갖춰짐</b> (5일 안) — 모든 선이 한 방향 = 추세가 확정되는 순간. 오래된 정배열은 신호가 아니라 상태 칩으로만</li>
+      <li><b>200일선 돌파·이탈</b> (5일 안) — 기관·장기 투자자가 가장 많이 보는 선. 깨지면 큰 지지가 사라져 급락 조심, 다시 올라서면 많은 사람이 다시 봄 · 미국 종목은 조금 더 높게</li>
+      <li><b>50·200일선 교차</b> (10일 안) — 월가에서 말하는 '골든크로스·데드크로스'</li>
+      <li><b>20·50일선 교차</b> (5일 안) — 중간 길이 추세가 바뀜</li>
+      <li><b>100일선(≈20주선) 회복·이탈</b> (5일 안) — 두 분기 동안 산 사람들의 평균값. 위에 있으면 멀리 보는 사람들이 아직 좋게 본다는 뜻</li>
+      <li><b>50일선·20일선이 고개를 듦</b> — 오래 내려가던 선이 2~5일째 위로 꺾임 (50일선: 20일 중 15일 넘게 내리다 · 20일선: 15일 중 10일 넘게)</li>
+      <li><b>곧 정배열</b> — 네 쌍 중 세 쌍이 차례대로이고 남은 한 쌍이 2% 안으로 붙음</li>
+      <li><b>5·20일선 교차</b> (3일 안) — 짧은 신호라 소음이 많아 맨 아래</li></ol>
+      <div class="note src">골든크로스가 200일선 아래에서 나오면 '바닥에서 돌아섬'으로 표시하고 조금 위로 올려요 (차트가 깨진 자리에서 나온 첫 신호) · 지지·저항은 계산하지 않아요 (직접 보기로 함) · 한국 = 네이버 일봉 ${esc(D.KR || "")} · 미국 = 야후 ${esc(D.US || "")} · 우선주는 보통주와 같아서 뺌 · ${esc(MAS_D.updated_at || "")} 계산 · 참고용 (매수·매도 추천 아님)</div></details>`;
+}
 function showView() {
   const nc = location.hash.match(/^#news\/(\w+)/), rc = location.hash.match(/^#reports\/(\w+)/);  // 종목 상세에서 들어오면 그 종목만
   const dc = location.hash.match(/^#draw(?:\/([\w.]+?))?(\/full)?$/);  // ✏️ 내 차트 (#draw/코드 = 그 종목 · 끝에 /full = 전체 화면으로, draw.js)
   NEWS_CODE = nc ? nc[1] : "";
   REP_CODE = rc ? rc[1] : "";
   // 처음 열면 🧾 실적 보유 탭 (사용자 11/5) — 🇰🇷 보유는 #kr · 🧾 실적 관심은 #earnw (11/8, 같은 화면을 관심 종목으로)
-  const view = { "": "feed", "#": "feed", "#scenario": "scenario", "#kr": "main", "#pbr": "pbr", "#signal": "pbr", "#watch": "watch", "#uswatch": "uswatch", "#joint": "joint", "#market": "market", "#us": "us", "#earn": "earn", "#earnw": "earnw", "#earnj": "earnj", "#score": "score", "#news": "news", "#reports": "reports", "#industry": "industry", "#chart": "chart", "#compare": "compare", "#policy": "policy", "#pattern": "pattern", "#check": "check", "#exports": "exports", "#feed": "feed", "#all": "all", "#draw": "draw", "#fv": "fv" }[nc ? "#news" : rc ? "#reports" : dc ? "#draw" : location.hash] || "main";
+  const view = { "": "feed", "#": "feed", "#scenario": "scenario", "#kr": "main", "#pbr": "pbr", "#signal": "pbr", "#watch": "watch", "#uswatch": "uswatch", "#joint": "joint", "#market": "market", "#us": "us", "#earn": "earn", "#earnw": "earnw", "#earnj": "earnj", "#score": "score", "#news": "news", "#reports": "reports", "#industry": "industry", "#chart": "chart", "#compare": "compare", "#policy": "policy", "#pattern": "pattern", "#check": "check", "#exports": "exports", "#feed": "feed", "#all": "all", "#draw": "draw", "#fv": "fv", "#masig": "masig" }[nc ? "#news" : rc ? "#reports" : dc ? "#draw" : location.hash] || "main";
   $("#drawView").hidden = view !== "draw";
   if (view === "draw") dwOpen(dc[1], !!dc[2]);
   $("#fvView").hidden = view !== "fv";  // 📊 핀비즈식 차트 (fv.js, 내 차트와 따로)
@@ -6067,6 +6110,8 @@ function showView() {
   if (eg) { EARN_GRP = eg; renderEarn(); }  // 보유·관심·공동을 바꿔도 전체/한국/미국 고른 건 그대로
   $("#chartView").hidden = view !== "chart";
   if (view === "chart") loadAlign();
+  $("#masigView").hidden = view !== "masig";
+  if (view === "masig") renderMaSig();
   $("#patternView").hidden = view !== "pattern";
   if (view === "pattern") loadPattern();
   $("#scenarioView").hidden = view !== "scenario";
