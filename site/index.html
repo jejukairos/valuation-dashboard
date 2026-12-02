@@ -239,6 +239,9 @@
 </main>
 <main class="wrap" id="pbrView" hidden>
   <h2>📡 신호 — 지금 어디쯤?</h2>
+  <div class="seg sigtop" style="margin-bottom:8px"><button data-st="sig" class="on">📡 신호</button><button data-st="mac">📐 지표</button></div>
+  <div id="sigMac" hidden><div class="empty">불러오는 중…</div></div>
+  <div id="sigMain">
   <div id="sigCat"></div>
   <div id="sigTrend"></div>
   <div id="sigDram"></div>
@@ -257,6 +260,7 @@
   <div class="grid g2" id="pbrCards"></div>
   </div>
   <div id="sigUS" hidden><div class="empty">불러오는 중…</div></div>
+  </div>
 </main>
 <main class="wrap" id="marketView" hidden>
   <h2>1. 금리 vs 주식 신호등</h2>
