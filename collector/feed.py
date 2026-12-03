@@ -333,7 +333,7 @@ def timeline(today=None):
     for code, rows in (load_yaml("timeline.yaml") or {}).items():
         for r in rows or []:
             put(str(code), {"d": str(r["d"]), "k": r.get("k", "🗞 주요 일"), "t": r["t"], "u": r.get("u"), "dl": r.get("dl"), "src": r.get("src"),
-                            "bad": int(bool(r.get("bad"))), "good": int(bool(r.get("good"))), "up": int(str(r["d"]) >= td)})
+                            "bad": int(bool(r.get("bad"))), "good": int(bool(r.get("good"))), "up": int(str(r["d"]) >= td), "add": r.get("add")})
     for code, fs in (_j("filings").get("companies") or {}).items():
         by = {}
         for f in fs or []:  # 국민연금 같은 기관 대주주의 매일 사고팖은 뺌 (임원·최대주주 매매가 아님)
@@ -380,7 +380,13 @@ def timeline(today=None):
         past, up = [r for r in uniq if not r.get("up")], [r for r in uniq if r.get("up")]
         if past or up:
             out[code] = past[-30:] + up
-    return {"updated_at": now_kst().strftime("%Y-%m-%d %H:%M"), "days": TL_DAYS, "stocks": out, "alarm": alarms(today)}
+    # 📅 앞으로 1년 일정 모음 (사용자 12/3 "1년 뒤까지 일정을 수합해서 정리") — 손으로·주간 점검·캘린더·텔레그램 줄 + 실적 예정, 우리 종목이 아닌 열쇠(회사·업종)도
+    yr, seen = (today + timedelta(days=365)).isoformat(), set()
+    cal = [{k: v for k, v in {"code": c if c in S else "", "name": S[c][0] if c in S else c, "g": S[c][1] if c in S else "공통", "d": r["d"], "dl": r.get("dl"), "k": r["k"],
+                              "t": r["t"], "u": r.get("u"), "src": r.get("src"), "add": r.get("add")}.items() if v}
+           for c, rows in tl.items() for r in rows if r.get("up") and td <= r["d"] <= yr and "날짜 없음" not in (r.get("dl") or "") and not (seen & {(c, r["d"], r["t"])} or seen.add((c, r["d"], r["t"])))]
+    cal.sort(key=lambda a: (a["d"], PRI.get(a["g"], 3)))
+    return {"updated_at": now_kst().strftime("%Y-%m-%d %H:%M"), "days": TL_DAYS, "stocks": out, "alarm": alarms(today), "cal": cal}
 
 
 TRAILER = re.compile(r"^(Co-Authored-By|Claude-Session|Signed-off-by):", re.I)
@@ -456,6 +462,7 @@ if __name__ == "__main__":
         assert not any(x["k"].startswith(("🛠", "🤖")) for x in a) and all(x["d"] >= y["d"] for x, y in zip(a, a[1:])), "지난 소식 = 커밋 줄 없이 최신 먼저"
         tl = timeline()
         assert all(r["d"] <= s[i + 1]["d"] or r.get("up") or s[i + 1].get("up") for s in tl["stocks"].values() for i, r in enumerate(s[:-1])), "타임라인 날짜순"
+        assert tl["cal"] and all(a["d"] <= b["d"] for a, b in zip(tl["cal"], tl["cal"][1:])) and all(a["name"] and a["g"] in PRI or a["g"] == "공통" for a in tl["cal"]), "1년 일정 모음"
         sc = load_yaml("scenario.yaml") or {}
         assert all(c["kind"] in ("dd", "ev", "yr") for x in sc.get("items") or [] for c in x.get("charts") or []) and all(x.get("t") and x.get("d") for x in sc.get("items") or []), "시나리오 카드"
         print("ok", len(f["items"]), "· 타임라인", len(tl["stocks"]), "종목")

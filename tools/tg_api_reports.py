@@ -61,6 +61,34 @@ async def fetch(cut):
     return out
 
 
+SCHED_CH = ("일정", "현모")  # 사용자 12/3 "텔레그램에서는 '일정 현모' 채널 읽고" — 주소를 몰라 방 이름으로 찾음 (다른 방 이름은 보지도 찍지도 않음)
+
+
+async def sched(days):
+    """⏰ '일정 현모' 방의 최근 글 → transcripts/sched_tg.txt (git 에 안 올라감) — 매주 일정 점검(catalyst_week.ps1 0번 묶음)이 읽어 timeline.yaml 로. 그림 파일은 안 받음 (글만)."""
+    from telethon import TelegramClient
+    cfg = json.loads((SECRETS / "telegram.json").read_text(encoding="utf-8"))
+    cut, out, pics, rooms = datetime.now(timezone.utc) - timedelta(days=days), [], 0, 0
+    async with TelegramClient(str(SECRETS / "session"), cfg["api_id"], cfg["api_hash"]) as client:
+        async for d in client.iter_dialogs():
+            if not all(w in (d.name or "") for w in SCHED_CH):
+                continue
+            rooms += 1
+            un = getattr(d.entity, "username", None)
+            async for m in client.iter_messages(d.entity, limit=3000):
+                if m.date < cut:
+                    break
+                if not m.message:
+                    pics += 1
+                    continue
+                kst = m.date.astimezone(timezone(timedelta(hours=9)))
+                out.append(f"## {kst:%Y-%m-%d %H:%M} · {d.name}" + (f" · https://t.me/{un}/{m.id}" if un else "") + f"\n{m.message}\n")
+    f = ROOT / "transcripts" / "sched_tg.txt"
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(f"# 텔레그램 '일정 현모' 최근 {days}일 글 {len(out)}개 (최신이 위) · 받은 때 {now_kst():%Y-%m-%d %H:%M}\n\n" + "\n".join(out), encoding="utf-8")
+    print(f"■ 일정 현모: 방 {rooms}개 · 글 {len(out)}개 · 글 없는 그림·파일 {pics}개 (안 받음)")
+
+
 def main():
     cut = datetime.now(timezone.utc) - timedelta(days=DAYS)
     for i in range(3):  # 다른 프로그램(telegram-stock-review)이 같은 연결을 쓰는 중이면 'database is locked' → 잠깐 뒤 다시
@@ -121,5 +149,7 @@ if __name__ == "__main__":
         assert hit("NVDA beats, $MU next", ["엔비디아", "NVDA"], True) and not hit("NVDAX fund", ["NVDA"], True)
         assert head("[에이피알 / 화장품]\n제목: 중요한 시기\n작성자: 한유정 (한화투자증권)\n") == {"t": "중요한 시기", "who": "한유정", "firm": "한화투자증권"} and head("작성자: 리서치센터\n투자의견: NR") == {"who": "리서치센터", "rating": "NR"} and head("그냥 글") == {}
         print("ok")
+    elif sys.argv[1:2] == ["--sched"]:  # --sched [며칠]
+        asyncio.run(sched(int(sys.argv[2]) if len(sys.argv) > 2 else 9))
     else:
         main()

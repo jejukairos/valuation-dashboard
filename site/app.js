@@ -8392,21 +8392,29 @@ async function big5HTML() {
 //   s = 뜨기 시작한 날 (알림일, 늦게 넣은 줄은 넣은 날) · 오늘이 s ~ s+6일이면 형광펜으로 맨 위, 그 뒤는 '다음 알림'
 async function cat6HTML() {
   if (!TL) { try { TL = await (await fetch(`data/timeline.json?t=${Date.now()}`, { cache: "no-store" })).json(); } catch (_) { TL = {}; } }
-  const A = TL.alarm || [], td = kstDay(), w0 = kstDay(6), P = { 보유: 0, 관심: 1, 공동: 2, 공통: 3 };
-  if (!A.length) return "";
+  const A = TL.alarm || [], C = TL.cal || [], td = kstDay(), w0 = kstDay(6), P = { 보유: 0, 관심: 1, 공동: 2, 공통: 3 };
+  if (!A.length && !C.length) return "";
   const st = (a) => (/^⭐/.test(a.k || "") ? 0 : 1);  // 사용자 12/3 "우선순위 높은 것을 위로": 보유 → 관심 → 공동, 같은 묶음 안에서는 ★ 주가를 움직일 재료 먼저, 그다음 가까운 날짜
   const on = A.filter((a) => a.s <= td && a.s >= w0).sort((a, b) => P[a.g] - P[b.g] || st(a) - st(b) || a.d.localeCompare(b.d)), nx = A.filter((a) => a.s > td);
   const ymd = (d) => `${d.slice(2, 4)}/${+d.slice(5, 7)}/${+d.slice(8, 10)}`;
   const nm = (a) => (a.code ? `<a href="#stock/${esc(a.code)}"><b>${GTAG[a.g] || ""} ${esc(a.name)}</b></a>` : `<b>${esc(a.name)}</b>`);
   const row = (a, hot) => `<li style="margin:6px 0">${upMark(a)} ${nm(a)} <span${hot ? ` style="${upHl(a)}"` : ""}>${upFix(a)} <b>${esc(a.dl || ymd(a.d))}</b> ${esc(a.t)}</span>
-    <div class="src">기준일 ${ymd(a.d0)} − 6개월 = 알림 ${ymd(a.al)}${a.late ? " · ⚠ 늦게 넣은 일정 (알림일이 이미 지남)" : ""}${a.src ? ` · ${esc(a.src)}` : ""}${a.u ? ` · <a href="${esc(a.u)}" target="_blank" rel="noopener">원문</a>` : ""}</div></li>`;
-  const main = on.filter((a) => on.length <= 8 || a.g === "보유" || a.late), rest = on.filter((a) => !main.includes(a));
+    <div class="src">기준일 ${ymd(a.d0)} − 6개월 = 알림 ${ymd(a.al)}${a.late ? " · 🆕 새로 넣은 일정 (6개월 전 알림일은 이미 지남)" : ""}${a.src ? ` · ${esc(a.src)}` : ""}${a.u ? ` · <a href="${esc(a.u)}" target="_blank" rel="noopener">원문</a>` : ""}</div></li>`;
+  const main = on.filter((a) => on.length <= 8 || a.g === "보유"), rest = on.filter((a) => !main.includes(a));  // 12/3: 캘린더·텔레그램 일정이 한꺼번에 들어와 늦은 알림도 보유만 펼침
+  // 📅 앞으로 1년 일정 모음 (사용자 12/3 "구글 캘린더·텔레그램 일정 현모·주 1회 뉴스 검색·리포트 → 1년 뒤까지 수합해서 정리") — timeline.json cal, 달별 · 이번 달만 펼침
+  const mos = [...new Set(C.map((a) => a.d.slice(0, 7)))], isNew = (a) => a.add && a.add >= w0;
+  const crow = (a) => `<li style="margin:5px 0">${upMark(a)} ${nm(a)} ${upFix(a)} <b>${esc(a.dl || ymd(a.d))}</b> ${esc(a.t)}${isNew(a) ? ' <span class="pill green" style="font-size:11px">🆕</span>' : ""}
+    ${a.src || a.u ? `<div class="src">${esc(a.src || "")}${a.u ? ` · <a href="${esc(a.u)}" target="_blank" rel="noopener">원문</a>` : ""}</div>` : ""}</li>`;
+  const calH = C.length ? `<details class="fvt"><summary class="chart-title">📅 앞으로 1년 일정 모음 ${C.length}개 — 달별로 보기${C.some(isNew) ? ` <span class="src">· 🆕 이번 주 새로 넣은 것 ${C.filter(isNew).length}개</span>` : ""}</summary>
+    <div class="src" style="margin:4px 0">모으는 길 = 구글 캘린더 · 텔레그램 '일정 현모' · 주 1회 보유·관심 종목 뉴스 검색 · 리포트 요약의 일정 칸 · 실적 발표 예정일(자동). 기간만 아는 일정(⏳)은 그 기간 마지막 날 달에 있어요.</div>
+    ${mos.map((m, i) => { const L = C.filter((a) => a.d.slice(0, 7) === m); return `<details class="fvt"${i ? "" : " open"} style="margin-top:4px"><summary><b>${m.slice(2, 4)}년 ${+m.slice(5)}월</b> <span class="src">${L.length}개${L.some(isNew) ? ` · 🆕 ${L.filter(isNew).length}` : ""}</span></summary><ul class="irl">${L.map(crow).join("")}</ul></details>`; }).join("")}</details>` : "";
   const days = [...new Set(nx.map((a) => a.s))];
   return `<div class="card" style="margin-bottom:10px${on.length ? ";border:2px solid #e0a800" : ""}"><div class="chart-title"><b>⏰ 6개월 앞 일정 알림</b> <span class="src">${on.length ? `이번 주 ${on.length}개 · 7일 동안 떠 있어요` : "이번 주 새 알림 없음"}${nx.length ? ` · 다음 = ${ymd(nx[0].s)}` : ""}</span></div>
     <div class="kidbox" style="margin:4px 0;font-size:13px">🐣 주가는 일정보다 <b>6개월쯤 먼저</b> 움직인다고 보고, 일정 <b>6개월 전</b>에 여기에 띄워요. 날짜가 '28년'처럼 넓으면 그 기간 <b>첫날</b>(28년 = 1월 1일 · 하반기 = 7월 1일 · 4월 = 4월 1일)을 기준으로 해요.</div>
     ${main.length ? `<ul class="irl">${main.map((a) => row(a, true)).join("")}</ul>` : ""}
-    ${rest.length ? `<details class="fvt"><summary class="chart-title">이번 주 알림 — 관심·공동 ${rest.length}개 더 보기</summary><ul class="irl">${rest.map((a) => row(a, true)).join("")}</ul></details>` : ""}
+    ${rest.length ? `<details class="fvt"><summary class="chart-title">이번 주 알림 — 관심·공동·업종 ${rest.length}개 더 보기</summary><ul class="irl">${rest.map((a) => row(a, true)).join("")}</ul></details>` : ""}
     ${nx.length ? `<details class="fvt"><summary class="chart-title">다음에 뜰 알림 ${nx.length}개 — 눌러서 보기</summary>${days.map((d) => `<div style="margin-top:8px"><b>${ymd(d)}에 뜸</b> <span class="src">${nx.filter((a) => a.s === d).length}개</span><ul class="irl">${nx.filter((a) => a.s === d).map((a) => row(a)).join("")}</ul></div>`).join("")}</details>` : ""}
+    ${calH}
     <div class="note src">일정은 종목 카드의 ⭐ 앞으로 일정과 같은 자료예요 · <b style="color:#d03b3b">★</b> 주가를 움직일 만한 재료 · 📌 날짜 확정 · ⏳ 예상(쯤) · 일정이 늦어지거나 바뀌면 알림도 같이 바뀌어요 · 사고팔 판단이 아니라 잊지 않게 하는 메모예요</div></div>`;
 }
 // 📅 월간 = 최근 4주 주간 글 모음 (사용자 12/3 "월간도 넣어줘") — 채널에 월간 글은 없어서 주간 글 4개를 모음: 한 달 누적 변화율이 아니라 '그 달에 한 주라도 기준 넘게 바뀐 회사'
