@@ -8406,6 +8406,34 @@ async function cat6HTML() {
     ${nx.length ? `<details class="fvt"><summary class="chart-title">다음에 뜰 알림 ${nx.length}개 — 눌러서 보기</summary>${days.map((d) => `<div style="margin-top:8px"><b>${ymd(d)}에 뜸</b> <span class="src">${nx.filter((a) => a.s === d).length}개</span><ul class="irl">${nx.filter((a) => a.s === d).map((a) => row(a)).join("")}</ul></div>`).join("")}</details>` : ""}
     <div class="note src">일정은 종목 카드의 ⭐ 앞으로 일정과 같은 자료예요 · <b style="color:#d03b3b">★</b> 주가를 움직일 만한 재료 · 📌 날짜 확정 · ⏳ 예상(쯤) · 일정이 늦어지거나 바뀌면 알림도 같이 바뀌어요 · 사고팔 판단이 아니라 잊지 않게 하는 메모예요</div></div>`;
 }
+// 📅 월간 = 최근 4주 주간 글 모음 (사용자 12/3 "월간도 넣어줘") — 채널에 월간 글은 없어서 주간 글 4개를 모음: 한 달 누적 변화율이 아니라 '그 달에 한 주라도 기준 넘게 바뀐 회사'
+//   내 종목 줄만 우리 매일 기록의 1개월 변화 (카드 est 1개월, est_track.py) · 주간 글은 tg_reports.py 가 5개까지 보관
+function revMoHTML(W) {
+  const M = W.slice(0, 4);
+  if (M.length < 2) return "";
+  const mine = new Map(DASH.stocks.map((c) => [c.name, c])), wl = (w) => `${w.wk.split("→")[0]}주`, th = M[0].th;
+  const tag = (c) => `${GTAG[grp(c)] || ""}<a href="#stock/${esc(c.code)}"><b>${esc(c.name)}</b></a>`, nm = (x) => (mine.has(x) ? tag(mine.get(x)) : `<b>${esc(x)}</b>`);
+  const G = (k) => { const m = new Map(); M.forEach((w) => (w.rows || []).filter((r) => r.k === k).forEach((r) => { if (!m.has(r.n)) m.set(r.n, []); m.get(r.n).push([w, r]); }));
+    return [...m].sort((a, b) => b[1].length - a[1].length || Math.abs(b[1][0][1].op || 0) - Math.abs(a[1][0][1].op || 0)); };
+  const opF = ([w, r]) => `<span style="white-space:nowrap"><span class="src">${wl(w)}</span> <b style="color:var(--${r.op > 0 ? "good" : "bad"}-ink)">${sg(r.op, 0)}</b></span>`;
+  const epsF = ([w, r]) => `<span class="src" style="white-space:nowrap">${wl(w)} EPS ${n(r.e0)}원 → ${n(r.e1)}원</span>`;
+  const box = (L, up, title, f) => (L.length ? `<div style="flex:1 1 250px;border-radius:10px;padding:8px 12px;background:var(--${up ? "good" : "bad"}-bg)"><b style="font-size:15px;color:var(--${up ? "good" : "bad"}-ink)">${title} ${L.length}곳</b>
+    ${L.map(([x, v]) => `<div style="margin-top:5px">${nm(x)}${v.length > 1 ? ` <span class="pill ${up ? "green" : "red"}" style="font-size:11px">🔁 ${v.length}주</span>` : ""} ${v.map(f).join(" · ")}</div>`).join("")}</div>` : "");
+  const sec = (key) => { const c = {}; M.forEach((w) => (w[key] || []).forEach((x) => { c[x] = (c[x] || 0) + 1; })); return Object.entries(c).sort((a, b) => b[1] - a[1]).map(([x, k]) => `${esc(x)}${k > 1 ? ` <span class="src">${k}주</span>` : ""}`).join(" · "); };
+  const flow = [...M].reverse().map((w) => { const t = (w.up_n || 0) + (w.dn_n || 0), u = t ? Math.round((w.up_n / t) * 100) : 0;
+    return t ? `<div style="display:flex;align-items:center;gap:6px;margin-top:3px"><span class="src" style="width:4.6em">${wl(w)}</span><span style="display:flex;height:8px;border-radius:4px;overflow:hidden;flex:0 1 200px"><span style="width:${u}%;background:var(--good-ink)"></span><span style="flex:1;background:var(--bad-ink)"></span></span><span style="font-size:12.5px;white-space:nowrap"><b style="color:var(--good-ink)">${w.up_n}</b> : <b style="color:var(--bad-ink)">${w.dn_n}</b> <span class="src">올림 ${u}%</span></span></div>` : ""; }).join("");
+  const my = DASH.stocks.filter((c) => Math.abs(c.est?.["1개월"] ?? 0) >= 5).sort((a, b) => b.est["1개월"] - a.est["1개월"]);
+  const myL = (up) => my.filter((c) => (c.est["1개월"] > 0) === up).map((c) => `<span style="white-space:nowrap">${tag(c)} <b style="color:var(--${up ? "good" : "bad"}-ink)">${sg(c.est["1개월"], 1)}</b></span>`).join(" · ");
+  const U = G("U"), D = G("D"), R = G("R"), B = G("B"), us = sec("up_sec"), ds = sec("dn_sec");
+  return `<details class="fvt" open style="margin-top:10px;padding-top:8px;border-top:2px solid var(--border)"><summary class="chart-title"><b>📅 월간 — 최근 ${M.length}주 모음</b> <span class="src">${esc(M.at(-1).wk.split("→")[0])}→${esc(M[0].wk.split("→")[1] || "")} · 올림 ${U.length} · 내림 ${D.length} · 적자 전환 ${R.length} · 흑자 전환 ${B.length}</span></summary>
+    <div class="kidbox" style="margin:4px 0;font-size:13px">🐣 채널에는 월간 글이 따로 없어서 주간 글 ${M.length}개를 모았어요. '한 달 동안 모두 얼마나 바뀌었나'가 아니라, <b>그 달에 한 주라도 영업이익 예상이 ${th}% 넘게 바뀐 회사</b> 목록이에요. <b>🔁</b> = 여러 주에 걸쳐 같은 쪽으로 또 바뀐 회사예요.</div>
+    <div class="note" style="margin:6px 0">시장 분위기 흐름 <span class="src">— 주마다 예상을 올린 회사 : 내린 회사 (채널 기준 EPS 3% 넘게) · 초록이 길어지면 좋아지는 중</span>${flow}
+      ${us || ds ? `<div style="margin-top:4px">${us ? `올린 곳이 많았던 업종 <b style="color:var(--good-ink)">${us}</b>` : ""}${us && ds ? " · " : ""}${ds ? `내린 곳이 많았던 업종 <b style="color:var(--bad-ink)">${ds}</b>` : ""}</div>` : ""}</div>
+    ${U.length + D.length + R.length + B.length ? `<div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0">${box(U, true, `📈 영업이익 예상 ${th}%+ 올림`, opF)}${box(D, false, `📉 영업이익 예상 ${th}%+ 내림`, opF)}</div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0">${box(R, false, "🔴 적자 전환", epsF)}${box(B, true, "🟢 흑자 전환", epsF)}</div>` : `<div class="note">최근 ${M.length}주 동안 우리 기준에 걸린 회사가 없어요.</div>`}
+    <div class="note">⭐ <b>내 종목 — 1개월 새 예상이 5% 넘게 바뀐 곳</b> <span class="src">(우리가 매일 적는 기록 · 한국 = 내년 영업이익, 미국 = EPS 예상)</span>
+      ${my.length ? `${myL(true) ? `<div style="margin-top:3px">📈 ${myL(true)}</div>` : ""}${myL(false) ? `<div style="margin-top:3px">📉 ${myL(false)}</div>` : ""}` : '<div class="src">— 없음</div>'}</div></details>`;
+}
 async function revWkHTML() {
   const W = (await tgGet().catch(() => null))?.revw || [];
   if (!W.length) return "";
@@ -8413,6 +8441,7 @@ async function revWkHTML() {
   return `<div class="card" style="margin-bottom:10px"><div class="chart-title"><b>📊 주간 이익 추정치 — 크게 바뀐 회사만</b> <span class="src">${hd(w)} · 매주 월요일 아침</span></div>
     <div class="kidbox" style="margin:4px 0;font-size:13px">🐣 증권사들이 보는 <b>'올해 영업이익' 예상(평균)</b>이 1주일 사이 <b>${w.th}% 넘게</b> 바뀐 회사만 골랐어요. 예상이 흑자에서 적자로 바뀐 회사도 따로 모았어요. 실적 발표가 아니라 '예상'이 바뀐 거예요.</div>
     ${revWkBody(w)}
+    ${revMoHTML(W)}
     ${W.length > 1 ? `<details class="fvt"><summary class="chart-title">지난 주들 (${W.length - 1}주) — 눌러서 보기</summary>${W.slice(1).map((x) => `<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--border)"><b>${hd(x)}</b>${revWkBody(x)}</div>`).join("")}</details>` : ""}
     <details class="fvt"><summary class="chart-title">ⓘ 채널 글과 무엇이 다른가요</summary><ul class="irl">
       <li><b>채널 글(maddingStock 주간 EPS 컨센서스 리비전)</b>: 증권사 예상 평균(컨센서스)의 올해 EPS가 지난주보다 <b>3%만</b> 바뀌어도 올려요. 그래서 매주 100곳 넘게 걸려요. 증권사 한 곳이 리포트에서 숫자를 바꿔도 평균이 움직여요.</li>
