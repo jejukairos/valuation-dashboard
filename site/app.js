@@ -6124,7 +6124,7 @@ function maSpark(r) {
   const X = (i) => 3 + (i / (N - 1 || 1)) * (W - 9), Y = (v) => 4 + ((hi - v) / (hi - lo || 1)) * (H - 8);
   const ln = (a, col, w) => { let d = "", on = false; a.forEach((v, i) => { if (v == null) { on = false; return; } d += `${on ? "L" : "M"}${X(i).toFixed(1)} ${Y(v).toFixed(1)}`; on = true; }); return d ? `<path d="${d}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linejoin="round"/>` : ""; };
   const e = r.ev[0], i = e ? N - 1 - e.d : -1, mc = e?.up ? "var(--good)" : "var(--bad)";
-  return `${bt}<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true">${ln(s.m200, "#2962ff", 1.2)}${ln(s.m50, "#e0453a", 1.2)}${ln(s.c, "var(--ink)", 1.6)}${i >= 0 && i < N ? `<line x1="${X(i)}" x2="${X(i)}" y1="2" y2="${H - 2}" stroke="${mc}" stroke-dasharray="2 2"/><circle cx="${X(i)}" cy="${Y(s.c[i])}" r="3.5" fill="${mc}" stroke="var(--surface)"/>` : ""}</svg></button>`;
+  return `${bt}<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true">${ln(s.m200, "var(--ink)", 1).replace("/>", ' stroke-dasharray="3 2"/>')}${ln(s.m50, "#e85aad", 1.3)}${ln(s.c, "var(--ink)", 1.6)}${i >= 0 && i < N ? `<line x1="${X(i)}" x2="${X(i)}" y1="2" y2="${H - 2}" stroke="${mc}" stroke-dasharray="2 2"/><circle cx="${X(i)}" cy="${Y(s.c[i])}" r="3.5" fill="${mc}" stroke="var(--surface)"/>` : ""}</svg></button>`;
 }
 // 큰 차트 이름표: 200일선 위로 · 데드크로스 (50·200일선) · 역배열 시작 …
 const maMk = (e) => (/^p/.test(e.k) ? `${e.k.slice(1)}일선 ${e.up ? "위로" : "아래로"}` : /^x/.test(e.k) ? `${e.up ? "골든" : "데드"}크로스 (${e.k.slice(1).replace("_", "·")}일선)` : MA_K[e.k] || e.k);
@@ -6137,7 +6137,7 @@ document.addEventListener("click", (e) => {  // 작은 차트를 누르면 그 �
   row.classList.add("on"); row.after(host);
   const P = { p200: 200, p100: 100, x50_200: 50, x20_50: 20, x5_20: 5, turn50: 50, turn20: 20 };  // 동그라미를 그릴 선 (없으면 종가)
   fvOpen(r.code, [{ code: r.code, name: r.name, us: r.mkt === "US" }], { host, mk: { d: r.d.slice(2), L: r.ev.filter((v) => v.k !== "near").map((v) => ({ d: v.d, up: v.up, p: P[v.k], t: maMk(v) })) } });
-  $("#masigLk").innerHTML = `세로 점선·동그라미·이름표 = 신호가 생긴 날 (일봉에서만 · 초록 = 오르는 쪽, 빨강 = 내리는 쪽) · 선 색: 회색 5일 · 검정 20일 · 빨강 50일 · 초록 100일 · 파랑 200일 · <b>⤢ 전체 화면</b> 단추 = 화면 가득${r.g !== "업종" ? ` · <a href="#draw/${esc(r.code)}/full"><b>✏️ 내 차트에서 열기</b></a> (선 긋기)` : ""}`;
+  $("#masigLk").innerHTML = `파란 번호 = 신호가 생긴 날 (차트 위 칩의 번호와 같아요 · 일봉에서만) · 선 색: 초록 5일 · 빨강 20일 · 분홍 50일 · 주황 100일 · 검정 200일 · 옆으로 끌면 옛날 구간, 두 손가락으로 벌리고 오므리면 기간 조절, 두 번 누르면 오늘로 · <b>⤢ 전체 화면</b> 단추 = 화면 가득${r.g !== "업종" ? ` · <a href="#draw/${esc(r.code)}/full"><b>✏️ 내 차트에서 열기</b></a> (선 긋기)` : ""}`;
   host.scrollIntoView({ block: "nearest", behavior: "smooth" });
 });
 async function renderMaSig() {
@@ -6163,7 +6163,7 @@ async function renderMaSig() {
   // 🔥 먼저 볼 것: 보유 → 관심·공동, 점수 70 이상 (정배열·역배열·200일선·50/200·20/50·100일선 · 50일선 고개 듦)
   const top = [...hot(by(["보유"])).filter((r) => r.score >= 70).slice(0, 6), ...hot(by(["관심", "공동"])).filter((r) => r.score >= 70).slice(0, 4)];
   const others = hot(by(["업종"])).slice(0, 20), D = MAS_D.date || {};
-  box.innerHTML = `<div class="kidbox">🐣 이동평균선 = 최근 며칠 종가의 평균을 이은 선이에요. <b>정배열</b> = 5·20·50·100·200일선이 위에서부터 차례로 = 올라가는 힘이 갖춰짐, <b>역배열</b> = 거꾸로. <b>골든크로스</b> = 짧은 선이 긴 선을 뚫고 위로, <b>데드크로스</b> = 아래로. 초록 ▲ = 오르는 쪽 신호 · 빨강 ▼ = 내리는 쪽 신호 · 막 생긴 신호일수록 위에 와요.<br><b>오른쪽 작은 차트</b> (최근 80일): 검정 = 주가 · <span style="color:#e0453a">빨강 = 50일선</span> · <span style="color:#2962ff">파랑 = 200일선</span> · 동그라미 = 신호가 생긴 날. <b>누르면 바로 아래에 큰 차트</b>가 열리고 신호가 생긴 자리에 표시가 돼요 (또 누르면 닫혀요).</div>
+  box.innerHTML = `<div class="kidbox">🐣 이동평균선 = 최근 며칠 종가의 평균을 이은 선이에요. <b>정배열</b> = 5·20·50·100·200일선이 위에서부터 차례로 = 올라가는 힘이 갖춰짐, <b>역배열</b> = 거꾸로. <b>골든크로스</b> = 짧은 선이 긴 선을 뚫고 위로, <b>데드크로스</b> = 아래로. 초록 ▲ = 오르는 쪽 신호 · 빨강 ▼ = 내리는 쪽 신호 · 막 생긴 신호일수록 위에 와요.<br><b>오른쪽 작은 차트</b> (최근 80일): 검정 굵은 선 = 주가 · <span style="color:#e85aad">분홍 = 50일선</span> · 검정 점선 = 200일선 · 동그라미 = 신호가 생긴 날. <b>누르면 바로 아래에 큰 차트</b>가 열리고 신호가 생긴 자리에 표시가 돼요 (또 누르면 닫혀요).</div>
     ${top.length ? `<div class="card" style="margin-top:10px;border:2px solid var(--bad)"><div class="chart-title"><b>🔥 먼저 볼 것</b> <span class="src">💼 보유 → ⭐ 관심·🤝 공동 · 큰 신호만</span></div>
       ${top.map((r) => `<div class="msrow"><div>${MA_G[r.g]} ${nm(r)} ${pill(r.ev[0], true)}<div style="font-size:14.5px;margin-top:2px"><b>${esc(r.ev[0].t)}</b></div></div>${maSpark(r)}</div>`).join("")}</div>` : `<div class="note">오늘 보유·관심·공동 종목에 큰 신호는 없어요.</div>`}
     ${sect("💼 보유", ["보유"])}${sect("⭐ 관심 · 🤝 공동", ["관심", "공동"])}

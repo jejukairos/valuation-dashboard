@@ -4,16 +4,21 @@
 //   색은 핀비즈 그대로: 초록 = 오른 날 · 빨강 = 내린 날 (다른 탭과 반대)
 //   사용자 12/1 (2): 기간 단추(3개월~2년) 대신 일봉·주봉·월봉·연봉 · 이동평균은 봉 종류 그대로 (5·20·50·100·200주선 …) · 240선은 단추로 켜고 끔
 //   shortcut: 보이는 봉 수는 봉 종류마다 정해 둠 (끌어서 옮기기·벌려서 키우기 없음), 필요하면 내 차트처럼 손가락 움직임 붙이기
-const FV_MA = [[5, "#8d8d8d"], [20, "ink"], [50, "#e0453a"], [100, "#1fb141"], [200, "#2962ff"]], FV_240 = [240, "#00a3b4"];
+const FV_MA = [[5, "#1fb141"], [20, "#e0453a"], [50, "#e85aad"], [100, "#f08c00"], [200, "ink"]], FV_240 = [240, "#00a3b4"];  // 사용자 12/3: 5일 초록 · 20일 빨강 · 50일 분홍 · 100일 주황 · 200일 검정
 const FV_TF = { d: ["일봉", "일", 190], w: ["주봉", "주", 160], m: ["월봉", "개월", 160], y: ["연봉", "년", 40] };  // 이름 · 이동평균 단위 · 한 화면 봉 수 (일봉 190개 = 핀비즈 일봉 화면쯤)
-const FV_UP = "#1e9e55", FV_DN = "#d8443c", FV_TR = "#9c27b0", FV_HZ = "#f08c00";
-const FV = { init: false, code: "", name: "", dec: 0, grp: "보유", tf: "d", m240: false, vp: true, al: true, full: false, emb: null, extra: [], S: null, B: null, cur: -1, G: null, raf: 0, head: "" };
+const FV_UP = "#1e9e55", FV_DN = "#d8443c", FV_TR = "#9c27b0", FV_HZ = "#8a8f98", FV_MK = "#1e88e5", FV_BB = "#78909c";  // HZ = 가로 지지·저항 (회색, 100일선 주황과 안 겹치게) · MK = 📶 신호 번호 (이동평균 색과 안 겹치는 파랑) · BB = 볼린저 밴드
+const FV = { init: false, code: "", name: "", dec: 0, grp: "보유", tf: "d", m240: false, vp: true, al: true, bb: false, full: false, end: null, cnt: null, mk: null, emb: null, extra: [], S: null, B: null, cur: -1, G: null, raf: 0, head: "" };
 const fvMas = () => (FV.m240 && "dw".includes(FV.tf) ? [...FV_MA, FV_240] : FV_MA);  // 월봉·연봉은 240개가 안 돼서 단추도 숨김
 const fvGet = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (_) { return d; } };
 const fvSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) { /* 저장 공간이 없으면 그냥 넘어감 */ } };
 const fvVol = (v) => (v >= 1e8 ? n(v / 1e8, 1) + "억" : v >= 1e4 ? n(v / 1e4, v >= 1e6 ? 0 : 1) + "만" : n(v));
 
 // ── 계산 (화면과 따로, fvTest 가 확인)
+function fvBoll(c, p = 20, k = 2) {  // 볼린저 밴드: p봉 평균 ± k × 표준편차 (모표준편차, 증권사 화면과 같은 식)
+  const m = fvSma(c, p), up = [], dn = [];
+  for (let i = 0; i < c.length; i++) { if (m[i] == null) { up.push(null); dn.push(null); continue; } let s = 0; for (let j = i - p + 1; j <= i; j++) s += (c[j] - m[i]) ** 2; const sd = Math.sqrt(s / p); up.push(m[i] + k * sd); dn.push(m[i] - k * sd); }
+  return { up, dn };
+}
 function fvSma(c, p) { const o = new Array(c.length).fill(null); let s = 0; for (let i = 0; i < c.length; i++) { s += c[i]; if (i >= p) s -= c[i - p]; if (i >= p - 1) o[i] = s / p; } return o; }
 function fvRsi(c, p = 14) {  // 와일더 방식 (핀비즈·증권사 화면과 같은 식)
   const o = new Array(c.length).fill(null); let g = 0, l = 0;
@@ -113,7 +118,8 @@ function fvRender() {
   c.setTransform(dpr, 0, 0, dpr, 0, 0); c.fillStyle = K.bg; c.fillRect(0, 0, W, H);
   c.font = "11px system-ui, sans-serif"; c.textBaseline = "middle";
   const [, U, base] = FV_TF[FV.tf], MAS = fvMas();
-  const i1 = b.N - 1, i0 = Math.max(0, b.N - Math.min(base, Math.max(110, Math.round((W - 70) / 4)))), nv = i1 - i0 + 1;  // 좁은 화면은 봉을 덜 보여 줌 (봉 하나 4px 쯤, 적어도 110개)
+  const cnt = Math.max(20, Math.min(b.N, FV.cnt || Math.min(base, Math.max(110, Math.round((W - 70) / 4)))));  // 좁은 화면은 봉을 덜 보여 줌 (봉 하나 4px 쯤, 적어도 110개) · 두 손가락으로 벌리면 FV.cnt
+  const i1 = FV.end == null ? b.N - 1 : Math.max(cnt - 1, Math.min(b.N - 1, Math.round(FV.end))), i0 = Math.max(0, i1 - cnt + 1), nv = i1 - i0 + 1;  // 끌면 FV.end = 보이는 마지막 봉 (사용자 12/3 "옛날 기간도 보게")
   let lo = Infinity, hi = -Infinity, vmax = 1;
   for (let i = i0; i <= i1; i++) { lo = Math.min(lo, b.l[i]); hi = Math.max(hi, b.h[i]); vmax = Math.max(vmax, b.v[i]); }
   const ax = Math.ceil(c.measureText(fmt(hi)).width) + 14, pw = W - ax, bw = pw / (nv + 3), sp = hi - lo || hi * 0.1;
@@ -152,6 +158,13 @@ function fvRender() {
     const u = b.c[i] >= b.o[i], x = X(i), y1 = Y(Math.max(b.o[i], b.c[i])), y2 = Y(Math.min(b.o[i], b.c[i]));
     c.strokeStyle = c.fillStyle = u ? FV_UP : FV_DN; c.lineWidth = 1; line(x, Y(b.h[i]), x, Y(b.l[i])); c.fillRect(x - cw / 2, y1, cw, Math.max(1, y2 - y1));
   }
+  // 볼린저 밴드 (20봉 평균 ± 표준편차 2배, 단추로 켬): 옅은 띠 + 가는 회색 선
+  if (FV.bb) clip(top, ph, () => {
+    const { up, dn } = b.bb; let k = 0; c.beginPath();
+    for (let i = i0; i <= i1; i++) if (up[i] != null) c[k++ ? "lineTo" : "moveTo"](X(i), Y(up[i]));
+    for (let i = i1; i >= i0; i--) if (dn[i] != null) c.lineTo(X(i), Y(dn[i]));
+    c.fillStyle = FV_BB; c.globalAlpha = 0.1; c.fill(); c.globalAlpha = 1; c.strokeStyle = FV_BB; c.lineWidth = 1; path(up, Y); path(dn, Y);
+  });
   // 이동평균선 5개 (+ 240선 단추)
   clip(top, ph, () => { for (const [p, cl] of MAS) { c.strokeStyle = col(cl); c.lineWidth = p >= 50 ? 1.6 : 1.2; path(b.ma[p], Y); } });
   // 자동 선: 보라 = 추세선 (실선) · 주황 = 가로 지지·저항 (점선)
@@ -159,29 +172,36 @@ function fvRender() {
   if (A) clip(top, ph, () => {
     c.lineWidth = 1.6; c.strokeStyle = FV_TR;
     for (const t of [A.top, A.bot]) if (t) line(X(t.ia), Y(t.pa), X(i1 + 3), Y(t.pa + t.m * (i1 + 3 - t.ia)));
-    c.strokeStyle = FV_HZ; c.setLineDash([6, 4]); c.textAlign = "right";
-    for (const [L, nm] of [[A.res, "저항"], [A.sup, "지지"]]) for (const g of L) { line(X(g.i), Y(g.p), pw, Y(g.p)); c.fillStyle = FV_HZ; c.fillText(`${nm} ${fmt(g.p)}`, pw - 4, Y(g.p) - 7); }
+    c.strokeStyle = FV_HZ; c.setLineDash([6, 4]);
+    for (const g of [...A.res, ...A.sup]) line(Math.max(0, X(g.i)), Y(g.p), pw, Y(g.p));  // 사용자 12/3 "저항 글씨가 방해" → 차트 안 글씨는 빼고 오른쪽 눈금에 회색 꼬리표만
     c.setLineDash([]);
   });
+  if (A) for (const g of [...A.res, ...A.sup]) if (Y(g.p) > top + 9 && Y(g.p) < top + ph - 9) tag(Y(g.p), fmt(g.p), FV_HZ, "#fff");
   // 지금 가격 꼬리표 (핀비즈처럼 노란 칸) · 이동평균 이름표 (왼쪽 위, 고른 날 값)
   const j = FV.cur >= i0 && FV.cur <= i1 ? FV.cur : i1;
-  tag(Y(b.c[i1]), fmt(b.c[i1]), "#ffe600", "#111");
+  if (i1 === b.N - 1) tag(Y(b.c[i1]), fmt(b.c[i1]), "#ffe600", "#111");  // 옛날 구간으로 끌어 갔으면 지금 가격 꼬리표는 숨김
   const has = (p) => b.ma[p][i1] != null, LG = [...MAS].reverse().filter(([p]) => has(p)).map(([p, cl]) => [`${p}${U}선 · ${b.ma[p][j] == null ? "-" : fmt(b.ma[p][j])}`, col(cl)]);
   if (LG.length < MAS.length) LG.push([`봉이 모자란 선: ${MAS.filter(([p]) => !has(p)).map(([p]) => p).join("·")}${U}`, K.mut]);
   c.textAlign = "left"; c.globalAlpha = 0.72; c.fillStyle = K.bg; c.fillRect(2, top, Math.max(...LG.map(([t]) => c.measureText(t).width)) + 8, LG.length * 15 + 4); c.globalAlpha = 1;
   LG.forEach(([t, cl], k) => { c.fillStyle = cl; c.fillText(t, 6, top + 10 + k * 15); });
-  // 📶 차트 신호에서 열었을 때 (FV.mk · 일봉만): 신호가 생긴 날 = 세로 점선 + 그 자리 동그라미 + 이름표 (초록 = 오르는 쪽 · 빨강 = 내리는 쪽)
+  // 📶 차트 신호에서 열었을 때 (FV.mk · 일봉만): 신호가 생긴 날 = 번호 동그라미 + 가는 점선 + 그 선 위 동그라미 · 글은 차트 위 칩(#fvMk)
+  //   사용자 12/3 "글씨 상자가 차트를 다 방해" → 차트 안엔 번호만
   if (FV.mk && FV.tf === "d") {
-    let ib = i1; while (ib > i0 && b.t[ib] > FV.mk.d) ib--;  // 신호를 계산한 날의 봉 — 그 뒤에 새 봉이 생겼어도 자리가 안 밀리게
+    let ib = b.N - 1; while (ib > 0 && b.t[ib] > FV.mk.d) ib--;  // 신호를 계산한 날의 봉 — 그 뒤에 새 봉이 생겼어도 자리가 안 밀리게
+    const put = [];
     FV.mk.L.forEach((m, k) => {
-      const i = ib - m.d; if (i < i0) return;
-      const cl = m.up ? FV_UP : FV_DN, x = X(i), y = Y((m.p && b.ma[m.p][i]) || b.c[i]), t = `${m.up ? "▲" : "▼"} ${m.t}`, ty = top + 12 + k * 20;
-      c.strokeStyle = cl; c.lineWidth = 1.2; c.setLineDash([4, 3]); line(x, top, x, top + ph); c.setLineDash([]);
-      c.lineWidth = 2.5; c.beginPath(); c.arc(x, y, 7, 0, 7); c.stroke();
-      c.font = "bold 12px system-ui, sans-serif"; const tw = c.measureText(t).width + 10, tx = Math.max(2, x - 6 - tw);
-      c.fillStyle = cl; c.fillRect(tx, ty - 9, tw, 18); c.fillStyle = "#fff"; c.textAlign = "left"; c.fillText(t, tx + 5, ty + 0.5); c.font = "11px system-ui, sans-serif";
+      const i = ib - m.d; if (i < i0 || i > i1) return;
+      const x = X(i); let row = 0; while (put.some((p) => p[1] === row && Math.abs(p[0] - x) < 18)) row++;  // 같은 날·바로 옆 날 신호는 번호를 아래로 쌓음 (안 겹치게)
+      put.push([x, row]);
+      const y = Y((m.p && b.ma[m.p][i]) || b.c[i]), by = top + 10 + row * 19;
+      c.strokeStyle = FV_MK; c.globalAlpha = 0.55; c.lineWidth = 1; c.setLineDash([3, 3]); line(x, by + 8, x, top + ph); c.setLineDash([]); c.globalAlpha = 1;
+      c.lineWidth = 2; c.beginPath(); c.arc(x, y, 6, 0, 7); c.stroke();
+      c.fillStyle = FV_MK; c.beginPath(); c.arc(x, by, 8, 0, 7); c.fill();
+      c.fillStyle = "#fff"; c.textAlign = "center"; c.font = "bold 11px system-ui, sans-serif"; c.fillText(k + 1, x, by + 0.5); c.font = "11px system-ui, sans-serif";
     });
   }
+  const mkh = FV.mk ? FV.mk.L.map((m, k) => `<span class="pill ${m.up ? "green" : "red"}"><b style="color:${FV_MK}">${"①②③④⑤⑥⑦⑧⑨"[k] || k + 1}</b> ${m.up ? "▲" : "▼"} ${esc(m.t)} <span class="src">${m.d ? `${m.d}일 전` : "오늘"}</span></span>`).join(" ") + (FV.tf === "d" ? "" : ` <span class="src">· 번호 표시는 일봉에서만</span>`) : "";
+  if (mkh !== FV.mkh) { FV.mkh = mkh; $("#fvMk").innerHTML = mkh; $("#fvMk").hidden = !mkh; }
   // RSI 14 (아래 칸): 70 위 = 과열 쪽 · 30 아래 = 침체 쪽
   c.strokeStyle = K.grid; c.strokeRect(0.5, ry0 + 0.5, pw - 1, rh - 1);
   for (const v of [20, 40, 60, 80]) { c.fillStyle = K.ink2; c.textAlign = "left"; c.fillText(v, pw + 5, RY(v)); }
@@ -196,7 +216,7 @@ function fvRender() {
   if (j !== i1) { c.strokeStyle = K.mut; c.lineWidth = 1; c.setLineDash([2, 3]); line(X(j), top, X(j), ry0 + rh); c.setLineDash([]); }
   // 머리글 (이름 · 날짜 · 그날 오르내림 · 시고저종 · 거래량) — 글자가 바뀔 때만 다시 씀
   const ch = j ? b.c[j] - b.c[j - 1] : 0, pc = j ? (ch / b.c[j - 1]) * 100 : 0, sgn = ch >= 0 ? "+" : "";
-  const head = `<div class="fvh1"><b>${esc(FV.name)}</b><span class="src">${dwDateLab(dwDay(b.t[j]), FV.tf)}</span><b style="color:${ch >= 0 ? FV_UP : FV_DN}">${sgn}${fmt(ch)} (${sgn}${n(pc, 2)}%)</b></div>
+  const head = `${i1 < b.N - 1 ? `<div class="src" style="color:var(--warn-ink)">⏪ 옛날 구간을 보는 중 — 차트를 두 번 누르면 오늘로</div>` : ""}<div class="fvh1"><b>${esc(FV.name)}</b><span class="src">${dwDateLab(dwDay(b.t[j]), FV.tf)}</span><b style="color:${ch >= 0 ? FV_UP : FV_DN}">${sgn}${fmt(ch)} (${sgn}${n(pc, 2)}%)</b></div>
     <div class="src">시 ${fmt(b.o[j])} · 고 ${fmt(b.h[j])} · 저 ${fmt(b.l[j])} · 종 <b>${fmt(b.c[j])}</b> · 거래량 ${fvVol(b.v[j])}${j !== i1 ? " · 빈 곳을 벗어나면 오늘로" : ""}</div>`;
   if (head !== FV.head) { FV.head = head; $("#fvHead").innerHTML = head; }
   const pos = (t) => { const v = t.end, d = ((b.c[i1] - v) / v) * 100; return `지금 자리 ${fmt(v)} (종가가 그보다 ${n(Math.abs(d), 1)}% ${d >= 0 ? "위" : "아래"} · ${t.t}번 닿음)`; };
@@ -210,7 +230,7 @@ function fvPickDraw() {
   const list = FV.grp === "검색" ? FV.extra : DASH.stocks.filter((c) => (c.group || "보유") === FV.grp), GL = { 검색: "🔎 종목 검색", 지수: "📊 지수·ETF" };
   const chip = (code, name, sub) => `<button class="chip${code === FV.code ? " on" : ""}" data-code="${esc(code)}">${esc(name)}${sub ? ` <span class="src">${esc(sub)}</span>` : ""}</button>`;
   const bar = `<div class="seg">${Object.entries(FV_TF).map(([k, [l]]) => `<button data-tf="${k}" class="${k === FV.tf ? "on" : ""}">${l}</button>`).join("")}</div>
-    <div class="seg"><button data-tg="vp" class="${FV.vp ? "on" : ""}" aria-pressed="${FV.vp}">▤ 매물대</button><button data-tg="al" class="${FV.al ? "on" : ""}" aria-pressed="${FV.al}">📐 자동 선</button>${"dw".includes(FV.tf) ? `<button data-tg="m240" class="${FV.m240 ? "on" : ""}" aria-pressed="${FV.m240}">240${FV_TF[FV.tf][1]}선</button>` : ""}</div>
+    <div class="seg"><button data-tg="vp" class="${FV.vp ? "on" : ""}" aria-pressed="${FV.vp}">▤ 매물대</button><button data-tg="al" class="${FV.al ? "on" : ""}" aria-pressed="${FV.al}">📐 자동 선</button><button data-tg="bb" class="${FV.bb ? "on" : ""}" aria-pressed="${FV.bb}">볼린저</button>${"dw".includes(FV.tf) ? `<button data-tg="m240" class="${FV.m240 ? "on" : ""}" aria-pressed="${FV.m240}">240${FV_TF[FV.tf][1]}선</button>` : ""}</div>
     <div class="seg"><button data-fs="1" class="${FV.full ? "on" : ""}" aria-pressed="${FV.full}">${FV.full ? "✕ 전체 화면 끄기" : "⤢ 전체 화면"}</button></div>`;
   if (FV.emb) { $("#fvPick").innerHTML = `<div class="dwbar">${bar}</div>${FV.emb.length > 1 ? `<div class="dwlist">${FV.emb.map((c) => chip(c.code, c.name)).join("")}</div>` : ""}`; return; }  // 신호 탭 ETF 표 아래: 그 표의 ETF 만 칩으로 (표로 안 올라가도 바로 바꿈)
   if (FV.full) { $("#fvPick").innerHTML = `<div class="dwbar">${bar}</div>`; return; }  // 전체 화면: 종목 고르는 줄은 숨김 (차트 자리 넓게)
@@ -257,7 +277,7 @@ async function fvOpen(code, emb, opt) {
 // 고른 봉 종류로 봉·이동평균·RSI 다시 계산 (연봉 = 월봉을 해마다 묶음, 내 차트와 같은 식)
 function fvBuild() {
   const s = FV.S, d = FV.tf === "y" ? dwAgg(s.m, dwYearEnd) : s[FV.tf], nm = FV_TF[FV.tf][0];
-  FV.B = { ...d, N: d.c.length, ma: Object.fromEntries([...FV_MA, FV_240].map(([p]) => [p, fvSma(d.c, p)])), rsi: fvRsi(d.c) }; FV.cur = -1;
+  FV.B = { ...d, N: d.c.length, ma: Object.fromEntries([...FV_MA, FV_240].map(([p]) => [p, fvSma(d.c, p)])), rsi: fvRsi(d.c), bb: fvBoll(d.c) }; FV.cur = -1; FV.end = FV.cnt = null;  // 종목·봉 종류가 바뀌면 보던 구간도 처음으로
   $("#fvSrc").textContent = `자료: ${/네이버/.test(s.at || "") ? s.at : "야후 (" + (s.at || "") + " 받음)"} · 마지막 봉 20${d.t.at(-1)} · ${nm} ${n(d.c.length)}개${FV.tf === "d" ? "" : " (일봉을 묶어서 만듦 · 마지막 봉은 아직 덜 찬 봉일 수 있어요)"}`;
 }
 // 전체 화면: 이 탭을 화면 가득 (봉 종류·켜고 끄는 단추·머리글·차트). 내 차트와 같은 식 — 브라우저의 진짜 전체 화면은 안 씀 · 폰 뒤로 가기 = 끄기 (popstate)
@@ -272,8 +292,8 @@ function fvInit() {
   window.addEventListener("popstate", () => fvFull(false));
   window.addEventListener("keydown", (e) => { if (e.key === "Escape") fvFull(false); });
   const o = fvGet("fv:opt", {});
-  FV.extra = fvGet("fv:extra", []); FV.vp = o.vp !== false; FV.al = o.al !== false; FV.m240 = !!o.m240; if (FV_TF[o.tf]) FV.tf = o.tf;
-  const save = () => fvSet("fv:opt", { vp: FV.vp, al: FV.al, m240: FV.m240, tf: FV.tf });
+  FV.extra = fvGet("fv:extra", []); FV.vp = o.vp !== false; FV.al = o.al !== false; FV.m240 = !!o.m240; FV.bb = !!o.bb; if (FV_TF[o.tf]) FV.tf = o.tf;
+  const save = () => fvSet("fv:opt", { vp: FV.vp, al: FV.al, m240: FV.m240, bb: FV.bb, tf: FV.tf });
   $("#fvPick").addEventListener("click", (e) => {
     const t = e.target.closest("button"); if (!t) return;
     const d = t.dataset;
@@ -287,8 +307,33 @@ function fvInit() {
   });
   $("#fvPick").addEventListener("input", (e) => { if (e.target.id !== "fvQ") return; clearTimeout(fvQT); const q = e.target.value; fvQT = setTimeout(() => fvSearch(q), 250); });
   const cv = $("#fvCv"), at = (e) => { const g = FV.G; if (!g) return; const i = g.i0 + Math.floor((e.clientX - cv.getBoundingClientRect().left) / g.bw), k = i > g.i1 || i < g.i0 ? -1 : i; if (k !== FV.cur) { FV.cur = k; fvAsk(); } };
-  cv.addEventListener("pointermove", at); cv.addEventListener("pointerdown", at);
-  cv.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse" && FV.cur !== -1) { FV.cur = -1; fvAsk(); } });  // 손가락은 눌러 둔 날이 그대로 남음
+  // 사용자 12/3 "전체 화면에서도 옛날 기간을 못 봐 — 내 차트처럼": 한 손가락(마우스)으로 끌면 옆으로 · 두 손가락 벌리면 봉 수 · 전체 화면에선 휠 · 두 번 누르면 처음 화면 · 그냥 누르면 그날 값
+  const P = new Map(); let dr = null, lastTap = 0;
+  const span = () => ({ end: FV.G.i1, cnt: FV.G.i1 - FV.G.i0 + 1, bw: FV.G.bw }), dist = () => { const [a, z] = [...P.values()]; return Math.abs(a - z) || 1; };
+  cv.addEventListener("pointerdown", (e) => {
+    if (!FV.G) return;
+    P.set(e.pointerId, e.clientX); try { cv.setPointerCapture(e.pointerId); } catch (_) { /* 오래된 브라우저 */ }
+    dr = P.size >= 2 ? { pinch: dist(), ...span() } : { x: e.clientX, moved: false, ...span() };
+  });
+  cv.addEventListener("pointermove", (e) => {
+    if (!P.has(e.pointerId)) { if (e.pointerType === "mouse") at(e); return; }  // 마우스를 올리기만 하면 그날 값
+    P.set(e.pointerId, e.clientX);
+    if (dr?.pinch && P.size >= 2) { FV.cnt = Math.round((dr.cnt * dr.pinch) / dist()); FV.end = dr.end; FV.cur = -1; fvAsk(); return; }
+    if (!dr || dr.pinch) return;
+    const dx = e.clientX - dr.x;
+    if (Math.abs(dx) > 6) dr.moved = true;
+    if (dr.moved) { FV.end = dr.end - dx / dr.bw; FV.cur = -1; fvAsk(); }
+  });
+  const lift = (e) => {
+    if (!P.delete(e.pointerId)) return;
+    if (dr && !dr.pinch && !dr.moved && e.type === "pointerup") {  // 그냥 누름: 두 번이면 처음 화면, 한 번이면 그날 값
+      if (e.timeStamp - lastTap < 350) { FV.end = FV.cnt = null; FV.cur = -1; lastTap = 0; fvAsk(); } else { lastTap = e.timeStamp; at(e); }
+    }
+    dr = P.size ? { x: [...P.values()][0], moved: true, ...span() } : null;  // 두 손가락 중 하나만 뗐으면 남은 손가락으로 계속 끌기
+  };
+  cv.addEventListener("pointerup", lift); cv.addEventListener("pointercancel", lift);
+  cv.addEventListener("wheel", (e) => { if (!FV.full || !FV.G) return; e.preventDefault(); const s = span(); FV.cnt = Math.round(s.cnt * (e.deltaY > 0 ? 1.15 : 1 / 1.15)); FV.end = s.end; fvAsk(); }, { passive: false });  // 휠은 전체 화면에서만 (작은 화면에서 쓰면 페이지가 안 내려감)
+  cv.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse" && !P.size && FV.cur !== -1) { FV.cur = -1; fvAsk(); } });  // 손가락은 눌러 둔 날이 그대로 남음
   window.addEventListener("resize", fvAsk);
 }
 
@@ -296,6 +341,8 @@ function fvInit() {
 function fvTest() {
   const ok = (v, m) => { if (!v) throw new Error("fvTest: " + m); }, near = (a, x) => Math.abs(a - x) < 1e-6;
   ok(fvSma([1, 2, 3, 4, 5], 3).join() === ",,2,3,4", "이동평균");
+  const bo = fvBoll([2, 4, 4, 4, 5, 5, 7, 9], 8);  // 평균 5 · 표준편차 2 → 위 9 · 아래 1
+  ok(bo.up[6] === null && near(bo.up[7], 9) && near(bo.dn[7], 1) && near(fvBoll(new Array(25).fill(3)).up[24], 3), "볼린저");
   const up = Array.from({ length: 30 }, (_, i) => 100 + i);
   ok(fvRsi(up)[29] === 100 && fvRsi(up)[13] === null && fvRsi(up.slice().reverse())[29] === 0 && fvRsi(new Array(30).fill(5))[29] === 50, "RSI 끝값");
   ok(near(fvRsi([44, 44.34, 44.09, 44.15, 43.61, 44.33, 44.83, 45.1, 45.42, 45.84, 46.08, 45.89, 46.03, 45.61, 46.28])[14], 100 - 100 / (1 + 3.68 / 1.4)), "RSI 첫 값 (와일더)");
