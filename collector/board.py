@@ -59,8 +59,8 @@ def kr_ohlcv(code, years=10):
     return df[df["Close"] > 0]
 
 
-def us_ohlcv(tickers, period="10y", adj=True):
-    """야후 일봉 (adj=True 배당·분할 반영 수정주가, False = 분할만 반영 — 증권사 차트와 같은 숫자) — 100개씩 나눠 받음."""
+def us_ohlcv(tickers, period="10y", adj=True, least=61):
+    """야후 일봉 (adj=True 배당·분할 반영 수정주가, False = 분할만 반영 — 증권사 차트와 같은 숫자) — 100개씩 나눠 받음. least = 이 봉 수보다 적으면 뺌 (스캔은 이평선 때문에 61, 캔들 파일은 갓 상장한 종목도 그려야 해서 1)."""
     import yfinance as yf
     out = {}
     for i in range(0, len(tickers), 100):
@@ -69,7 +69,7 @@ def us_ohlcv(tickers, period="10y", adj=True):
         for t in part:
             try:
                 d = (df[t] if len(part) > 1 else df).dropna(subset=["Close"])
-                if len(d) > 60:
+                if len(d) >= least:
                     d.index = d.index.tz_localize(None) if d.index.tz else d.index
                     out[t] = d[["Open", "High", "Low", "Close", "Volume"]]
             except KeyError:

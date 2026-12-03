@@ -485,7 +485,8 @@ async function dwOpen(code, full) {
     $("#dwHead").innerHTML = `<b>${esc(DW.name)}</b><br><span class="src">불러오는 중…</span>`;
     const s = await dwLoad(code, o?.market === "US");
     if (DW.code !== code) return;  // 그 사이 다른 종목을 누름
-    if (!s) { $("#dwHead").innerHTML = `<b>${esc(DW.name)}</b><br><span class="src">캔들 자료를 못 받았어요</span>`; return; }
+    if (!s) { const cv = $("#dwCv"); cv.getContext("2d").clearRect(0, 0, cv.width, cv.height);  // 앞 종목 그림이 새 이름 아래 남지 않게 (12/3 앤트로픽 자리에 다른 종목 캔들)
+      $("#dwHead").innerHTML = `<b>${esc(DW.name)}</b><br><span class="src">캔들 자료를 못 받았어요</span>`; return; }
     dwSet("draw:last", { code, tf: DW.tf });
     dwTf(DW.tf);
   } else dwSize();

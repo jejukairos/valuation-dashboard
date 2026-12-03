@@ -66,7 +66,7 @@ def collect(codes=None):
     hs = [h for i, h in enumerate(hs) if str(h["code"]) not in {str(x["code"]) for x in hs[:i]} and (not codes or str(h["code"]) in codes)]
     OUT.mkdir(parents=True, exist_ok=True)
     us = [str(h["code"]) for h in hs if h.get("market", "KR").upper() == "US"]
-    upx = us_ohlcv(["GOOGL" if t == "GOOG" else t for t in us], period="15y", adj=False) if us else {}
+    upx = us_ohlcv(["GOOGL" if t == "GOOG" else t for t in us], period="15y", adj=False, least=1) if us else {}  # least=1: 갓 상장한 종목(앤트로픽 11/19 상장, 봉 9개)도 캔들 파일을 만듦
     n = 0
     for h in hs:
         code = str(h["code"])
