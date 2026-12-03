@@ -239,8 +239,12 @@
 </main>
 <main class="wrap" id="pbrView" hidden>
   <h2>📡 신호 — 지금 어디쯤?</h2>
-  <div class="seg sigtop" style="margin-bottom:8px"><button data-st="sig" class="on">📡 신호</button><button data-st="mac">📐 지표</button></div>
+  <div class="seg sigtop" style="margin-bottom:8px"><button data-st="sig" class="on">📡 신호</button><button data-st="mac">📐 지표</button><button data-st="etf">📊 ETF</button></div>
   <div id="sigMac" hidden><div class="empty">불러오는 중…</div></div>
+  <div id="sigEtfP" hidden><!-- 📊 ETF 단추 (사용자 12/3 "ETF 탭 하나") — 표 + 줄을 누르면 아래 차트 -->
+  <div id="sigEtf"><div class="empty">불러오는 중…</div></div>
+  <div id="sigEtfCh" class="card" style="margin-bottom:12px;scroll-margin-top:110px" hidden></div>
+  </div>
   <div id="sigMain">
   <div id="sigCat"></div>
   <div id="sigTrend"></div>
@@ -251,8 +255,6 @@
   <div id="sigQuiet"></div>
   <div class="seg sigmk" style="margin-bottom:8px"><button data-mk="KR" class="on">🇰🇷 한국</button><button data-mk="US">🇺🇸 미국</button></div>
   <div id="sigKR">
-  <div id="sigEtf"></div>
-  <div id="sigEtfCh" class="card" style="margin-bottom:12px;scroll-margin-top:110px" hidden></div>
   <p class="sub">코스피·코스닥·삼성전자·SK하이닉스: 지수(주가)가 얼마면 PBR·PER 이 몇 배인지 · 매수·매도 추천 아님</p>
   <div id="signalBody"><div class="empty">불러오는 중…</div></div>
   <h2 style="margin-top:18px">🧮 PBR 계산기</h2>

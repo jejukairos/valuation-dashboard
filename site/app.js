@@ -5667,13 +5667,16 @@ function etfPick(code, keep) {  // 줄(또는 차트 위 칩 = keep)을 누르�
   fvOpen(code, ETFR);
   if (!keep) host.scrollIntoView({ block: "start", behavior: "smooth" });
 }
-async function etfHTML() {
-  let E;
-  try { E = await (await fetch("data/sector_etf.json?t=" + Date.now(), { cache: "no-store" })).json(); } catch (_) { return ""; }
-  const R = E.rows || [];
+let ETFD = null, ETFS = "cap";  // 받은 자료 · 줄 순서 (사용자 12/3 "시가총액이 가장 높은 게 제일 위로") — 칸 이름을 누르면 그 칸 큰 순서로
+function etfSort(k) { ETFS = k; etfHTML(true).then((h) => { $("#sigEtf").innerHTML = h; }); }
+async function etfHTML(keep) {
+  let E = keep && ETFD;
+  try { E = ETFD = E || await (await fetch("data/sector_etf.json?t=" + Date.now(), { cache: "no-store" })).json(); } catch (_) { return ""; }
+  const R = [...(E.rows || [])].sort((a, b) => (b[ETFS] ?? -Infinity) - (a[ETFS] ?? -Infinity));
   if (!R.length) return "";
+  const sth = (k, t) => `<span onclick="etfSort('${k}')" style="cursor:pointer${ETFS === k ? ";color:var(--ink);text-decoration:underline" : ""}">${t}</span>`;  // 칸 두 개를 위아래 한 칸에 (휴대폰 폭에 시가총액·거래대금까지 다 보이게)
   const pc = (r, v) => (v / r.pc - 1) * 100, S = Math.max(3, ...R.flatMap((r) => [Math.abs(pc(r, r.h)), Math.abs(pc(r, r.l))]));  // 모든 줄 같은 눈금 (전일 종가 ±S%)
-  const W = 72, X = (v) => W / 2 + (v / S) * (W / 2 - 3);  // 휴대폰 폭에 시가총액 칸까지 들어가게
+  const W = 50, X = (v) => W / 2 + (v / S) * (W / 2 - 3);  // 휴대폰 폭에 시가총액 칸까지 들어가게 (12/3 72 → 50)
   const cnd = (r) => { const up = r.p >= r.o, col = up ? "var(--bad)" : "var(--s1)", a = X(pc(r, Math.min(r.o, r.p))), b = X(pc(r, Math.max(r.o, r.p)));
     return `<svg viewBox="0 0 ${W} 16" width="${W}" height="16" style="vertical-align:middle" aria-label="일봉"><line x1="${W / 2}" x2="${W / 2}" y1="1" y2="15" stroke="var(--grid)"/>`
       + `<line x1="${X(pc(r, r.l))}" x2="${X(pc(r, r.h))}" y1="8" y2="8" stroke="${col}" stroke-width="1.5"/><rect x="${a}" y="3" width="${Math.max(1.5, b - a)}" height="10" fill="${col}"/></svg>`; };
@@ -5691,12 +5694,12 @@ async function etfHTML() {
   return `<div class="card" style="margin-bottom:12px"><div class="chart-title" style="margin-top:0"><b>📊 섹터별 대표 ETF — 오늘 돈 흐름</b> <span class="src">${esc(R[0].d)} ${live ? `<b style="color:var(--warn-ink)">장중 ${esc(u.slice(11))} 값</b>` : "종가"} · ${R.length}개</span></div>
     ${top.length || bot.length ? `<div class="note">🔺 많이 오름: ${top.map(nm).join(" · ") || "없음"}<br>🔻 많이 내림: ${bot.map(nm).join(" · ") || "없음"}</div>` : ""}
     ${hasMa ? `<div class="note">📈 세 선(20일·20주·100일선) <b>모두 위</b>: ${all3(true) || "없음"}<br>📉 세 선 <b>모두 아래</b>: ${all3(false) || "없음"}</div>` : ""}
-    <div class="src" style="margin:4px 2px">👆 줄을 누르면 표 아래에 그 ETF 차트가 떠요 (일봉·주봉·월봉 · 이동평균선 · 자동 선) — 같은 줄을 또 누르면 닫혀요</div>
-    <div class="tbl-wrap"><table class="compact"><thead><tr><th style="text-align:left">종목명</th><th>현재가</th><th>등락률</th>${hasMa ? `<th style="text-align:center;white-space:normal;line-height:1.2">20일·20주<br>·100일선</th>` : ""}<th style="text-align:center">L 일봉 H</th><th>시가총액</th><th>거래대금</th></tr></thead><tbody>
-      ${R.map((r) => `<tr data-etf="${esc(r.c)}" class="${r.c === open ? "on" : ""}" onclick="etfPick('${esc(r.c)}')"><td style="text-align:left;white-space:normal;min-width:7em;line-height:1.3">${esc(r.n)}</td><td style="color:${cl(r.r)}">${n(r.p, 0)}</td><td style="color:${cl(r.r)}">${r.r > 0 ? "+" : ""}${n(r.r, 2)}%</td>${hasMa ? `<td style="text-align:center;letter-spacing:3px;white-space:nowrap" title="${MAK.map(([k, l]) => `${l} ${r[k] == null ? "봉 모자람" : n(r[k], 0)}`).join(" · ")}">${MAK.map(([k]) => ab(r, k)).join("")}</td>` : ""}<td style="text-align:center">${cnd(r)}</td><td>${r.cap != null ? n(r.cap, 0) : "-"}</td><td>${r.amt != null ? n(r.amt, 0) : "-"}</td></tr>`).join("")}
+    <div class="src" style="margin:4px 2px">👆 줄을 누르면 표 아래에 그 ETF 차트가 떠요 (일봉·주봉·월봉 · 이동평균선 · 자동 선) — 같은 줄을 또 누르면 닫혀요 · 줄 순서 = <b>${{ cap: "시가총액", amt: "거래대금", r: "등락률" }[ETFS]} 큰 순서</b> (칸 이름 등락률·시가총액·거래대금을 누르면 바뀜) · 오른쪽 칸 윗줄 = 시가총액, 아랫줄 = 거래대금 (억원)</div>
+    <div class="tbl-wrap"><table class="compact"><thead><tr><th style="text-align:left">종목명</th><th style="line-height:1.35">현재가<br>${sth("r", "등락률")}</th>${hasMa ? `<th style="text-align:center;white-space:normal;line-height:1.2">20일·20주<br>·100일선</th>` : ""}<th style="text-align:center">L 일봉 H</th><th style="line-height:1.35">${sth("cap", "시가총액")}<br>${sth("amt", "거래대금")}</th></tr></thead><tbody>
+      ${R.map((r) => `<tr data-etf="${esc(r.c)}" class="${r.c === open ? "on" : ""}" onclick="etfPick('${esc(r.c)}')"><td style="text-align:left;white-space:normal;min-width:6em;line-height:1.3">${esc(r.n)}</td><td style="color:${cl(r.r)};line-height:1.35">${n(r.p, 0)}<br><b>${r.r > 0 ? "+" : ""}${n(r.r, 2)}%</b></td>${hasMa ? `<td style="text-align:center;letter-spacing:3px;white-space:nowrap" title="${MAK.map(([k, l]) => `${l} ${r[k] == null ? "봉 모자람" : n(r[k], 0)}`).join(" · ")}">${MAK.map(([k]) => ab(r, k)).join("")}</td>` : ""}<td style="text-align:center">${cnd(r)}</td><td style="line-height:1.35">${r.cap != null ? n(r.cap, 0) : "-"}<br><span class="src">${r.amt != null ? n(r.amt, 0) : "-"}</span></td></tr>`).join("")}
     </tbody></table></div>
     <div class="kidbox" style="margin-top:6px">🐣 업종마다 대표 ETF 하나씩이라, 오늘 돈이 어느 업종으로 갔는지 한눈에 보여요. <b>일봉</b>: 가운데 회색 세로선 = 어제 종가, 가로선 = 오늘 최저가 ~ 최고가, 네모 = 시가 → 종가 (빨강 = 시가보다 올라서 끝남, 파랑 = 내려서 끝남). 모든 줄이 같은 눈금 (어제 종가 ±${n(S, 1)}%).${hasMa ? `<br><b>등락률 옆 세모 3개</b> = 지금 값이 차례로 <b>20일선</b>(한 달 흐름) · <b>20주선</b>(다섯 달 흐름) · <b>100일선</b>(두 분기 심리)보다 위면 <span style="color:var(--bad)">▲</span>, 아래면 <span style="color:var(--s1)">▼</span>예요. 세 개가 다 ▲ 면 짧게·길게 모두 오르는 흐름, 다 ▼ 면 모두 내리는 흐름이에요. <b>거래대금</b>이 클수록 그날 돈이 많이 오간 업종이에요.` : ""}</div>
-    <div class="note src">목록 = 블로그 '요약하는 고잉' 섹터별 대표 ETF 23개 (사용자 11/13 전달) · 가격 = 네이버 · 시가총액·거래대금 = 억원 · 20주선 = 금요일 종가 20개 평균 (이번 주 포함) · 데이터 갱신 때마다 (장 마감 뒤 18:30 무렵 = 그날 종가) · ${esc(E.updated_at || "")} · 매수·매도 추천 아님</div></div>`;
+    <div class="note src">목록 = 블로그 '요약하는 고잉' 섹터별 대표 ETF 23개 (사용자 11/13 전달) · 12/3 네이버 ETF 목록으로 확인: 23개 중 21개가 그 업종 국내 ETF 시가총액 1등 (로봇 = KODEX 로봇액티브가 시가총액은 더 크고 거래대금은 지금 것이 2배 · 광통신·위성 = 새로 나온 작은 ETF) · 가격 = 네이버 · 시가총액·거래대금 = 억원 · 20주선 = 금요일 종가 20개 평균 (이번 주 포함) · 데이터 갱신 때마다 (장 마감 뒤 18:30 무렵 = 그날 종가) · ${esc(E.updated_at || "")} · 매수·매도 추천 아님</div></div>`;
 }
 
 /* ---------- 📡 신호 탭 🇰🇷 한국 / 🇺🇸 미국 (사용자 11/13) — 미국 = 빅테크 8곳 고점 대비 하락률 · 올해 수익률 (전달 그림 2장 본뜸, 매일) ← data/bigtech.json (collector/bigtech.py) ---------- */
@@ -5800,7 +5803,7 @@ function macHTML(K) {
 document.addEventListener("click", (e) => {
   const b = e.target.closest(".sigtop button"); if (!b) return;
   document.querySelectorAll(".sigtop button").forEach((x) => x.classList.toggle("on", x === b));
-  const mac = b.dataset.st === "mac"; $("#sigMain").hidden = mac; $("#sigMac").hidden = !mac;
+  const st = b.dataset.st, mac = st === "mac"; $("#sigMain").hidden = st !== "sig"; $("#sigMac").hidden = !mac; $("#sigEtfP").hidden = st !== "etf";
   if (mac) keyLoad().then((K) => { $("#sigMac").innerHTML = macHTML(K); });
 });
 
