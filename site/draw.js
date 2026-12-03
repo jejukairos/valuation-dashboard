@@ -111,7 +111,7 @@ function dwInfo(rs) {  // 동그라미를 누르면 나오는 공시 내용 칸 
 function dwInfoPos() {  // 칸 자리: 캔들·동그라미 줄을 안 가리게 거래량 자리(동그라미 줄과 아래 단추 사이)에, 여러 건이면 칸 안에서 밀어 봄 · 그 틈이 좁은 화면만 동그라미 줄 위 (사용자 11/27)
   const e = $("#dwInfo"); if (e.hidden) return;
   const vt = DWG.ph * 0.82, room = $("#dwBtns").offsetTop - vt - 4, fits = room >= 60;
-  e.style.top = fits ? vt + 2 + "px" : "auto"; e.style.bottom = fits ? "auto" : DWG.H - vt + 30 + "px"; e.style.maxHeight = fits ? room + "px" : "";
+  e.style.top = fits ? vt + 2 + "px" : "auto"; e.style.bottom = fits ? "auto" : DWG.H + (DWG.bb || 0) - vt + 30 + "px"; e.style.maxHeight = fits ? room + "px" : "";
 }
 const dwClamp = (v, a, b) => Math.max(a, Math.min(b, v));
 // 날짜 ↔ 날 번호 (1970-01-01 = 0). shortcut: 두 자리 연도 70~99 = 19xx, 2070년 넘으면 네 자리로
@@ -178,8 +178,11 @@ function dwFit(maxK = Infinity) {  // 처음 화면: 최근 봉들 + 오른쪽 1
 function dwZoom(f, x) { const i = dwI(x); DW.bw = dwClamp(DW.bw * f, 1.2, 80); DW.end = i + (DWG.pw - x) / DW.bw; dwLim(); }
 function dwLim() { DW.end = dwClamp(DW.end, 3, DW.B.T.length + 1); }
 function dwSize() {
-  const cv = $("#dwCv"), r = $("#dwBox").getBoundingClientRect();
-  if (!r.width || !DW.B) return;
+  const cv = $("#dwCv"), bt = $("#dwBtns").offsetHeight;
+  if (!DW.B) return;
+  DWG.bb = bt ? bt + 8 : 0; cv.style.height = `calc(100% - ${DWG.bb}px)`;  // 아래 단추 줄(일·주·월·연·거꾸로·처음 화면)은 캔버스 밑 — 거래량·날짜를 안 가림 (사용자 12/3)
+  const r = cv.getBoundingClientRect();
+  if (!r.width) return;
   const dpr = window.devicePixelRatio || 1, first = !DWG.W;
   DWG.W = r.width; DWG.H = r.height;
   cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
@@ -398,6 +401,7 @@ function dwUi() {
   $("#dwFs").innerHTML = `<svg viewBox="0 0 28 28" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8">${DW_FS[+full]}</svg>`;
   $("#dwFs").title = full ? "전체 화면 끄기" : "전체 화면";
   $("#dwBtns").innerHTML = `${full ? DW_TF.map(([k, l]) => `<button data-tf="${k}" class="${k === DW.tf ? "on" : ""}">${l}</button>`).join("") : ""}<button data-inv="1" class="${DW.inv ? "on" : ""}" title="가격 눈금 뒤집기: 싼 가격이 위로">⇅ 거꾸로</button>${DW.fl.length ? `<button data-fil="1" class="${DW.fil ? "on" : ""}" title="중요 공시 표시 켜기·끄기">📢 공시</button>` : ""}${DW.hist.length ? `<button data-undo="1" title="방금 한 것 되돌리기">↶ 이전</button>` : ""}${DW.fix ? `<button data-auto="1">↕ 눈금 자동</button>` : ""}<button data-fit="1">↺ 처음 화면</button>${DW.dr.some((d) => d.k === "p") ? `<button data-pen="1" title="형광펜으로 칠한 것만 지우기 (선은 그대로 · ↶ 이전으로 되돌릴 수 있어요)">🧽 형광펜 지우기</button>` : ""}${DW.dr.length ? `<button data-all="1">${DW.arm ? "한 번 더 누르면 전부 지움" : "🗑 선 전부"}</button>` : ""}`;
+  const bt = $("#dwBtns").offsetHeight; if ((bt ? bt + 8 : 0) !== DWG.bb) dwSize();  // 단추 수가 바뀌어 줄 수가 달라지면 캔버스 높이도 다시
   dwEditPos();
   dwAsk();
 }
@@ -587,8 +591,10 @@ function dwInit() {
       return dwAdd({ k: DW.tool, a: dwPt(a), b: dwPt(q), ...dwDef(DW.tool) });
     }
     if (g.moved) { if (g.mode === "edit") dwSave(); return dwAsk(); }
-    if (g.mode === "axis") { const now = Date.now(); if (now - tapAt < 400) { DW.fix = null; dwUi(); } tapAt = now; return; }  // 눈금을 두 번 누르면 자동으로
-    if (p.y > DWG.ph) return;
+    if (g.mode === "axis") { const now = Date.now(); if (now - tapAt < 400) DW.fix = null; tapAt = now; DW.cross = null; return dwUi(); }  // 눈금을 두 번 누르면 자동으로 · 한 번 = 점선 십자 끄기 (사용자 12/3)
+    if (p.y > DWG.ph) { if (DW.cross) { DW.cross = null; dwAsk(); } return; }  // 날짜 줄을 눌러도 십자 끄기
+    const hb = $("#dwHead").getBoundingClientRect(), cb = cv.getBoundingClientRect();
+    if (DW.cross && p.x <= hb.right - cb.left && p.y <= hb.bottom - cb.top) { DW.cross = null; return dwAsk(); }  // 위 종목 이름·가격 칸을 눌러도 끄기
     if (g.mode === "tap") { const q = dwPos(p.x, p.y); return dwAdd({ k: "h", a: dwPt(q), ...dwDef("h") }); }
     const f = DW.fil && DW.fm.find((m) => Math.hypot(m.x - p.x, m.y - p.y) <= 18);  // 공시 동그라미를 누름 → 내용 칸
     dwInfo(f ? f.rs : null);
@@ -608,7 +614,7 @@ function dwInit() {
   $("#dwTools").addEventListener("pointermove", (e) => { if (!tb) return; dwSet("draw:tb", { x: e.clientX - tb.x, y: e.clientY - tb.y }); dwToolPos(); });
   $("#dwTools").addEventListener("pointerup", () => { tb = null; });
   // 차트 밖(옆 화면)을 눌러도 고른 선·작은 단추가 사라짐 (사용자 12/2) — 차트 안 빈 곳은 원래도 사라짐
-  document.addEventListener("pointerdown", (e) => { if (DW.sel >= 0 && !e.target.closest?.("#dwBox")) { DW.sel = DW.pal = -1; dwUi(); } });
+  document.addEventListener("pointerdown", (e) => { if (DW.sel >= 0 && !e.target.closest?.("#dwBox")) { DW.sel = DW.pal = -1; dwUi(); } if (DW.cross && e.target !== cv) { DW.cross = null; dwAsk(); } });  // 차트 밖(단추·위 칸)을 눌러도 점선 십자 끄기 (사용자 12/3)
   $("#dwEdit").addEventListener("click", (e) => {
     const b = e.target.closest("button"), d = DW.dr[DW.sel]; if (!b || !d) return;
     if (b.dataset.pal) { DW.pal = DW.sel; return dwUi(); }  // 🎨 = 색·굵기 펼치기
