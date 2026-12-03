@@ -32,6 +32,11 @@ def _eok(v):
     return "-" if v is None else f"{v / 1e4:,.1f}조" if abs(v) >= 1e4 else f"{v:,.0f}억"
 
 
+def _usd(v):
+    """달러 그대로인 숫자 (야후 kq_brief cur USD) → '646억$' · 100억$ 아래는 소수 한 자리 '8.6억$' (화면에서 wonize 가 원화 괄호를 붙임)."""
+    return "-" if v is None else f"{v / 1e8:,.0f}억$" if abs(v) >= 1e10 else f"{v / 1e8:,.1f}억$"
+
+
 def _won(v, us=False):
     return f"${v:,.0f}" if us else f"{v / 1e4:,.0f}만원" if v >= 1e5 else f"{v:,.0f}원"
 
@@ -130,7 +135,8 @@ def build(today=None, days=DAYS, git=True):
         if not (kd or ir or er):
             continue
         rows = {r["item"]: r for r in kb.get("rows") or []} if kd else {}
-        num = " · ".join(f"{nm} {_eok(r['act'])}" + (f" (예상 대비 {r['vs_est']:+.0f}%)" if r.get("vs_est") is not None else "")
+        fm = _usd if kb.get("cur") == "USD" else _eok  # 미국은 달러 그대로 들어옴 (12/3 '매출 6,460,100조' 로 보이던 것)
+        num = " · ".join(f"{nm} {fm(r['act'])}" + (f" (예상 대비 {r['vs_est']:+.0f}%)" if r.get("vs_est") is not None else "")
                          for nm, key in (("매출", "매출액"), ("영업이익", "영업이익")) if (r := rows.get(key)) and r.get("act") is not None)
         q = (ir or er or {}).get("quarter") or kb.get("latest") or ""
         done = [x for x, ok in (("IR 요약·분석", ir), (f"질의응답 {len(ir.get('qa') or [])}개" if ir and ir.get("qa") else "", ir and ir.get("qa")),
@@ -429,7 +435,7 @@ def archive(items):
 
 if __name__ == "__main__":
     if sys.argv[1:] == ["--test"]:
-        assert _eok(1962) == "1,962억" and _eok(12345) == "1.2조" and _won(1800000) == "180만원" and _won(52000) == "52,000원"
+        assert _usd(64601000000.0) == "646억$" and _usd(864888000.0) == "8.6억$" and _eok(1962) == "1,962억" and _eok(12345) == "1.2조" and _won(1800000) == "180만원" and _won(52000) == "52,000원"
         assert kr_all_line({"rows": {"2026-10": {"x": 1, "y": 1}, "2026-11": {"x": 1216.4, "y": 100.2, "c": 96.8}}}) == "11월 전체 수출 1,216.4억 달러 — 1년 전보다 +100.2% · 시장 예상 +96.8% 보다 높음"
         assert kr_all_line({"rows": {"2026-12": {"x": 900, "y": -3.25}}}) == "12월 전체 수출 900.0억 달러 — 1년 전보다 -3.2%"
         assert BOT.match("데이터 갱신 2026-11-11 13:29") and not BOT.match("📦 수출입 탭: …") and AUTO.search("삼성전기 3Q26 실적발표 요약 (발표 자막)")

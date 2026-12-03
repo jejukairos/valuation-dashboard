@@ -6683,11 +6683,11 @@ async function scnChart(c) {
   if (c.kind === "dd") {
     const R = await Promise.all(c.codes.map(async ([code, nm]) => {
       const D = await scnPx(code); if (!D) return [esc(nm), "자료 없음", "", ""];
-      const k = D.c.length; let hi = 0, hd = "";
+      const k = D.c.length, dg = D.c[k - 1] < 1000 ? 2 : 0; let hi = 0, hd = "";  // 달러 종목·코스닥은 소수 둘째 자리 (12/3 '단위도 다른 미국 종목처럼')
       for (let i = Math.max(0, k - 252); i < k; i++) if (D.h[i] > hi) { hi = D.h[i]; hd = D.t[i]; }
-      return [`<a href="#draw/${esc(code)}">${esc(nm)}</a>`, `${n(hi, 0)} <span class="src">${scnYmd(hd)}</span>`, `${n(D.c[k - 1], 0)} <span class="src">${scnYmd(D.t[k - 1])}</span>`, scnV((D.c[k - 1] / hi - 1) * 100)];
+      return [`<a href="#draw/${esc(code)}">${esc(nm)}</a>`, `${n(hi, dg)} <span class="src">${scnYmd(hd)}</span>`, `${n(D.c[k - 1], dg)} <span class="src">${scnYmd(D.t[k - 1])}</span>`, scnV((D.c[k - 1] / hi - 1) * 100)];
     }));
-    return scnTbl(["지수", "1년 고점", "지금", "고점 대비"], R);
+    return scnTbl([c.hd || "지수", "1년 고점", "지금", "고점 대비"], R);
   }
   const D = await scnPx(c.code);
   if (!D) return `<div class="src">지수 자료를 못 받았어요 (잠시 뒤 다시 열어 주세요)</div>`;
