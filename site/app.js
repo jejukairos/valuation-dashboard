@@ -7056,7 +7056,7 @@ function keyChart(ch) {
   if (ch.kind === "line") return kpiChart({ ...ch, s: (ch.lines || []).map((s) => ({ n: s.n, v: Object.fromEntries((ch.q || []).map((q, i) => [q, s.v[i]]).filter(([, v]) => v != null)) })) });
   if (ch.kind === "chg") return chgChart(ch);
   // side: true → 막대를 쌓지 않고 나란히 (미국 상업 vs 정부처럼 둘이 같이 크는지 보기) · gq [칸 이름] → 그 칸은 회사 가이던스 (옅은 점선 막대) · col → 막대 색
-  const L = ch.q || [], N = L.length, W = 320, x0 = 12, bw = (W - 2 * x0) / N, X = (i) => x0 + bw * i + bw / 2, side = !!ch.side, gq = new Set(ch.gq || []);
+  const L = (ch.q || []).map(String), N = L.length, W = 320, x0 = 12, bw = (W - 2 * x0) / N, X = (i) => x0 + bw * i + bw / 2, side = !!ch.side, gq = new Set(ch.gq || []);
   const bars = ch.bars || [], lines = ch.lines || [], tot = L.map((_, i) => (side ? Math.max(0, ...bars.map((s) => s.v[i] || 0)) : bars.reduce((a, s) => a + (s.v[i] || 0), 0)));
   const all = [...(bars.length ? tot : []), ...lines.flatMap((s) => s.v)].filter((v) => v != null);
   if (N < 2 || !all.length) return "";
