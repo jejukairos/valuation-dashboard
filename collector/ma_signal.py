@@ -121,6 +121,13 @@ def signals(close, us=False):
     return {"st": st, "ev": ev}
 
 
+def spark(close, n=80):
+    """줄 오른쪽 작은 차트 (사용자 12/3 "차트 모양을 작게 · 직관적으로"): 최근 n 거래일 종가 · 50일선 · 200일선 (유효 숫자 4자리 — 그림용)."""
+    c = close.dropna().astype(float)
+    cut = lambda s: [None if pd.isna(x) else float(f"{x:.4g}") for x in s.iloc[-n:]]  # noqa: E731
+    return {"c": cut(c), "m50": cut(c.rolling(50).mean()), "m200": cut(c.rolling(200).mean())}
+
+
 def universe():
     """우리 종목 (보유·관심·공동, 우선주 뺌) + 업종 시총판 종목 (sector_rank.json 업종마다 15곳)."""
     sy, out = load_yaml("stocks.yaml") or {}, {}
@@ -164,7 +171,7 @@ def build():
             continue
         d = s.dropna().index[-1].strftime("%Y-%m-%d")
         last[u["mkt"]] = max(last.get(u["mkt"], ""), d)
-        rows.append({**u, "d": d, "score": top, **r})
+        rows.append({**u, "d": d, "score": top, **r, "sp": spark(s)})
     return {"updated_at": now_kst().strftime("%Y-%m-%d %H:%M"), "date": last, "n": len(U), "rows": rows}
 
 
@@ -196,6 +203,9 @@ def _test():
     assert _last_cross(pd.Series([-1, 1, -1], dtype=float), 5) == (0, False)
     fresh = pd.Series(np.r_[np.linspace(150, 100, 250), np.linspace(100, 160, 70)], index=pd.bdate_range("2025-01-01", periods=320))
     fr = signals(fresh)
+    sp = spark(fresh)
+    assert len(sp["c"]) == len(sp["m50"]) == len(sp["m200"]) == 80 and sp["c"][-1] == 160.0 and None not in sp["m200"], sp["m200"][:2]
+    assert spark(fresh.iloc[:230])["m200"][48:50] == [None, round(float(fresh.iloc[:200].mean()), 1)]  # 230봉: 200일선은 200번째 봉부터 (그 앞은 빈칸)
     print("ok", fr["st"], [e["t"] for e in fr["ev"]][:4])
 
 
