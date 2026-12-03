@@ -1220,6 +1220,13 @@ def main():
     except Exception as e:  # noqa: BLE001 - 못 받으면 화면은 직전 값 그대로
         REPORT.block("🇺🇸 빅테크 고점 대비·올해 수익률", str(e)[:80])
 
+    print("■ 💧 돈 흐름·금리·공포 한눈에 (📐 지표 맨 위)")
+    try:
+        import liq
+        liq.collect()
+    except Exception as e:  # noqa: BLE001 - 못 받은 줄은 지난 값 그대로
+        REPORT.block("💧 돈 흐름 한눈에", str(e)[:80])
+
     out = {
         "updated_at": t0.strftime("%Y-%m-%d %H:%M"),
         "rates": r, "market": m, "signals": {"us": us_sig, "kr": kr_sig},
