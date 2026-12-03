@@ -482,9 +482,12 @@ async function dwSearch(q) {
 async function dwLoad(code, us) {
   if (DW.src[code]) return DW.src[code];
   let s = null;
-  if (!us) try {  // 한국: 네이버 일봉 13년 (서버가 대신 받음) → 주봉·월봉은 여기서 묶음
-    const r = await fetch("/px/" + encodeURIComponent(code));
-    if (r.ok) { const d = await r.json(); if (d?.c?.length) s = { d, w: dwAgg(d, dwFri), m: dwAgg(d, dwMonEnd), at: code.includes(".") ? "네이버 일봉 (해외)" : "네이버 일봉 (KRX)" }; }
+  // 네이버 일봉 13년 (서버가 대신 받음) → 주봉·월봉은 여기서 묶음 · 미국 내 종목(META)은 네이버 코드를 나스닥(.O) → 뉴욕(끝에 점 · 오라클·서클은 .K) 순서로 물어봄 · GOOG 는 우리 파일처럼 GOOGL 값
+  //   (사용자 12/3 "22개월이 최대라 아쉽다" — 우리 파일은 일봉 460개·주봉 5년뿐) · 둘 다 없으면 아래 파일
+  const tk = code === "GOOG" ? "GOOGL" : code;
+  for (const q of us && !code.includes(".") ? [tk + ".O", tk + ".", tk + ".K"] : [code]) try {
+    const r = await fetch("/px/" + encodeURIComponent(q));
+    if (r.ok) { const d = await r.json(); if (d?.c?.length) { s = { d, w: dwAgg(d, dwFri), m: dwAgg(d, dwMonEnd), at: q.includes(".") ? "네이버 일봉 (해외)" : "네이버 일봉 (KRX)" }; break; } }
   } catch (_) { /* 아래 파일로 */ }
   if (!s) try { OHLC[code] = OHLC[code] || await (await fetch(`data/ohlc/${code}.json?v=${encodeURIComponent(DASH.updated_at)}`)).json(); s = OHLC[code]; } catch (_) { /* 자료 없음 */ }
   return (DW.src[code] = s);

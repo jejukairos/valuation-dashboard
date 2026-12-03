@@ -6181,7 +6181,8 @@ function renderCheck() {
 // 📶 차트 신호 (사용자 12/2 "보유 종목이 가장 우선 · 골든크로스·정배열·200일선·20주선… 큰손이 보는 중요한 순서대로 먼저 · 데드크로스·역배열도 · 나머지는 업종 시총판 종목 중 큰 신호만")
 //   ← data/ma_signals.json (collector/ma_signal.py, scan.yml 평일 아침·장 마감 뒤) · 점수 = 중요도 − 지난 날 수 · 초록 ▲ = 오르는 쪽 신호 · 빨강 ▼ = 내리는 쪽 신호
 let MAS_D = null;
-const MA_K = { align: "정배열 시작", rev: "역배열 시작", p200: "200일선", x50_200: "50·200일선 교차", x20_50: "20·50일선 교차", p100: "100일선(≈20주선)", turn50: "50일선 고개 듦", turn20: "20일선 고개 듦", near: "곧 정배열", x5_20: "5·20일선 교차" };
+const MA_K = { align: "정배열 시작", rev: "역배열 시작", p200: "200일선", x50_200: "50·200일선 교차", x20_50: "20·50일선 교차", p100: "100일선(≈20주선)", turn50: "50일선 고개 듦", turn20: "20일선 고개 듦", near: "곧 정배열", x5_20: "5·20일선 교차",
+  ihs: "역헤드앤숄더 돌파", hs: "헤드앤숄더 이탈", cup: "컵앤핸들 돌파 (주봉)", ihsf: "역헤드앤숄더 만드는 중", hsf: "헤드앤숄더 만드는 중", cupf: "컵앤핸들 만드는 중 (주봉)" };  // 차트 모양 (사용자 12/3) ← patterns.py _ihs·_cup
 const MA_G = { 보유: "💼", 관심: "⭐", 공동: "🤝", 업종: "🏁" };
 // 줄 오른쪽 작은 차트 (사용자 12/3 "차트 모양을 작게 · 직관적으로 · 누르면 밑에 크게"): 검정 = 종가 80일 · 빨강 = 50일선 · 파랑 = 200일선 · 동그라미 = 가장 큰 신호가 생긴 날 ← ma_signal.py spark
 function maSpark(r) {
@@ -6203,8 +6204,8 @@ document.addEventListener("click", (e) => {  // 작은 차트를 누르면 그 �
   if (same || !r) return;
   row.classList.add("on"); row.after(host);
   const P = { p200: 200, p100: 100, x50_200: 50, x20_50: 20, x5_20: 5, turn50: 50, turn20: 20 };  // 동그라미를 그릴 선 (없으면 종가)
-  fvOpen(r.code, [{ code: r.code, name: r.name, us: r.mkt === "US" }], { host, mk: { d: r.d.slice(2), L: r.ev.filter((v) => v.k !== "near").map((v) => ({ d: v.d, up: v.up, p: P[v.k], t: maMk(v) })) } });
-  $("#masigLk").innerHTML = `파란 번호 = 신호가 생긴 날 (차트 위 칩의 번호와 같아요 · 일봉에서만) · 선 색: 초록 5일 · 빨강 20일 · 분홍 50일 · 주황 100일 · 검정 200일 · 옆으로 끌면 옛날 구간, 두 손가락으로 벌리고 오므리면 기간 조절, 두 번 누르면 오늘로 · <b>⤢ 전체 화면</b> 단추 = 화면 가득${r.g !== "업종" ? ` · <a href="#draw/${esc(r.code)}/full"><b>✏️ 내 차트에서 열기</b></a> (선 긋기)` : ""}`;
+  fvOpen(r.code, [{ code: r.code, name: r.name, us: r.mkt === "US" }], { host, mk: { d: r.d.slice(2), L: r.ev.filter((v) => v.k !== "near").map((v) => ({ d: v.d, up: v.up, p: P[v.k], t: maMk(v), pts: v.pts, ln: v.ln })) } });
+  $("#masigLk").innerHTML = `파란 번호 = 신호가 생긴 날 (차트 위 칩의 번호와 같아요 · 일봉에서만)${r.ev.some((v) => v.pts) ? " · <b>파란 굵은 선</b> = 차트 모양 (어깨·머리·컵을 이은 선), 파란 점선 = 목선·손잡이 고점" : ""} · 선 색: 초록 5일 · 빨강 20일 · 분홍 50일 · 주황 100일 · 검정 200일 · 옆으로 끌면 옛날 구간, 두 손가락으로 벌리고 오므리면 기간 조절, 두 번 누르면 오늘로 · <b>⤢ 전체 화면</b> 단추 = 화면 가득${r.g !== "업종" ? ` · <a href="#draw/${esc(r.code)}/full"><b>✏️ 내 차트에서 열기</b></a> (선 긋기)` : ""}`;
   host.scrollIntoView({ block: "nearest", behavior: "smooth" });
 });
 async function renderMaSig() {
@@ -6229,12 +6230,12 @@ async function renderMaSig() {
   };
   // 🔥 먼저 볼 것: 보유 → 관심·공동, 점수 70 이상 (정배열·역배열·200일선·50/200·20/50·100일선 · 50일선 고개 듦)
   const top = [...hot(by(["보유"])).filter((r) => r.score >= 70).slice(0, 6), ...hot(by(["관심", "공동"])).filter((r) => r.score >= 70).slice(0, 4)];
-  const others = hot(by(["업종"])).slice(0, 20), D = MAS_D.date || {};
-  box.innerHTML = `<div class="kidbox">🐣 이동평균선 = 최근 며칠 종가의 평균을 이은 선이에요. <b>정배열</b> = 5·20·50·100·200일선이 위에서부터 차례로 = 올라가는 힘이 갖춰짐, <b>역배열</b> = 거꾸로. <b>골든크로스</b> = 짧은 선이 긴 선을 뚫고 위로, <b>데드크로스</b> = 아래로. 초록 ▲ = 오르는 쪽 신호 · 빨강 ▼ = 내리는 쪽 신호 · 막 생긴 신호일수록 위에 와요.<br><b>오른쪽 작은 차트</b> (최근 80일): 검정 굵은 선 = 주가 · <span style="color:#e85aad">분홍 = 50일선</span> · 검정 점선 = 200일선 · 동그라미 = 신호가 생긴 날. <b>누르면 바로 아래에 큰 차트</b>가 열리고 신호가 생긴 자리에 표시가 돼요 (또 누르면 닫혀요).</div>
+  const oa = hot(by(["업종"])), others = [...oa.slice(0, 20), ...oa.slice(20).filter((r) => r.ev.some((e) => ["ihs", "hs", "cup"].includes(e.k))).slice(0, 8)], D = MAS_D.date || {};  // 업종: 큰 선 신호 20곳 + 차트 모양 돌파·이탈은 점수가 낮아도 (8곳까지)
+  box.innerHTML = `<div class="kidbox">🐣 이동평균선 = 최근 며칠 종가의 평균을 이은 선이에요. <b>정배열</b> = 5·20·50·100·200일선이 위에서부터 차례로 = 올라가는 힘이 갖춰짐, <b>역배열</b> = 거꾸로. <b>골든크로스</b> = 짧은 선이 긴 선을 뚫고 위로, <b>데드크로스</b> = 아래로. 초록 ▲ = 오르는 쪽 신호 · 빨강 ▼ = 내리는 쪽 신호 · 막 생긴 신호일수록 위에 와요.<br><b>오른쪽 작은 차트</b> (최근 80일): 검정 굵은 선 = 주가 · <span style="color:#e85aad">분홍 = 50일선</span> · 검정 점선 = 200일선 · 동그라미 = 신호가 생긴 날. <b>누르면 바로 아래에 큰 차트</b>가 열리고 신호가 생긴 자리에 표시가 돼요 (또 누르면 닫혀요).<br><b>차트 모양</b>: <b>역헤드앤숄더</b> = 바닥에서 왼쪽 어깨·머리(가장 깊음)·오른쪽 어깨, 세 번 찍고 <b>목선</b>(두 반등 고점을 이은 선) 위로 올라서면 ▲ · <b>헤드앤숄더</b> = 거꾸로 천장에서 세 번 찍고 목선 아래로 내려가면 ▼ · <b>컵앤핸들</b> = 주봉으로 둥근 컵 + 짧은 손잡이, 손잡이 고점 위로 올라서면 ▲.</div>
     ${top.length ? `<div class="card" style="margin-top:10px;border:2px solid var(--bad)"><div class="chart-title"><b>🔥 먼저 볼 것</b> <span class="src">💼 보유 → ⭐ 관심·🤝 공동 · 큰 신호만</span></div>
       ${top.map((r) => `<div class="msrow"><div>${MA_G[r.g]} ${nm(r)} ${pill(r.ev[0], true)}<div style="font-size:14.5px;margin-top:2px"><b>${esc(r.ev[0].t)}</b></div></div>${maSpark(r)}</div>`).join("")}</div>` : `<div class="note">오늘 보유·관심·공동 종목에 큰 신호는 없어요.</div>`}
     ${sect("💼 보유", ["보유"])}${sect("⭐ 관심 · 🤝 공동", ["관심", "공동"])}
-    ${others.length ? `<div class="card" style="margin-top:10px"><div class="chart-title"><b>🏁 업종 시총판 종목 — 가장 큰 신호만</b> <span class="src">우리 종목이 든 업종의 시총 15등 안 · 정배열·역배열 막 완성 · 200일선 돌파·이탈 · 50/200 교차 · 큰 순 ${others.length}곳</span></div>${others.map(card).join("")}</div>` : ""}
+    ${others.length ? `<div class="card" style="margin-top:10px"><div class="chart-title"><b>🏁 업종 시총판 종목 — 가장 큰 신호만</b> <span class="src">우리 종목이 든 업종의 시총 15등 안 · 정배열·역배열 막 완성 · 200일선 돌파·이탈 · 50/200 교차 · 차트 모양 돌파·이탈 · 큰 순 ${others.length}곳</span></div>${others.map(card).join("")}</div>` : ""}
     <details class="fvt" style="margin-top:10px"><summary class="chart-title">ⓘ 왜 이 순서? · 어떻게 셌나 (눌러서 보기)</summary><ol class="irl" style="font-size:13px">
       <li><b>정배열·역배열이 막 갖춰짐</b> (5일 안) — 모든 선이 한 방향 = 추세가 확정되는 순간. 오래된 정배열은 신호가 아니라 상태 칩으로만</li>
       <li><b>200일선 돌파·이탈</b> (5일 안) — 기관·장기 투자자가 가장 많이 보는 선. 깨지면 큰 지지가 사라져 급락 조심, 다시 올라서면 많은 사람이 다시 봄 · 미국 종목은 조금 더 높게</li>
@@ -6244,6 +6245,8 @@ async function renderMaSig() {
       <li><b>50일선·20일선이 고개를 듦</b> — 오래 내려가던 선이 2~5일째 위로 꺾임 (50일선: 20일 중 15일 넘게 내리다 · 20일선: 15일 중 10일 넘게)</li>
       <li><b>곧 정배열</b> — 네 쌍 중 세 쌍이 차례대로이고 남은 한 쌍이 2% 안으로 붙음</li>
       <li><b>5·20일선 교차</b> (3일 안) — 짧은 신호라 소음이 많아 맨 아래</li></ol>
+      <div class="note"><b>차트 모양은 따로 셈</b> (선 신호 사이에 점수대로 끼워 넣음): <b>역헤드앤숄더 목선 돌파 · 헤드앤숄더 목선 이탈</b> (일봉 종가, 5일 안) = 50·200일선 교차 바로 아래 · <b>컵앤핸들 돌파</b> (주봉 종가, 2주 안) = 그다음 · '만드는 중'은 곧 정배열 아래 (참고만).
+      규칙: 머리가 두 어깨보다 3% 넘게 깊고(높고) · 두 어깨 높이 차 12% 안 · 목선에서 머리까지 8% 넘게 · 좌우 폭 차이 3배 안 · 전체 15~130거래일 · 목선 5% 안까지 오면 '만드는 중'. 컵앤핸들 = 25% 넘게 오른 뒤 12~40% 눌린 컵(7~65주) + 3~15% 눌린 손잡이(1~10주). 종가만 봐서 장중 꼬리는 못 봐요.</div>
       <div class="note src">골든크로스가 200일선 아래에서 나오면 '바닥에서 돌아섬'으로 표시하고 조금 위로 올려요 (차트가 깨진 자리에서 나온 첫 신호) · 지지·저항은 계산하지 않아요 (직접 보기로 함) · 한국 = 네이버 일봉 ${esc(D.KR || "")} · 미국 = 야후 ${esc(D.US || "")} · 우선주는 보통주와 같아서 뺌 · ${esc(MAS_D.updated_at || "")} 계산 · 참고용 (매수·매도 추천 아님)</div></details>`;
 }
 function showView() {

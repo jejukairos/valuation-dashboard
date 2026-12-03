@@ -108,10 +108,10 @@ function fvAuto(b, i0, i1) {
 const fvAsk = () => { if (!FV.raf) FV.raf = requestAnimationFrame(fvRender); };
 function fvRender() {
   FV.raf = 0;
-  const b = FV.B, cv = $("#fvCv"), W = $("#fvBox").clientWidth;
+  const b = FV.B, cv = $("#fvCv"), W = $("#fvBox").clientWidth, boxTop = () => Math.round($("#fvBox").getBoundingClientRect().top + $("#fvWrap").scrollTop), ot = boxTop();  // 전체 화면에서 차트 상자가 시작하는 높이 (offsetTop 은 기준 칸이 달라 14px 어긋났음)
   if (!b || !W) return;  // 숨은 화면이면 폭이 0
   const dpr = window.devicePixelRatio || 1, top = 8, rh = 110, bx = 22;
-  const ph = FV.full ? Math.max(200, innerHeight - $("#fvBox").offsetTop - top - 12 - rh - bx - 10) : Math.round(Math.max(280, Math.min(520, W * 0.6))), ry0 = top + ph + 12, H = ry0 + rh + bx;  // 전체 화면 = 단추·머리글 아래를 차트가 꽉 채움
+  const ph = FV.full ? Math.max(200, innerHeight - ot - top - 12 - rh - bx - 10) : Math.round(Math.max(280, Math.min(520, W * 0.6))), ry0 = top + ph + 12, H = ry0 + rh + bx;  // 전체 화면 = 단추·머리글 아래를 차트가 꽉 채움
   if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.height = H + "px"; }
   const c = cv.getContext("2d"), K = { bg: css("--surface"), ink: css("--ink"), ink2: css("--ink-2"), grid: css("--grid"), mut: css("--muted") };
   const col = (v) => (v === "ink" ? K.ink : v), fmt = (v) => n(v, FV.dec);
@@ -190,6 +190,11 @@ function fvRender() {
     let ib = b.N - 1; while (ib > 0 && b.t[ib] > FV.mk.d) ib--;  // 신호를 계산한 날의 봉 — 그 뒤에 새 봉이 생겼어도 자리가 안 밀리게
     const put = [];
     FV.mk.L.forEach((m, k) => {
+      if (m.pts) {  // 차트 모양 (역헤드앤숄더·헤드앤숄더·컵앤핸들, 사용자 12/3): 어깨·머리를 이은 굵은 선 + 목선(손잡이 고점) 점선 ← ma_signal.py pts·ln [며칠 전, 값]
+        const path = (P) => { c.beginPath(); P.forEach(([d, v], j) => c[j ? "lineTo" : "moveTo"](X(ib - d), Y(v))); c.stroke(); };
+        c.save(); c.beginPath(); c.rect(0, top, pw, ph); c.clip(); c.strokeStyle = FV_MK; c.globalAlpha = 0.85; c.lineJoin = "round";
+        c.lineWidth = 2.5; path(m.pts); c.lineWidth = 1.5; c.setLineDash([6, 4]); path(m.ln); c.restore();
+      }
       const i = ib - m.d; if (i < i0 || i > i1) return;
       const x = X(i); let row = 0; while (put.some((p) => p[1] === row && Math.abs(p[0] - x) < 18)) row++;  // 같은 날·바로 옆 날 신호는 번호를 아래로 쌓음 (안 겹치게)
       put.push([x, row]);
@@ -224,6 +229,7 @@ function fvRender() {
   const note = !FV.al ? "" : `<b>📐 자동 선</b> (우리 규칙으로 계산 · 참고용)${A.pat.length ? ` · 🔖 모양: <b>${A.pat.join(" · ")}</b>` : ""}<br><span style="color:${FV_TR}">━</span> 고점 잇는 선: ${A.top ? pos(A.top) : "지금은 없음"}<br><span style="color:${FV_TR}">━</span> 저점 잇는 선: ${A.bot ? pos(A.bot) : "지금은 없음"}<br>
     <span style="color:${FV_HZ}">┅</span> 가로 저항: ${lv(A.res) || "보이는 기간 안엔 없음"} · 가로 지지: ${lv(A.sup) || "보이는 기간 안엔 없음"}`;
   if (note !== FV.note) { FV.note = note; $("#fvAuto").innerHTML = note; $("#fvAuto").hidden = !note; }
+  if (FV.full && boxTop() !== ot) fvAsk();  // 머리글·칩 줄 높이가 방금 바뀌었으면 한 번 더 (전체 화면에서 차트 아래가 화면 밖으로 안 나가게)
 }
 
 function fvPickDraw() {
@@ -281,17 +287,21 @@ function fvBuild() {
   FV.B = { ...d, N: d.c.length, ma: Object.fromEntries([...FV_MA, FV_240].map(([p]) => [p, fvSma(d.c, p)])), rsi: fvRsi(d.c), bb: fvBoll(d.c) }; FV.cur = -1; FV.end = FV.cnt = null;  // 종목·봉 종류가 바뀌면 보던 구간도 처음으로
   $("#fvSrc").textContent = `자료: ${/네이버/.test(s.at || "") ? s.at : "야후 (" + (s.at || "") + " 받음)"} · 마지막 봉 20${d.t.at(-1)} · ${nm} ${n(d.c.length)}개${FV.tf === "d" ? "" : " (일봉을 묶어서 만듦 · 마지막 봉은 아직 덜 찬 봉일 수 있어요)"}`;
 }
-// 전체 화면: 이 탭을 화면 가득 (봉 종류·켜고 끄는 단추·머리글·차트). 내 차트와 같은 식 — 브라우저의 진짜 전체 화면은 안 씀 · 폰 뒤로 가기 = 끄기 (popstate)
+// 전체 화면: 이 탭을 화면 가득 (봉 종류·켜고 끄는 단추·머리글·차트) · 폰 뒤로 가기 = 끄기 (popstate)
+//   사용자 12/3 "전체 화면 누르면 화면 가득 채워지게" → 브라우저의 진짜 전체 화면도 같이 (주소 줄·위아래 띠까지 숨김). 안 되는 브라우저(아이폰 등)는 예전처럼 화면 안에서만 가득
 function fvFull(on) {
   if (on === FV.full) return;
-  FV.full = on; $("#fvWrap").classList.toggle("full", on);
-  if (on) { history.pushState({ fvFull: 1 }, ""); $("#fvWrap").scrollTop = 0; } else if (history.state?.fvFull) history.back();
+  const wr = $("#fvWrap");
+  FV.full = on; wr.classList.toggle("full", on);
+  if (on) { history.pushState({ fvFull: 1 }, ""); wr.scrollTop = 0; try { Promise.resolve(wr.requestFullscreen?.()).catch(() => {}); } catch (_) { /* 못 쓰는 브라우저 */ } }
+  else { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); if (history.state?.fvFull) history.back(); }
   fvPickDraw(); fvAsk();
 }
 function fvInit() {
   FV.init = true;
   window.addEventListener("popstate", () => fvFull(false));
   window.addEventListener("keydown", (e) => { if (e.key === "Escape") fvFull(false); });
+  document.addEventListener("fullscreenchange", () => { if (!document.fullscreenElement) fvFull(false); fvAsk(); });  // 뒤로 가기·Esc 로 진짜 전체 화면이 풀리면 같이 끔
   const o = fvGet("fv:opt", {});
   FV.extra = fvGet("fv:extra", []); FV.vp = o.vp !== false; FV.al = o.al !== false; FV.m240 = !!o.m240; FV.bb = !!o.bb; if (FV_TF[o.tf]) FV.tf = o.tf;
   const save = () => fvSet("fv:opt", { vp: FV.vp, al: FV.al, m240: FV.m240, bb: FV.bb, tf: FV.tf });

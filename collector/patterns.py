@@ -71,6 +71,42 @@ def _cup(w, T):
     return None
 
 
+def _ihs(c, T, look=5):
+    """역헤드앤숄더 (일봉 종가 · 📶 차트 신호, 사용자 12/3): 내려오다 왼쪽 어깨 L → 더 깊은 머리 H → 오른쪽 어깨 R, 두 반등 고점 P1·P2 를 이은 선 = 목선.
+    머리가 두 어깨보다 3%+ 깊음 · 두 어깨 높이 차 12% 안 · 어깨는 반등 고점보다 4%+ 아래 · 목선~머리 8%+ · 좌우 폭 1/3~3배 · 전체 20~130일 · 어깨·머리 사이 다리마다 3일+ (하루 이틀 흔들린 건 어깨가 아님 — 파두 12/3: 급반등 중 하루 눌림이 어깨로 잡혔음) ·
+    L 앞 60일 안에 P1 보다 높은 값 (내려와서 생긴 바닥) → 종가가 목선 위로 올라서면 out (look 일 전까지), 아니면 목선 5% 안이면 '만드는 중'.
+    헤드앤숄더(천장)는 1/c 를 넣으면 같은 식. shortcut: 종가만 봄 (장중 꼬리는 못 봄), 꼬리까지 보려면 고가·저가도 받아서 어깨·머리를 저가로."""
+    for t in range(T, T - look - 1, -1):
+        for W in (40, 70, 110, 150):
+            lo = max(0, t - W)
+            if t - lo < 25:
+                continue
+            H = lo + int(c[lo:t - 4].argmin())
+            if H - lo < 8 or t - H < 6:
+                continue
+            P2 = H + 1 + int(c[H + 1:t].argmax())
+            if P2 + 1 >= t or P2 - H < 3:
+                continue
+            R = P2 + 1 + int(c[P2 + 1:t].argmin())
+            if R - P2 < 3 or t - R < 2 or c[H] > 0.97 * c[R] or c[R] > 0.96 * c[P2]:
+                continue
+            for L in range(H - 5, max(4, H - 3 * (R - H)) - 1, -1):
+                if c[L] != c[max(0, L - 3):L + 4].min() or not (1 / 3 <= (H - L) / (R - H) <= 3 and 20 <= R - L <= 130):
+                    continue
+                P1 = L + 1 + int(c[L + 1:H].argmax())
+                if P1 - L < 3 or H - P1 < 3 or c[L] > c[L:P1 + 1].min() or c[H] > 0.97 * c[L] or abs(c[L] / c[R] - 1) > 0.12 or c[L] > 0.96 * c[P1] or abs(c[P1] / c[P2] - 1) > 0.10:
+                    continue
+                s = (c[P2] - c[P1]) / (P2 - P1)
+                nk = c[P1] + s * (np.arange(T + 1) - P1)
+                if 1 - c[H] / nk[H] < 0.08 or c[max(0, L - 60):L].max() <= c[P1] or np.any(c[L:t] > nk[L:t] * 1.015):
+                    continue
+                out = bool(c[t] > nk[t])
+                if (out and not np.all(c[t:T + 1] > nk[t:T + 1])) or (not out and (t < T or c[T] < 0.95 * nk[T])):
+                    continue
+                return {"L": L, "P1": P1, "H": H, "P2": P2, "R": R, "t": t, "out": out, "ago": T - t, "nk": nk}
+    return None
+
+
 def weekly(px, dg=0, weeks=156):
     """일별 종가 → {"w": 최근 3년 주봉, "sig": [{k, t, d}], "lines": [...], "levels": [...]}"""
     s = weekly_close(px)
@@ -140,4 +176,18 @@ if __name__ == "__main__":  # 간단 점검: 모양을 일부러 만든 주가�
         z += list(np.linspace(100 - i * 8, 80 - i * 8, 8)) + list(np.linspace(80 - i * 8, 92 - (i + 1) * 8, 8))
     res = weekly(mk(list(np.linspace(60, 100, 20)) + z + [70, 75, 82]))
     assert any(x["k"] == "hi" for x in res["sig"]), res["sig"]
+    # 역헤드앤숄더 (일봉): 120→90 왼쪽 어깨 → 100 → 80 머리 → 99 → 89 오른쪽 어깨 → 목선(약 99) 위로
+    seg = lambda a, b, k: list(np.linspace(a, b, k, endpoint=False))  # noqa: E731
+    ih = np.array(seg(120, 90, 15) + seg(90, 100, 8) + seg(100, 80, 10) + seg(80, 99, 10) + seg(99, 89, 8) + seg(89, 97, 5) + [98.0, 103.0])
+    g = _ihs(ih, len(ih) - 1)
+    assert g and g["out"] and g["ago"] == 0 and (ih[g["L"]], ih[g["H"]], ih[g["R"]]) == (90, 80, 89), g
+    g = _ihs(ih[:-1], len(ih) - 2)
+    assert g and not g["out"], g  # 하루 전: 아직 목선 아래 = 만드는 중
+    assert _ihs(np.array(seg(120, 90, 15) + seg(90, 100, 8) + seg(100, 80, 10) + seg(80, 99, 10) + [99.0, 93, 98, 103]), 46) is None  # 하루 눌린 건 오른쪽 어깨가 아님
+    g = _ihs(np.r_[ih, 104, 105], len(ih) + 1)
+    assert g and g["out"] and g["ago"] == 2, g  # 돌파 이틀 뒤에도 '2일 전 돌파'
+    assert _ihs(np.r_[ih, 96.0], len(ih)) is None  # 돌파했다가 목선 아래로 되돌아옴
+    g = _ihs(1 / (200 - ih), len(ih) - 1)  # 뒤집은 주가 = 헤드앤숄더 (천장) → 목선 아래로
+    assert g and g["out"] and 200 - ih[g["H"]] == 120, g
+    assert _ihs(np.array(seg(100, 150, 80) + seg(150, 120, 40)), 119) is None and _ihs(np.linspace(150, 80, 120), 119) is None  # 그냥 오르내린 주가
     print("patterns 점검 통과")

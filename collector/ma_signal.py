@@ -10,12 +10,17 @@ import pandas as pd
 import requests
 
 from common import DATA, load_yaml, now_kst, read_json, write_json
+from compute import weekly_close
+from patterns import _cup, _ihs
 
 MAS = (5, 20, 50, 100, 200)
 OTHER_MIN = 92  # 우리 종목이 아닌 업종 시총판 종목은 이 점수 이상만 (정배열·역배열 막 완성 · 200일선 돌파·이탈 1일 안 · 50/200 교차) — 84 로는 하루 54곳이라 너무 많았음
 # (열쇠, 기본 점수, 날마다 빼는 점수, 며칠 안까지) — 사용자 말 + 큰손들이 보는 순서: 추세가 확정되는 신호 → 장기선 → 중기 교차 → 짧은 교차
 RULE = {"align": (100, 4, 5), "rev": (100, 4, 5), "p200": (96, 4, 5), "x50_200": (92, 2, 10), "x20_50": (84, 3, 5), "p100": (78, 3, 5),
-        "turn50": (72, 3, 5), "turn20": (64, 3, 5), "near": (60, 0, 0), "x5_20": (50, 5, 3)}
+        "turn50": (72, 3, 5), "turn20": (64, 3, 5), "near": (60, 0, 0), "x5_20": (50, 5, 3),
+        # 차트 모양 (사용자 12/3 "역헤드앤숄더·헤드앤숄더도 신호로 · 컵앤핸들은 주봉으로"): 목선 돌파·이탈 = 큰 신호, 만드는 중 = 참고 · 업종 종목도 돌파·이탈(SHAPE)은 점수와 상관없이 보여 줌 (12/3 에 320곳 중 7곳)
+        "ihs": (90, 3, 5), "hs": (90, 3, 5), "cup": (88, 1, 14), "ihsf": (58, 0, 0), "hsf": (58, 0, 0), "cupf": (56, 0, 0)}
+SHAPE = ("ihs", "hs", "cup")
 
 
 def _when(d):
@@ -54,9 +59,9 @@ def signals(close, us=False):
     m = {n: c.rolling(n).mean() for n in MAS if len(c) >= n + 2}
     ev, st = [], {"px": round(float(c.iloc[-1]), 2)}
 
-    def add(k, d, up, t, bonus=0):
+    def add(k, d, up, t, bonus=0, **draw):
         b, per, _ = RULE[k]
-        ev.append({"k": k, "d": d, "up": up, "s": b - per * d + bonus, "t": t})
+        ev.append({"k": k, "d": d, "up": up, "s": b - per * d + bonus, "t": t, **draw})
 
     def streak(mask):
         n = 0
@@ -117,6 +122,33 @@ def signals(close, us=False):
             u = _turn_up(m[n], look, need)
             if u:
                 add(key, u - 1, True, f"{n}일선이 내려가다 고개를 듦 — {look}일 중 {need}일 넘게 내리다 {u}일째 오름")
+    # 차트 모양: 역헤드앤숄더·헤드앤숄더 (일봉) · 컵앤핸들 (주봉) — pts = 큰 차트에 이어 그릴 점 [며칠 전, 값] · ln = 목선·손잡이 고점 (점선)
+    v, T = c.values, len(c) - 1
+    f = lambda x: f"{x:,.2f}" if us else f"{x:,.0f}"  # noqa: E731
+    pt = lambda i, y: [int(T - i), float(f"{y:.5g}")]  # noqa: E731
+    for inv in ((True, False) if T >= 60 else ()):
+        g = _ihs(v if inv else 1 / v, T, RULE["ihs"][2])
+        if not g:
+            continue
+        nk = g["nk"] if inv else 1 / g["nk"]
+        nm, e = ("역헤드앤숄더" if inv else "헤드앤숄더"), (g["t"] if g["out"] else T)
+        sh = f"왼쪽 어깨 {f(v[g['L']])} · 머리 {f(v[g['H']])} · 오른쪽 어깨 {f(v[g['R']])}"
+        t = (f"{nm} 목선 {'돌파' if inv else '이탈'} ({_when(g['ago'])}) — {sh} → 목선 {f(nk[e])} {'위로 종가가 올라섬' if inv else '아래로 종가가 내려감 (급락 조심)'}") if g["out"] \
+            else f"{nm} 만드는 중 — {sh} · 목선 {f(nk[T])} 까지 {abs(v[T] / nk[T] - 1) * 100:.1f}% ({'넘는지' if inv else '깨지는지'} 볼 자리)"
+        add(("ihs" if inv else "hs") + ("" if g["out"] else "f"), g["ago"] if g["out"] else 0, inv, t,
+            pts=[pt(i, v[i]) for i in (g["L"], g["P1"], g["H"], g["P2"], g["R"], e)], ln=[pt(g["P1"], nk[g["P1"]]), pt(e, nk[e])])
+    wk = weekly_close(c)
+    w, Tw = wk.values.astype(float), len(wk) - 1
+    cup = _cup(w, Tw) if Tw >= 45 else None
+    if cup:
+        day = lambda i: int(c.index.searchsorted(wk.index[i], side="right")) - 1  # noqa: E731 — 그 주 마지막 일봉 자리
+        a, b_, cc, R = cup["a"], cup["b"], cup["c"], cup["R"]
+        e = day(Tw - cup["ago"])
+        sh = f"{wk.index[a]:%y년 %m월} 고점 {f(w[a])} → {(1 - w[b_] / w[a]) * 100:.0f}% 눌린 컵 {cc - a}주 → 손잡이 고점 {f(R)}"
+        t = (f"컵앤핸들 돌파 (주봉{f' · {cup['ago']}주 전' if cup['ago'] else ''}) — {sh} 위로 주봉 종가가 올라섬") if cup["out"] \
+            else f"컵앤핸들 만드는 중 (주봉) — {sh} 까지 {(1 - w[Tw] / R) * 100:.1f}%"
+        add("cup" if cup["out"] else "cupf", T - e if cup["out"] else 0, True, t,
+            pts=[pt(day(i), w[i]) for i in (a, b_, cc)] + [pt(T, v[T])], ln=[pt(day(cc), R), pt(T, R)])
     ev.sort(key=lambda e: -e["s"])
     return {"st": st, "ev": ev}
 
@@ -152,13 +184,13 @@ def build():
 
     def kr_close(code):
         try:
-            cl = closes(ses, code, days=440)  # 약 300 거래일 = 200일선 + 신호 볼 여유
+            cl = closes(ses, code, days=800)  # 약 545 거래일 = 200일선 + 주봉 컵앤핸들 볼 여유 (110주)
             return pd.Series([x[1] for x in cl], index=pd.to_datetime([x[0] for x in cl]))
         except Exception:  # noqa: BLE001 — 한 종목 실패는 빠짐
             return None
     with ThreadPoolExecutor(8) as ex:
         px = dict(zip([u["code"] for u in kr], ex.map(kr_close, [u["code"] for u in kr])))
-    usd = us_ohlcv([u["code"] for u in U if u["mkt"] == "US"], period="2y")
+    usd = us_ohlcv([u["code"] for u in U if u["mkt"] == "US"], period="3y")
     px.update({t: d["Close"] for t, d in usd.items()})
     rows, last = [], {}
     for u in U:
@@ -167,7 +199,7 @@ def build():
             continue
         r = signals(s, us=u["mkt"] == "US")
         top = r["ev"][0]["s"] if r["ev"] else 0
-        if u["g"] == "업종" and top < OTHER_MIN:
+        if u["g"] == "업종" and top < OTHER_MIN and not any(e["k"] in SHAPE for e in r["ev"]):
             continue
         d = s.dropna().index[-1].strftime("%Y-%m-%d")
         last[u["mkt"]] = max(last.get(u["mkt"], ""), d)
@@ -206,6 +238,13 @@ def _test():
     sp = spark(fresh)
     assert len(sp["c"]) == len(sp["m50"]) == len(sp["m200"]) == 80 and sp["c"][-1] == 160.0 and None not in sp["m200"], sp["m200"][:2]
     assert spark(fresh.iloc[:230])["m200"][48:50] == [None, round(float(fresh.iloc[:200].mean()), 1)]  # 230봉: 200일선은 200번째 봉부터 (그 앞은 빈칸)
+    seg = lambda a, b, k: list(np.linspace(a, b, k, endpoint=False))  # noqa: E731 — 역헤드앤숄더: 200 에서 내려와 90·80·89 바닥 → 목선 위로
+    ih = pd.Series(seg(200, 120, 250) + seg(120, 90, 15) + seg(90, 100, 8) + seg(100, 80, 10) + seg(80, 99, 10) + seg(99, 89, 8) + seg(89, 97, 5) + [98.0, 103.0], index=pd.bdate_range("2025-01-01", periods=308))
+    e = next(x for x in signals(ih)["ev"] if x["k"] == "ihs")
+    assert e["up"] and e["d"] == 0 and e["s"] == 90 and [p[1] for p in e["pts"]][:5:2] == [90.0, 80.0, 89.0] and e["pts"][0][0] == 42 and "목선 돌파 (오늘)" in e["t"], e
+    cupw = seg(55, 60, 40) + seg(60, 100, 20) + list(100 - 25 * np.sin(np.linspace(0, np.pi, 30))[1:]) + [97, 98, 96, 94, 92, 93, 101]  # 주봉 컵앤핸들 돌파 (patterns 점검과 같은 모양)
+    e = next(x for x in signals(pd.Series(cupw, index=pd.date_range("2025-01-03", periods=len(cupw), freq="W-FRI")))["ev"] if x["k"] == "cup")
+    assert e["up"] and e["d"] == 0 and e["ln"] == [[7, 100.0], [0, 100.0]] and "컵앤핸들 돌파 (주봉)" in e["t"], e
     print("ok", fr["st"], [e["t"] for e in fr["ev"]][:4])
 
 
