@@ -5833,8 +5833,8 @@ function srCard(s, open) {
   const mine = new Map(DASH.stocks.map((c) => [c.code, c.group || "보유"]));
   const dr = (r, h) => { const a = r[`r${h}`]; if (a == null) return "-"; const d = a - r.r0; return d > 0 ? `<b style="color:var(--good-ink)">▲${d}</b>` : d < 0 ? `<b style="color:var(--bad-ink)">▼${-d}</b>` : "–"; };
   const pp = (v) => (v == null ? "" : ` <span class="src">${v > 0 ? "+" : ""}${Math.round(v)}%</span>`);
-  const [a, b] = s.rows, dn = s.ev.some((e) => e.typ === "down");
-  return `<details class="card fvt" style="margin-top:8px"${open ? " open" : ""}><summary class="chart-title"><b>🏁 ${esc(s.n)} 시총 순위</b> <span class="src">1,000억 이상 ${s.n_all}곳 · ${esc(SR.date || "")}</span>${s.ev.length ? ` <span class="pill ${dn ? "red" : "green"}">바뀐 것 ${s.ev.length}</span>` : ""}</summary>
+  const [a, b] = s.rows, dn = s.ev.some((e) => e.typ === "down"), wv = SR.wt?.s?.[s.n], ws = wv && SR.wt.m.length >= 13 ? swStat(wv, SR.wt.m) : null;  // ⛰ 시장 안 비중 (자세한 건 신호 탭)
+  return `<details class="card fvt" style="margin-top:8px"${open ? " open" : ""}><summary class="chart-title"><b>🏁 ${esc(s.n)} 시총 순위</b> <span class="src">1,000억 이상 ${s.n_all}곳 · ${esc(SR.date || "")}${ws ? ` · ⛰ 시장 안 비중 ${n(ws.now, 2)}% (3년 저점의 ${n(ws.x, 1)}배 · 6년 고점 ${n(ws.hi[0], 2)}%)` : ""}</span>${s.ev.length ? ` <span class="pill ${dn ? "red" : "green"}">바뀐 것 ${s.ev.length}</span>` : ""}</summary>
     ${s.ev.length ? s.ev.map((e) => srVis(e, s.n)).join("") : `<div class="note">1주·1개월 동안 10등 안 순서 변화 없음</div>`}
     <div class="tbl-wrap"><table class="compact" style="width:100%"><thead><tr><th>순위</th><th style="text-align:left">회사</th><th>시총</th><th>1주</th><th>1개월</th><th>3개월</th></tr></thead><tbody>
     ${s.rows.map((r) => `<tr${mine.has(r.code) ? ' style="background:var(--warn-bg)"' : ""}><td><b>${r.r0}</b></td><td style="text-align:left;white-space:nowrap">${mine.has(r.code) ? `<a href="#stock/${esc(r.code)}"><b>${esc(r.name)}</b></a> <span class="src">${esc(mine.get(r.code))}</span>` : esc(r.name)}</td><td style="min-width:5.5em">${srCap(r.cap)}<div style="height:5px;margin-left:auto;width:${Math.max(3, Math.round((r.cap / s.rows[0].cap) * 100))}%;background:var(--s1);border-radius:2px" title="1등 시총을 100으로 본 크기"></div></td>${[5, 20, 60].map((h) => `<td style="white-space:nowrap">${dr(r, h)}${pp(r[`p${h}`])}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
@@ -5866,7 +5866,28 @@ function srBoard(R) {
 async function srSigHTML() {
   const R = await srGet(), S = R.sec || [];
   if (!S.length) return "";
-  return srBoard(R) + await srSigBody(R, S);
+  return srBoard(R) + swHTML(R) + await srSigBody(R, S);
+}
+// ⛰ 업종 시총 비중 (사용자 12/3 유진 '주도업종 비중 급증 후유증': "산이 높으면 골이 깊다 — 업종마다 비중을 넣어 트래킹") ← sector_rank.json wt {m: [달], s: {묶음: [비중 %]}} (sector_rank.py wt_now · 옛날 달 = --backfill)
+function swStat(v, m) {  // 지금 · 3년(36달) 저점 [값, 달] 과 그 배수 x · 온 기간 고점 [값, 달] 과 고점 대비 dd %
+  const P = v.map((a, i) => [a, m[i]]).filter((p) => p[0] != null), now = P.at(-1)[0], lo = P.slice(-37).reduce((a, b) => (b[0] < a[0] ? b : a)), hi = P.reduce((a, b) => (b[0] > a[0] ? b : a));
+  return { now, lo, hi, x: lo[0] > 0 ? now / lo[0] : 0, dd: hi[0] > 0 ? (now / hi[0] - 1) * 100 : 0, y1: v.at(-13) };
+}
+function swHTML(R) {
+  const w = R.wt;
+  if (!w || (w.m || []).length < 13) return "";
+  const rows = Object.entries(w.s).map(([nm, v]) => ({ nm, v, ...swStat(v, w.m) })).sort((a, b) => b.x - a.x), hot = rows.filter((r) => r.x >= 2);
+  const pc = (v) => (v == null ? "-" : `${n(v, v < 10 ? 2 : 1)}%`), ym = (s) => `${s.slice(2, 4)}년 ${+s.slice(5)}월`;
+  const spark = (v) => { const P = v.map((a, i) => [i, a]).filter((p) => p[1] != null), hi = Math.max(...P.map((p) => p[1])), lo = Math.min(...P.map((p) => p[1]));
+    return `<svg width="64" height="26" viewBox="0 0 64 26" aria-hidden="true"><polyline fill="none" stroke="var(--ink)" stroke-width="1.3" points="${P.map(([i, a]) => `${(1 + (i / (v.length - 1)) * 62).toFixed(1)},${(24 - (hi > lo ? (a - lo) / (hi - lo) : 0.5) * 22).toFixed(1)}`).join(" ")}"/></svg>`; };
+  const row = (r) => `<details class="swr"><summary><span><b>${esc(r.nm)}</b>${r.x >= 2 ? ` <span class="pill yellow" style="font-size:11px">⛰ ${n(r.x, 1)}배</span>` : ""}<br><span class="src">3년 저점 ${pc(r.lo[0])} (${ym(r.lo[1])})${r.x >= 2 ? "" : ` 의 ${n(r.x, 1)}배`}</span></span><span><b>${pc(r.now)}</b><br><span class="src">1년 전 ${pc(r.y1)}</span></span><span><b class="${r.dd <= -30 ? "dn" : ""}">${r.dd > -0.5 ? "지금이 고점" : sg(r.dd, 0)}</b><br><span class="src">고점 ${pc(r.hi[0])}</span></span>${spark(r.v)}</summary>
+    ${lineChart({ t: `${r.nm} 시가총액 비중 (%)`, why: `고점 ${pc(r.hi[0])} (${ym(r.hi[1])}) · 3년 저점 ${pc(r.lo[0])} (${ym(r.lo[1])}) · 지금 ${pc(r.now)}`, labels: w.m, s: [{ n: "비중", v: r.v, col: "var(--s1)" }], fl: (x) => n(x, x < 10 ? 1 : 0), tick: (i) => (w.m[i].endsWith("-01") ? `'${w.m[i].slice(2, 4)}` : "") })}</details>`;
+  return `<div class="card fvt" style="margin-bottom:10px"><div class="chart-title"><b>⛰ 업종 시가총액 비중 — 산이 높으면 골이 깊다</b> <span class="src">한국 · ${w.m.length}달 (${ym(w.m[0])}~) · 이번 달 점은 평일 아침·장 마감 뒤 새로</span></div>
+    <div class="kidbox" style="margin:4px 0;font-size:13px">🐣 한국 주식 시장 전체 몸값을 100으로 보면, 그 업종이 몇을 차지하는지예요. 주도 업종이 되면 이 숫자가 <b>2~3배</b>로 빠르게 커지고, 그 뒤에는 크게 줄어든 적이 많았어요. 그래서 <b>3년 안 가장 낮았던 때의 2배</b>를 넘으면 <b>⛰</b> 표시를 붙여요. 비중이 큰 업종일수록 무게가 달라요.</div>
+    <div class="note">${hot.length ? `⛰ 지금 2배 넘은 업종: ${hot.map((r) => `<b>${esc(r.nm)}</b> ${n(r.x, 1)}배 (${pc(r.lo[0])} → ${pc(r.now)})`).join(" · ")}` : "⛰ 지금 3년 저점의 2배를 넘은 업종은 없어요"}</div>
+    <div class="note src">과거 봉우리 (유진투자증권, 코스피 기준): 06~08년 중국·원자재 16.2% → 30.6% · 11~12년 차화정 12.5% → 27.9% · 21~22년 2차전지 9.6% → 26.5% — 모두 2~3배로 커진 뒤 크게 줄었어요 (자세한 건 🧩 패턴 탭)</div>
+    <div class="swh src"><span>업종 (누르면 6년 그림)</span><span>지금 비중</span><span>고점 대비</span><span>6년 흐름</span></div>${rows.map(row).join("")}
+    <div class="note src">비중 = 묶음 시총 ÷ 1,000억 이상 ${w.n || ""}종목 시총 (코스피 + 코스닥, 우선주 포함) · 옛날 달 = 지금 시총 × 그달 종가 ÷ 지금 종가 (그 사이 새로 찍거나 없앤 주식·없어진 회사는 반영 못 해요 — 큰 흐름만) · 유진 그림은 코스피만 보고 묶음도 달라서 숫자가 조금 달라요 (유진 반도체 63% ↔ 우리 6년 고점 ${pc(rows.find((r) => r.nm === "반도체")?.hi[0])}) · '반도체 소부장'은 '반도체' 안에 들어 있어요 · 묶음 = config/sector_rank.yaml · 신호일 뿐 사고팔 판단이 아니에요</div></div>`;
 }
 async function srSigBody(R, S) {
   const mine = new Set(DASH.stocks.map((c) => c.code)), all = S.flatMap((s) => s.ev.map((e) => ({ ...e, sec: s.n })));

@@ -44,10 +44,10 @@ def industries(ses):
     return out
 
 
-def closes(ses, code, days=130):
-    """네이버 일봉 (날짜, 종가, 시가, 고가, 저가) — 오래된 것 → 최근. [1] = 종가 (순위 계산), 나머지는 시총판 작은 캔들."""
+def closes(ses, code, days=130, tf="day"):
+    """네이버 일봉 (날짜, 종가, 시가, 고가, 저가) — 오래된 것 → 최근. [1] = 종가 (순위 계산), 나머지는 시총판 작은 캔들. tf="month" = 월봉 (⛰ 비중 옛날 값)."""
     end, start = now_kst(), now_kst() - timedelta(days=days)
-    t = ses.get(f"https://api.finance.naver.com/siseJson.naver?symbol={code}&requestType=1&startTime={start:%Y%m%d}&endTime={end:%Y%m%d}&timeframe=day",
+    t = ses.get(f"https://api.finance.naver.com/siseJson.naver?symbol={code}&requestType=1&startTime={start:%Y%m%d}&endTime={end:%Y%m%d}&timeframe={tf}",
                 headers=UA, timeout=20).text
     return [(d, float(c), float(o), float(h), float(lo)) for d, o, h, lo, c in re.findall(r'\["(\d{8})",\s*([\d.]+),\s*([\d.]+),\s*([\d.]+),\s*([\d.]+)', t) if float(c) > 0]
 
@@ -110,6 +110,61 @@ def text(sec, e):
     return f"{sec}: {e['name']} 업종보다 많이 빠짐 — {rk} ({hn}{p})" + (f" · {pas}에 밀림" if pas else "")
 
 
+def members(s, ind, every):
+    """묶음 한 줄 → {코드: [이름, 시총]} (up 업종 전부 + add − drop · 우선주·작은 회사 거르기 전)."""
+    drop = {str(x) for x in s.get("drop") or []}
+    mem = {c: v for u in s.get("up") or [] for c, *v in ind.get(u, []) if c not in drop}
+    mem.update({str(c): list(every[str(c)]) for c in s.get("add") or [] if str(c) in every})
+    return mem
+
+
+def wt_calc(secs, caps, ratio=None):
+    """⛰ 업종 시총 비중 % (사용자 12/3 유진 '주도업종 비중 급증 후유증' — "산이 높으면 골이 깊다, 업종마다 비중을 트래킹"):
+    묶음 시총 ÷ 전체 시총 × 100. secs = {묶음: 코드들} · caps = {코드: 지금 시총} · ratio = {코드: 그때 종가 ÷ 지금 종가} (없으면 지금).
+    그때 시총 = 지금 시총 × ratio (그 사이 주식 수는 그대로라고 봄 · 그때 상장 전이면 0)."""
+    then = {c: v * (1 if ratio is None else ratio.get(c, 0)) for c, v in caps.items()}
+    tot = sum(then.values())
+    return {n: round(sum(then.get(c, 0) for c in cs) / tot * 100, 2) for n, cs in secs.items()} if tot else {}
+
+
+def wt_now(cfg, ind, every, mn, prev):
+    """이번 달 점을 덮어씀 (달마다 한 점). prev = 지난번 wt {m: [달], s: {묶음: [비중]}} — 옛날 달은 그대로 둠 (처음 채우기는 --backfill)."""
+    caps = {c: v[1] for c, v in every.items() if v[1] >= mn}  # 1,000억 이상 전 종목 (우선주 포함 — 삼성전자우도 반도체 몸값)
+    secs = {s["n"]: [c for c in members(s, ind, every) if c in caps] for s in cfg.get("sectors") or []}
+    now, ym = wt_calc(secs, caps), now_kst().strftime("%Y-%m")
+    m, hist = list((prev or {}).get("m") or []), {k: list(v) for k, v in ((prev or {}).get("s") or {}).items()}
+    if not m or m[-1] != ym:
+        m.append(ym)
+    for n, v in now.items():
+        h = (hist.get(n) or [])[:len(m) - 1]
+        hist[n] = [None] * (len(m) - 1 - len(h)) + h + [v]
+    return {"m": m, "s": {n: hist[n] for n in now}, "n": len(caps)}, secs, caps
+
+
+def backfill(years=6):
+    """⛰ 비중 옛날 값 한 번 채우기 (PC 에서 손으로: python sector_rank.py --backfill) — 1,000억 이상 전 종목 월봉 → sector_rank.json 의 wt 만 바꿈."""
+    cfg = load_yaml("sector_rank.yaml") or {}
+    mn, ses = float(cfg.get("min_cap", 1000)), requests.Session()
+    ind = industries(ses)
+    every = {c: (nm, cap) for rows in ind.values() for c, nm, cap in rows}
+    wt, secs, caps = wt_now(cfg, ind, every, mn, None)
+    codes = sorted(caps)
+    with ThreadPoolExecutor(8) as ex:
+        px = dict(zip(codes, ex.map(lambda c: _safe(closes, ses, c, 366 * years, "month"), codes)))
+    by = {c: {d[:4] + "-" + d[4:6]: cl for d, cl, *_ in rows} for c, rows in px.items() if rows}  # {코드: {달: 종가}} — 같은 달 마지막 봉
+    last = {c: rows[-1][1] for c, rows in px.items() if rows}
+    months = sorted({ym for v in by.values() for ym in v})[:-1]  # 이번 달은 진짜 시총으로 (wt_now)
+    hist = {n: [] for n in secs}
+    for ym in months:
+        w = wt_calc(secs, {c: v for c, v in caps.items() if c in by}, {c: by[c][ym] / last[c] for c in by if ym in by[c]})
+        for n in secs:
+            hist[n].append(w.get(n))
+    out = read_json(DATA / "sector_rank.json", {}) or {}
+    out["wt"] = {"m": months + wt["m"], "s": {n: hist[n] + wt["s"][n] for n in secs}, "n": wt["n"]}
+    write_json(DATA / "sector_rank.json", out)
+    print(f"■ ⛰ 업종 시총 비중 채움: {len(months) + 1}달 · {len(by)}/{len(codes)}종목 · " + " · ".join(f"{n} {v[-1]}%" for n, v in list(out['wt']['s'].items())[:6]))
+
+
 def build():
     cfg = load_yaml("sector_rank.yaml") or {}
     mn = float(cfg.get("min_cap", 1000))
@@ -118,10 +173,7 @@ def build():
     every = {c: (nm, cap) for rows in ind.values() for c, nm, cap in rows}
     plan = []
     for s in cfg.get("sectors") or []:
-        drop = {str(x) for x in s.get("drop") or []}
-        mem = {c: v for u in s.get("up") or [] for c, *v in ind.get(u, []) if c not in drop}
-        mem.update({str(c): list(every[str(c)]) for c in s.get("add") or [] if str(c) in every})
-        mem = {c: v for c, v in mem.items() if v[1] >= mn and not PREF.search(v[0])}
+        mem = {c: v for c, v in members(s, ind, every).items() if v[1] >= mn and not PREF.search(v[0])}
         if not mem:
             print(f"  🏁 {s['n']}: 종목 없음 (업종 이름 확인: {s.get('up')})")
             continue
@@ -173,7 +225,7 @@ def build():
     log = [{**e, **({"seed": 1} if seed else {})} for e in log_new if key(e) not in have] + [e for e in old if e["d"] >= cut]
     date = max((cl[-1][0] for cl in px.values() if cl), default="")
     return {"updated_at": now_kst().strftime("%Y-%m-%d %H:%M"), "date": f"{date[:4]}-{date[4:6]}-{date[6:]}" if date else "", "min_cap": mn,
-            "fetched": sum(1 for v in px.values() if v), "need": len(need), "sec": secs, "log": log[:300]}
+            "fetched": sum(1 for v in px.values() if v), "need": len(need), "sec": secs, "log": log[:300], "wt": wt_now(cfg, ind, every, mn, prev.get("wt"))[0]}
 
 
 def _safe(f, *a):
@@ -205,8 +257,15 @@ def _test():
     assert not events([{**r, "p20": -30.0 - i, "p5": -20.0 + i, "r5": r["r0"], "r20": r["r0"]} for i, r in enumerate(rows)], 15)  # 다 같이 빠지고 순위 그대로면 조용
     assert ranks({"x": 3, "y": 9, "z": 1}) == {"y": 1, "x": 2, "z": 3}
     assert PREF.search("삼성전자우") and PREF.search("현대차2우B") and not PREF.search("우리금융지주") and PREF.search("SK리츠")
+    # ⛰ 비중: 지금 60:40 → 그때 (가 값이 절반·다 는 상장 전) 30:(40) = 42.86%
+    assert wt_calc({"x": ["a"], "y": ["b", "c"]}, {"a": 60, "b": 30, "c": 10}) == {"x": 60.0, "y": 40.0}
+    assert wt_calc({"x": ["a"]}, {"a": 60, "b": 40, "c": 10}, {"a": 0.5, "b": 1.0}) == {"x": 42.86}
+    ind = {"업": [("a", "가", 5000.0), ("b", "가우", 2000.0), ("c", "작은", 500.0)], "딴": [("d", "라", 3000.0)]}
+    ev_ = {c: (nm, cap) for rows in ind.values() for c, nm, cap in rows}
+    w, _, caps = wt_now({"sectors": [{"n": "업", "up": ["업"]}]}, ind, ev_, 1000, {"m": ["2000-01"], "s": {"업": [11.0], "없어진": [1.0]}})
+    assert w["m"][0] == "2000-01" and len(w["m"]) == 2 and w["s"] == {"업": [11.0, 70.0]} and "c" not in caps, w  # 우선주 포함 · 500억은 뺌
     print("ok", [text("화장품", e) for e in ev][:3])
 
 
 if __name__ == "__main__":
-    _test() if "--test" in sys.argv else main()
+    _test() if "--test" in sys.argv else backfill() if "--backfill" in sys.argv else main()
