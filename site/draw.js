@@ -434,16 +434,32 @@ const DW_IDX = [
     ["091180", "자동차", "KODEX 자동차"], ["385510", "신재생에너지", "KODEX 신재생에너지액티브"], ["228790", "화장품", "TIGER 화장품"], ["421320", "우주항공", "PLUS 우주항공"], ["117700", "건설", "KODEX 건설"],
     ["475050", "엔터", "ACE KPOP포커스"], ["228800", "여행·레저", "TIGER 여행레저"], ["157490", "소프트웨어", "TIGER 소프트웨어"], ["438900", "음식료", "HANARO Fn K-푸드"]]],
 ];
+// 🇺🇸 미국 큰 회사 묶음 (사용자 12/3 "S&P500 100위·나스닥100·다우존스까지 차트 조회") ← data/us_big.json (collector/us_big.py, 네이버 지수 구성 · 시총 큰 순)
+//   내 종목(미국)은 내 종목 코드로 엶 (그은 선 draw:NVDA 를 그대로 보려고) · 나머지는 네이버 해외 코드 (/px, 13년 일봉) · 핀비즈식(fv.js)도 같이 씀
+const DW_US_H = [["sp", "S&P 500 시가총액 1~100위"], ["ndx", "나스닥100"], ["dji", "다우존스 30"]];
+let DW_US = null;
+const dwUsLoad = () => (DW.usp ||= fetch(`data/us_big.json?v=${encodeURIComponent(DASH.updated_at)}`).then((r) => r.json()).catch(() => ({})).then((j) => {
+  const own = new Map(DASH.stocks.filter((c) => c.market === "US").map((c) => [c.code, c])), G = { 관심: "⭐", 공동: "🤝" };
+  DW_US = { at: j.at, map: new Map() };
+  for (const [k] of DW_US_H) DW_US[k] = (j[k] || []).map(([code, name, tk]) => { const c = own.get(tk), x = c ? { code: c.code, name: `${G[c.group] || "💼"} ${c.name}`, tk } : { code, name, tk, idx: 1 }; DW_US.map.set(x.code, x); return x; });
+  return DW_US;
+}));
+function dwUsHTML(chip, again) {  // again = 목록이 오면 다시 그릴 함수
+  if (!DW_US) { dwUsLoad().then(again); return `<div class="src" style="margin:6px 2px">목록 불러오는 중…</div>`; }
+  if (!DW_US.map.size) return `<div class="src" style="margin:6px 2px">목록을 못 받았어요 — 🔎 종목 검색으로 찾아 주세요</div>`;
+  return DW_US_H.map(([k, h]) => `<div class="src" style="margin:6px 2px 2px">${h} · ${DW_US[k].length}개</div><div class="dwlist">${DW_US[k].map((x) => chip(x.code, x.name, x.tk)).join("")}</div>`).join("")
+    + `<div class="src" style="margin:0 2px 4px">시가총액 큰 순 · 네이버 지수 구성 (${esc(DW_US.at || "")}) · 💼⭐🤝 = 내 종목 (내 종목 자료·그은 선 그대로)</div>`;
+}
 const DW_IDXL = DW_IDX.flatMap(([, L]) => L.map(([code, s, etf]) => ({ code, name: etf ? `${s} · ${etf}` : s, idx: /^\d/.test(code) ? 0 : 1 })));  // idx = 가격에 소수점 (한국 ETF 만 원 단위)
 // 종목 고르기: 보유 · 관심 · 공동 · 📊 지수·ETF · 🔎 검색 (찾은 종목은 이 기기에 남음) + 일·주·월·연
 function dwPickDraw() {
   const list = DW.grp === "검색" ? DW.extra : DASH.stocks.filter((c) => (c.group || "보유") === DW.grp);
-  const has = (code) => (dwGet("draw:" + code, []) || []).length, GL = { 검색: "🔎 종목 검색", 지수: "📊 지수·ETF" };
+  const has = (code) => (dwGet("draw:" + code, []) || []).length, GL = { 검색: "🔎 종목 검색", 지수: "📊 지수·ETF", 미국: "🇺🇸 미국" };
   const chip = (code, name, sub) => `<button class="chip${code === DW.code ? " on" : ""}" data-code="${esc(code)}"${sub ? ` title="${esc(sub)}"` : ""}>${has(code) ? "✏️ " : ""}${esc(name)}${sub && /^[A-Z]+$/.test(sub) ? ` <span class="src">${esc(sub)}</span>` : ""}</button>`;
-  $("#dwPick").innerHTML = `<div class="dwbar"><div class="seg">${["보유", "관심", "공동", "지수", "검색"].map((g) => `<button data-g="${g}" class="${g === DW.grp ? "on" : ""}">${GL[g] || g}</button>`).join("")}</div>
+  $("#dwPick").innerHTML = `<div class="dwbar"><div class="seg">${["보유", "관심", "공동", "지수", "미국", "검색"].map((g) => `<button data-g="${g}" class="${g === DW.grp ? "on" : ""}">${GL[g] || g}</button>`).join("")}</div>
     <div class="seg">${DW_TF.map(([k, l]) => `<button data-tf="${k}" class="${k === DW.tf ? "on" : ""}">${l}</button>`).join("")}</div></div>
     ${DW.grp === "검색" ? `<div class="dwq"><input id="dwQ" class="sel" type="search" placeholder="종목 이름·코드 (한국·미국, 예: 하나머티, 엔비디아)" autocomplete="off"><div class="dwlist" id="dwQr"></div></div>` : ""}
-    ${DW.grp === "지수" ? DW_IDX.map(([h, L]) => `<div class="src" style="margin:6px 2px 2px">${h}${/ETF/.test(h) ? " — 업종마다 시총이 가장 큰 것 하나" : ""}</div><div class="dwlist">${L.map(([code, s, etf]) => chip(code, s, etf)).join("")}</div>`).join("")
+    ${DW.grp === "미국" ? dwUsHTML(chip, dwPickDraw) : DW.grp === "지수" ? DW_IDX.map(([h, L]) => `<div class="src" style="margin:6px 2px 2px">${h}${/ETF/.test(h) ? " — 업종마다 시총이 가장 큰 것 하나" : ""}</div><div class="dwlist">${L.map(([code, s, etf]) => chip(code, s, etf)).join("")}</div>`).join("")
     : `<div class="dwlist">${list.map((c) => chip(c.code, c.name)).join("")}
     ${DW.grp === "검색" && DW.extra.some((c) => c.code === DW.code && !c.keep) ? `<button class="chip" data-rm="${esc(DW.code)}">− 목록에서 빼기</button>` : ""}</div>`}`;
 }
@@ -474,11 +490,12 @@ async function dwOpen(code, full) {
   if (full) { $("#dwBox").classList.add("full"); dwUi(); }
   const own = (c) => DASH.stocks.find((x) => x.code === c), last = dwGet("draw:last", {});
   code = code || DW.code || last.code || DASH.stocks[0].code;
-  const o = own(code), ex0 = DW.extra.find((x) => x.code === code), ix = DW_IDXL.find((x) => x.code === code), ex = ex0 || ix;
+  if (!DW_US && !own(code) && code.includes(".")) await dwUsLoad();  // #draw/AAPL.O 로 바로 들어오면 목록부터
+  const o = own(code), ex0 = DW.extra.find((x) => x.code === code), ix = DW_IDXL.find((x) => x.code === code), us = DW_US?.map.get(code), ex = ex0 || ix || us;
   if (!o && !ex) return dwOpen(DASH.stocks[0].code);
   if (code !== DW.code || !DW.B) {
     DW.code = code; DW.name = (o || ex).name; DW.dec = o ? (o.currency === "USD" ? 2 : 0) : ex.idx ? 2 : 0;
-    DW.grp = ix && (DW.grp === "지수" || (!o && !ex0)) ? "지수" : !o || (DW.grp === "검색" && ex0) ? "검색" : DASH.stocks.some((x) => x.code === code && (x.group || "보유") === DW.grp) ? DW.grp : o.group || "보유";  // 보유·공동 둘 다 있는 종목은 보던 묶음 그대로
+    DW.grp = us && (DW.grp === "미국" || (!o && !ex0 && !ix)) ? "미국" : ix && (DW.grp === "지수" || (!o && !ex0)) ? "지수" : !o || (DW.grp === "검색" && ex0) ? "검색" : DASH.stocks.some((x) => x.code === code && (x.group || "보유") === DW.grp) ? DW.grp : o.group || "보유";  // 보유·공동 둘 다 있는 종목은 보던 묶음 그대로
     DW.dr = dwGet("draw:" + code, []) || []; DW.hist = []; DW.snap = JSON.stringify(DW.dr); DW.inv = !!(dwGet("draw:inv", null) || {})[code]; DW.sel = -1; DW.pend = null; DW.cross = null; DW.tool = ""; DW.B = null; DW.head = ""; DW.fl = []; DW.fm = []; dwInfo(null);
     dwPickDraw(); dwUi();
     dwFilLoad().then(() => { if (DW.code === code) { DW.fl = dwFilRows(code); dwUi(); } });

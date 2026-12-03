@@ -158,6 +158,7 @@ table.flow th:first-child, table.flow td:first-child { text-align: left; width: 
 table.flow tr.now td { background: var(--surface-2); }
 /* ✏️ 내 차트 (draw.js): 캔버스 위에 이름·도구 막대·색 막대를 얹음 */
 .dwbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 4px 0 6px; }
+#dwPick .dwbar > .seg:first-child, #fvPick .dwbar > .seg:first-child { display: flex; flex-wrap: wrap; } #dwPick .dwbar > .seg:first-child button, #fvPick .dwbar > .seg:first-child button { white-space: nowrap; }  /* 종목 묶음 단추 6개 (12/3 🇺🇸 미국 추가) — 폰에서 글자가 두 줄로 접히지 않게 단추째 줄바꿈 */
 .dwlist { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 8px; scrollbar-width: thin; }
 .dwlist .chip { white-space: nowrap; flex: none; }
 .dwq { margin-bottom: 4px; } .dwq input { width: min(100%, 360px); margin-bottom: 6px; }

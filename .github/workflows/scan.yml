@@ -45,6 +45,7 @@ jobs:
           git add site/data/align.json 2>/dev/null || true
           git add site/data/sector_rank.json 2>/dev/null || true  # 🏁 업종 시총 순위
           git add site/data/ma_signals.json 2>/dev/null || true  # 📶 차트 신호
+          git add site/data/us_big.json 2>/dev/null || true  # 🇺🇸 내 차트 미국 큰 회사 목록
           git add cache/wics.json cache/etf_hold.json 2>/dev/null || true  # 🪜 4단계 업종(WICS)·그룹판 ETF 구성 캐시
           if git diff --cached --quiet; then echo "변경 없음"; exit 0; fi
           git commit -m "시장 그룹판·차트 스캔 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')"

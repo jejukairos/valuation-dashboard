@@ -843,6 +843,11 @@ def main():
             ma_signal.main()
         except Exception as e:  # noqa: BLE001
             print("■ 📶 차트 신호 실패:", str(e)[:200])
+        try:  # 🇺🇸 내 차트·핀비즈식 '미국 큰 회사' 목록 (사용자 12/3) — 실패하면 지난 목록 그대로
+            import us_big
+            us_big.main()
+        except Exception as e:  # noqa: BLE001
+            print("■ 🇺🇸 미국 큰 회사 목록 실패:", str(e)[:200])
     if "--board" not in sys.argv and "--align" not in sys.argv:
         s = scan()
         write_json(DATA / "scan.json", {"updated_at": now_kst().strftime("%Y-%m-%d %H:%M"), **s})
