@@ -5804,59 +5804,8 @@ document.addEventListener("click", (e) => {
   const b = e.target.closest(".sigtop button"); if (!b) return;
   document.querySelectorAll(".sigtop button").forEach((x) => x.classList.toggle("on", x === b));
   const st = b.dataset.st, mac = st === "mac"; $("#sigMain").hidden = st !== "sig"; $("#sigMac").hidden = !mac; $("#sigEtfP").hidden = st !== "etf";
-  if (mac) Promise.all([keyLoad(), liqGet()]).then(([K, Lq]) => { $("#sigMac").innerHTML = liqHTML(Lq) + macHTML(K); });
+  if (mac) keyLoad().then((K) => { $("#sigMac").innerHTML = macHTML(K); });
 });
-// 💧 돈 흐름·공포 한눈에 (사용자 12/3 텔레그램 '유동성·신용 모니터' 그림: "한눈에 보고 싶다 · 국고채 3년·10년 따로 · 연준 자산·TGA·역레포 하나씩 + 순유동성 · 미국 10년·2년 따로 ·
-//   VIX·MOVE·VKOSPI · 회사채·CP·하이일드·VIX/VIX3M 은 빼고 · 기준은 쉽게") ← data/liq.json (collector/liq.py) → 📐 지표 맨 위
-let LIQ = null;
-async function liqGet() { if (!LIQ) { try { LIQ = await (await fetch("data/liq.json?t=" + Date.now(), { cache: "no-store" })).json(); } catch (_) { LIQ = {}; } } return LIQ; }
-const LIQ_G = [  // [묶음 이름, [[열쇠, 이름, 한 줄 설명, 단위(% · $ · 맨 숫자), 오르면 주식에 (1 편함 · -1 부담), 불안 선]]]
-  ["📈 금리 — 오르면 보통 주식에 부담", [["kr3y", "🇰🇷 국고채 3년", "한국 정부가 3년 빌릴 때 이자", "%", -1], ["kr10y", "🇰🇷 국고채 10년", "한국 정부가 10년 빌릴 때 이자", "%", -1],
-    ["us2y", "🇺🇸 미국 국채 2년", "연준 기준금리를 따라가는 가까운 금리", "%", -1], ["us10y", "🇺🇸 미국 국채 10년", "세계 돈값의 기준 — 주식 값 계산에 쓰여요", "%", -1]]],
-  ["💧 미국 돈 흐름 — 시장에 도는 돈", [["fed", "🏦 연준 자산", "연준이 사 둔 채권 = 시장에 풀어 둔 돈 (매주 수요일)", "$", 1], ["tga", "🏛 TGA (재무부 통장)", "미국 정부가 연준에 넣어 둔 돈 — 늘면 시장 돈이 빠져요", "$", -1],
-    ["rrp", "🅿️ 역레포", "은행·펀드가 연준에 하루 맡긴 돈 — 늘면 돈이 묶여요", "$", -1], ["net", "💧 순유동성", "연준 자산 − TGA − 역레포 = 시장에 실제로 도는 돈", "$", 1]]],
-  ["😨 공포 지수 — 높을수록 시장이 겁먹음", [["vix", "😨 VIX (미국 주식)", "S&P500 이 앞으로 한 달 얼마나 출렁일지 예상", "", -1, 25], ["move", "🌊 MOVE (미국 채권)", "미국 국채 금리가 얼마나 출렁일지 예상", "", -1, 130]]],
-];
-const liqM = (v, s) => { const a = Math.abs(v), g = v < 0 ? "-" : s && v > 0 ? "+" : ""; return a >= 1000 ? `${g}${n(a / 1000, 2)}조 달러` : `${g}${n(a * 10, a * 10 < 10 ? 1 : 0)}억 달러`; };  // 십억 달러 → 조·억 달러
-const liqF = (u, v, s) => ((v = Math.abs(v) < (u === "%" ? 0.005 : 0.05) ? 0 : v), u === "%" ? `${s && v > 0 ? "+" : ""}${n(v, 2)}${s ? "%p" : "%"}` : u === "$" ? liqM(v, s) : `${s && v > 0 ? "+" : ""}${n(v, 1)}`);
-function liqStat(S, u) {  // 지금 · 한 달 전 값 · 1년 안 자리(이보다 낮았던 날 %) · 1년 가운데 값
-  const last = S.at(-1), cut = new Date(Date.parse(last[0]) - 30 * 864e5).toISOString().slice(0, 10), ago = [...S].reverse().find((p) => p[0] <= cut), y1 = new Date(Date.parse(last[0]) - 365 * 864e5).toISOString().slice(0, 10);
-  const Y = S.filter((p) => p[0] >= y1), vs = Y.map((p) => p[1]).sort((a, b) => a - b), d = ago ? last[1] - ago[1] : null;
-  return { Y, now: last[1], date: last[0], d, p: Math.round((vs.filter((v) => v < last[1]).length / vs.length) * 100), med: vs[Math.floor(vs.length / 2)],
-    flat: d == null || (u === "%" ? Math.abs(d) < 0.03 : Math.abs(d) < Math.abs(last[1]) * 0.01) };
-}
-const liqPos = (p) => (p >= 90 ? "1년 중 아주 높은 편" : p >= 70 ? "1년 중 높은 편" : p <= 10 ? "1년 중 아주 낮은 편" : p <= 30 ? "1년 중 낮은 편" : "1년 중 보통");
-function liqSpark(st, u, line) {
-  const P = st.Y, N = P.length, W = 260, H = 104, x0 = 34, x1 = W - 6, top = 8, bot = H - 16, v = P.map((p) => p[1]).concat(line ? [line] : []);
-  const lo = Math.min(...v), hi = Math.max(...v), pad = (hi - lo) * 0.08 || 1, L = lo - pad, R = hi + pad, X = (i) => x0 + ((x1 - x0) * i) / (N - 1), Y = (a) => bot - ((a - L) / (R - L)) * (bot - top);
-  const yl = (a) => `<text x="${x0 - 3}" y="${(Y(a) + 3).toFixed(1)}" text-anchor="end" class="qx">${esc(u === "$" ? (a >= 1000 ? `${n(a / 1000, 1)}조` : `${n(a * 10, 0)}억`) : n(a, u === "%" ? 1 : 0))}</text>`;
-  let g = `<line x1="${x0}" x2="${x1}" y1="${Y(st.med).toFixed(1)}" y2="${Y(st.med).toFixed(1)}" stroke="var(--muted)" stroke-dasharray="3 3"/>`;
-  if (line) g += `<line x1="${x0}" x2="${x1}" y1="${Y(line).toFixed(1)}" y2="${Y(line).toFixed(1)}" stroke="var(--bad)" stroke-dasharray="1.5 2.5"/>`;
-  g += yl(hi) + yl(lo) + P.map((p, i) => (p[0].slice(5, 7) % 3 === 1 && (i === 0 || P[i - 1][0].slice(5, 7) !== p[0].slice(5, 7)) ? `<text x="${X(i).toFixed(1)}" y="${H - 3}" text-anchor="middle" class="qx">${p[0].slice(2, 4)}.${p[0].slice(5, 7)}</text>` : "")).join("");
-  g += `<path d="${P.map((p, i) => `${i ? "L" : "M"}${X(i).toFixed(1)},${Y(p[1]).toFixed(1)}`).join("")}" fill="none" stroke="var(--ink)" stroke-width="1.6" stroke-linejoin="round"/><circle cx="${X(N - 1).toFixed(1)}" cy="${Y(st.now).toFixed(1)}" r="3.2" fill="var(--ink)"/>`;
-  return `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="1년 그림">${g}${tipCols(X, (x1 - x0) / (N - 1), 0, H, P.map((p) => `${p[0]}: ${liqF(u, p[1])}`))}</svg>`;
-}
-function liqHTML(D) {
-  const S = D?.s || {}, md = (d) => `${+d.slice(5, 7)}/${+d.slice(8)}`, bad = [];
-  if (!S.net && !S.vix) return "";
-  const tile = ([k, nm, say, u, gd, line]) => {
-    if ((S[k] || []).length < 20) return "";
-    const st = liqStat(S[k], u), dir = st.flat ? 0 : Math.sign(st.d) * gd, over = line && st.now >= line;
-    if (dir < 0 || over) bad.push(nm.replace(/^\S+\s/, ""));
-    const sp = k === "kr10y" && S.kr3y ? ["10년 − 3년", st.now - S.kr3y.at(-1)[1]] : k === "us10y" && S.us2y ? ["10년 − 2년", st.now - S.us2y.at(-1)[1]] : null;
-    return `<div class="liqt${over ? " over" : ""}"><div><b>${esc(nm)}</b>${(D.stale || []).includes(k) ? ' <span class="pill red" style="font-size:11px">못 받음 — 지난 값</span>' : ""}</div><div class="src">${esc(say)}</div>
-      <div style="display:flex;justify-content:space-between;align-items:baseline;gap:6px;margin-top:2px"><span class="tv">${liqF(u, st.now)}</span><span class="src">${md(st.date)}</span></div>
-      <div style="font-size:12.5px">한 달 전보다 <b style="color:var(${dir > 0 ? "--good-ink" : dir < 0 ? "--bad-ink" : "--ink-2"})">${st.d == null ? "-" : liqF(u, st.d, true)}</b>${dir ? ` <span class="src">(${dir > 0 ? "주식에 편한 쪽" : "주식에 부담 쪽"})</span>` : ' <span class="src">(거의 그대로)</span>'}</div>
-      <div style="font-size:12.5px"><b>${liqPos(st.p)}</b>${over ? ` · <b style="color:var(--bad-ink)">⚠ 불안 선 ${line} 위</b>` : ""}</div>
-      ${liqSpark(st, u, line)}${sp ? `<div class="src">${sp[0]} = <b>${liqF("%", sp[1], true)}</b> — 0 에 가깝거나 마이너스면 '경기가 나빠질까' 걱정이 크다는 뜻</div>` : ""}</div>`;
-  };
-  const body = LIQ_G.map(([t, L]) => `<div class="chart-title" style="margin-top:10px"><b>${esc(t)}</b></div><div class="liqg">${L.map(tile).join("")}${t.startsWith("😨") ? `<div class="liqt"><b>🇰🇷 VKOSPI (한국 주식 공포)</b><div class="src">코스피200 이 한 달 얼마나 출렁일지 예상 — 거래소(KRX) 자료가 로그인을 요구해서 아직 자동으로 못 받아요</div></div>` : ""}</div>`).join("");
-  return `<div class="card" style="margin-bottom:10px"><div class="chart-title" style="margin-top:0"><b>💧 돈 흐름·금리·공포 한눈에</b> <span class="src">1년 · 매일 아침 갱신 · ${esc(D.updated_at || "")}</span></div>
-    <div class="kidbox" style="margin:4px 0;font-size:13px">🐣 칸마다 읽는 법 — ① <b>큰 숫자</b> = 지금 ② <b>한 달 전보다</b>: 초록 = 주식에 편해진 쪽, 빨강 = 부담이 커진 쪽 ③ <b>1년 중 높은 편·낮은 편</b> = 지난 1년과 견준 자리 ④ 그림의 회색 점선 = 1년 가운데 값, 빨간 점선 = 불안 선 (넘으면 칸이 빨개져요)</div>
-    ${body}
-    <div class="note">${bad.length ? `🔴 한 달 사이 주식에 부담 쪽 ${bad.length}개: ${bad.map(esc).join(" · ")}` : "🟢 한 달 사이 주식에 부담 쪽으로 움직인 칸이 없어요"}</div>
-    <div class="note src">출처: 국고채 = 한국은행 ECOS · 미국 국채 2년·10년·연준 자산 = 연준 H.15·H.4.1 (FRED 와 같은 숫자 — FRED 가 접속을 끊어 원래 출처에서 받아요) · TGA = 미국 재무부 일일 명세서 (매일, 그림 글의 주간 값과 조금 달라요) · 역레포 = 뉴욕 연준 · VIX·MOVE = 야후 · 불안 선 VIX 25 · MOVE 130 은 받은 그림의 선 그대로 · 신호일 뿐 사고팔 판단이 아니에요</div></div>`;
-}
 
 // ⭐ 관심 밖 종목 (사용자 11/17, 리처드 번스타인 『소음과 투자』 "모두가 떠들 때가 아니라 아무 말도 없을 때가 기회") → 📡 신호 탭 맨 위 · 보유 → 관심 → 공동
 //   한국 = 한경 공개 기업 리포트 6개월 개수 (rep_all.json, 매일) · 미국 = 야후 컨센서스 애널리스트 수 (n_anal) · 우선주는 보통주와 같아서 뺌

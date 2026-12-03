@@ -457,8 +457,6 @@ ul.news li .src, ul.news li .note { display: block; margin-top: 2px; }
 .srb { display: grid; grid-template-columns: repeat(auto-fill, minmax(262px, 1fr)); gap: 8px; margin-top: 6px; }
 .srb-b { border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--surface); }
 .srb-h { display: flex; justify-content: space-between; align-items: center; padding: 5px 8px; background: var(--surface-2); font-weight: 700; font-size: 14px; }
-.liqg { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; } @media (max-width: 760px) { .liqg { grid-template-columns: repeat(2, minmax(0, 1fr)); } }  /* 💧 돈 흐름 한눈에: 컴퓨터 한 줄 4칸 · 휴대폰 2칸 */
-.liqt { border: 1px solid var(--border); border-radius: 10px; padding: 7px 8px; min-width: 0; font-size: 13px; line-height: 1.45; } .liqt.over { border-color: var(--bad); background: var(--bad-bg); } .liqt svg { width: 100%; height: auto; display: block; margin-top: 4px; } .liqt .tv { font-size: 20px; } @media (max-width: 760px) { .liqt .tv { font-size: 15px; } }
 .swr > summary, .swh { display: grid; grid-template-columns: minmax(0, 1fr) 5.6em 5.2em 64px; gap: 6px; align-items: center; padding: 6px 2px; border-top: 1px solid var(--border); font-size: 13.5px; cursor: pointer; }  /* ⛰ 업종 시총 비중 줄 */
 .swr > summary > :nth-child(2), .swr > summary > :nth-child(3), .swh > :nth-child(2), .swh > :nth-child(3) { text-align: right; font-variant-numeric: tabular-nums; } .swh { cursor: default; border-top: 0; padding-bottom: 2px; } .swr[open] > summary { background: var(--surface-2); }
 .srb-r { display: grid; grid-template-columns: 16px minmax(0, 1fr) 50px 12px 50px; gap: 4px; align-items: center; padding: 2px 6px; font-size: 12.5px; border-top: 1px solid var(--border); }
