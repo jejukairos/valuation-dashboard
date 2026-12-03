@@ -4661,8 +4661,30 @@ function feedMore(x, seen) {
 function feedEst(ys) {
   if (!ys.length) return "";
   const P = (x) => +(x.t.match(/1주 ([+-]?[\d.]+)%/)?.[1] ?? 0), M = (x) => x.t.match(/1개월 ([+-]?[\d.]+)%/)?.[1], W = (x) => x.t.split(" 추정치")[0];
+  // 사용자 12/3 "구체적으로 — 얼마에서 얼마로, 어디에서 내렸는지 · 누르면 원문과 어느 증권사가 어떻게" ← feed.py 가 붙인 v [1주 전, 지금] · cd 바뀐 날 · yrs 해마다 · reps 그 무렵 리포트 (와이즈리포트 표)
+  const fv = (x, v) => (v == null ? "-" : x.un === "$" ? `$${n(v, 2)}` : `${n(v)}억 원`), md = (d) => `${+d.slice(5, 7)}/${+d.slice(8)}`, dd = (a, b) => Math.round((Date.parse(a) - Date.parse(b)) / 864e5);
+  const pc = (a, b, p) => (a && b && a > 0 && b > 0 && a !== b ? ` <b class="${b > a ? "up" : "dn"}">(${b > a ? "+" : ""}${n(p ?? (b / a - 1) * 100, 1)}%)</b>` : a === b ? ' <span class="src">(그대로)</span>' : "");
+  const fm = (a) => (a || "").replace(/투자증권|금융투자|증권/g, "");  // 'LS증권' ↔ 와이즈리포트 'LS'
+  const body = (x) => {
+    const y0 = (x.t.match(/^(\d+)년/) || [])[1], cd = x.cd || x.d, kr = x.un !== "$", hk = (REPS?.stocks?.find((s) => s.code === x.code)?.list || []);
+    const R = (x.reps || hk.map((r) => ({ d: r.d, firm: r.firm, who: r.who, t: r.t, rating: r.rating, tp: r.tp ? n(r.tp) : "", tp_chg: r.tp_dir ? `목표주가 ${r.tp_dir}` : "" }))).filter((r) => r.firm !== "해당기업" && dd(cd, r.d) <= 45 && dd(r.d, cd) <= 7).slice(0, 6);
+    const near = R.some((r) => Math.abs(dd(cd, r.d)) <= 3);
+    const rep = (r) => { const h = hk.find((k) => k.d === r.d && fm(k.firm) === fm(r.firm)), g = dd(cd, r.d);
+      return `<li${Math.abs(g) <= 3 ? ' style="background:var(--warn-bg);border-radius:6px;padding:2px 4px"' : ""}><b>${md(r.d)} ${esc(r.firm)}</b>${r.who ? ` <span class="src">${esc(r.who)}</span>` : ""} · ${esc(r.rating || "의견 없음")}${r.tp ? ` · 목표가 <b>${esc(r.tp)}원</b>` : ""}${r.tp_chg && r.tp_chg !== "목표주가 없음" ? ` <span class="src">(${esc(r.tp_chg)})</span>` : ""}
+        <span class="src">· ${g === 0 ? "바뀐 날 당일" : g > 0 ? `바뀐 날 ${g}일 전` : `바뀐 날 ${-g}일 뒤`}</span><br>“${esc(r.t)}”${r.sum && r.sum !== "▶" ? `<div class="src">${esc(r.sum)}</div>` : ""}${h?.u ? ` <a href="${esc(h.u)}" target="_blank" rel="noopener">📄 원문 PDF</a>` : ""}</li>`; };
+    return `<div style="margin:4px 0 2px 2px;font-size:13.5px;line-height:1.6">
+      <div>📊 <b>해마다</b> (1주 전 → 지금): ${Object.entries(x.yrs || {}).map(([y, [a, b]]) => `<span style="white-space:nowrap${y === y0 ? ";font-weight:700" : ""}">${y}년 ${fv(x, a)} → ${fv(x, b)}${pc(a, b, y === y0 ? P(x) : null)}</span>`).join(" · ") || "-"}</div>
+      <div>🔎 <b>어디 숫자?</b> ${kr ? "와이즈리포트(에프앤가이드) 컨센서스 — 여러 증권사 예상을 평균한 숫자예요. 네이버 증권 '종목분석 → 컨센서스'와 같은 숫자예요." : "야후 파이낸스 컨센서스 — 여러 증권사 EPS 예상의 평균이에요."} <b>어느 증권사가 숫자를 바꿨는지는 공개되지 않아요</b> — 그래서 바뀐 날(${md(cd)}) 무렵 리포트를 같이 보여 드려요.</div>
+      ${R.length ? `<div style="margin-top:4px">📑 <b>그 무렵 리포트</b> <span class="src">(바뀐 날 앞 45일 ~ 뒤 7일 · 최신이 위 · 노란 줄 = 바뀐 날 앞뒤 3일)</span></div><ul class="irl" style="margin:2px 0">${R.map(rep).join("")}</ul>` : ""}
+      ${kr ? `<div class="src">📄 원문 PDF 는 증권사가 공개한 것만 붙어요 · 이 목록의 출처: <a href="https://navercomp.wisereport.co.kr/v2/company/c1080001.aspx?cmp_cd=${esc(x.code)}" target="_blank" rel="noopener">와이즈리포트 '최근 리포트' 표</a> (제목·요약까지만 공개).</div>` : ""}
+      ${near ? "" : `<div class="src">⚠ 바뀐 날 앞뒤 3일 안에 새 리포트가 없어요 — 증권사가 리포트 없이 예상 숫자만 고쳤거나, 오래된 예상이 평균에서 빠질 때도 이렇게 바뀌어요.</div>`}
+      <div><a href="${esc(x.go || "#")}">종목 상세 📈 이익 추정치 흐름 그림 →</a></div></div>`;
+  };
+  const line = (x, up) => (x.v ? `<details class="fvt" style="margin-top:6px"><summary style="cursor:pointer"><a href="${esc(x.go || "#")}"><b style="font-size:17px">${esc(x.name)}</b></a> <b style="font-size:15px;color:var(--${up ? "good" : "bad"}-ink)">${P(x) > 0 ? "+" : ""}${n(P(x), 1)}%</b>${feedCap(x.code)}
+      <div style="font-size:14px;margin:2px 0 0 2px">${esc(W(x))} 예상 <b>${fv(x, x.v[0])} → ${fv(x, x.v[1])}</b> <span class="src">· ${x.cd ? `${md(x.cd)} 바뀜` : "1주 새"}${M(x) ? ` · 1개월 ${+M(x) > 0 ? "+" : ""}${n(+M(x), 1)}%` : ""} · ${x.un === "$" ? "야후" : "와이즈리포트"} 컨센서스 · 누르면 그 무렵 리포트</span></div></summary>${body(x)}</details>`
+    : `<div style="margin-top:6px"><a href="${esc(x.go || "#")}"><b style="font-size:17px">${esc(x.name)}</b></a> <b style="font-size:15px;color:var(--${up ? "good" : "bad"}-ink)">${P(x) > 0 ? "+" : ""}${n(P(x), 1)}%</b>${feedCap(x.code)} <span class="src">· 1주 · ${esc(W(x))}${M(x) ? ` · 1개월 ${+M(x) > 0 ? "+" : ""}${n(+M(x), 1)}%` : ""}</span></div>`);
   const box = (L, up) => (L.length ? `<div style="flex:1 1 250px;border-radius:10px;padding:8px 12px;background:var(--${up ? "good" : "bad"}-bg)"><b style="font-size:15px;color:var(--${up ? "good" : "bad"}-ink)">${up ? "📈 이익 추정치 올림" : "📉 이익 추정치 내림"} ${L.length}곳</b>
-    ${L.map((x) => `<div style="margin-top:6px"><a href="${esc(x.go || "#")}"><b style="font-size:17px">${esc(x.name)}</b></a> <b style="font-size:15px;color:var(--${up ? "good" : "bad"}-ink)">${P(x) > 0 ? "+" : ""}${n(P(x), 1)}%</b>${feedCap(x.code)} <span class="src">· 1주 · ${esc(W(x))}${M(x) ? ` · 1개월 ${+M(x) > 0 ? "+" : ""}${n(+M(x), 1)}%` : ""}</span></div>`).join("")}</div>` : "");
+    ${L.map((x) => line(x, up)).join("")}</div>` : "");
   return `<div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0">${box(ys.filter((x) => P(x) > 0).sort((a, b) => P(b) - P(a)), true)}${box(ys.filter((x) => P(x) <= 0).sort((a, b) => P(a) - P(b)), false)}</div>`;
 }
 // 🔎 지난 소식 찾기 (사용자 11/27 "7일 지나면 날아가는 게 아쉽다 — 에이피알을 검색하면 옛날 것까지 타임라인으로") ← data/feed_all.json (feed.py archive, 계속 쌓임)
@@ -5847,26 +5869,46 @@ function srMini(k) {  // [전일 종가, 시가, 고가, 저가, 종가] · 점�
   const [pc, o, h, l, c] = k, lo = Math.min(l, pc), hi = Math.max(h, pc), Y = (v) => (1 + (hi > lo ? ((hi - v) / (hi - lo)) * 14 : 7)).toFixed(1), col = c >= o ? "#d63b3b" : "#2f6fdb";
   return `<svg width="12" height="16" viewBox="0 0 12 16" aria-hidden="true"><line x1="0" x2="12" y1="${Y(pc)}" y2="${Y(pc)}" stroke="var(--muted)" stroke-dasharray="2 1" stroke-width=".8"/><line x1="6" x2="6" y1="${Y(h)}" y2="${Y(l)}" stroke="${col}"/><rect x="2.5" y="${Math.min(Y(o), Y(c))}" width="7" height="${Math.max(1, Math.abs(Y(o) - Y(c))).toFixed(1)}" fill="${col}"/></svg>`;
 }
+// 🔄 상자 아래 주간 순위 변화 (사용자 12/3 "며칠부터 며칠까지 일주일 · 이번 주가 금요일까지 안 끝났으면 지난주도 · 뭐가 올라갔는지 짧게 · 한 번 더 누르면 자세히")
+//   ← sector_rank.json wk [[첫날, 끝날] 이번 주, 지난주] · 줄 w [이번 주 시작·지난주 시작 때 순위] · q [이번 주·지난주 시총 변화 %] (sector_rank.py weeks)
+function srWeek(s, G, shown) {
+  const W = SR.wk || [], md = (d) => `${+d.slice(5, 7)}/${+d.slice(8)}`;
+  if (!W.length) return "";
+  const mv = (i) => s.rows.map((r) => ({ r, a: r.w?.[i], b: i ? r.w?.[0] : r.r0, p: r.q?.[i] })).filter((x) => x.a && x.b && x.a !== x.b).sort((x, y) => x.b - y.b);
+  const M = W.map((_, i) => mv(i)), ar = (x) => `<b style="color:var(${x.a > x.b ? "--good-ink" : "--bad-ink"})">${x.a > x.b ? "▲" : "▼"}${Math.abs(x.a - x.b)}</b>`;
+  const lab = (i) => `${i ? "지난주" : "이번 주"} ${md(W[i][0])}~${md(W[i][1])}`, live = new Date(W[0][1]).getUTCDay() !== 5;  // 금요일 종가까지 나왔으면 이번 주는 끝
+  // 짧은 줄 = 보이는 줄(12등 안 + 우리 종목) 가운데 올라간 회사 + 내려간 우리 종목 · 우리 종목 먼저
+  const key = (i) => M[i].filter((x) => shown.has(x.r.code) && (x.a > x.b || G.has(x.r.code))).sort((x, y) => (G.has(y.r.code) - G.has(x.r.code)) || x.b - y.b);
+  const one = (x) => `<span style="white-space:nowrap">${G.has(x.r.code) ? `<b>${esc(x.r.name)}</b>` : esc(x.r.name)} ${x.a}→${x.b}위 ${ar(x)}</span>`;
+  const short = (i) => { const K = key(i); return `<b>${lab(i)}</b>${i === 0 && live ? ' <span class="src">(진행 중)</span>' : ""} ${K.length ? K.slice(0, 3).map(one).join(" · ") + (K.length > 3 ? ` <span class="src">외 ${K.length - 3}</span>` : "") : '<span class="src">순서 그대로</span>'}`; };
+  const use = W.map((_, i) => i).filter((i) => i === 0 || live);  // 이번 주가 끝났으면 이번 주만
+  if (!M.some((m) => m.length)) return `<div class="src" style="border-top:1px solid var(--border);padding:4px 8px">🔄 ${use.map(lab).join(" · ")} 순서 그대로</div>`;
+  const pas = (x, m) => m.filter((y) => (x.a > x.b ? y.a < x.a && y.b > x.b : y.a > x.a && y.b < x.b)).map((y) => y.r.name).slice(0, 4);
+  const li = (x, m) => { const p = pas(x, m); return `<li>${ar(x)} ${G.has(x.r.code) ? `<a href="#stock/${esc(x.r.code)}"><b>${esc(x.r.name)}</b></a>` : esc(x.r.name)} ${x.a}위 → <b>${x.b}위</b>${x.p != null ? ` <span class="${kcol(x.p)}">시총 ${sg(x.p)}</span>` : ""}${p.length ? ` <span class="src">· ${esc(p.join(", "))}${x.a > x.b ? " 추월" : "에 밀림"}</span>` : ""}</li>`; };
+  const full = (i) => `<div style="margin-top:4px"><b>${lab(i)}</b> <span class="src">${M[i].length ? `바뀐 회사 ${M[i].length}곳` : "순서 그대로"}</span>${M[i].length ? `<ul class="irl" style="margin:2px 0">${[...M[i].filter((x) => x.a > x.b), ...M[i].filter((x) => x.a < x.b)].map((x) => li(x, M[i])).join("")}</ul>` : ""}</div>`;
+  return `<details class="fvt" style="border-top:1px solid var(--border);padding:4px 8px;font-size:12.5px;line-height:1.5"><summary style="cursor:pointer">🔄 ${use.map(short).join("<br>")}</summary>${W.map((_, i) => full(i)).join("")}
+    <div class="src">순위 = 그 주 마지막 종가 기준 (${s.rows.length}곳 안에서) · 시총 % = 그 주 동안 변화 · 위 = 올라간 회사, 아래 = 내려간 회사</div></details>`;
+}
 function srBoard(R) {
   const KR = DASH.stocks.filter((c) => c.market !== "US"), G = new Map(KR.map((c) => [c.code, c.group || "보유"])), IX = new Map(KR.map((c, i) => [c.code, i])), GO = ["보유", "관심", "공동"];
   const S = (R.sec || []).map((s) => { const o = s.rows.filter((r) => G.has(r.code)); return { s, o, g: Math.min(9, ...o.map((r) => GO.indexOf(G.get(r.code)))), i: Math.min(...o.map((r) => IX.get(r.code))) }; })
     .filter((x) => x.g < 9).sort((a, b) => a.g - b.g || a.i - b.i), seen = new Set();
   const box = ({ s }) => {
     const top = s.rows.slice(0, 12), L = [...top, ...s.rows.slice(12).filter((r) => G.has(r.code))], d1 = top.filter((r) => r.d1 != null), w = d1.reduce((a, r) => a + r.cap, 0), avg = w ? d1.reduce((a, r) => a + r.cap * r.d1, 0) / w : null;
-    const row = (r, i) => { const g = G.get(r.code), d = r.r5 != null ? r.r5 - r.r0 : 0;
+    const row = (r, i) => { const g = G.get(r.code), a = r.w?.[0] ?? r.r5, d = a != null ? a - r.r0 : 0;
       return `${i === top.length ? '<div class="srb-r src" style="justify-content:center;display:block;text-align:center">⋯</div>' : ""}<div class="srb-r"${g ? ` style="background:var(${g === "보유" ? "--warn-bg" : "--surface-2"})"` : ""}><span class="src">${r.r0}</span><span class="srb-n">${g ? `<a href="#stock/${esc(r.code)}"><b>${esc(r.name)}</b></a>` : esc(r.name)}${d ? ` <b style="font-size:10px;color:var(${d > 0 ? "--good-ink" : "--bad-ink"})">${d > 0 ? "▲" : "▼"}${Math.abs(d)}</b>` : ""}</span><span class="${kcol(r.d1)}">${r.d1 == null ? "-" : sg(r.d1, 2)}</span>${srMini(r.k)}<span>${srCap(r.cap)}</span></div>`; };
-    return `<div class="srb-b"><div class="srb-h"><span>${esc(s.n)}</span><span class="${kcol(avg)}" style="font-size:13px">${avg == null ? "" : sg(avg, 2)}</span></div>${L.map(row).join("")}</div>`;
+    return `<div class="srb-b"><div class="srb-h"><span>${esc(s.n)}</span><span class="${kcol(avg)}" style="font-size:13px">${avg == null ? "" : sg(avg, 2)}</span></div>${L.map(row).join("")}${srWeek(s, G, new Set(L.map((r) => r.code)))}</div>`;
   };
   const grp = (g, open) => { const B = S.filter((x) => GO[x.g] === g && !x.o.every((r) => seen.has(r.code))); B.forEach((x) => x.o.forEach((r) => seen.add(r.code)));
     return B.length ? `<details class="fvt"${open ? " open" : ""}><summary class="chart-title"><b>${g === "보유" ? "💼 보유" : g === "관심" ? "⭐ 관심" : "🤝 공동"} 종목 업종 ${B.length}개</b> <span class="src">${B.map((x) => esc(x.s.n)).join(" · ")}</span></summary><div class="srb">${B.map(box).join("")}</div></details>` : ""; };
   const h = grp("보유", true) + grp("관심", false) + grp("공동", false);
   return h ? `<div class="card" style="margin-bottom:10px"><div class="chart-title"><b>📊 업종 시총판 — 내 종목 업종을 시총 순으로</b> <span class="src">한국 · ${esc(R.date || "")} 종가 · 평일 아침·장 마감 뒤</span></div>${h}
-    <div class="note src">줄 = 시총 순위 · 이름 옆 ▲▼ = 1주 전보다 순위가 몇 칸 올랐나·내렸나 · % = 오늘(그날) 등락률 · 작은 캔들 = 그날 시가·고가·저가·종가 (점선 = 전날 종가) · 업종 옆 % = 상자 안 12곳 시총 가중 평균 · 노란 줄 = 💼 보유 · 회색 줄 = ⭐ 관심·🤝 공동 (12등 밖이면 ⋯ 밑에) · 미국 종목·묶음에 없는 업종(정유·전력·지주 등)은 아직 없음 · 네이버 증권 업종 기준</div></div>` : "";
+    <div class="note src">줄 = 시총 순위 · 이름 옆 ▲▼ = 이번 주(지난주 마지막 종가 → 지금) 순위가 몇 칸 올랐나·내렸나 · 상자 아래 🔄 = 이번 주·지난주에 바뀐 순서 (누르면 자세히) · % = 오늘(그날) 등락률 · 작은 캔들 = 그날 시가·고가·저가·종가 (점선 = 전날 종가) · 업종 옆 % = 상자 안 12곳 시총 가중 평균 · 노란 줄 = 💼 보유 · 회색 줄 = ⭐ 관심·🤝 공동 (12등 밖이면 ⋯ 밑에) · 미국 종목·묶음에 없는 업종(정유·전력·지주 등)은 아직 없음 · 네이버 증권 업종 기준</div></div>` : "";
 }
 async function srSigHTML() {
   const R = await srGet(), S = R.sec || [];
   if (!S.length) return "";
-  return srBoard(R) + swHTML(R) + await srSigBody(R, S);
+  return [srBoard(R), swHTML(R) + await srSigBody(R, S)];  // [맨 위 시총판, 아래 ⛰·🏁] (사용자 12/3 "시총판을 제일 위로")
 }
 // ⛰ 업종 시총 비중 (사용자 12/3 유진 '주도업종 비중 급증 후유증': "산이 높으면 골이 깊다 — 업종마다 비중을 넣어 트래킹") ← sector_rank.json wt {m: [달], s: {묶음: [비중 %]}} (sector_rank.py wt_now · 옛날 달 = --backfill)
 function swStat(v, m) {  // 지금 · 3년(36달) 저점 [값, 달] 과 그 배수 x · 온 기간 고점 [값, 달] 과 고점 대비 dd %
@@ -5896,7 +5938,8 @@ async function srSigBody(R, S) {
   return `<div class="card" style="margin-bottom:10px"><div class="chart-title"><b>🏁 업종 시총 순위 변화 — 1주·1개월</b> <span class="src">${S.length}개 업종 · 1,000억 이상 · ${esc(R.date || "")} · 평일 아침·장 마감 뒤</span></div>
     <div class="kidbox" style="margin:4px 0;font-size:13px">🐣 같은 업종 안에서 회사 몸값(시가총액) 순서가 바뀌면, 돈이 그 회사 쪽으로 옮겨 간다는 신호예요. <b>👑 1등이 바뀜</b>·<b>🟢 밑에서 치고 올라옴</b>(10등 안)은 눈여겨보고, <b>🔴 업종보다 많이 빠짐</b>(5% 넘게, 업종 가운데보다 1주 10%p·1개월 15%p 더)은 무슨 일인지 꼭 확인해요.</div>
     <div class="note">👑 ${cnt("king")} · 🟢 ${cnt("up")} · 🔴 ${cnt("down")}${today.length ? ` · 오늘 새로 ${today.length}건` : ""}</div>
-    ${ours.length ? `<div style="margin-top:6px"><b>⭐ 우리 종목</b> <span class="src">굵은 막대 = 이 회사 시총 변화 · 옅은 막대 = 같은 업종 가운데 회사</span>${ours.map((e) => srVis(e, e.sec)).join("")}</div>` : ""}
+    ${ours.length ? `<div class="src" style="margin-top:6px">굵은 막대 = 이 회사 시총 변화 · 옅은 막대 = 같은 업종 가운데 회사</div>` + ["보유", "관심", "공동"].map((g) => { const L = ours.filter((e) => grp(DASH.stocks.find((c) => c.code === e.code)) === g);  // 사용자 12/3 "보유가 맨 위, 그 밑에 관심 — 섞지 말 것"
+      return L.length ? `<div style="margin-top:8px"><b style="font-size:15px">${FG[g]} 종목</b> <span class="src">${L.length}건</span>${L.map((e) => srVis(e, e.sec)).join("")}</div>` : ""; }).join("") : ""}
     <details class="fvt"${ours.length ? "" : " open"}><summary class="chart-title">업종마다 바뀐 것 (${all.length}건)</summary>${S.filter((s) => s.ev.length).map((s) => `<div style="margin-top:10px"><b>${esc(s.n)}</b>${s.ev.map((e) => srVis(e, s.n)).join("")}</div>`).join("")}</details>
     <details class="fvt"><summary class="chart-title">업종별 순위표 (${S.length}개) — 눌러서 보기</summary>${S.map((s) => srCard(s, false)).join("")}</details>
     <div class="note src">산업 탭 업종 칸 맨 위에도 같은 표 · 새로 바뀐 것은 🔔 새 소식에도 올라가요 · 묶음 = config/sector_rank.yaml (네이버 증권 업종 + 손으로 더하고 뺌)</div></div>`;
@@ -6030,7 +6073,10 @@ async function loadPBR() {
   }
   signalHTML().then((h) => { $("#signalBody").innerHTML = h; }).catch(() => { $("#signalBody").innerHTML = `<div class="empty">신호 표를 못 그렸어요.</div>`; });
   quietHTML().then((h) => { $("#sigQuiet").innerHTML = h; }).catch(() => {});
-  srSigHTML().then((h) => { $("#sigRank").innerHTML = h; }).catch(() => {});
+  srSigHTML().then((h) => { $("#sigBoard").innerHTML = h[0] || ""; $("#sigRank").innerHTML = h[1] || ""; }).catch(() => {});
+  feedGet().then(async (F) => { await repGet().catch(() => {});  // 📈 내 종목 이익 추정치 (새 소식과 같은 칸 · 종목마다 가장 최근 것만)
+    const E = (F.items || []).filter((x) => x.k === "📈 추정치").filter((x, i, a) => a.findIndex((y) => y.code === x.code) === i);
+    $("#sigEst").innerHTML = E.length ? `<div class="card" style="margin-bottom:10px"><div class="chart-title"><b>📈 내 종목 이익 추정치 바뀐 것</b> <span class="src">최근 7일 · 1주 새 3% 넘게 · 줄을 누르면 얼마에서 얼마로·그 무렵 리포트</span></div>${feedEst(E)}</div>` : ""; }).catch(() => {});
   revWkHTML().then((h) => { $("#sigRev").innerHTML = h; }).catch(() => {});
   big5HTML().then((h) => { $("#sigBig5").innerHTML = h; }).catch(() => {});
   Promise.all([drGet(), keyLoad()]).then(() => { $("#sigDram").innerHTML = drHTML(); }).catch(() => {});  // 💾 D램 (사용자 11/30 "D램 데이터는 신호 탭에 트래킹") — 산업 탭엔 안내 줄만
@@ -8345,7 +8391,8 @@ async function cat6HTML() {
   if (!TL) { try { TL = await (await fetch(`data/timeline.json?t=${Date.now()}`, { cache: "no-store" })).json(); } catch (_) { TL = {}; } }
   const A = TL.alarm || [], td = kstDay(), w0 = kstDay(6), P = { 보유: 0, 관심: 1, 공동: 2, 공통: 3 };
   if (!A.length) return "";
-  const on = A.filter((a) => a.s <= td && a.s >= w0).sort((a, b) => P[a.g] - P[b.g] || a.d.localeCompare(b.d)), nx = A.filter((a) => a.s > td);
+  const st = (a) => (/^⭐/.test(a.k || "") ? 0 : 1);  // 사용자 12/3 "우선순위 높은 것을 위로": 보유 → 관심 → 공동, 같은 묶음 안에서는 ★ 주가를 움직일 재료 먼저, 그다음 가까운 날짜
+  const on = A.filter((a) => a.s <= td && a.s >= w0).sort((a, b) => P[a.g] - P[b.g] || st(a) - st(b) || a.d.localeCompare(b.d)), nx = A.filter((a) => a.s > td);
   const ymd = (d) => `${d.slice(2, 4)}/${+d.slice(5, 7)}/${+d.slice(8, 10)}`;
   const nm = (a) => (a.code ? `<a href="#stock/${esc(a.code)}"><b>${GTAG[a.g] || ""} ${esc(a.name)}</b></a>` : `<b>${esc(a.name)}</b>`);
   const row = (a, hot) => `<li style="margin:6px 0">${upMark(a)} ${nm(a)} <span${hot ? ` style="${upHl(a)}"` : ""}>${upFix(a)} <b>${esc(a.dl || ymd(a.d))}</b> ${esc(a.t)}</span>

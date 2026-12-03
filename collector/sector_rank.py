@@ -7,7 +7,7 @@
 import re
 import sys
 from concurrent.futures import ThreadPoolExecutor
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 import requests
 
@@ -61,6 +61,24 @@ def ours():
 def ranks(caps):
     """{코드: 시총} → {코드: 순위 1~}."""
     return {c: i + 1 for i, c in enumerate(sorted(caps, key=lambda c: -caps[c]))}
+
+
+def weeks(days):
+    """거래일(YYYYMMDD, 오래된 것 → 최근) → 달력 주 [이번 주, 지난주] = [(기준 종가일, 첫 거래일, 끝 거래일)] (사용자 12/3 "며칠부터 며칠까지 일주일 · 이번 주가 안 끝났으면 지난주도").
+    기준 = 그 주 월요일 앞 마지막 거래일 (보통 앞 주 금요일) · 한 주가 통째로 쉬면 그 주는 뺌."""
+    out = []
+    if days:
+        last = datetime.strptime(days[-1], "%Y%m%d")
+        mon, end = last - timedelta(days=last.weekday()), days[-1]
+        for _ in range(2):
+            b = [d for d in days if d < mon.strftime("%Y%m%d")]
+            if not b:
+                break
+            first = next(d for d in days if d > b[-1])
+            if first <= end:
+                out.append((b[-1], first, end))
+            end, mon = b[-1], mon - timedelta(days=7)
+    return out
 
 
 TOPN = 10  # 신호는 1~10등 안에서만 (사용자 "1등부터 10등") — 표는 top 까지 보여 줌
@@ -183,6 +201,7 @@ def build():
     with ThreadPoolExecutor(8) as ex:
         px = dict(zip(need, ex.map(lambda c: _safe(closes, ses, c), need)))
     secs, log_new, today = [], [], now_kst().strftime("%Y-%m-%d")
+    wk = weeks(sorted({d for cl in px.values() for d, *_ in cl}))
     for s, mem in plan:
         top = int(s.get("top", 15))
         rows = []
@@ -196,6 +215,10 @@ def build():
                 if len(cl) > h:
                     r[f"c{h}"] = cap * cl[-1 - h][1] / cl[-1][1]
                     r[f"p{h}"] = round((cl[-1][1] / cl[-1 - h][1] - 1) * 100, 1)
+            at = [next((x[1] for x in reversed(cl) if x[0] <= b), None) for b, _, _ in wk]  # 주 기준일 종가 (그날 봉이 없으면 그 앞 봉 · 상장 전이면 없음)
+            r["wc"] = [a and cap * a / cl[-1][1] for a in at]
+            ends = [cl[-1][1] if cl else None] + at  # 이번 주 = 기준 → 지금 · 지난주 = 그 앞 기준 → 이번 주 기준
+            r["q"] = [round((ends[i] / a - 1) * 100, 1) if a and ends[i] else None for i, a in enumerate(at)]
             rows.append(r)
         r0 = ranks({r["code"]: r["cap"] for r in rows})
         for h in H:
@@ -203,10 +226,13 @@ def build():
             for r in rows:
                 if r["code"] in rh:
                     r[f"r{h}"] = rh[r["code"]]
+        wr = [ranks({r["code"]: r["wc"][i] for r in rows if r["wc"][i]}) for i in range(len(wk))]
         for r in rows:
             r["r0"] = r0[r["code"]]
             for h in H:
                 r.pop(f"c{h}", None)
+            r["w"] = [x.get(r["code"]) for x in wr]  # 이번 주 시작·지난주 시작 때 순위 (시총판 상자 아래 '이번 주·지난주 바뀐 순서')
+            del r["wc"]
         rows.sort(key=lambda r: r["r0"])
         ev = [] if s.get("quiet") else events(rows, top)  # quiet = 시총판에만 쓰는 묶음 (같은 회사가 다른 묶음에서 이미 신호를 냄)
         for e in ev:
@@ -225,7 +251,11 @@ def build():
     log = [{**e, **({"seed": 1} if seed else {})} for e in log_new if key(e) not in have] + [e for e in old if e["d"] >= cut]
     date = max((cl[-1][0] for cl in px.values() if cl), default="")
     return {"updated_at": now_kst().strftime("%Y-%m-%d %H:%M"), "date": f"{date[:4]}-{date[4:6]}-{date[6:]}" if date else "", "min_cap": mn,
-            "fetched": sum(1 for v in px.values() if v), "need": len(need), "sec": secs, "log": log[:300], "wt": wt_now(cfg, ind, every, mn, prev.get("wt"))[0]}
+            "fetched": sum(1 for v in px.values() if v), "need": len(need), "sec": secs, "wk": [[iso(a), iso(b)] for _, a, b in wk], "log": log[:300], "wt": wt_now(cfg, ind, every, mn, prev.get("wt"))[0]}
+
+
+def iso(d):
+    return f"{d[:4]}-{d[4:6]}-{d[6:]}"
 
 
 def _safe(f, *a):
@@ -255,6 +285,10 @@ def _test():
     assert ("up", "C") in kinds and ("down", "B") in kinds and ("down", "D") not in kinds, ev  # 나 1주 -12% ≤ 0-10 → 🔴 · 라 1개월 -16% > -2-15 → 조용
     assert next(e for e in ev if e["typ"] == "up" and e["code"] == "C")["pass"] == ["라"]
     assert not events([{**r, "p20": -30.0 - i, "p5": -20.0 + i, "r5": r["r0"], "r20": r["r0"]} for i, r in enumerate(rows)], 15)  # 다 같이 빠지고 순위 그대로면 조용
+    D = ["20261119", "20261120", "20261123", "20261127", "20261130", "20261203"]
+    assert weeks(D) == [("20261127", "20261130", "20261203"), ("20261120", "20261123", "20261127")], weeks(D)
+    assert weeks(D[:4]) == [("20261120", "20261123", "20261127")] and weeks([]) == []  # 금요일로 끝난 주 = 이번 주 하나 (그 앞 기준일이 없음)
+    assert weeks(["20261113", "20261130"]) == [("20261113", "20261130", "20261130")]  # 지난주가 통째로 쉼 → 뺌
     assert ranks({"x": 3, "y": 9, "z": 1}) == {"y": 1, "x": 2, "z": 3}
     assert PREF.search("삼성전자우") and PREF.search("현대차2우B") and not PREF.search("우리금융지주") and PREF.search("SK리츠")
     # ⛰ 비중: 지금 60:40 → 그때 (가 값이 절반·다 는 상장 전) 30:(40) = 42.86%

@@ -264,6 +264,7 @@ def build(today=None, days=DAYS, git=True):
         e, code = s.get("est") or {}, str(s.get("code"))
         if dd >= cut and code in S and isinstance(e.get("1주"), (int, float)) and abs(e["1주"]) >= 3:
             add(dd, code, "📈 추정치", f"{e.get('y', '')}년 {e.get('what', '이익')} 추정치 1주 {e['1주']:+.1f}%" + (f" · 1개월 {e['1개월']:+.1f}%" if isinstance(e.get("1개월"), (int, float)) else ""))
+            items[-1].update({k: e[k] for k in ("v", "un", "cd", "yrs", "reps") if e.get(k)})  # 얼마에서 얼마로 · 바뀐 날 · 그 무렵 리포트 (사용자 12/3, 화면 feedEst)
     # 🛠 사이트에 반영 · 🤖 자동 정리 (커밋 제목, 봇 정기 갱신은 뺌) — 제목에 종목 이름이 있으면 그 종목 묶음
     for d, hm, an, subj, body in commits(cut) if git else []:
         if BOT.match(subj) or an in ("valuation-bot", "github-actions[bot]"):

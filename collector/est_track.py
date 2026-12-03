@@ -83,7 +83,42 @@ def brief(est):
     y = y if y in est["chg"] else max(est["chg"])
     a = est["chg"][y]["ago"]
     b = {"y": y, "what": est["what"], **{nm: (a.get(nm) or [None, None])[1] for nm in ("1주", "1개월", "3개월")}}
-    return {**b, "sig": signal(b)}
+    # 🔔 새 소식 '얼마에서 얼마로 · 언제' (사용자 12/3 "구체적으로 — 얼마에서 얼마로, 어디에서 내렸는지"): v = [1주 전, 지금] · cd = 마지막으로 숫자가 바뀐 날 · yrs = 해마다 [1주 전, 지금]
+    pts = (est.get("pts") or {}).get(y) or []
+    cd = next((pts[i][0] for i in range(len(pts) - 1, 0, -1) if pts[i][1] != pts[i - 1][1]), None)
+    yrs = {k: [(c["ago"].get("1주") or [None])[0], c["now"]] for k, c in est["chg"].items()}
+    return {**b, "sig": signal(b), "v": [(a.get("1주") or [None])[0], est["chg"][y]["now"]], "un": est["unit"], "cd": cd, "yrs": yrs}
+
+
+def wise_reps(code, n=6):
+    """와이즈리포트 '최근 리포트' 표 (네이버 증권 종목분석 > 컨센서스 화면과 같은 곳) → [{d, firm, who, t, sum, rating, tp}] 최신이 위.
+    한경 컨센서스 목록에 없는 리포트(요약만 있는 것)도 잡혀요. 어느 증권사가 컨센서스 숫자를 바꿨는지는 공개되지 않아서 '그 무렵 리포트'로 보여 줌."""
+    import html
+    import re
+
+    from common import HTTP
+    t = HTTP.get(f"https://navercomp.wisereport.co.kr/v2/company/c1080001.aspx?cmp_cd={code}", timeout=20, tries=2).text
+    return parse_reps(t, n, html, re)
+
+
+def parse_reps(t, n, html, re):
+    """칸마다 class(c1 날짜 · c2 제목·요약 · c3 작성자 · c4 증권사 · c5 의견 · c6 목표가)로 찾음 — 요약(data-content) 안에 <br/> 가 있어 칸을 '>' 로 자르면 깨짐."""
+    out, cl = [], lambda s: re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", s or ""))).strip()  # noqa: E731
+    g = lambda pat, tr: (re.search(pat, tr, re.S) or [None, ""])[1]  # noqa: E731
+    for tr in re.findall(r"<tr[^>]*>(.*?)</tr>", t, re.S):
+        d = g(r"class='c1[^']*'>\s*(\d\d/\d\d/\d\d)", tr)
+        if not d or 'id="td' not in tr:
+            continue
+        ti = cl(g(r"class=\"c2[^\"]*\"\s*title='([^']*)'", tr))
+        sm = cl(g(r'data-content="(.*?)"\s*id="td\d+"', tr))
+        c5, c6 = g(r"class='c5[^']*'>(.*?)</td>", tr), g(r"class='c6[^']*'>(.*?)</td>", tr)
+        out.append({"d": f"20{d[:2]}-{d[3:5]}-{d[6:]}", "t": ti[:80], "sum": sm[len(ti):].strip()[:220] if sm.startswith(ti) else sm[:220],
+                    "who": cl(g(r"class='c3[^']*' title='([^']*)'", tr)), "firm": cl(g(r"class='c4[^']*' title='([^']*)'", tr)),
+                    "rating": cl(g(r"class='first[^']*' title='([^']*)'", c5)), "tp": cl(g(r"class='first[^']*' title='([^']*)'", c6)),
+                    "tp_chg": cl(g(r"class='last[^']*' title='([^']*)'", c6))})
+        if len(out) >= n:
+            break
+    return out
 
 
 def signal(b):
@@ -110,4 +145,14 @@ if __name__ == "__main__":  # 규칙만 확인
     assert signal({"1주": -1.2, "1개월": 4}) == "⚠ 꺾임?"
     assert signal({"1주": 0.1, "1개월": 0.2}) == "➖ 그대로" and signal({}) is None
     assert _pct(591.3, 571.97) == 3.38 and _pct(5, -1) is None
+    import html as _h
+    import re as _r
+    row = ("<tr>\n<td scope=\"row\" class='c1 center line '>26/11/16</td>\n<td class=\"c2 left line txt \"\n title='확실한 성장'\n data-content=\"확실한 성장\n<br/><span class='comment_text'>▶</span> 채워진 수주잔고\r\n<br/><span class='comment_text'>▶</span> 데이터센터 이상 무\"\n id=\"td0\"\n data-summary=\"\"><a>확실한 성장</a></td>"
+           "<td class='c3 left line txt ' title='김세련'><div>김세련</div></td><td class='c4 left line txt ' title='LS'><div>LS</div></td>"
+           "<td class='c5 left line txt '><div class='first cut float-right' title='Buy'>Buy</div></td><td class='c6 right line num '><div class='first float-right' title='12,000'>12,000</div><div class='last float-right typ2' title='변동없음'></div></td></tr><tr><td id=\"c0\">요약정보</td></tr>")
+    assert parse_reps(row, 6, _h, _r) == [{"d": "2026-11-16", "t": "확실한 성장", "sum": "▶ 채워진 수주잔고 ▶ 데이터센터 이상 무", "who": "김세련", "firm": "LS", "rating": "Buy", "tp": "12,000", "tp_chg": "변동없음"}], parse_reps(row, 6, _h, _r)
+    e = {"what": "영업이익", "unit": "억원", "chg": {"26": {"now": 504, "ago": {"1주": [518, -2.7]}}, "27": {"now": 913, "ago": {"1주": [977, -6.55], "1개월": [1011, -9.71]}}},
+         "pts": {"27": [["2026-11-20", 977], ["2026-11-26", 977], ["2026-11-27", 913], ["2026-12-03", 913]]}}
+    b = brief(e)
+    assert b["v"] == [977, 913] and b["cd"] == "2026-11-27" and b["yrs"] == {"26": [518, 504], "27": [977, 913]} and b["un"] == "억원", b
     print("ok")

@@ -664,7 +664,12 @@ def stock_detail(h, rates_now, fx):
             vals, trend = est_track.us(tkr, det.get("qtrs_y"))
             est_track.record(code, vals)
             det["est"] = est_track.view(code, "$", "EPS", trend)
-        det["card"]["est"] = est_track.brief(det.get("est"))
+        det["card"]["est"] = b = est_track.brief(det.get("est"))
+        if mkt == "KR" and b and abs(b.get("1주") or 0) >= 3:  # 🔔 새 소식에 오를 만큼 바뀐 날만 — 그 무렵 증권사 리포트 (사용자 12/3 "어디에서 내렸는지")
+            try:
+                b["reps"] = est_track.wise_reps(code)
+            except Exception as e:  # noqa: BLE001 - 리포트 목록만 빠짐
+                REPORT.block("추정치 바뀐 무렵 리포트", f"{name}: {str(e)[:60]}")
     except Exception as e:  # noqa: BLE001
         REPORT.block("이익 추정치 변화", f"{name}: {str(e)[:60]}")
     # 카드 꼬리표 '💸 현금흐름': 최근 두 분기 FCF (야후 분기 재무제표 + 아직 야후에 없는 최신 분기는 kpi.yaml fcf_add)
