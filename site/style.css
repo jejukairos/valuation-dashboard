@@ -463,6 +463,10 @@ ul.news li .src, ul.news li .note { display: block; margin-top: 2px; }
 .srb-r { display: grid; grid-template-columns: 16px minmax(0, 1fr) 50px 12px 50px; gap: 4px; align-items: center; padding: 2px 6px; font-size: 12.5px; border-top: 1px solid var(--border); }
 .srb-r > :nth-child(3), .srb-r > :nth-child(5) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .srb-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 🧭 섹터 단계판 (📶 차트 신호 탭): 6단계 상자 — 휴대폰 2칸 · 컴퓨터 6칸 · 줄 = 업종 단추 (누르면 아래에 지수 그림) */
+.phg { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; align-items: start; }
+.phc { display: flex; justify-content: space-between; align-items: center; gap: 6px; width: 100%; padding: 5px 8px; border: 0; border-top: 1px solid var(--border); background: none; color: inherit; font: inherit; font-size: 13px; line-height: 1.35; text-align: left; cursor: pointer; }
+.phc > :last-child { font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; } .phc.on { background: var(--warn-bg); }
 .sbadge { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 6px; margin: 0 3px 3px 0; background: var(--na-bg); color: var(--ink-2); }
 .sbadge.k { background: var(--ink); color: var(--surface); } .sbadge.y { background: var(--warn-bg); color: var(--warn-ink); }
 .sbadge.r { background: var(--bad-bg); color: var(--bad-ink); } .sbadge.p { background: #ece9fb; color: var(--s7); }

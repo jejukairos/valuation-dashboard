@@ -183,6 +183,54 @@ def backfill(years=6):
     print(f"■ ⛰ 업종 시총 비중 채움: {len(months) + 1}달 · {len(by)}/{len(codes)}종목 · " + " · ".join(f"{n} {v[-1]}%" for n, v in list(out['wt']['s'].items())[:6]))
 
 
+PH_N = 5  # 🧭 20일선을 넘은(깬) 지 이 거래일 안 = 턴어라운드(막 깨짐) · 10일선 위 이 거래일 이상 = 주도주
+PH_SP = 40  # 작은 그림에 넣는 거래일 수
+
+
+def sec_index(mem, px, n=75):
+    """묶음 지수 (최근 n 거래일) = Σ 지금 시총 × 그날 종가 ÷ 지금 종가 (시총 가중 · 그 사이 주식 수는 그대로라고 봄).
+    mem = [(코드, 시총)] · 쉰 날은 앞 종가로 채움 · 첫날에 아직 상장 전인 종목은 뺌 → (지수 값들, 쓴 종목 수)."""
+    days = sorted({d for c, _ in mem for d, *_ in px.get(c) or []})[-n:]
+    tot, used = [0.0] * len(days), 0
+    for c, cap in mem:
+        by, last, v = {d: cl for d, cl, *_ in px.get(c) or []}, None, []
+        for d in days:
+            last = by.get(d, last)
+            v.append(last)
+        if v and v[0]:
+            used += 1
+            tot = [a + cap * x / v[-1] for a, x in zip(tot, v)]
+    return tot, used
+
+
+def phase(c):
+    """🧭 섹터 단계 (사용자 12/4 표 '횡보중 · 하락 중 · 턴어라운드 · 조정 중 · 2등주 · 주도주' — "우리도 섹터별로 이렇게 나누자"): 묶음 지수 종가 c (오래된 것 → 최근).
+    20일선 위: 넘은 지 PH_N일 안 = turn · 10일선 아래 = adj · 10일선 위 PH_N일 이상 = lead · 그 밖 = second
+    20일선 아래: 깬 지 PH_N일 안이거나 20일선이 5일 전보다 1% 넘게 내려감 = down · 그 밖 = flat
+    → {k 지금 단계, d 며칠째, from 그 앞 단계, g10·g20 = 10·20일선보다 몇 %, sp 작은 그림 (첫날 = 100)} · 25일보다 짧으면 None."""
+    if len(c) < 26:
+        return None
+    ma = lambda n, t: sum(c[t - n + 1:t + 1]) / n  # noqa: E731
+    ks, side, r20, r10 = [], None, 0, 0
+    for t in range(19, len(c)):
+        m10, m20 = ma(10, t), ma(20, t)
+        up = c[t] > m20
+        r20, side = (r20 + 1 if up == side else 1), up
+        r10 = r10 + 1 if c[t] > m10 else 0
+        if t < 24:  # 처음 5일은 며칠째인지 모름 (세기만 함)
+            continue
+        if up:
+            k = "turn" if r20 <= PH_N else "adj" if not r10 else "lead" if r10 >= PH_N else "second"
+        else:
+            k = "down" if r20 <= PH_N or m20 < ma(20, t - 5) * 0.99 else "flat"
+        ks.append(k)
+    d = next((i for i, k in enumerate(reversed(ks)) if k != ks[-1]), len(ks))
+    T, s0 = len(c) - 1, max(19, len(c) - PH_SP)
+    sp = lambda f: [round(f(t) / c[s0] * 100, 1) for t in range(s0, T + 1)]  # noqa: E731
+    return {"k": ks[-1], "d": d, **({"from": ks[-1 - d]} if d < len(ks) else {}), "g10": round((c[T] / ma(10, T) - 1) * 100, 1), "g20": round((c[T] / ma(20, T) - 1) * 100, 1),
+            "sp": {"c": sp(lambda t: c[t]), "m10": sp(lambda t: ma(10, t)), "m20": sp(lambda t: ma(20, t))}}
+
+
 def build():
     cfg = load_yaml("sector_rank.yaml") or {}
     mn = float(cfg.get("min_cap", 1000))
@@ -238,8 +286,10 @@ def build():
         for e in ev:
             e["t"] = text(s["n"], e)
         cut = max(top, 15)
+        idx, used = sec_index([(c, v[1]) for c, v in mem[:FETCH_TOP]], px)  # 🧭 섹터 단계 = 시총 큰 30곳 지수의 10·20일선 자리
+        ph = phase(idx)
         secs.append({"n": s["n"], "ind": s.get("ind", ""), "top": top, "n_all": len(rows), "rows": rows[:cut] + [r for r in rows[cut:] if r["code"] in mine], "ev": ev,
-                     **({"quiet": 1} if s.get("quiet") else {})})
+                     **({"quiet": 1} if s.get("quiet") else {}), **({"ph": {**ph, "n": used}} if ph else {})})
         log_new += [{"d": today, "sec": s["n"], **{k: e[k] for k in ("typ", "h", "code", "name", "r0", "rh", "t")}, **({"p": e["p"]} if e.get("p") is not None else {})} for e in ev]
     # log = 처음 본 날만 (같은 묶음·회사·종류·지금 순위면 다시 안 적음) — 🔔 새 소식이 이걸 읽음
     prev = read_json(DATA / "sector_rank.json", {}) or {}
@@ -298,6 +348,21 @@ def _test():
     ev_ = {c: (nm, cap) for rows in ind.values() for c, nm, cap in rows}
     w, _, caps = wt_now({"sectors": [{"n": "업", "up": ["업"]}]}, ind, ev_, 1000, {"m": ["2000-01"], "s": {"업": [11.0], "없어진": [1.0]}})
     assert w["m"][0] == "2000-01" and len(w["m"]) == 2 and w["s"] == {"업": [11.0, 70.0]} and "c" not in caps, w  # 우선주 포함 · 500억은 뺌
+    # 🧭 섹터 단계: 40일 평평(살짝 아래) → 오르기 시작 3일 = 턴어라운드 → 10일 = 주도주 → 하루 눌림(10일선 아래·20일선 위) = 조정 → 다시 2일 = 2등주 → 급락 = 하락 → 오래 평평 = 횡보
+    base = [100 - 0.01 * i for i in range(40)]
+    rise = lambda n, a=base: a + [a[-1] * 1.01 ** (i + 1) for i in range(n)]  # noqa: E731
+    assert phase(base[:20]) is None and phase(base)["k"] == "flat"
+    t3, t10 = phase(rise(3)), phase(rise(10))
+    assert (t3["k"], t3["d"], t3["from"]) == ("turn", 3, "flat") and t10["k"] == "lead" and t10["from"] == "turn" and t10["g20"] > t10["g10"] > 0, (t3, t10)
+    dip = rise(10) + [rise(10)[-1] * 0.955]
+    assert phase(dip)["k"] == "adj" and phase(dip)["from"] == "lead", phase(dip)
+    back = rise(2, dip)
+    assert phase(back)["k"] == "second" and phase(rise(6, dip))["k"] == "lead", phase(back)
+    crash = dip + [dip[-1] * 0.9]
+    assert (phase(crash)["k"], phase(crash)["d"]) == ("down", 1) and phase(crash + [crash[-1] - 0.01 * i for i in range(1, 31)])["k"] == "flat"
+    assert len(t10["sp"]["c"]) == len(t10["sp"]["m20"]) == 31 and len(phase(rise(40))["sp"]["c"]) == PH_SP
+    px_ = {"a": [("1", 10.0), ("2", 11.0), ("3", 12.0)], "b": [("2", 5.0), ("3", 5.0)], "c": [("1", 4.0), ("3", 8.0)]}
+    assert sec_index([("a", 120), ("b", 50), ("c", 80)], px_) == ([140.0, 150.0, 200.0], 2)  # b 는 첫날 상장 전이라 뺌 · c 는 쉰 날 앞 종가
     print("ok", [text("화장품", e) for e in ev][:3])
 
 

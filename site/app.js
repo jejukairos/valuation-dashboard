@@ -6208,11 +6208,54 @@ document.addEventListener("click", (e) => {  // 작은 차트를 누르면 그 �
   $("#masigLk").innerHTML = `파란 번호 = 신호가 생긴 날 (차트 위 칩의 번호와 같아요 · 일봉에서만)${r.ev.some((v) => v.pts) ? " · <b>파란 굵은 선</b> = 차트 모양 (어깨·머리·컵을 이은 선), 파란 점선 = 목선·손잡이 고점" : ""} · 선 색: 초록 5일 · 빨강 20일 · 분홍 50일 · 주황 100일 · 검정 200일 · 옆으로 끌면 옛날 구간, 두 손가락으로 벌리고 오므리면 기간 조절, 두 번 누르면 오늘로 · <b>⤢ 전체 화면</b> 단추 = 화면 가득${r.g !== "업종" ? ` · <a href="#draw/${esc(r.code)}/full"><b>✏️ 내 차트에서 열기</b></a> (선 긋기)` : ""}`;
   host.scrollIntoView({ block: "nearest", behavior: "smooth" });
 });
+// 🧭 섹터 단계판 (사용자 12/4 표 '횡보중 · 하락 중 · 턴어라운드 · 조정 중 · 2등주 · 주도주': "우리도 섹터별로 이렇게 다 나누자 · 따로 항목 하나") ← sector_rank.json sec[].ph (sector_rank.py phase)
+//   업종 지수 = 시총 큰 30곳 시총 가중 · 20일선·10일선 위/아래와 며칠째인지로 6단계 · 강한 단계가 먼저 · 줄을 누르면 아래에 지수 그림
+const PH_K = { lead: ["🚀 주도주", "10일선 위 지속"], second: ["🥈 2등주", "20일선 위 지속"], adj: ["🌀 조정 중", "20일선 위 · 10일선 아래"], turn: ["🌱 턴어라운드", "20일선 돌파"], down: ["📉 하락 중", "20일선 아래로"], flat: ["➖ 횡보 중", "20일선 아래 · 평평"] };
+const phOwn = (s) => { const G = new Map(DASH.stocks.map((c) => [c.code, c.group || "보유"])); return ["보유", "관심", "공동"].map((g) => s.rows.filter((r) => G.get(r.code) === g)); };
+function phHTML(R) {
+  const S = (R?.sec || []).filter((s) => s.ph);
+  if (!S.length) return "";
+  const rank = (s) => { const i = phOwn(s).findIndex((L) => L.length); return i < 0 ? 3 : i; }, MK = ["💼 ", "⭐ ", "🤝 ", ""];
+  const row = (s) => { const p = s.ph, nw = p.from && p.d <= 3;
+    return `<button class="phc" data-sec="${esc(s.n)}"><span><b>${MK[rank(s)]}${esc(s.n)}</b><br><span class="src">${p.d}일째${nw ? ` · 🆕 ${esc(PH_K[p.from][0].replace(/^\S+ /, ""))}에서` : ""}</span></span><span class="${kcol(p.g20)}">${sg(p.g20)}</span></button>`; };
+  const box = (k) => { const L = S.filter((s) => s.ph.k === k).sort((a, b) => rank(a) - rank(b) || b.ph.g20 - a.ph.g20);
+    return `<div class="srb-b"><div class="srb-h"><span>${PH_K[k][0]} <span class="src" style="font-weight:400">${PH_K[k][1]}</span></span><span>${L.length}</span></div>${L.map(row).join("") || '<div class="src" style="padding:6px 8px">없음</div>'}</div>`; };
+  const moved = S.filter((s) => s.ph.from && s.ph.d <= 3).length;
+  return `<div class="card" style="margin-top:10px"><div class="chart-title"><b>🧭 섹터 단계판 — 업종마다 지금 어느 단계인가</b> <span class="src">한국 ${S.length}개 업종 · ${esc(R.date || "")} 종가 · 최근 3일 안에 단계가 바뀐 업종 ${moved}개 (🆕)</span></div>
+    <div class="kidbox" style="margin:6px 0">🐣 업종마다 시총 큰 회사들을 묶어 '업종 지수'를 만들고, 그 지수가 <b>20일선</b>(한 달 평균)·<b>10일선</b>(2주 평균) 위인지 아래인지로 6단계로 나눠요. 보통 <b>횡보·하락 → 턴어라운드 → 주도주·2등주 → 조정</b> 순서로 돌아요. 오른쪽 % = 지수가 20일선보다 얼마나 위·아래인지.</div>
+    <div class="phg">${["lead", "second", "adj", "turn", "down", "flat"].map(box).join("")}</div><div id="phDet"></div>
+    <details class="fvt" style="margin-top:6px"><summary class="src" style="cursor:pointer">ⓘ 나누는 규칙 · 자료 (눌러서 보기)</summary><ul class="irl" style="font-size:13px">
+      <li><b>🌱 턴어라운드</b> — 지수가 20일선 위로 올라선 지 5거래일 안</li>
+      <li><b>🚀 주도주</b> — 20일선 위 + 10일선 위에 5거래일 넘게 계속 있음</li>
+      <li><b>🥈 2등주</b> — 20일선 위에 계속 있지만, 10일선은 내려갔다가 다시 올라온 지 5일이 안 됨</li>
+      <li><b>🌀 조정 중</b> — 20일선 위인데 오늘 10일선 아래</li>
+      <li><b>📉 하락 중</b> — 20일선 아래로 내려간 지 5거래일 안, 또는 20일선 자체가 5일 전보다 1% 넘게 내려감</li>
+      <li><b>➖ 횡보 중</b> — 20일선 아래에 오래 있는데 선은 거의 평평함</li></ul>
+      <div class="note src">업종 지수 = 그 업종 시총 큰 30곳(1,000억 이상 · 우선주 뺌)의 시총 가중 — 큰 회사 한두 곳이 지수를 끌고 갈 수 있어요 (반도체 = 삼성전자·SK하이닉스) · 종가만 봄 · 업종 묶음 = 🏁 업종 시총 순위와 같음 (네이버 증권 업종 · config/sector_rank.yaml) · 원전·태양광·보안·의료AI 같은 테마 묶음은 아직 없음 · 💼 보유 · ⭐ 관심 · 🤝 공동 종목이 든 업종이 먼저 · 평일 아침·장 마감 뒤 · 단계 이름은 상태 설명일 뿐 매수·매도 추천이 아니에요 · 본뜬 표: 전달받은 '#차트' 글 (12/4)</div></details></div>`;
+}
+document.addEventListener("click", (e) => {  // 업종 줄을 누르면 표 아래에 지수 그림 (검정 = 지수 · 파랑 = 10일선 · 빨강 = 20일선) + 시총 큰 회사 · 또 누르면 닫음
+  const b = e.target.closest(".phc"); if (!b) return;
+  const det = $("#phDet"), s = (SR?.sec || []).find((x) => x.n === b.dataset.sec), was = b.classList.contains("on");
+  document.querySelectorAll(".phc.on").forEach((x) => x.classList.remove("on"));
+  if (was || !s) { det.innerHTML = ""; return; }
+  b.classList.add("on");
+  const p = s.ph, sp = p.sp, W = 320, H = 96, N = sp.c.length, all = [...sp.c, ...sp.m10, ...sp.m20], lo = Math.min(...all), hi = Math.max(...all);
+  const X = (i) => 4 + (i / (N - 1 || 1)) * (W - 8), Y = (v) => 5 + ((hi - v) / (hi - lo || 1)) * (H - 10);
+  const ln = (a, col, w) => `<path d="${a.map((v, i) => `${i ? "L" : "M"}${X(i).toFixed(1)} ${Y(v).toFixed(1)}`).join("")}" fill="none" stroke="${col}" stroke-width="${w}" stroke-linejoin="round"/>`;
+  const own = phOwn(s).flat(), nm = (r) => (own.includes(r) ? `<a href="#stock/${esc(r.code)}"><b>${esc(r.name)}</b></a>` : esc(r.name));
+  const L = [...s.rows.slice(0, 6), ...own.filter((r) => r.r0 > 6).sort((a, b) => a.r0 - b.r0)];
+  det.innerHTML = `<div class="card" style="margin-top:8px;background:var(--surface-2)"><div><b style="font-size:16px">${esc(s.n)}</b> ${PH_K[p.k][0]} <b>${p.d}일째</b>${p.from ? ` <span class="src">그 전: ${PH_K[p.from][0]}</span>` : ""}</div>
+    <svg viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${W * 1.5}px;height:auto;margin-top:4px" role="img" aria-label="${esc(s.n)} 업종 지수 최근 ${N}거래일">${ln(sp.m20, "#d63b3b", 1.4)}${ln(sp.m10, "#2f6fdb", 1.4)}${ln(sp.c, "var(--ink)", 2)}</svg>
+    <div class="src">최근 ${N}거래일 · <b style="color:var(--ink)">검정 = 업종 지수</b> · <span style="color:#2f6fdb">파랑 = 10일선</span> · <span style="color:#d63b3b">빨강 = 20일선</span> · 시총 큰 ${p.n}곳으로 계산</div>
+    <div style="margin-top:4px">지수가 20일선보다 <b class="${kcol(p.g20)}">${sg(p.g20)}</b> · 10일선보다 <b class="${kcol(p.g10)}">${sg(p.g10)}</b></div>
+    <div style="margin-top:4px;line-height:1.7"><span class="src">시총 큰 순 (1주 변화):</span> ${L.map((r) => `<span style="white-space:nowrap">${r.r0}. ${nm(r)}${r.p5 == null ? "" : ` <span class="${kcol(r.p5)}">${sg(r.p5, 0)}</span>`}</span>`).join(" · ")}</div></div>`;
+  det.scrollIntoView({ block: "nearest", behavior: "smooth" });
+});
 async function renderMaSig() {
   const box = $("#masigBody"), host = $("#masigCh");
   $("#masigView").append(host); host.hidden = true;  // 큰 차트 칸이 줄 사이에 가 있으면 먼저 꺼냄 (아래에서 줄을 새로 그려도 차트 묶음이 안 지워지게)
   if (!MAS_D) MAS_D = await fetch("data/ma_signals.json?t=" + Date.now(), { cache: "no-store" }).then((r) => r.json()).catch(() => ({}));
-  const R = MAS_D.rows || [];
+  const R = MAS_D.rows || [], PH = phHTML(await srGet());  // 🧭 섹터 단계판 (🔥 먼저 볼 것 바로 아래)
   if (!R.length) { box.innerHTML = `<div class="empty">아직 신호 자료가 없어요 (평일 아침·장 마감 뒤에 만들어져요).</div>`; return; }
   const pill = (e, big) => `<span class="pill ${e.up ? "green" : "red"}" style="font-size:${big ? 13 : 11.5}px;white-space:nowrap">${e.up ? "▲" : "▼"} ${esc(MA_K[e.k] || e.k)}</span>`;
   const nm = (r) => `${r.g !== "업종" ? `<a href="#stock/${esc(r.code)}"><b style="font-size:16px">${esc(r.name)}</b></a>` : `<b style="font-size:16px">${esc(r.name)}</b>`} <span class="src">${r.mkt === "US" ? "🇺🇸" : "🇰🇷"}${r.sec ? ` ${esc(r.sec)}` : ""}</span>`;
@@ -6234,7 +6277,7 @@ async function renderMaSig() {
   box.innerHTML = `<div class="kidbox">🐣 이동평균선 = 최근 며칠 종가의 평균을 이은 선이에요. <b>정배열</b> = 5·20·50·100·200일선이 위에서부터 차례로 = 올라가는 힘이 갖춰짐, <b>역배열</b> = 거꾸로. <b>골든크로스</b> = 짧은 선이 긴 선을 뚫고 위로, <b>데드크로스</b> = 아래로. 초록 ▲ = 오르는 쪽 신호 · 빨강 ▼ = 내리는 쪽 신호 · 막 생긴 신호일수록 위에 와요.<br><b>오른쪽 작은 차트</b> (최근 80일): 검정 굵은 선 = 주가 · <span style="color:#e85aad">분홍 = 50일선</span> · 검정 점선 = 200일선 · 동그라미 = 신호가 생긴 날. <b>누르면 바로 아래에 큰 차트</b>가 열리고 신호가 생긴 자리에 표시가 돼요 (또 누르면 닫혀요).<br><b>차트 모양</b>: <b>역헤드앤숄더</b> = 바닥에서 왼쪽 어깨·머리(가장 깊음)·오른쪽 어깨, 세 번 찍고 <b>목선</b>(두 반등 고점을 이은 선) 위로 올라서면 ▲ · <b>헤드앤숄더</b> = 거꾸로 천장에서 세 번 찍고 목선 아래로 내려가면 ▼ · <b>컵앤핸들</b> = 주봉으로 둥근 컵 + 짧은 손잡이, 손잡이 고점 위로 올라서면 ▲.</div>
     ${top.length ? `<div class="card" style="margin-top:10px;border:2px solid var(--bad)"><div class="chart-title"><b>🔥 먼저 볼 것</b> <span class="src">💼 보유 → ⭐ 관심·🤝 공동 · 큰 신호만</span></div>
       ${top.map((r) => `<div class="msrow"><div>${MA_G[r.g]} ${nm(r)} ${pill(r.ev[0], true)}<div style="font-size:14.5px;margin-top:2px"><b>${esc(r.ev[0].t)}</b></div></div>${maSpark(r)}</div>`).join("")}</div>` : `<div class="note">오늘 보유·관심·공동 종목에 큰 신호는 없어요.</div>`}
-    ${sect("💼 보유", ["보유"])}${sect("⭐ 관심 · 🤝 공동", ["관심", "공동"])}
+    ${PH}${sect("💼 보유", ["보유"])}${sect("⭐ 관심 · 🤝 공동", ["관심", "공동"])}
     ${others.length ? `<div class="card" style="margin-top:10px"><div class="chart-title"><b>🏁 업종 시총판 종목 — 가장 큰 신호만</b> <span class="src">우리 종목이 든 업종의 시총 15등 안 · 정배열·역배열 막 완성 · 200일선 돌파·이탈 · 50/200 교차 · 차트 모양 돌파·이탈 · 큰 순 ${others.length}곳</span></div>${others.map(card).join("")}</div>` : ""}
     <details class="fvt" style="margin-top:10px"><summary class="chart-title">ⓘ 왜 이 순서? · 어떻게 셌나 (눌러서 보기)</summary><ol class="irl" style="font-size:13px">
       <li><b>정배열·역배열이 막 갖춰짐</b> (5일 안) — 모든 선이 한 방향 = 추세가 확정되는 순간. 오래된 정배열은 신호가 아니라 상태 칩으로만</li>
