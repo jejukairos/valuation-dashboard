@@ -185,6 +185,7 @@ def backfill(years=6):
 
 PH_N = 5  # 🧭 20일선을 넘은(깬) 지 이 거래일 안 = 턴어라운드(막 깨짐) · 10일선 위 이 거래일 이상 = 주도주
 PH_SP = 40  # 작은 그림에 넣는 거래일 수
+PH_H = 15  # 날마다 단계 기록 (사용자 12/4 "계속 트래킹 · 바뀌면 바뀌는 대로") — h = 최근 이만큼 거래일의 단계 (끝 = 오늘) · 날짜는 json 맨 위 phd → 화면 '바뀐 기록' + 🔔 새 소식
 
 
 def sec_index(mem, px, n=75):
@@ -227,7 +228,7 @@ def phase(c):
     d = next((i for i, k in enumerate(reversed(ks)) if k != ks[-1]), len(ks))
     T, s0 = len(c) - 1, max(19, len(c) - PH_SP)
     sp = lambda f: [round(f(t) / c[s0] * 100, 1) for t in range(s0, T + 1)]  # noqa: E731
-    return {"k": ks[-1], "d": d, **({"from": ks[-1 - d]} if d < len(ks) else {}), "g10": round((c[T] / ma(10, T) - 1) * 100, 1), "g20": round((c[T] / ma(20, T) - 1) * 100, 1),
+    return {"k": ks[-1], "d": d, **({"from": ks[-1 - d]} if d < len(ks) else {}), "h": ks[-PH_H:], "g10": round((c[T] / ma(10, T) - 1) * 100, 1), "g20": round((c[T] / ma(20, T) - 1) * 100, 1),
             "sp": {"c": sp(lambda t: c[t]), "m10": sp(lambda t: ma(10, t)), "m20": sp(lambda t: ma(20, t))}}
 
 
@@ -249,7 +250,8 @@ def build():
     with ThreadPoolExecutor(8) as ex:
         px = dict(zip(need, ex.map(lambda c: _safe(closes, ses, c), need)))
     secs, log_new, today = [], [], now_kst().strftime("%Y-%m-%d")
-    wk = weeks(sorted({d for cl in px.values() for d, *_ in cl}))
+    days_all = sorted({d for cl in px.values() for d, *_ in cl})
+    wk = weeks(days_all)
     for s, mem in plan:
         top = int(s.get("top", 15))
         rows = []
@@ -301,7 +303,7 @@ def build():
     log = [{**e, **({"seed": 1} if seed else {})} for e in log_new if key(e) not in have] + [e for e in old if e["d"] >= cut]
     date = max((cl[-1][0] for cl in px.values() if cl), default="")
     return {"updated_at": now_kst().strftime("%Y-%m-%d %H:%M"), "date": f"{date[:4]}-{date[4:6]}-{date[6:]}" if date else "", "min_cap": mn,
-            "fetched": sum(1 for v in px.values() if v), "need": len(need), "sec": secs, "wk": [[iso(a), iso(b)] for _, a, b in wk], "log": log[:300], "wt": wt_now(cfg, ind, every, mn, prev.get("wt"))[0]}
+            "fetched": sum(1 for v in px.values() if v), "need": len(need), "sec": secs, "wk": [[iso(a), iso(b)] for _, a, b in wk], "phd": [iso(d) for d in days_all[-PH_H:]], "log": log[:300], "wt": wt_now(cfg, ind, every, mn, prev.get("wt"))[0]}
 
 
 def iso(d):
@@ -356,6 +358,7 @@ def _test():
     assert (t3["k"], t3["d"], t3["from"]) == ("turn", 3, "flat") and t10["k"] == "lead" and t10["from"] == "turn" and t10["g20"] > t10["g10"] > 0, (t3, t10)
     dip = rise(10) + [rise(10)[-1] * 0.955]
     assert phase(dip)["k"] == "adj" and phase(dip)["from"] == "lead", phase(dip)
+    assert phase(dip)["h"][-7:] == ["turn"] + ["lead"] * 5 + ["adj"] and len(phase(rise(40))["h"]) == PH_H, phase(dip)["h"]
     back = rise(2, dip)
     assert phase(back)["k"] == "second" and phase(rise(6, dip))["k"] == "lead", phase(back)
     crash = dip + [dip[-1] * 0.9]

@@ -221,6 +221,17 @@ def build(today=None, days=DAYS, git=True):
             items.append({"d": e["d"], "hm": "", "code": code if code in S else "", "name": S.get(code, ("", ""))[0], "g": S[code][1] if code in S else "공통",
                           "k": {"up": "🏁 시총 순위 ↑", "down": "🏁 시총 빠짐", "king": "🏁 업종 1등 바뀜"}.get(e.get("typ"), "🏁 시총 순위"), "t": e.get("t", ""),
                           "go": "#signal", **({"bad": 1} if e.get("typ") == "down" else {}), **({"cap": CAP[code], "nm": e.get("name", "")} if CAP.get(code) else {})})
+    # 🧭 섹터 단계 바뀜 (sector_rank.py phase: sec[].ph.h = 최근 15거래일 단계 · phd = 그 날짜) — 사용자 12/4 "계속 트래킹 · 바뀌면 바뀌는 대로" → 하루 한 줄, 주도주·턴어라운드·하락 중으로 간 업종만
+    PD, PHN = _j("sector_rank").get("phd") or [], {"lead": "🚀 주도주로", "turn": "🌱 턴어라운드로", "down": "📉 하락 중으로"}
+    for j in range(-1, -len(PD), -1):
+        if PD[j] >= cut:
+            mv = {}
+            for s in _j("sector_rank").get("sec") or []:
+                h = (s.get("ph") or {}).get("h") or []
+                if len(h) > -j and h[j] != h[j - 1] and h[j] in PHN:
+                    mv.setdefault(h[j], []).append(s["n"])
+            if mv:
+                add(PD[j], "", "🧭 섹터 단계", " · ".join(f"{PHN[k]} {', '.join(mv[k])}" for k in PHN if k in mv), go="#masig", g="공통")
     # 📊 주간 이익 추정치 (maddingStock 월요일 아침 글 → tg_reports.rev_week 가 우리 기준으로 고름: 올해 영업이익 예상 ±30% · 적자·흑자 전환) — 사용자 11/28
     NG = {v[0]: v[1] for v in S.values()}
     for w in _j("tg_reports").get("revw") or []:

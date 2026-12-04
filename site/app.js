@@ -6221,9 +6221,16 @@ function phHTML(R) {
   const box = (k) => { const L = S.filter((s) => s.ph.k === k).sort((a, b) => rank(a) - rank(b) || b.ph.g20 - a.ph.g20);
     return `<div class="srb-b"><div class="srb-h"><span>${PH_K[k][0]} <span class="src" style="font-weight:400">${PH_K[k][1]}</span></span><span>${L.length}</span></div>${L.map(row).join("") || '<div class="src" style="padding:6px 8px">없음</div>'}</div>`; };
   const moved = S.filter((s) => s.ph.from && s.ph.d <= 3).length;
+  // 🔄 바뀐 기록 (사용자 12/4 "계속 트래킹 · 바뀌면 바뀌는 대로"): 날마다 어느 업종이 어느 단계로 갔나 ← ph.h (최근 15거래일 단계, 끝 = 오늘) · phd (그 날짜)
+  const D = R.phd || [], md = (d) => `${+d.slice(5, 7)}/${+d.slice(8)}`, J = D.slice(1).map((_, i) => -1 - i);
+  const line = (j) => { const mv = {}; S.forEach((s) => { const h = s.ph.h || []; if (h.length > -j && h.at(j) !== h.at(j - 1)) (mv[h.at(j)] ||= []).push(s.n); });
+    const ks = Object.keys(PH_K).filter((k) => mv[k]);
+    return `<li><b>${md(D.at(j))}</b> ${ks.length ? ks.map((k) => `<span style="white-space:nowrap">→ ${PH_K[k][0]}</span> ${mv[k].map(esc).join(", ")}`).join(" · ") : '<span class="src">바뀐 업종 없음</span>'}</li>`; };
+  const log = J.length ? `<div style="margin-top:8px"><b>🔄 바뀐 기록</b> <span class="src">그날 단계가 바뀐 업종 · 최신이 위</span><ul class="irl" style="font-size:13.5px;margin:2px 0">${J.slice(0, 2).map(line).join("")}</ul>
+    ${J.length > 2 ? `<details class="fvt"><summary class="src" style="cursor:pointer">그 앞 ${J.length - 2}거래일 기록 보기</summary><ul class="irl" style="font-size:13.5px;margin:2px 0">${J.slice(2).map(line).join("")}</ul></details>` : ""}</div>` : "";
   return `<div class="card" style="margin-top:10px"><div class="chart-title"><b>🧭 섹터 단계판 — 업종마다 지금 어느 단계인가</b> <span class="src">한국 ${S.length}개 업종 · ${esc(R.date || "")} 종가 · 최근 3일 안에 단계가 바뀐 업종 ${moved}개 (🆕)</span></div>
     <div class="kidbox" style="margin:6px 0">🐣 업종마다 시총 큰 회사들을 묶어 '업종 지수'를 만들고, 그 지수가 <b>20일선</b>(한 달 평균)·<b>10일선</b>(2주 평균) 위인지 아래인지로 6단계로 나눠요. 보통 <b>횡보·하락 → 턴어라운드 → 주도주·2등주 → 조정</b> 순서로 돌아요. 오른쪽 % = 지수가 20일선보다 얼마나 위·아래인지.</div>
-    <div class="phg">${["lead", "second", "adj", "turn", "down", "flat"].map(box).join("")}</div><div id="phDet"></div>
+    <div class="phg">${["lead", "second", "adj", "turn", "down", "flat"].map(box).join("")}</div><div id="phDet"></div>${log}
     <details class="fvt" style="margin-top:6px"><summary class="src" style="cursor:pointer">ⓘ 나누는 규칙 · 자료 (눌러서 보기)</summary><ul class="irl" style="font-size:13px">
       <li><b>🌱 턴어라운드</b> — 지수가 20일선 위로 올라선 지 5거래일 안</li>
       <li><b>🚀 주도주</b> — 20일선 위 + 10일선 위에 5거래일 넘게 계속 있음</li>
