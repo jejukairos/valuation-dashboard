@@ -81,7 +81,7 @@ if (-not (Test-Path $lstamp)) {
     New-Item $lstamp -ItemType File -Force | Out-Null
     $raw = (& $claude auth status 2>$null) -join "`n"
     if ($raw -match '"loggedIn"') {
-        $exp = [regex]::Match($raw, '"loginExpiresAt":\s*"([^"]+)"').Groups[1].Value
+        $exp = [regex]::Match($raw, '"loginExpiresAt":\s*"(\d{4}-\d\d-\d\d)').Groups[1].Value  # 날짜만 — 시각은 토큰을 새로 받을 때마다 조금씩 바뀌어 매시간 커밋이 생김 (12/4)
         $lj = '{"logged_in": ' + $(if ($raw -match '"loggedIn":\s*true') { "true" } else { "false" }) + ', "expires": "' + $exp + '"}'
         $lf = Join-Path $repo "site\data\pc_login.json"
         if (-not (Test-Path $lf) -or (Get-Content $lf -Raw).Trim() -ne $lj) {
