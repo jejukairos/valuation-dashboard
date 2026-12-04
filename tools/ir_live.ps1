@@ -73,6 +73,24 @@ function Grab($code, $name, $ec, $date) {
 }
 
 git pull --rebase --autostash -q 2>$null
+
+# 🔑 이 PC 의 Claude 로그인 끝나는 날 → site/data/pc_login.json (사용자 12/4 "로그인해야 할 때 대시보드 맨 위에 경고") — 매시간 확인, 바뀔 때만 올림
+#    사이트가 7일 전부터 모든 탭 맨 위에 경고 (로그인이 끝나도 이 확인과 git push 는 돎). 이메일 등 다른 값은 파일에 안 씀
+$lstamp = Join-Path $td ".login_$(Get-Date -Format yyyyMMddHH)"
+if (-not (Test-Path $lstamp)) {
+    New-Item $lstamp -ItemType File -Force | Out-Null
+    $raw = (& $claude auth status 2>$null) -join "`n"
+    if ($raw -match '"loggedIn"') {
+        $exp = [regex]::Match($raw, '"loginExpiresAt":\s*"([^"]+)"').Groups[1].Value
+        $lj = '{"logged_in": ' + $(if ($raw -match '"loggedIn":\s*true') { "true" } else { "false" }) + ', "expires": "' + $exp + '"}'
+        $lf = Join-Path $repo "site\data\pc_login.json"
+        if (-not (Test-Path $lf) -or (Get-Content $lf -Raw).Trim() -ne $lj) {
+            [IO.File]::WriteAllText($lf, $lj)
+            if (Publish "🔑 PC Claude 로그인 상태 바뀜 (끝나는 날 $exp)" @("site/data/pc_login.json")) { Log "로그인 끝나는 날 올림: $exp" }
+        }
+    } else { Log "claude auth status 못 읽음" }
+}
+
 $cal =Get-Content (Join-Path $repo "site\data\ir_calendar.json") -Raw -Encoding UTF8 | ConvertFrom-Json
 $now = Get-Date
 foreach ($e in @($cal.items | Where-Object { $_.market -eq "KR" })) {

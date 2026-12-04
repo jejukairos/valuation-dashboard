@@ -7192,7 +7192,7 @@ function vcHTML(vc) {
   if (!vc?.length) return "";
   const ours = [...new Set((DASH?.stocks || []).map((c) => c.name))].sort((a, b) => b.length - a.length);
   const bold = (t) => ours.reduce((s, nm) => s.split(esc(nm)).join(`<b>${esc(nm)}</b>`), esc(t));
-  return vc.map((v) => `<details class="fvt" open style="margin-top:8px"><summary class="chart-title"><b>🔗 ${esc(v.t)}</b> <span class="src">굵은 글씨 = 이 사이트에서 보는 종목</span></summary>
+  return vc.map((v) => `<details class="fvt"${v.fold ? "" : " open"} style="margin-top:8px"><summary class="chart-title"><b>🔗 ${esc(v.t)}</b> <span class="src">굵은 글씨 = 이 사이트에서 보는 종목</span></summary>
     <div class="tbl-wrap"><table class="compact" style="width:100%"><tbody>${v.rows.map(([s, x]) => `<tr><td style="white-space:nowrap;text-align:left"><b>${esc(s)}</b></td><td style="text-align:left;white-space:normal">${bold(x)}</td></tr>`).join("")}</tbody></table></div>
     ${v.kid ? `<div class="kidbox" style="margin-top:6px">🐣 ${esc(v.kid)}</div>` : ""}${v.why ? `<div class="note src">${esc(v.why)}</div>` : ""}</details>`).join("");
 }
@@ -8736,6 +8736,16 @@ function runAlertHTML(rs, s) {
     화면 숫자는 <b>${esc(rs.data_at || "-")}</b> 갱신 기준이에요. ${rs.attempt < rs.max ? "자동으로 다시 시도하고 있어요." : `${rs.max}번 다 실패해서 다음 예약 갱신(평일 07:30·18:30) 때 다시 해요.`}${rs.last_ok ? ` · 마지막 성공 ${esc(rs.last_ok)}` : ""} · <a href="${esc(rs.url)}" target="_blank" rel="noopener">작업 기록</a></div>`;
   return fails + (st.length ? `<div class="warnbox" style="margin-top:8px">⏱ 이번 갱신은 시간이 모자라 ${st.length}종목(${st.map(esc).join("·")})을 직전 값으로 뒀어요 — 다음 갱신 때 다시 계산해요.</div>` : "");
 }
+// 🔑 PC 의 Claude 로그인 끝나는 날 (data/pc_login.json ← tools/ir_live.ps1 매시간) — 7일 전부터 모든 탭 맨 위에 (사용자 12/4)
+let PCLOGIN = null;
+function loginAlertHTML(L) {
+  if (!L) return "";
+  const end = L.expires ? new Date(L.expires) : null, left = end ? Math.floor((end - Date.now()) / 864e5) : -1;
+  if (L.logged_in && left > 7) return "";
+  const gone = !L.logged_in || left < 0, md = end ? ` (${end.getMonth() + 1}/${end.getDate()})` : "";
+  return `<div class="warnbox" style="margin-top:8px${gone ? ";border-color:var(--bad);background:var(--bad-bg)" : ""}">🔑 <b>${gone ? "PC 의 Claude 로그인이 끝났어요" : `PC 의 Claude 로그인이 ${left ? left + "일 뒤" : "오늘"}${md} 끝나요`}</b><br>
+    ${gone ? "리포트 한 장 요약·실적발표 요약·일요일 일정 점검이 멈춰 있어요." : "끝나면 리포트 한 장 요약·실적발표 요약·일요일 일정 점검이 멈춰요."} Claude 채팅창에 <code>! claude auth login</code> 을 써 주세요.</div>`;
+}
 function renderAll() {
   const s = DASH.status;
   $("#updated").textContent = `마지막 갱신 ${DASH.updated_at} (KST)`;
@@ -8744,7 +8754,7 @@ function renderAll() {
   const nf = s.failures.length, bad = RUNST && !RUNST.ok;
   chip.className = "status-chip" + (nf || bad ? "" : " ok");
   chip.textContent = bad ? "🚨 갱신 실패" : nf ? `⚠ 실패 ${nf}건` : "✓ 모두 정상";
-  $("#runAlert").innerHTML = runAlertHTML(RUNST, s);
+  $("#runAlert").innerHTML = loginAlertHTML(PCLOGIN) + runAlertHTML(RUNST, s);
   $("#failBox").innerHTML = nf || s.blocked.length ? `<details class="fail card" style="margin-top:12px" ${nf ? "" : ""}>
       <summary>${nf ? `⚠ 이번 갱신에서 ${nf}개 항목을 못 받아서 직전 값을 보여주고 있어요` : "ℹ 대체 출처를 쓴 항목"}</summary>
       <ul>${s.failures.map((f) => `<li><b>${esc(f.item)}</b> — ${esc(f.reason)}</li>`).join("")}
@@ -8788,6 +8798,7 @@ async function load() {
     try { SOMONG = await (await fetch("data/somong.json?t=" + Date.now(), { cache: "no-store" })).json() || {}; } catch (_) { SOMONG = {}; }
     try { CAPEX = await (await fetch("data/capex.json?t=" + Date.now(), { cache: "no-store" })).json() || {}; } catch (_) { CAPEX = {}; }  // 🇺🇸 탭 빅테크 현금흐름
     try { RUNST = await (await fetch("data/run_status.json?t=" + Date.now(), { cache: "no-store" })).json(); } catch (_) { RUNST = null; }  // 🚨 갱신 실패 알림
+    try { PCLOGIN = await (await fetch("data/pc_login.json?t=" + Date.now(), { cache: "no-store" })).json(); } catch (_) { PCLOGIN = null; }  // 🔑 PC 로그인 끝나는 날
   } catch (e) {
     $("#updated").textContent = "데이터를 불러오지 못했어요";
     return;
