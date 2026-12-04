@@ -107,6 +107,50 @@ def _ihs(c, T, look=5):
     return None
 
 
+def _dtl(c, T, look=5, near=0.04):
+    """하락 추세선·하락 쐐기 (일봉 종가 · 📶 차트 신호, 사용자 12/4 코스피 그림: 고점을 이은 내려오는 선 + 저점을 이은 선이 모이는 쐐기, 지수가 윗선에 닿은 자리).
+    윗선 = _line (최근 130일 가장 높은 고점 A ~ 더 낮은 고점 B, 사이에 선을 2% 넘게 뚫은 적 없음, 10%+ 내려옴).
+    look 일 안에 종가가 윗선 위로 올라서서 계속 위 = out · 아직 아래인데 near(4%) 안 = 닿음 · B 뒤에 선을 2% 안으로 살짝 넘었다 돌아온 건 닿은 것 (선은 살아 있음).
+    아랫선 = A 뒤 가장 낮은 저점 j 와 그 앞 저점 i (가장 이른 것 · i~오늘 종가가 선 2% 아래로 안 감) · 윗선이 더 가파르게 내려오면 wedge.
+    → {A, B, up 윗선 값들, out, ago, lo (i, j, 아랫선 값들) | None, wedge} | None"""
+    ln = _line(c, T, True)
+    if not ln:
+        return None
+    A, B, s, _ = ln
+    up = c[A] + s * (np.arange(T + 1) - A)
+    below = np.nonzero(c[B:T + 1] <= up[B:T + 1])[0]  # 선 아래(위)에 있던 마지막 날 — 그 뒤로 계속 위면 돌파
+    last = B + int(below[-1]) if len(below) else B
+    if np.any(c[B:last + 1] > up[B:last + 1] * 1.02):
+        return None  # 전에 2% 넘게 뚫었다가 돌아온 선은 이미 깨진 선 (2% 안 살짝 넘은 건 닿은 것으로 봄 — 코스피 26/10/1~2)
+    out, brk = last < T, last + 1
+    if (out and T - brk > look) or (not out and c[T] < up[T] * (1 - near)):
+        return None
+    lows = [i for i in _piv(c[:T + 1], 6, False) if i > A]
+    lo = None
+    if len(lows) >= 2:
+        j = min(lows, key=lambda i: c[i])
+        for i in lows:
+            if j - i >= 8 and c[i] > c[j]:
+                dn = c[i] + (c[j] - c[i]) / (j - i) * (np.arange(T + 1) - i)
+                if not np.any(c[i + 1:T + 1] < dn[i + 1:T + 1] * 0.98):
+                    lo = (i, j, dn)
+                    break
+    wedge = bool(lo and s / up[T] < (lo[2][T] - lo[2][T - 1]) / lo[2][T] < 0)  # 둘 다 내려오고 윗선이 더 가파름 (하루에 몇 % 씩)
+    return {"A": A, "B": B, "up": up, "out": out, "ago": T - brk if out else 0, "lo": lo, "wedge": wedge}
+
+
+def _rsidiv(c, r, T, look=10):
+    """RSI 상승 다이버전스 (일봉 · 사용자 12/4 코스피 그림 아래 칸): 주가 저점은 더 낮아졌는데 RSI 저점은 더 높음 = 내리는 힘이 약해짐.
+    L2 = 최근 look 일 안 저점 (좌우 3일) · L1 = 그 8~70일 앞 저점 (좌우 5일) · c[L2] 가 1%+ 더 낮음 · RSI 는 3+ 높음 (여럿이면 RSI 가 가장 낮았던 저점) · L1 때 RSI 40 아래 · 지금 종가 > L2.
+    하락 다이버전스는 (1/c, 100 − RSI) 를 넣으면 같은 식. → (L1, L2) | None"""
+    l2 = [i for i in _piv(c[:T + 1], 3, False) if T - i <= look]
+    if not l2 or c[T] <= c[l2[-1]]:
+        return None
+    L2 = l2[-1]
+    ok = [i for i in _piv(c[:T + 1], 5, False) if 8 <= L2 - i <= 70 and r[i] == r[i] and r[i] < 40 and c[L2] < c[i] * 0.99 and r[L2] >= r[i] + 3]
+    return (min(ok, key=lambda i: r[i]), L2) if ok else None
+
+
 def weekly(px, dg=0, weeks=156):
     """일별 종가 → {"w": 최근 3년 주봉, "sig": [{k, t, d}], "lines": [...], "levels": [...]}"""
     s = weekly_close(px)
@@ -190,4 +234,23 @@ if __name__ == "__main__":  # 간단 점검: 모양을 일부러 만든 주가�
     g = _ihs(1 / (200 - ih), len(ih) - 1)  # 뒤집은 주가 = 헤드앤숄더 (천장) → 목선 아래로
     assert g and g["out"] and 200 - ih[g["H"]] == 120, g
     assert _ihs(np.array(seg(100, 150, 80) + seg(150, 120, 40)), 119) is None and _ihs(np.linspace(150, 80, 120), 119) is None  # 그냥 오르내린 주가
+    # 하락 추세선·쐐기 (일봉, 사용자 12/4 코스피 그림): 오르다 200 고점 → 고점 200·170·150·134, 저점 140·128·120·114 로 모이며 내려옴 → 윗선(오늘 약 121)에 닿음 → 넘음
+    wd = np.array(seg(120, 200, 30) + seg(200, 140, 20) + seg(140, 170, 12) + seg(170, 128, 16) + seg(128, 150, 10) + seg(150, 120, 14) + seg(120, 134, 8) + seg(134, 114, 10) + seg(114, 119, 8))
+    g = _dtl(wd, len(wd) - 1)
+    assert g and not g["out"] and g["wedge"] and wd[g["A"]] == 200 and wd[g["lo"][1]] == 114 and 0 < g["up"][-1] / wd[-1] - 1 < 0.04, g
+    assert _dtl(wd[:-6], len(wd) - 7) is None  # 엿새 전: 아직 선에서 멀어요 (4% 밖)
+    g = _dtl(np.r_[wd, 124.0, 126.0], len(wd) + 1)
+    assert g and g["out"] and g["ago"] == 1, g  # 어제 선 위로 올라서서 오늘도 위
+    assert _dtl(np.r_[wd, 126.0, 127, 128, 129, 130, 131, 132], len(wd) + 6) is None  # 7일 전에 넘은 건 지난 신호
+    assert _dtl(np.r_[wd, 132.0, 118.0], len(wd) + 1) is None  # 2% 넘게 뚫었다가 다시 아래 = 이미 깨진 선
+    assert _dtl(np.linspace(100, 180, 150), 149) is None
+    # RSI 상승 다이버전스: 급하게 내린 저점 100 (RSI 낮음) → 반등 → 천천히 더 낮은 저점 97 (RSI 는 더 높음) → 사흘 오름
+    from bigtech import rsi_s
+    dv = np.array(seg(150, 148, 10) + seg(148, 100, 12) + seg(100, 116, 10) + seg(116, 97, 30) + [97.0, 98, 99, 100, 101])
+    rr = pd.Series(rsi_s(pd.Series(dv)), dtype=float).values
+    x = _rsidiv(dv, rr, len(dv) - 1)
+    assert x and (dv[x[0]], dv[x[1]]) == (100, 97) and rr[x[1]] > rr[x[0]] + 3, (x, rr[20:24], rr[-8:])
+    assert _rsidiv(dv[:-3], rr[:-3], len(dv) - 4) is None and _rsidiv(np.linspace(150, 80, 120), pd.Series(rsi_s(pd.Series(np.linspace(150, 80, 120))), dtype=float).values, 119) is None
+    x = _rsidiv(1 / (300 - dv), 100 - pd.Series(rsi_s(pd.Series(300 - dv)), dtype=float).values, len(dv) - 1)
+    assert x and (300 - dv[x[0]], 300 - dv[x[1]]) == (200, 203), x  # 뒤집으면 하락 다이버전스 (고점은 높아지는데 RSI 는 낮아짐)
     print("patterns 점검 통과")

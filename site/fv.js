@@ -193,7 +193,7 @@ function fvRender() {
       if (m.pts) {  // 차트 모양 (역헤드앤숄더·헤드앤숄더·컵앤핸들, 사용자 12/3): 어깨·머리를 이은 굵은 선 + 목선(손잡이 고점) 점선 ← ma_signal.py pts·ln [며칠 전, 값]
         const path = (P) => { c.beginPath(); P.forEach(([d, v], j) => c[j ? "lineTo" : "moveTo"](X(ib - d), Y(v))); c.stroke(); };
         c.save(); c.beginPath(); c.rect(0, top, pw, ph); c.clip(); c.strokeStyle = FV_MK; c.globalAlpha = 0.85; c.lineJoin = "round";
-        c.lineWidth = 2.5; path(m.pts); c.lineWidth = 1.5; c.setLineDash([6, 4]); path(m.ln); c.restore();
+        c.lineWidth = 2.5; path(m.pts); c.lineWidth = 1.5; c.setLineDash([6, 4]); path(m.ln || []); c.restore();
       }
       const i = ib - m.d; if (i < i0 || i > i1) return;
       const x = X(i); let row = 0; while (put.some((p) => p[1] === row && Math.abs(p[0] - x) < 18)) row++;  // 같은 날·바로 옆 날 신호는 번호를 아래로 쌓음 (안 겹치게)
@@ -215,6 +215,12 @@ function fvRender() {
   const band = (y, h, base, cl) => { c.save(); c.beginPath(); c.rect(0, y, pw, h); c.clip(); c.beginPath(); c.moveTo(X(i0), RY(base)); for (let i = i0; i <= i1; i++) c.lineTo(X(i), RY(b.rsi[i] ?? base)); c.lineTo(X(i1), RY(base)); c.fillStyle = cl; c.globalAlpha = 0.45; c.fill(); c.restore(); };
   band(RY(30), RY(0) - RY(30), 30, "#4aa3df"); band(ry0, RY(70) - ry0, 70, "#d86fd0");
   c.strokeStyle = K.ink; c.lineWidth = 1.3; path(b.rsi, RY);
+  if (FV.mk && FV.tf === "d") {  // RSI 다이버전스 (사용자 12/4 코스피 그림): 주가 두 저점(고점) 날의 RSI 를 이은 굵은 선 — 주가 칸의 선과 기울기가 반대
+    let ib = b.N - 1; while (ib > 0 && b.t[ib] > FV.mk.d) ib--;
+    c.save(); c.beginPath(); c.rect(0, ry0, pw, rh); c.clip(); c.strokeStyle = FV_MK; c.lineWidth = 2.5;
+    FV.mk.L.forEach((m) => { if (!m.rsi) return; const [a, e] = m.pts.map(([d]) => ib - d); if (b.rsi[a] != null && b.rsi[e] != null) line(X(a), RY(b.rsi[a]), X(e), RY(b.rsi[e])); });
+    c.restore();
+  }
   c.fillStyle = K.ink2; c.textAlign = "left"; c.font = "bold 11px system-ui, sans-serif"; c.fillText(`RSI 14 · ${b.rsi[j] == null ? "-" : n(b.rsi[j], 2)}`, 6, ry0 + 10); c.font = "11px system-ui, sans-serif";
   if (b.rsi[i1] != null) tag(RY(b.rsi[i1]), n(b.rsi[i1], 2), K.ink2, K.bg);
   // 고른 날 세로줄

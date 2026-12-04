@@ -11,7 +11,8 @@ import requests
 
 from common import DATA, load_yaml, now_kst, read_json, write_json
 from compute import weekly_close
-from patterns import _cup, _ihs
+from bigtech import rsi_s
+from patterns import _cup, _dtl, _ihs, _rsidiv
 
 MAS = (5, 20, 50, 100, 200)
 OTHER_MIN = 92  # 우리 종목이 아닌 업종 시총판 종목은 이 점수 이상만 (정배열·역배열 막 완성 · 200일선 돌파·이탈 1일 안 · 50/200 교차) — 84 로는 하루 54곳이라 너무 많았음
@@ -19,7 +20,9 @@ OTHER_MIN = 92  # 우리 종목이 아닌 업종 시총판 종목은 이 점수 
 RULE = {"align": (100, 4, 5), "rev": (100, 4, 5), "p200": (96, 4, 5), "x50_200": (92, 2, 10), "x20_50": (84, 3, 5), "p100": (78, 3, 5),
         "turn50": (72, 3, 5), "turn20": (64, 3, 5), "near": (60, 0, 0), "x5_20": (50, 5, 3),
         # 차트 모양 (사용자 12/3 "역헤드앤숄더·헤드앤숄더도 신호로 · 컵앤핸들은 주봉으로"): 목선 돌파·이탈 = 큰 신호, 만드는 중 = 참고 · 업종 종목도 돌파·이탈(SHAPE)은 점수와 상관없이 보여 줌 (12/3 에 320곳 중 7곳)
-        "ihs": (90, 3, 5), "hs": (90, 3, 5), "cup": (88, 1, 14), "ihsf": (58, 0, 0), "hsf": (58, 0, 0), "cupf": (56, 0, 0)}
+        "ihs": (90, 3, 5), "hs": (90, 3, 5), "cup": (88, 1, 14), "ihsf": (58, 0, 0), "hsf": (58, 0, 0), "cupf": (56, 0, 0),
+        # 사용자 12/4 코스피 그림: 하락 추세선(쐐기 윗선) 돌파 = 큰 신호 · 닿음 = 참고 · RSI 다이버전스 = 중간 (저점·고점이 확정된 날부터 10일, 좌우 3일을 봐야 해서 빨라도 3일 뒤) — 업종 종목엔 안 띄움 (우리 종목만)
+        "dtl": (90, 3, 5), "dtlf": (58, 0, 0), "rdiv": (76, 2, 10), "rdivb": (76, 2, 10)}
 SHAPE = ("ihs", "hs", "cup")
 
 
@@ -137,6 +140,26 @@ def signals(close, us=False):
             else f"{nm} 만드는 중 — {sh} · 목선 {f(nk[T])} 까지 {abs(v[T] / nk[T] - 1) * 100:.1f}% ({'넘는지' if inv else '깨지는지'} 볼 자리)"
         add(("ihs" if inv else "hs") + ("" if g["out"] else "f"), g["ago"] if g["out"] else 0, inv, t,
             pts=[pt(i, v[i]) for i in (g["L"], g["P1"], g["H"], g["P2"], g["R"], e)], ln=[pt(g["P1"], nk[g["P1"]]), pt(e, nk[e])])
+    # 하락 추세선·하락 쐐기 + RSI 다이버전스 (사용자 12/4 코스피 그림: 고점을 이은 선에 닿은 자리 · 저점선과 모이는 쐐기 · 주가 저점은 낮아지는데 RSI 저점은 높아짐)
+    md = lambda i: f"{c.index[i]:%m/%d}"  # noqa: E731
+    g = _dtl(v, T, RULE["dtl"][2]) if T >= 60 else None
+    if g:
+        A, B, up = g["A"], g["B"], g["up"]
+        nm = "하락 쐐기 윗선" if g["wedge"] else "하락 추세선"
+        base = f"{md(A)} 고점 {f(v[A])} · {md(B)} 고점 {f(v[B])} 을 이은 선"
+        tail = f" · 저점선({md(g['lo'][0])}·{md(g['lo'][1])} 저점)과 모이는 쐐기 모양" if g["wedge"] else ""
+        t = f"{nm} 돌파 ({_when(g['ago'])}) — {base} {f(up[T - g['ago']])} 위로 종가가 올라섬{tail}" if g["out"] \
+            else f"{nm}에 닿음 — {base} {f(up[T])} 까지 {(up[T] / v[T] - 1) * 100:.1f}% (넘는지 볼 자리){tail}"
+        add("dtl" if g["out"] else "dtlf", g["ago"], True, t, pts=[pt(A, v[A]), pt(T, up[T])], ln=[pt(g["lo"][0], g["lo"][2][g["lo"][0]]), pt(T, g["lo"][2][T])] if g["lo"] else [])
+    if T >= 60:
+        r = pd.Series(rsi_s(c), dtype=float).values
+        for bull in (True, False):
+            x = _rsidiv(v if bull else 1 / v, r if bull else 100 - r, T, RULE["rdiv"][2])
+            if x:
+                a, b_ = x
+                t = (f"RSI 상승 다이버전스 ({md(b_)} 저점) — 주가 저점은 {f(v[a])} → {f(v[b_])} 로 더 낮아졌는데 RSI 는 {r[a]:.0f} → {r[b_]:.0f} 로 높아짐 (내리는 힘이 약해짐)" if bull
+                     else f"RSI 하락 다이버전스 ({md(b_)} 고점) — 주가 고점은 {f(v[a])} → {f(v[b_])} 로 더 높아졌는데 RSI 는 {r[a]:.0f} → {r[b_]:.0f} 로 낮아짐 (오르는 힘이 약해짐)")
+                add("rdiv" if bull else "rdivb", T - b_, bull, t, pts=[pt(a, v[a]), pt(b_, v[b_])], ln=[])
     wk = weekly_close(c)
     w, Tw = wk.values.astype(float), len(wk) - 1
     cup = _cup(w, Tw) if Tw >= 45 else None
@@ -162,7 +185,8 @@ def spark(close, n=80):
 
 def universe():
     """우리 종목 (보유·관심·공동, 우선주 뺌) + 업종 시총판 종목 (sector_rank.json 업종마다 15곳)."""
-    sy, out = load_yaml("stocks.yaml") or {}, {}
+    sy = load_yaml("stocks.yaml") or {}
+    out = {c: {"code": c, "name": n, "g": "지수", "mkt": "KR"} for c, n in (("KOSPI", "코스피"), ("KOSDAQ", "코스닥"))}  # 📈 시장 지수 (사용자 12/4 코스피 쐐기·RSI 그림 "우리 차트 신호에서 참고") — 네이버 일봉이 같은 주소로 줌
     for k, g in (("holdings", "보유"), ("watchlist", "관심"), ("joint", "공동")):
         for h in sy.get(k) or []:
             c = str(h["code"])
@@ -210,7 +234,7 @@ def build():
 def main():
     out = build()
     write_json(DATA / "ma_signals.json", out)
-    mine = [r for r in out["rows"] if r["g"] != "업종"]
+    mine = [r for r in out["rows"] if r["g"] not in ("업종", "지수")]
     print(f"■ 📶 차트 신호 {out['date']}: 우리 {len(mine)} · 업종 큰 신호 {len(out['rows']) - len(mine)} (전체 {out['n']})")
     for r in sorted(mine, key=lambda r: -r["score"])[:8]:
         if r["ev"]:
@@ -245,6 +269,11 @@ def _test():
     cupw = seg(55, 60, 40) + seg(60, 100, 20) + list(100 - 25 * np.sin(np.linspace(0, np.pi, 30))[1:]) + [97, 98, 96, 94, 92, 93, 101]  # 주봉 컵앤핸들 돌파 (patterns 점검과 같은 모양)
     e = next(x for x in signals(pd.Series(cupw, index=pd.date_range("2025-01-03", periods=len(cupw), freq="W-FRI")))["ev"] if x["k"] == "cup")
     assert e["up"] and e["d"] == 0 and e["ln"] == [[7, 100.0], [0, 100.0]] and "컵앤핸들 돌파 (주봉)" in e["t"], e
+    wd = seg(120, 200, 30) + seg(200, 140, 20) + seg(140, 170, 12) + seg(170, 128, 16) + seg(128, 150, 10) + seg(150, 120, 14) + seg(120, 134, 8) + seg(134, 114, 10) + seg(114, 119, 8)  # 하락 쐐기 (patterns 점검과 같은 모양)
+    ks = {x["k"]: x for x in signals(pd.Series(wd, index=pd.bdate_range("2025-01-01", periods=len(wd))))["ev"]}
+    assert "하락 쐐기 윗선에 닿음" in ks["dtlf"]["t"] and ks["dtlf"]["pts"][0] == [97, 200.0] and len(ks["dtlf"]["ln"]) == 2, ks
+    e = next(x for x in signals(pd.Series(wd + [124.0, 126.0], index=pd.bdate_range("2025-01-01", periods=len(wd) + 2)))["ev"] if x["k"] == "dtl")
+    assert e["up"] and e["d"] == 1 and e["s"] == 87 and "돌파 (1일 전)" in e["t"], e
     print("ok", fr["st"], [e["t"] for e in fr["ev"]][:4])
 
 
