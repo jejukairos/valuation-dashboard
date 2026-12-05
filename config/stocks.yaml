@@ -207,6 +207,10 @@ watchlist:
   - {name: 씨어스, market: KR, code: "458870", industry: 의료기기, methods: [PER]}
   - {name: 클래시스, market: KR, code: "214150", industry: 의료기기, methods: [PER]}
   - {name: 파마리서치, market: KR, code: "214450", industry: 의료기기, methods: [PER]}   # 2026-11-10 사용자: "파마리서치 트래킹하기 좋은 데이터들" (리쥬란 수출·시가총액 사건)
+  # 2026-12-05 사용자: "관심 종목에 셀트리온·삼성바이오로직스·삼성바이오에피스 — 바이오시밀러/CDMO/헬스케어" (업종 시총판 묶음 = sector_rank.yaml)
+  - {name: 셀트리온, market: KR, code: "068270", industry: 바이오, methods: [PER]}
+  - {name: 삼성바이오로직스, market: KR, code: "207940", industry: 바이오, methods: [PER]}
+  - {name: 삼성에피스홀딩스, market: KR, code: "0126Z0", industry: 바이오, methods: [PER]}   # 삼성바이오에피스는 비상장 — 그 회사를 가진 상장 지주사 (25/11 삼성바이오로직스에서 인적분할 · 코드에 영문 Z)
   - {name: 비나텍, market: KR, code: "126340", industry: ESS·부품, methods: [PER]}
   - {name: 두산, market: KR, code: "000150", industry: 지주, methods: [PBR, PER], fair_methods: [PBR]}
   - {name: 한화오션, market: KR, code: "042660", industry: 조선, methods: [PER]}

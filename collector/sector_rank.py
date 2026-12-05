@@ -29,18 +29,23 @@ def _num(s):
         return 0.0
 
 
-def industries(ses):
-    """네이버 업종 이름 → [(코드, 이름, 시총 억원)]."""
-    out = {}
-    for g in ses.get(f"{API}?page=1&pageSize=100", headers=UA, timeout=20).json()["groups"]:
-        rows, p = [], 1
-        while p < 30:
-            j = ses.get(f"{API}/{g['no']}?page={p}&pageSize=100", headers=UA, timeout=20).json()
-            rows += j.get("stocks") or []
-            if not j.get("stocks") or len(rows) >= j.get("totalCount", 0):
-                break
-            p += 1
-        out[g["name"]] = [(r["itemCode"], r["stockName"], _num(r.get("marketValue"))) for r in rows if r.get("itemCode")]
+def _grp(ses, url):
+    """네이버 업종·테마 한 묶음 → [(코드, 이름, 시총 억원)] (100개씩 넘겨 받음)."""
+    rows, p = [], 1
+    while p < 30:
+        j = ses.get(f"{url}?page={p}&pageSize=100", headers=UA, timeout=20).json()
+        rows += j.get("stocks") or []
+        if not j.get("stocks") or len(rows) >= j.get("totalCount", 0):
+            break
+        p += 1
+    return [(r["itemCode"], r["stockName"], _num(r.get("marketValue"))) for r in rows if r.get("itemCode")]
+
+
+def industries(ses, cfg=None):
+    """네이버 업종 이름 → [(코드, 이름, 시총 억원)] + yaml up 에 적은 '테마:번호' (사용자 12/5 원전·로봇 — 업종 분류엔 없는 묶음 · 네이버 테마 api/stocks/theme)."""
+    out = {g["name"]: _grp(ses, f"{API}/{g['no']}") for g in ses.get(f"{API}?page=1&pageSize=100", headers=UA, timeout=20).json()["groups"]}
+    for no in sorted({str(u)[3:] for s in (cfg or {}).get("sectors") or [] for u in s.get("up") or [] if str(u).startswith("테마:")}):
+        out["테마:" + no] = _grp(ses, f"{API.rsplit('/', 1)[0]}/theme/{no}")
     return out
 
 
@@ -163,7 +168,7 @@ def backfill(years=6):
     """⛰ 비중 옛날 값 한 번 채우기 (PC 에서 손으로: python sector_rank.py --backfill) — 1,000억 이상 전 종목 월봉 → sector_rank.json 의 wt 만 바꿈."""
     cfg = load_yaml("sector_rank.yaml") or {}
     mn, ses = float(cfg.get("min_cap", 1000)), requests.Session()
-    ind = industries(ses)
+    ind = industries(ses, cfg)
     every = {c: (nm, cap) for rows in ind.values() for c, nm, cap in rows}
     wt, secs, caps = wt_now(cfg, ind, every, mn, None)
     codes = sorted(caps)
@@ -181,6 +186,34 @@ def backfill(years=6):
     out["wt"] = {"m": months + wt["m"], "s": {n: hist[n] + wt["s"][n] for n in secs}, "n": wt["n"]}
     write_json(DATA / "sector_rank.json", out)
     print(f"■ ⛰ 업종 시총 비중 채움: {len(months) + 1}달 · {len(by)}/{len(codes)}종목 · " + " · ".join(f"{n} {v[-1]}%" for n, v in list(out['wt']['s'].items())[:6]))
+
+
+WZ = ((2, "🔥 과열"), (1, "높음"), (-1, "보통"), (-2, "낮음"), (float("-inf"), "❄ 바닥권"))  # 화면 app.js SW_Z 와 같은 칸 (평균에서 표준편차 σ 몇 개 떨어졌나)
+
+
+def wz_zone(v, x):
+    """⛰ 비중 구간 (사용자 12/5 "여태까지 통계를 보고 특이 구간 넘어갈 때 언급 · 너무 과열된 것은 꼭 리스크"):
+    그 업종 달별 비중 v 전부의 평균·표준편차로 값 x 의 칸 → (칸 번호 0 = 🔥 과열 … 4 = ❄ 바닥권, 평균, σ)."""
+    P = [a for a in v if a is not None]
+    mu = sum(P) / len(P)
+    sd = (sum((a - mu) ** 2 for a in P) / len(P)) ** 0.5
+    return (next(i for i, (t, _) in enumerate(WZ) if (x - mu) / sd >= t) if sd else 2), mu, sd
+
+
+def wz_events(prev, wt, today):
+    """지난번 저장값(prev wt 마지막 점) → 지금 값으로 🔥 과열·❄ 바닥권 칸에 들어가거나 나오면 log 한 줄 (🔔 새 소식) · 13달 안 된 묶음은 건너뜀."""
+    out = []
+    for n, v in (wt.get("s") or {}).items():
+        old = ((prev or {}).get("s") or {}).get(n) or []
+        if sum(a is not None for a in v) < 13 or not old or old[-1] is None or v[-1] is None:
+            continue
+        (a, mu, sd), b = wz_zone(v, old[-1]), wz_zone(v, v[-1])[0]
+        if a == b or not {0, 4} & {a, b}:
+            continue
+        hot = 0 in (a, b)
+        out.append({"d": today, "sec": n, "typ": "wz", "h": 0, "code": "", "name": n, "r0": b, "rh": a, **({"bad": 1} if b == 0 else {}),
+                    "t": f"⛰ {n} 시총 비중 {v[-1]:.2f}% — {WZ[a][1]} → {WZ[b][1]} 구간 (그동안 평균 {mu:.2f}% {'+' if hot else '−'} 2σ = {mu + (2 if hot else -2) * sd:.2f}%)"})
+    return out
 
 
 PH_N = 5  # 🧭 20일선을 넘은(깬) 지 이 거래일 안 = 턴어라운드(막 깨짐) · 10일선 위 이 거래일 이상 = 주도주
@@ -236,7 +269,7 @@ def build():
     cfg = load_yaml("sector_rank.yaml") or {}
     mn = float(cfg.get("min_cap", 1000))
     ses = requests.Session()
-    ind = industries(ses)
+    ind = industries(ses, cfg)
     every = {c: (nm, cap) for rows in ind.values() for c, nm, cap in rows}
     plan = []
     for s in cfg.get("sectors") or []:
@@ -295,6 +328,8 @@ def build():
         log_new += [{"d": today, "sec": s["n"], **{k: e[k] for k in ("typ", "h", "code", "name", "r0", "rh", "t")}, **({"p": e["p"]} if e.get("p") is not None else {})} for e in ev]
     # log = 처음 본 날만 (같은 묶음·회사·종류·지금 순위면 다시 안 적음) — 🔔 새 소식이 이걸 읽음
     prev = read_json(DATA / "sector_rank.json", {}) or {}
+    wt = wt_now(cfg, ind, every, mn, prev.get("wt"))[0]
+    log_new += wz_events(prev.get("wt"), wt, today)
     old = prev.get("log") or []
     key = lambda e: (e["sec"], e["code"], e["typ"], e["r0"] if e["typ"] != "down" else int((e.get("p") or 0) // 10))  # noqa: E731 시총 빠짐은 10%p 구간마다 한 번
     have = {key(e) for e in old}
@@ -303,7 +338,7 @@ def build():
     log = [{**e, **({"seed": 1} if seed else {})} for e in log_new if key(e) not in have] + [e for e in old if e["d"] >= cut]
     date = max((cl[-1][0] for cl in px.values() if cl), default="")
     return {"updated_at": now_kst().strftime("%Y-%m-%d %H:%M"), "date": f"{date[:4]}-{date[4:6]}-{date[6:]}" if date else "", "min_cap": mn,
-            "fetched": sum(1 for v in px.values() if v), "need": len(need), "sec": secs, "wk": [[iso(a), iso(b)] for _, a, b in wk], "phd": [iso(d) for d in days_all[-PH_H:]], "log": log[:300], "wt": wt_now(cfg, ind, every, mn, prev.get("wt"))[0]}
+            "fetched": sum(1 for v in px.values() if v), "need": len(need), "sec": secs, "wk": [[iso(a), iso(b)] for _, a, b in wk], "phd": [iso(d) for d in days_all[-PH_H:]], "log": log[:300], "wt": wt}
 
 
 def iso(d):
@@ -366,6 +401,12 @@ def _test():
     assert len(t10["sp"]["c"]) == len(t10["sp"]["m20"]) == 31 and len(phase(rise(40))["sp"]["c"]) == PH_SP
     px_ = {"a": [("1", 10.0), ("2", 11.0), ("3", 12.0)], "b": [("2", 5.0), ("3", 5.0)], "c": [("1", 4.0), ("3", 8.0)]}
     assert sec_index([("a", 120), ("b", 50), ("c", 80)], px_) == ([140.0, 150.0, 200.0], 2)  # b 는 첫날 상장 전이라 뺌 · c 는 쉰 날 앞 종가
+    # ⛰ 구간: 10이 12달 + 지금 → 평균·σ 안에서 🔥 과열 칸을 나오면 한 줄, 높음 ↔ 보통처럼 특이 칸이 아니면 조용
+    v = [10.0] * 12 + [20.0, 14.0]
+    assert wz_zone(v, 20.0)[0] == 0 and wz_zone(v, 14.0)[0] == 1 and wz_zone(v, 10.0)[0] == 2, (wz_zone(v, 20.0), wz_zone(v, 14.0))
+    e = wz_events({"s": {"x": [10.0] * 12 + [20.0, 20.0]}}, {"s": {"x": v, "짧음": [1.0, 5.0]}}, "2026-12-05")
+    assert len(e) == 1 and (e[0]["rh"], e[0]["r0"]) == (0, 1) and "🔥 과열 → 높음" in e[0]["t"] and "bad" not in e[0], e
+    assert not wz_events({"s": {"x": v[:-1] + [14.0]}}, {"s": {"x": v}}, "d")  # 그대로면 조용
     print("ok", [text("화장품", e) for e in ev][:3])
 
 

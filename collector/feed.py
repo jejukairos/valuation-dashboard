@@ -219,8 +219,8 @@ def build(today=None, days=DAYS, git=True):
         if (e.get("d") or "") >= cut and not e.get("seed"):
             code = e.get("code", "")
             items.append({"d": e["d"], "hm": "", "code": code if code in S else "", "name": S.get(code, ("", ""))[0], "g": S[code][1] if code in S else "공통",
-                          "k": {"up": "🏁 시총 순위 ↑", "down": "🏁 시총 빠짐", "king": "🏁 업종 1등 바뀜"}.get(e.get("typ"), "🏁 시총 순위"), "t": e.get("t", ""),
-                          "go": "#signal", **({"bad": 1} if e.get("typ") == "down" else {}), **({"cap": CAP[code], "nm": e.get("name", "")} if CAP.get(code) else {})})
+                          "k": {"up": "🏁 시총 순위 ↑", "down": "🏁 시총 빠짐", "king": "🏁 업종 1등 바뀜", "wz": "⛰ 업종 비중 구간"}.get(e.get("typ"), "🏁 시총 순위"), "t": e.get("t", ""),
+                          "go": "#signal", **({"bad": 1} if e.get("typ") == "down" or e.get("bad") else {}), **({"cap": CAP[code], "nm": e.get("name", "")} if CAP.get(code) else {})})
     # 🧭 섹터 단계 바뀜 (sector_rank.py phase: sec[].ph.h = 최근 15거래일 단계 · phd = 그 날짜) — 사용자 12/4 "계속 트래킹 · 바뀌면 바뀌는 대로" → 하루 한 줄, 주도주·턴어라운드·하락 중으로 간 업종만
     PD, PHN = _j("sector_rank").get("phd") or [], {"lead": "🚀 주도주로", "turn": "🌱 턴어라운드로", "down": "📉 하락 중으로"}
     for j in range(-1, -len(PD), -1):
@@ -239,12 +239,13 @@ def build(today=None, days=DAYS, git=True):
             continue
         R = w.get("rows") or []
         seg = lambda k, lab, f: (lambda L: f"{lab} {len(L)}곳 ({', '.join(f(r) for r in L)})" if L else "")([r for r in R if r.get("k") == k])  # noqa: E731
-        parts = [seg("U", "📈 크게 올림", lambda r: f"{r['n']} {r['op']:+.0f}%"), seg("D", "📉 크게 내림", lambda r: f"{r['n']} {r['op']:+.0f}%"),
-                 seg("R", "🔴 적자 전환", lambda r: r["n"]), seg("B", "🟢 흑자 전환", lambda r: r["n"])]
+        opx = lambda r: f"{r['n']} 영업이익 {r['op']:+.0f}%" + (f"·EPS {r['y1']:+.0f}%" if r.get("y1") is not None else "")  # noqa: E731 사용자 12/5 "영업이익인지 EPS인지 구분"
+        parts = [seg("U", "📈 영업이익 크게 올림", opx), seg("D", "📉 영업이익 크게 내림", opx),
+                 seg("R", "🔴 EPS 적자 전환", lambda r: f"{r['n']} EPS {r['e0']:,}→{r['e1']:,}원"), seg("B", "🟢 EPS 흑자 전환", lambda r: f"{r['n']} EPS {r['e0']:,}→{r['e1']:,}원")]
         mine = [f"{NG[r['n']]} {r['n']}: " + (f"{r['turn']} (EPS {r['e0']:,}→{r['e1']:,}원)" if r.get("turn") else " · ".join(
             f"{lab} {r[k]:+.1f}%" for k, lab in (("y1", "올해 EPS 예상"), ("op", "올해 영업이익 예상"), ("px", "주가")) if r.get(k) is not None)) for r in R if r["n"] in NG]
         mine = ([f"업종: 예상을 올린 곳이 많은 업종 {'·'.join(w['up_sec'])}" + (f" / 내린 곳이 많은 업종 {'·'.join(w['dn_sec'])}" if w.get("dn_sec") else "")] if w.get("up_sec") else []) + mine
-        add(w["d"], "", "📊 주간 추정치", f"{w.get('wk', '')} 올해 영업이익 예상이 1주 새 {w.get('th', 30)}% 넘게 바뀐 회사 — " + (" · ".join(p for p in parts if p) or "없음"),
+        add(w["d"], "", "📊 주간 추정치", f"{w.get('wk', '')} 올해 이익 예상이 1주 새 크게 바뀐 회사 (영업이익 {w.get('th', 30)}% 넘게 · EPS 적자·흑자 전환) — " + (" · ".join(p for p in parts if p) or "없음"),
             u=w.get("u", ""), go="#signal", g="공통", x=mine)
     # 🏦 5% 큰손 (사용자 11/30 "국내·해외 운용사가 국내 종목 담는 걸 추적") — ① 내 종목: DART 대량보유 보고 전부 (holders.py → holders.json, 운용사 아닌 곳·채널 글에 없는 것도)
     for code, h in (_j("holders").get("companies") or {}).items():

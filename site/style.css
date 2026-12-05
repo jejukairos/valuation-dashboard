@@ -488,3 +488,6 @@ ul.news li .src, ul.news li .note { display: block; margin-top: 2px; }
 [data-jump] { scroll-margin-top: 190px; }
 [data-jump].flash { outline: 3px solid var(--s2); outline-offset: 2px; transition: outline-color .3s; }
 .tamk { cursor: pointer; } .tamk .tamt { display: none; font-size: 13px; font-weight: 700; paint-order: stroke; stroke: var(--surface); stroke-width: 4px; } .tamk.on .tamt { display: inline; } .tamk.on circle:last-of-type { r: 5; }  /* 📐 선을 누르면 가격 (사용자 11/7) */
+.srp i { font-style: normal; }  /* 📊 시총판 일간·주간·월간: 카드 data-sp 와 같은 것만 보임 */
+[data-sp="d1"] .srp i:not([data-p="d1"]), [data-sp="p5"] .srp i:not([data-p="p5"]), [data-sp="p20"] .srp i:not([data-p="p20"]) { display: none; }
+[data-sp="p5"] .srb-r svg, [data-sp="p20"] .srb-r svg { visibility: hidden; }  /* 작은 캔들은 그날 하루치라 주간·월간에선 숨김 */
