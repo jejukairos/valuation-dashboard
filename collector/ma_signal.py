@@ -26,8 +26,29 @@ RULE = {"align": (100, 4, 5), "rev": (100, 4, 5), "p200": (96, 4, 5), "x50_200":
         # 긴 흐름 — 주봉(w)·월봉(m) (사용자 12/5 그림 5장: 치폴레·디즈니 월봉 하락 채널·수렴 윗선 돌파 · 옴니콤 주봉 둥근 바닥 · 엔비디아 주봉 상승 추세선 이탈 + 200주선(침체 방어선) + 주봉 RSI 30 + 전고점 지지)
         #   셋째 값 = 그 봉으로 몇 개 전까지 · 업종 종목엔 안 띄움 (전부 OTHER_MIN 아래 · 업종 종목은 일봉을 800일만 받아 200주선도 없음)
         "wdtl": (88, 0.6, 6), "wutl": (88, 0.6, 6), "mdtl": (90, 0.5, 2), "mutl": (90, 0.5, 2), "wdtlf": (57, 0, 0), "wutlf": (57, 0, 0), "mdtlf": (59, 0, 0), "mutlf": (59, 0, 0),
-        "w200": (90, 1, 3), "w200t": (74, 0, 0), "wrsi": (74, 1, 3), "pbrk": (88, 1, 0), "ptest": (60, 0, 0), "plost": (78, 0, 0), "rnd": (88, 1, 0), "rndf": (58, 0, 0)}
+        "w200": (90, 1, 3), "w200t": (74, 0, 0), "wrsi": (74, 1, 3), "pbrk": (88, 1, 0), "ptest": (60, 0, 0), "plost": (78, 0, 0), "rnd": (88, 1, 0), "rndf": (58, 0, 0),
+        # 🌕 올타임하이 (사용자 12/5 지니언스 월봉 글: "월봉 저항선 미리 체크 제일 중요 · 뚫기 전에 · 미리 신호") — 바로 아래 = 86 − 남은 % (15% 안) · 막 넘음 = 20거래일 안 · 업종 종목도 띄움 (SHAPE 처럼)
+        "athf": (86, 0, 0), "ath": (90, 1, 20)}
 SHAPE = ("ihs", "hs", "cup")
+ATH = ("ath", "athf")
+
+
+def _ath(mb, c, look=RULE["ath"][2]):
+    """🌕 월봉 저항선 = 월봉 고가로 가장 높았던 자리 (최근 3달 빼고 · 6달 넘게 지남 · 그 뒤 20% 넘게 빠진 적 있음 = '의미 있는' 고점, 계속 오르는 중인 종목은 빼려고).
+    mb = 월봉 DataFrame {h 고가, l 저가} (마지막 = 이번 달) · c = 일봉 종가 → (kind 'f' 15% 안 아래 / 'brk' 종가가 막 넘음, R, R 의 달, 막 넘은 지 며칠, 그 뒤 최저) 또는 None."""
+    h, lo = mb["h"].values.astype(float), mb["l"].values.astype(float)
+    n = len(h)
+    if n < 24:
+        return None
+    j = int(h[:n - 3].argmax())
+    R, low = h[j], lo[j + 1:].min()
+    if n - 1 - j < 6 or low > R * 0.8:
+        return None
+    v = c.values
+    if v[-1] > R:
+        k = next((i for i in range(1, min(look + 1, len(v))) if v[-1 - i] <= R), None)  # 오늘부터 거슬러 처음으로 저항선 아래였던 날 = 그 다음 날 넘음
+        return ("brk", R, mb.index[j], k - 1, low) if k else None
+    return ("f", R, mb.index[j], 0, low) if R / v[-1] - 1 <= 0.15 else None  # 15% 안 = 미리 알림 (사용자 "뚫기 전에 미리 신호") — 지니언스는 11/초 약 11% 아래였음
 
 
 def _when(d):
@@ -60,8 +81,8 @@ def _turn_up(ma, look, need):
     return up if (before < 0).sum() >= need else None
 
 
-def signals(close, us=False):
-    """종가 Series (날짜 순) → {st 지금 상태, ev 신호 목록 (점수 큰 순)}."""
+def signals(close, us=False, mb=None):
+    """종가 Series (날짜 순) → {st 지금 상태, ev 신호 목록 (점수 큰 순)} · mb = 월봉 고가·저가 (🌕 올타임하이, 없으면 그 신호만 안 셈)."""
     c = close.dropna().astype(float)
     m = {n: c.rolling(n).mean() for n in MAS if len(c) >= n + 2}
     ev, st = [], {"px": round(float(c.iloc[-1]), 2)}
@@ -241,6 +262,16 @@ def signals(close, us=False):
             else f"둥근 바닥 만드는 중 (주봉) — {sh}, 왼쪽 고점까지 {(w[a] / w[Tw] - 1) * 100:.1f}%"
         e = day(Tw - rb["ago"])
         add("rnd" if rb["out"] else "rndf", T - e if rb["out"] else 0, True, t, tf="w", on=D(e), pts=[dp(day(i), w[i]) for i in (a, b_, Tw)], ln=[dp(day(a), w[a]), dp(T, w[a])])
+    # ⑤ 🌕 올타임하이 — 월봉 저항선 바로 아래 (뚫기 전) · 막 넘음 (그 뒤는 추세 구간) ← _ath
+    at = _ath(mb, c) if mb is not None else None
+    if at:
+        kind, R, mR, d, low = at
+        st["ath"] = round((v[T] / R - 1) * 100, 1)
+        base = f"월봉 저항선 {f(R)} ({mR:%y년 %m월} 고가 · {mb.index[0]:%Y}년부터 가장 높음 · 그 뒤 {(1 - low / R) * 100:.0f}% 빠졌다 다시 옴)"
+        t = (f"올타임하이 바로 아래 — {base} 까지 {(R / v[T] - 1) * 100:.1f}% (뚫기 전 자리 · 재료가 크고 신선한지 뉴스로 확인)" if kind == "f"
+             else f"올타임하이 돌파 ({_when(d)}) — {base} 위로 종가가 올라섬 → 이제 추세 구간 (돌파 뒤 다시 밀리는 경우도 많아요)")
+        s0 = min(int(c.index.searchsorted(mR)), T)  # 저항선이 일봉 자료보다 옛날이면 첫 봉부터 가로선
+        add("athf" if kind == "f" else "ath", d, True, t, bonus=-round((R / v[T] - 1) * 100) if kind == "f" else 0, tf="m", on=D(T - d), pts=[dp(s0, R), dp(T, R)], ln=[])
     ev.sort(key=lambda e: -e["s"])
     return {"st": st, "ev": ev}
 
@@ -281,18 +312,29 @@ def build():
             return pd.Series([x[1] for x in cl], index=pd.to_datetime([x[0] for x in cl]))
         except Exception:  # noqa: BLE001 — 한 종목 실패는 빠짐
             return None
+
+    def kr_month(u):  # 🌕 올타임하이용 월봉 (상장 뒤 전부 · 고가·저가)
+        try:
+            cl = closes(ses, u["code"], days=365 * 40, tf="month")
+            return pd.DataFrame({"h": [x[3] for x in cl], "l": [x[4] for x in cl]}, index=pd.to_datetime([x[0] for x in cl]))
+        except Exception:  # noqa: BLE001 — 없으면 그 신호만 빠짐
+            return None
     with ThreadPoolExecutor(8) as ex:
         px = dict(zip([u["code"] for u in kr], ex.map(kr_close, kr)))
+        mbs = dict(zip([u["code"] for u in kr], ex.map(kr_month, kr)))
     usd = us_ohlcv([u["code"] for u in U if u["mkt"] == "US"], period="10y")
     px.update({t: d["Close"] for t, d in usd.items()})
+    for t, d in usd.items():  # 미국 = 야후 10년 일봉으로 월봉 (그래서 '○○년부터 가장 높음' 으로 적음)
+        g = d.groupby(d.index.to_period("M"))
+        mbs[t] = pd.DataFrame({"h": g["High"].max(), "l": g["Low"].min()}).set_axis(g.size().index.to_timestamp())
     rows, last = [], {}
     for u in U:
         s = px.get(u["code"])
         if s is None or len(s.dropna()) < 60:
             continue
-        r = signals(s, us=u["mkt"] == "US")
+        r = signals(s, us=u["mkt"] == "US", mb=mbs.get(u["code"]))
         top = r["ev"][0]["s"] if r["ev"] else 0
-        if u["g"] == "업종" and top < OTHER_MIN and not any(e["k"] in SHAPE for e in r["ev"]):
+        if u["g"] == "업종" and top < OTHER_MIN and not any(e["k"] in SHAPE + ATH for e in r["ev"]):
             continue
         d = s.dropna().index[-1].strftime("%Y-%m-%d")
         last[u["mkt"]] = max(last.get(u["mkt"], ""), d)
@@ -362,6 +404,16 @@ def _test():
         z += seg(200 - i * 25, 150 - i * 25, 130) + seg(150 - i * 25, 175 - i * 25, 130)
     ks = {x["k"]: x for x in signals(pd.Series(seg(100, 200, 200) + z + seg(75, 92, 25), index=pd.bdate_range("2020-01-01", periods=1525)))["ev"]}
     assert "mdtl" in ks and ks["mdtl"]["up"] and ks["mdtl"]["tf"] == "m" and "wdtl" not in ks, list(ks)
+    # 🌕 올타임하이: 월봉 고가 100 (24년 6월) → 60 까지 빠짐 → 지금 약 94.8 = 바로 아래 5.5% · 101 로 막 넘음 = 돌파 (오늘) · 이미 오래 위 = 신호 없음
+    mi = pd.date_range("2023-01-31", periods=36, freq="ME")
+    hh = [70.0] * 17 + [100.0] + [80.0, 70, 62] + [65.0] * 12 + [90.0, 93, 96]
+    mbx = pd.DataFrame({"h": hh, "l": [x * 0.9 for x in hh]}, index=mi)
+    di = pd.bdate_range("2025-06-02", periods=120)
+    e = next(x for x in signals(pd.Series(seg(70, 95, 120), index=di), mb=mbx)["ev"] if x["k"] == "athf")
+    assert e["s"] == 86 - 5 and e["tf"] == "m" and e["pts"][0] == ["25-06-02", 100.0] and "5.5%" in e["t"] and "2023년부터" in e["t"] and "44% 빠졌다" in e["t"], e
+    e = next(x for x in signals(pd.Series(seg(70, 99, 119) + [101.0], index=di), mb=mbx)["ev"] if x["k"] == "ath")
+    assert e["d"] == 0 and e["s"] == 90 and "돌파 (오늘)" in e["t"], e
+    assert _ath(mbx, pd.Series([101.0] * 30)) is None and _ath(pd.DataFrame({"h": [100.0] * 36, "l": [90.0] * 36}, index=mi), pd.Series([95.0] * 30)) is None  # 20일 넘게 위 · 20% 안 빠짐 = 의미 있는 고점 아님
     print("ok", fr["st"], [e["t"] for e in fr["ev"]][:4])
 
 
