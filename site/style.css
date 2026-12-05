@@ -491,3 +491,5 @@ ul.news li .src, ul.news li .note { display: block; margin-top: 2px; }
 .srp i { font-style: normal; }  /* 📊 시총판 일간·주간·월간: 카드 data-sp 와 같은 것만 보임 */
 [data-sp="d1"] .srp i:not([data-p="d1"]), [data-sp="p5"] .srp i:not([data-p="p5"]), [data-sp="p20"] .srp i:not([data-p="p20"]) { display: none; }
 [data-sp="p5"] .srb-r svg, [data-sp="p20"] .srb-r svg { visibility: hidden; }  /* 작은 캔들은 그날 하루치라 주간·월간에선 숨김 */
+.b5u { background: rgba(214, 59, 59, .13); border-radius: 4px; padding: 0 4px; } .b5d { background: rgba(47, 111, 219, .13); border-radius: 4px; padding: 0 4px; }  /* 🏦 5% 늘림·줄임 칸 색 */
+#sigMain > div > .card, #sigMain > div > h3, #sigMain > div > h2, .sigmk { scroll-margin-top: 110px; }  /* 🧭 바로가기로 갔을 때 위 메뉴에 안 가리게 */
