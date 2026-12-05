@@ -277,7 +277,7 @@ def stock_detail(h, rates_now, fx):
                          + (" — 사용자 11/6 (업종 PER 대신)" if mine_ else " — 화장품은 모두 같은 기준 (사용자 11/6)"))
             if ez:
                 pg["easy"] = ez
-    scen = C.scenarios(price, hist, bands, [k for k in ("PER", "PBR") if k in fm and k in bands], sec, per_growth=pg, keep=bool(h.get("keep_mult") or s0.get("fixed") or h.get("fixed_per")))
+    scen = C.scenarios(price, hist, bands, [k for k in ("PER", "PBR") if k in fm and k in bands], sec, per_growth=pg, keep=bool(h.get("keep_mult") or s0.get("fixed") or h.get("fixed_per")), hot=h.get("per_free") or hot_sector(str(h["code"])))
     if not scen and "PSR" in fm and mkt == "US":  # 적자라 PER 이 안 되는 회사 (앤트로픽, 사용자 11/20 "싼지 비싼지")
         try:
             scen = psr_scen(code, h, price)
@@ -926,6 +926,20 @@ def _fair_table(bands, hist, price, currency, kinds):
         out[kind] = {"cols": list(base), "base": {k: rnd(v, dg) for k, v in base.items()}, "rows": rows}
     return out
 
+
+_HOT = None
+
+
+def hot_sector(code):
+    """사용자 12/5 "12MF PER 30배 넘게는 독점 기업·정말 핫한 업종 대장주만": 그 종목 업종의 시총 비중이 역사상 가장 높으면 (sector_rank.json wt, 2020-11~) → 업종 이름, 아니면 None.
+    None 이면 적정주가 PER 이 하방 20 · 적정 25 · 상방 30배까지 (compute.PER_CAP). 종목이 시총판 위 15개에 없으면 None (보수적으로 상한)."""
+    global _HOT
+    if _HOT is None:
+        d = read_json(DATA / "sector_rank.json") or {}
+        w = (d.get("wt") or {}).get("s") or {}
+        hot = {n for n, v in w.items() if len(v) > 12 and v[-1] is not None and v[-1] >= max(x for x in v[:-1] if x is not None)}
+        _HOT = {r["code"]: s["n"] for s in d.get("sec") or [] if s.get("n") in hot for r in s.get("rows") or []}
+    return _HOT.get(code)
 
 def somong_lines():
     """somong.yaml + 종목마다 'my:' 줄 번호(my_line) — 화면의 ✏️ '내가 정한 PER 적기' 링크가 깃허브 그 줄로 바로 가게."""

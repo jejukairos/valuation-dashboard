@@ -155,6 +155,9 @@ def cons_growth(hist, y0, key="eps"):
 
 # 적정 PER = 기준 PER × 1 (하방) · 1.25 (적정) · 1.5 (상방) — 지금(긴축·약세장). 🐂 강세장 칸은 × 1.5 · 1.75 · 2 (사용자 2026-10-31·11-01·11-06)
 GROWTH_MULT = {"bear": 1, "base": 1.25, "bull": 1.5}
+# 사용자 12/5 "12MF PER 30배 넘게는 정말 독점적인 기업·핫한 업종 대장주만 (2차전지 붐·BBIG·전력기기·조선·방산 때처럼), 지금은 아님 → 20·25·30배로 제한"
+#   예외(hot) = 그 업종 시총 비중이 역사상 최고 (main.hot_sector) 또는 stocks.yaml per_free: true (독점 기업) → 예전처럼 per_max(35배)까지
+PER_CAP = {"bear": 20, "base": 25, "bull": 30}
 
 
 def per_anchor(g, cands=()):
@@ -238,10 +241,12 @@ def too_high(m, e12, price, band, sector=None, sec_name=None):
     → 업종 PER(sectors.yaml 바닥·보통·최고), 업종이 없으면 이 종목 10년 PER 밴드(하단·평균·상단)로 바꿈. 아니면 None.
     하방 배수(성장률 × 1)부터 12MF PER 상한(35배)을 넘어도 성장률 방식은 의미가 없어서 똑같이 바꿈 (두산에너빌리티 39.6%)."""
     cap = (SETTINGS.get("market_regime") or {}).get("per_max", 35)
-    over = m["bear"] > cap
-    if not (e12 and e12 > 0 and price and (over or e12 * m["bear"] > price * 1.5)):
+    floor = (SETTINGS.get("market_regime") or {}).get("per_min", 5)  # 사용자 12/5 JYP: 3년 영업이익 성장률 0.3% → PER 0.3배 = 적정가 968원 — 이익이 거의 안 늘면 성장률 방식이 의미 없음
+    over, under = m["bear"] > cap, m["bear"] < floor
+    if not (e12 and e12 > 0 and price and (over or under or e12 * m["bear"] > price * 1.5)):
         return None
     why = (f"성장률 PER {m['bear']:g}배가 {cap:g}배를 넘어 의미가 없어서" if over else
+           f"성장률 PER {m['bear']:g}배가 {floor:g}배도 안 돼 (이익이 거의 안 늘어) 의미가 없어서" if under else
            f"기준 PER {m['bear']:g}배로 잡은 하방이 지금 가격보다 {(e12 * m['bear'] / price - 1) * 100:.0f}% 높아서")
     if sector and str(sector.get("kind", "PER")).upper() == "PER":
         t = sector.get("tight")  # 긴축·약세장 보수 배수 [하방, 적정, 상방] (sectors.yaml) — 없으면 바닥 · 보통 · 최고
@@ -255,7 +260,7 @@ def too_high(m, e12, price, band, sector=None, sec_name=None):
     return None
 
 
-def scenarios(price, hist, bands, kinds, sector=None, per_growth=None, keep=False):
+def scenarios(price, hist, bands, kinds, sector=None, per_growth=None, keep=False, hot=False):
     """적정주가 Bear(하방) / Base(적정주가) / Bull(최대): 12개월 선행(12MF) EPS·BPS × 배수.
     PER 배수는 성장률 방식(growth_fair: 성장률 × 1 / 1.25 / 1.5)이 있으면 그것, 업종 배수(sectors.yaml)를 고른 종목은 그것,
     둘 다 없으면 그 종목의 10년 밴드 하단·평균·상단. PBR 은 10년 밴드. PER·PBR 둘 다 쓰는 종목은 평균.
@@ -305,18 +310,20 @@ def scenarios(price, hist, bands, kinds, sector=None, per_growth=None, keep=Fals
             m = {k: m["bear"] * f for k, f in GROWTH_MULT.items()}
             how += f" → 하방 {m['bear']:g}배 × 1 · 1.25 · 1.5"
         cap, over = None, {}
-        if kind == "PER":  # 12MF PER 35배 넘는 칸은 의미가 없다고 봐서 35배로 다시 계산 (⚠ 표시)
-            cap = SETTINGS.get("market_regime", {}).get("per_max", 35)
-            over = {k: rnd(x, 1) for k, x in {**m, **{"bm_" + kk: vv for kk, vv in bm.items()}}.items() if x and x > cap}
-            m = {k: min(x, cap) for k, x in m.items()}
+        if kind == "PER":  # 상한: 하방 20 · 적정 25 · 상방 30배, 강세장 칸도 30배까지 (hot 이면 모든 칸 35배) — 넘는 칸은 상한으로 다시 계산 (⚠ 표시)
+            mx = SETTINGS.get("market_regime", {}).get("per_max", 35)
+            caps = {k: mx for k in m} if hot else PER_CAP
+            cap = mx if hot else PER_CAP["bull"]
+            over = {**{k: rnd(x, 1) for k, x in m.items() if x and x > caps[k]}, **{"bm_" + k: rnd(x, 1) for k, x in bm.items() if x and x > cap}}
+            m = {k: min(x, caps[k]) for k, x in m.items()}
             bm = {k: min(x, cap) for k, x in bm.items()}
         bm["mid"] = min(ez[1], cap or ez[1]) if ez else (bm["lo"] + bm["hi"]) / 2  # 강세장 Base = 하방·상방 가운데 (성장률 × 1.75)
         parts.append({"kind": kind, "base_val": rnd(v, 2), "mult": {k: rnd(x, 2) for k, x in m.items()}, "src": src, "how": how,
                       "price": {k: v * x for k, x in m.items()}, "bm": {k: rnd(x, 2) for k, x in bm.items()},
-                      "bm_price": {k: v * x for k, x in bm.items()}, **({"capped": {"max": cap, "from": over}} if over else {})})
+                      "bm_price": {k: v * x for k, x in bm.items()}, **({"capped": {"max": cap, "caps": caps, "hot": bool(hot), "from": over}} if over else {})})
     if not parts:
         return None
-    out = {k: sum(p["price"][k] for p in parts) / len(parts) for k in ("bear", "base", "bull")}
+    out = {k: round(sum(p["price"][k] for p in parts) / len(parts), 2) for k in ("bear", "base", "bull")}  # 9999.999 같은 소수 찌꺼기 없게
     out["bull_mkt"] = {k: rnd(sum(p["bm_price"][k] for p in parts) / len(parts), 2) for k in ("lo", "mid", "hi")}
     for p in parts:
         p["price"] = {k: round(x, 2) for k, x in p.pop("price").items()}
@@ -543,8 +550,10 @@ if __name__ == "__main__":  # 자체 점검: 하방이 지금 가격보다 50% �
     # 🐂 강세장 칸 + 12MF PER 35배 상한: 업종 10·20·30 → 강세장 20~35(40 은 ⚠), 성장률 25% → 25·35(37.5)·35(50), 강세장 35~35
     y = now_kst().year
     h = {y: {"eps": 1000}, y + 1: {"eps": 1000}}
-    s = scenarios(10000, h, {}, ["PER"], per_growth={"g": 20, "mult": {"bear": 10, "base": 20, "bull": 30}, "part_src": "화장품 브랜드 업종 PER"})
+    s = scenarios(10000, h, {}, ["PER"], per_growth={"g": 20, "mult": {"bear": 10, "base": 20, "bull": 30}, "part_src": "화장품 브랜드 업종 PER"}, hot=True)
     assert s["bull_mkt"] == {"lo": 20000, "mid": 27500, "hi": 35000} and s["parts"][0]["capped"]["from"] == {"bm_hi": 40}, s
+    s = scenarios(10000, h, {}, ["PER"], per_growth={"g": 20, "mult": {"bear": 10, "base": 20, "bull": 30}, "part_src": "화장품 브랜드 업종 PER"})  # 12/5 상한: 강세장도 30배까지
+    assert s["bull_mkt"] == {"lo": 20000, "mid": 25000, "hi": 30000} and s["parts"][0]["capped"]["from"] == {"bm_hi": 40}, s
     # 기준 PER (11/6) = 성장률 · 업종 중앙값 · 업종 바닥 중 가장 낮은 값: NAVER 12.2% vs 중앙값 12.8 · 바닥 13 → 12.2 · 현대로템 11.4% vs 방산 바닥 11 → 11
     assert per_anchor(12.2, [(12.8, "업종 중앙값"), (13, "업종 바닥")]) == (12.2, "성장률")
     assert per_anchor(11.4, [(36, "업종 중앙값"), (11, "방산 업종 바닥"), (None, "x")]) == (11, "방산 업종 바닥")
@@ -559,7 +568,7 @@ if __name__ == "__main__":  # 자체 점검: 하방이 지금 가격보다 50% �
     assert growth_fair({y - 1: {"eps": -500}}, cands=[]) is None
     gr = {"g": 11.4, "x": 11, "cands": [["성장률", 11.4], ["업종 중앙값", 36], ["방산 업종 바닥", 11]], "mult": {k: 11 * f for k, f in GROWTH_MULT.items()}}
     s = scenarios(10000, h, {}, ["PER"], per_growth=gr)  # 지금 11 · 13.75 · 16.5 · 강세장 16.5 · 19.25 · 22
-    assert (s["bear"], s["base"], s["bull"]) == (11000, 13750, 16500) and s["bull_mkt"] == {"lo": 16500, "mid": 19250, "hi": 22000}, s
+    assert tuple(round(s[k]) for k in ("bear", "base", "bull")) == (11000, 13750, 16500) and s["bull_mkt"] == {"lo": 16500, "mid": 19250, "hi": 22000}, s
     assert "✔ 방산 업종 바닥 11배" in s["parts"][0]["how"], s
     # PBR 은 10년 밴드 하단 · 평균 · 상단 그대로 (11/6, × 1 · 1.25 · 1.5 안 함): 0.5 · 1.0 · 1.6 × BPS 10,000
     s = scenarios(10000, {y: {"bps": 10000}, y + 1: {"bps": 10000}}, {"PBR": {"periods": {"10y": {"low": 0.5, "avg": 1.0, "high": 1.6, "from": "2016-01-01"}}}}, ["PBR"])
@@ -568,8 +577,11 @@ if __name__ == "__main__":  # 자체 점검: 하방이 지금 가격보다 50% �
     s = scenarios(10000, h, {}, ["PER"], per_growth={"g": 41, "x": 10, "mult": {"bear": 10, "base": 15, "bull": 20}, "part_src": "화장품 브랜드 업종 PER",
                                                      "easy": [15, 20, 25], "how": "화장품 브랜드 업종 고정 배수"}, keep=True)
     assert (s["bear"], s["base"], s["bull"]) == (10000, 15000, 20000) and s["bull_mkt"] == {"lo": 15000, "mid": 20000, "hi": 25000}, s
-    s = scenarios(10000, h, {}, ["PER"], per_growth={"g": 25, "x": 25, "mult": {k: 25 * f for k, f in GROWTH_MULT.items()}})
+    s = scenarios(10000, h, {}, ["PER"], per_growth={"g": 25, "x": 25, "mult": {k: 25 * f for k, f in GROWTH_MULT.items()}}, hot=True)
     assert (s["bear"], s["base"], s["bull"]) == (25000, 31250, 35000) and s["bull_mkt"] == {"lo": 35000, "mid": 35000, "hi": 35000}, s
+    s = scenarios(10000, h, {}, ["PER"], per_growth={"g": 25, "x": 25, "mult": {k: 25 * f for k, f in GROWTH_MULT.items()}})  # 12/5: 하방 20 · 적정 25 · 상방 30배까지 (하이브 26.8 · 33.5 · 35 같은 경우)
+    assert (s["bear"], s["base"], s["bull"]) == (20000, 25000, 30000) and s["bull_mkt"] == {"lo": 30000, "mid": 30000, "hi": 30000}, s
+    assert s["parts"][0]["capped"]["caps"] == PER_CAP and not s["parts"][0]["capped"]["hot"], s
     # 컨센서스 성장률 = 해마다 성장률 평균: 영업이익 100 → 99 → 108 → 136 (-1% · +9% · +26%) → 약 11.4%
     hc = {y - 1: {"op": 100}, y: {"op": 99, "estimate": 1}, y + 1: {"op": 108, "estimate": 1}, y + 2: {"op": 136, "estimate": 1}}
     cg = cons_growth(hc, y, "op")
@@ -586,4 +598,6 @@ if __name__ == "__main__":  # 자체 점검: 하방이 지금 가격보다 50% �
     assert (s["bear"], s["base"], s["bull"]) == (10000, 15000, 20000) and "그대로" in s["parts"][0]["how"], s
     # 하방부터 35배를 넘는 성장률(39.6%)은 성장률 방식 대신 PER 밴드로 (두산에너빌리티)
     assert too_high({"bear": 39.6, "base": 59.4, "bull": 79.2}, 919, 56500, band)[0] == {"bear": 8, "base": 15, "bull": 25}
+    t = too_high({"bear": 0.3}, 3225, 47400, band)  # 12/5 JYP: 성장률 0.3% → PER 밴드로 (968원 같은 적정가 안 나오게)
+    assert t[0] == {"bear": 8, "base": 15, "bull": 25} and "5배도 안 돼" in t[1], t
     print("ok")

@@ -246,14 +246,19 @@ document.addEventListener("click", (e) => {
 const KLAB = (k) => (k === "PBR" ? "FY PBR" : k);  // 밴드·적정주가·바닥 기록의 PBR = 주가 ÷ 그해 연말 BPS (collector build_band shift 1)
 const PB_DEF = "FY PBR = 주가 ÷ 그해 연말 BPS (올해 칸은 추정치 · 밴드·적정주가·바닥 기록) · 12MF PBR = 주가 ÷ 앞으로 12개월 BPS (12M Fwd 와 같은 말 · 카드 맨 위) · TTM PBR = 주가 ÷ 마지막 발표 BPS (네이버 PBR · 업종 PBR)";
 const BASE_OF = { PER: "EPS", PBR: "BPS", PSR: "매출/주" };  // PSR = 적자 회사 매출 배수 (앤트로픽 11/20, main.py psr_scen)
-function multHTML(s) {
-  const r = s.sa_ref, ref = r && (r["5y"] != null || r.sector != null)  // 시킹알파 같은 줄의 참고값
+// 🧢 사용자 12/5 "12MF PER 30배 넘게는 독점 기업·정말 핫한 업종 대장주만 — 아니면 20·25·30배로 제한" (collector compute.PER_CAP)
+function capLine(c) {
+  const f = c.from || {}, nm = { bear: "하방", base: "적정", bull: "상방", bm_lo: "강세장 하방", bm_mid: "강세장 적정", bm_hi: "강세장 상방" };
+  const was = Object.entries(f).map(([k, v]) => `${nm[k] || k} ${n(v, 1)}`).join(" · ");
+  return `<br>🧢 <b>PER 상한</b> ${c.hot ? `${n(c.max, 0)}배 (이 업종 시총 비중이 역사상 최고 = 지금 가장 핫한 업종이라 예외)` : `하방 ${c.caps?.bear ?? 20} · 적정 ${c.caps?.base ?? 25} · 상방 ${c.caps?.bull ?? 30}배 (강세장 칸도 ${n(c.max, 0)}배까지)`} — 원래 ${was}배였어요. 30배 넘게는 독점 기업이나 업종 시총 비중이 역사상 최고인 주도 업종만 (사용자 원칙)`;
+}
+function multHTML(s) {  const r = s.sa_ref, ref = r && (r["5y"] != null || r.sector != null)  // 시킹알파 같은 줄의 참고값
     ? ` <span style="opacity:.8">(참고: 이 종목 5년 평균 ${r["5y"] == null ? "-" : n(r["5y"], 1) + "%"} · 업종 중앙값 ${r.sector == null ? "-" : n(r.sector, 1) + "%"})</span>` : "";
   return (s.parts || []).map((p) => {
     const m = p.mult, d = p.kind === "PBR" ? 2 : 1;
     // PSR: 비교한 회사들의 내년 PSR 표 (높은 순, 지금 이 종목 자리 노란 줄)
     const pr = p.peers ? [...p.peers, ["👉 지금 이 종목", p.now]].sort((a, b) => b[1] - a[1]) : null;
-    return `<div class="note src">📐 ${KLAB(p.kind)} ${n(m.bear, d)} · ${n(m.base, d)} · ${n(m.bull, d)}배 = ${esc((p.how || p.src || "").replace(" PBR ", " FY PBR "))}${p.kind === "PBR" ? `<br>📏 ${PB_DEF}` : ""}${p.kind === "PER" && /성장률/.test(p.how || "") ? ref : ""}</div>${pr ? `<details class="fvt" onclick="event.stopPropagation()"><summary class="chart-title" style="margin-top:6px">🔎 비교한 ${p.peers.length}곳 내년 PSR <span class="src">시가총액 ÷ 다음 회계연도 예상 매출 (야후) · 눌러서 보기</span></summary>
+    return `<div class="note src">📐 ${KLAB(p.kind)} ${n(m.bear, d)} · ${n(m.base, d)} · ${n(m.bull, d)}배 = ${esc((p.how || p.src || "").replace(" PBR ", " FY PBR "))}${p.kind === "PBR" ? `<br>📏 ${PB_DEF}` : ""}${p.kind === "PER" && /성장률/.test(p.how || "") ? ref : ""}${p.capped ? capLine(p.capped) : ""}</div>${pr ? `<details class="fvt" onclick="event.stopPropagation()"><summary class="chart-title" style="margin-top:6px">🔎 비교한 ${p.peers.length}곳 내년 PSR <span class="src">시가총액 ÷ 다음 회계연도 예상 매출 (야후) · 눌러서 보기</span></summary>
       <table class="compact" style="width:100%;font-size:12px"><tr><th style="text-align:left">회사</th><th>내년 PSR</th></tr>${pr.map(([t, v]) => `<tr${t.startsWith("👉") ? ' style="background:var(--warn-bg)"' : ""}><td style="text-align:left">${esc(t)}</td><td>${n(v, 1)}배</td></tr>`).join("")}</table>
       <div class="src">가운데 값(중앙값) = 하방 배수 · 적자 회사는 이익이 없어 PER 을 못 써서 '매출의 몇 배'로 비교해요 · 성장이 빠른 회사일수록 PSR 이 높게 매겨지는 편이라 보수적인 기준이에요</div></details>` : ""}`;
   }).join("");
@@ -562,10 +567,10 @@ function stockCard(c) {
   const gap = c.gap == null ? "N/A" : pct(c.gap * 100, 0, true);
   const pos = c.band_pos;
   const pills = [];
-  if (bondAlert(c)) pills.push(`<span class="pill red">⚠ 금리 대비 비쌈: 선행 PER ${times(c.fwd_per)} > ${esc(c.bond_label)} 환산 PER ${times(c.bond_per, 1)}</span>`);
+  if (bondAlert(c)) pills.push(`<span class="pill red" data-go="g-val">⚠ 금리 대비 비쌈: 선행 PER ${times(c.fwd_per)} > ${esc(c.bond_label)} 환산 PER ${times(c.bond_per, 1)}</span>`);
   if (c.div_signal) pills.push(`<span class="pill ${c.div_signal === "na" ? "" : c.div_signal}" data-go="g-biz">${LIGHT[c.div_signal]?.emoji || ""} 배당 ${pct(c.div_yield, 2)}</span>`);
-  if (c.short_history) pills.push(`<span class="pill">📅 ${esc((c.band_start || "").slice(0, 4))}년부터 데이터 (10년 미만)</span>`);
-  if (c.rerating_warning) pills.push(`<span class="pill yellow">⚠ 리레이팅 반영 가능성</span>`);
+  if (c.short_history) pills.push(`<span class="pill" data-go="g-val">📅 PER·PBR 밴드가 ${esc((c.band_start || "").slice(0, 4))}년부터뿐 — 10년이 안 돼 밴드 위치·적정가는 참고만 (누르면 밴드 차트)</span>`);  // 사용자 12/5 "어떤 데이터인지 모르겠다 · 누르면 넘어가게"
+  if (c.rerating_warning) pills.push(`<span class="pill yellow" data-go="g-val">⚠ 리레이팅 반영 가능성</span>`);
   if (c.new_orders) pills.push(`<span class="pill green" data-go="g-flow">🆕 새 수주 공시 ${c.new_orders}건</span>`);
   if (c.insider?.major_sell) pills.push(`<span class="pill red" data-go="g-flow">⚠ 대주주 장내매도 ${eok(c.insider.major_sell)} (3개월)</span>`);
   if (c.insider?.exec_sellers) pills.push(`<span class="pill red" data-go="g-flow">⚠ ${c.insider.ceo_sell ? `대표이사 포함 ` : ""}임원 ${c.insider.exec_sellers}명 장내매도 ${eok(c.insider.exec_sell)} (3개월)</span>`);
@@ -580,7 +585,7 @@ function stockCard(c) {
   const ac = accelOf(c), aw = ac && accVerd(ac.v[accOi(ac)], ac.v[accOi(ac) + 1]);  // 🚀 내년 이익 증가율이 올해보다 높아지나 (accelHTML 과 같은 잣대)
   const ai = ac ? accOi(ac) : 1;
   const newPosts = (c.us_tpl?.street?.posts || []).filter((p) => p.new).length;
-  if (newPosts) pills.push(`<span class="pill green">🆕 채널 새 글 ${newPosts}개</span>`);
+  if (newPosts) pills.push(`<span class="pill green" data-go="g-news">🆕 채널 새 글 ${newPosts}개</span>`);
   if (c.dart_check?.warn) pills.push(`<span class="pill yellow" data-go="g-past">⚠ DART 공시와 숫자 차이</span>`);
   const m2 = c.chart?.ma200_state;  // 200일선: 다시 위로 올라왔거나(🔔) 아래에 있을 때만 표시
   if (m2?.cross_up) pills.push(`<span class="pill green">🔔 200일선 위로 다시 올라옴 (${esc(m2.cross_up.slice(5).replace("-", "/"))})</span>`);
@@ -608,7 +613,7 @@ function stockCard(c) {
   const ph = pegHow(c);  // 새 PEG 근거가 있으면 그 한 칸만 (예전 '참고 PEG' 줄은 출처별 표로 들어감 — 같은 숫자 두 번 안 나오게)
   const pg = ph || (c.tbl?.peg != null ? `📐 PEG <b>${n(c.tbl.peg, 2)}</b> <span class="src">= 예상 PER ÷ 이익 성장률</span>` : "") || (c.currency === "USD" ? `📐 PEG <b>-</b> <span class="src">앞으로 12개월 EPS 가 적자라 계산 안 됨</span>` : "");
   if (pg || seen.length) pe.unshift(`${pg}${seen.length && !ph ? `<div class="src">참고 PEG: ${seen.join(" · ")}</div>` : ""}${ph && sp ? `<div class="src">시킹알파 화면 PEG: ${[sp.ngaap != null ? `${n(sp.ngaap, 2)} (Non-GAAP 예상)` : "", sp.gaap != null ? `${n(sp.gaap, 2)} (GAAP 지난 1년)` : ""].filter(Boolean).join(" · ")}</div>` : ""}`);
-  if (c.naver_per > 0) pe.push(`<span class="src">참고: 네이버 추정 PER (올해 ${String(new Date().getFullYear()).slice(2)}E 기준) ${n(c.naver_per, 2)}배</span>`);
+  const xc = xcheckHTML(c); if (xc) pe.push(xc);
   return `<button class="card stock" data-code="${esc(c.code)}" data-jump="${esc(c.code)}" data-jname="${esc(c.name)}">
     <div class="row1"><span class="name">${esc(c.name)}</span><span class="price">${money(c.price, c.currency)}</span></div>
     ${pe.map((x) => `<div class="pe">${x}</div>`).join("")}
@@ -646,14 +651,33 @@ const UP_HL2 = "background:#fff6c4;color:#3a2f00;border-radius:4px;padding:0 3px
 const upHl = (r) => (r.dl ? UP_HL2 : UP_HL), upFix = (r) => (r.dl ? "⏳" : "📌");
 const upImp = (r) => /^[⭐⚠]/.test(r.k || "");  // ★ 재료·⚠ 위험 = 중요
 const upMark = (r) => (/^⭐/.test(r.k || "") ? '<b style="color:#d03b3b">★</b>' : /^⚠/.test(r.k || "") ? "⚠" : "🗓");
-function upHTML(code, max = 99) {
+// 🔁 사용자 12/5 "이런 숫자들 굉장히 중요 — 주가가 바뀔 때마다 크로스체크, 어려우면 월~금 장 마감 후, 일주일 넘기지 말 것"
+//   평일 07:30(미국장 뒤)·18:30(한국장 뒤) 갱신 때마다 다시 계산 → ① PEG 나눗셈 ② 출처끼리 EPS (한국 = 네이버 vs 와이즈리포트 · 미국 = 나스닥·Zacks 등) ③ 네이버 추정 PER
+//   7일 넘게 못 바꿨거나 이번 갱신에 이 종목만 실패(직전 데이터)면 빨강
+function xcheckHTML(c) {
+  const up = DASH.updated_at || "", age = up ? (Date.now() - Date.parse(`${up.replace(" ", "T")}:00+09:00`)) / 864e5 : 99, it = [], bad = [];
+  const h = c.tbl?.peg_how;
+  if (h?.per > 0 && h.g > 0 && c.tbl.peg != null) { const ok = Math.abs(h.per / h.g - c.tbl.peg) < 0.02; it.push(`PEG ${n(h.per, 1)} ÷ ${n(h.g, 1)} = ${n(h.per / h.g, 2)} ${ok ? "✅" : "⚠"}`); if (!ok) bad.push("PEG 계산"); }
+  for (const x of c.checks || []) {
+    const d = x.b ? (x.a / x.b - 1) * 100 : null;
+    it.push(`${esc(x.item)} ${esc(x.a_src)} ${n(x.a, x.dg || 0)} vs ${esc(x.b_src)} ${n(x.b, x.dg || 0)}${d == null || Math.abs(d) < 0.05 ? " (같음)" : ` (${pct(d, 1, true)})`} ${x.warn ? "⚠" : "✅"}`);
+    if (x.warn) bad.push(`${x.item} 출처끼리 차이`);
+  }
+  if (c.naver_per > 0) it.push(`네이버 추정 PER (올해 ${String(new Date().getFullYear()).slice(2)}E) ${n(c.naver_per, 2)}배`);
+  if (c.stale) bad.push("이번 갱신에서 이 종목만 실패 — 직전 숫자");
+  if (age > 7) bad.unshift("7일 넘게 다시 계산 못 함");
+  if (!it.length && !bad.length) return "";
+  return `<span class="src"${bad.length ? ' style="color:var(--bad-ink);font-weight:600"' : ""}>🔁 크로스체크 ${esc(up.slice(5, 16).replace("-", "/"))} ${bad.length ? `⚠ ${bad.join(" · ")}` : "✅"}${it.length ? ` · ${it.join(" · ")}` : ""} <span style="opacity:.75">(평일 07:30·18:30 마다)</span></span>`;
+}function upHTML(code, max = 99) {
   const U = (TL?.stocks?.[code] || []).filter((r) => r.up);
-  if (!U.length) return "";
+  // 사용자 12/5 "거짓뉴스면 거짓뉴스라고 가장 위에" — timeline.yaml 줄의 chk (정정·거짓뉴스·확인 안 됨) 를 일정 맨 위 빨간 칸으로
+  const C = (TL?.stocks?.[code] || []).filter((r) => r.chk), chk = C.length ? `<div class="warnbox" style="margin-top:8px;text-align:left;border-color:var(--bad)">${C.map((r) => `🚨 <b>뉴스 확인 · ${esc(r.chk)}</b> ${esc(r.t)}${r.u ? ` <a href="${esc(r.u)}" target="_blank" rel="noopener">↗</a>` : ""}${r.src ? ` <span class="src">(${esc(r.src)})</span>` : ""}`).join("<br>")}</div>` : "";
+  if (!U.length) return chk;
   // 카드(max 4)는 ★·⚠ 를 먼저 고르고 남는 자리에 🗓 — 보이는 순서는 날짜순
   const pick = U.length > max ? [...U].sort((a, b) => upImp(b) - upImp(a) || a.d.localeCompare(b.d)).slice(0, max).sort((a, b) => a.d.localeCompare(b.d)) : U;
   const Y = String(new Date().getFullYear()), md = (d) => `${d.slice(0, 4) === Y ? "" : `${d.slice(2, 4)}년 `}${+d.slice(5, 7)}/${+d.slice(8, 10)}`;
   const li = (r) => `<li>${upMark(r)} <span style="${upHl(r)}">${upFix(r)} <b>${esc(r.dl || md(r.d))}</b> ${esc(r.t)}</span>${r.src ? ` <span class="src">(${esc(r.src)})</span>` : ""}</li>`;
-  return `<div style="margin-top:8px;text-align:left"><b>⭐ 앞으로 일정</b> <span class="src">${U.length > max ? `중요한 ${max}개 / ${U.length}개 · 나머지는 종목 상세` : `${U.length}개`} · <b style="color:#d03b3b">★</b> 주가를 움직일 만한 재료 · <span style="${UP_HL}">📌 날짜 확정</span> · <span style="${UP_HL2}">⏳ 예상(쯤)</span> — 늦어지면 실망, 빨라지면 깜짝</span>
+  return `${chk}<div style="margin-top:8px;text-align:left"><b>⭐ 앞으로 일정</b> <span class="src">${U.length > max ? `중요한 ${max}개 / ${U.length}개 · 나머지는 종목 상세` : `${U.length}개`} · <b style="color:#d03b3b">★</b> 주가를 움직일 만한 재료 · <span style="${UP_HL}">📌 날짜 확정</span> · <span style="${UP_HL2}">⏳ 예상(쯤)</span> — 늦어지면 실망, 빨라지면 깜짝</span>
     <ul class="irl" style="margin-top:4px">${pick.map(li).join("")}</ul></div>`;
 }
 async function upFill() {
@@ -891,8 +915,9 @@ function bandChartsHTML(d, px, tag, pbrFirst) {
 }
 function bandChartsBody(d, px, tag, pbrFirst) {
   // 👀 한눈에(지난 실적 vs 12MF 두 선) → 12MF 밴드 → 밴드 = 종류마다 3개씩, 모두 6개 (사용자 11/19)
-  const P =hasBps(d) ? [gapHTML(d, px, tag, "bps"), per12mfHTML(d, px, tag, "bps"), nvOne(d, px, "pbr", tag)] : [], E = [gapHTML(d, px, tag), per12mfHTML(d, px, tag), nvOne(d, px, "per", tag)];
-  return (pbrFirst ? [...P, ...E] : [...E, ...P]).join("") + kfBlock(px, tag, "ntm", d) + (hasBps(d) ? kfBlock(px, tag, "pb", d) : "");
+  // 사용자 12/5 "PER 은 PER 끼리, PBR 은 PBR 끼리 — 모든 종목": 선행 PER 추이는 PER 밴드들 바로 아래, 선행 PBR 추이는 PBR 밴드들 바로 아래
+  const P =hasBps(d) ? [gapHTML(d, px, tag, "bps"), per12mfHTML(d, px, tag, "bps"), nvOne(d, px, "pbr", tag), kfBlock(px, tag, "pb", d)] : [], E = [gapHTML(d, px, tag), per12mfHTML(d, px, tag), nvOne(d, px, "per", tag), kfBlock(px, tag, "ntm", d)];
+  return (pbrFirst ? [...P, ...E] : [...E, ...P]).join("");
 }
 function wireBandCharts(d, px) {
   wirePer12mf(d, px);
@@ -8921,6 +8946,7 @@ function watchCard(r) {
   const y = (k) => (r.op_yoy || {})[k];
   const yk = Object.keys(r.op_yoy || {});
   const cell = (label, v) => `<div>${label}<b>${v}</b></div>`;
+  const Y = +kstToday().slice(2, 4), Yl = `${Y - 1}·${Y}E·${Y + 1}E`;  // watch.py 의 per25·per26·per27 = 작년·올해·내년 (해가 바뀌면 이름도 같이)
   const open = r.holding ? `onclick="location.hash='#stock/${esc(r.code)}'" style="cursor:pointer"` : "";
   return `<div class="card" ${open}>
     <div class="row1" style="display:flex;justify-content:space-between;gap:8px"><span class="name" style="font-weight:700;font-size:17px">${esc(r.name)}${r.holding ? '<span class="tag">보유</span>' : ""}</span>
@@ -8929,11 +8955,11 @@ function watchCard(r) {
     ${watchRange("10년", r.price, r.down, r.up, r.down_pct, r.up_pct)}
     ${watchRange("5년", r.price, r.down5, r.up5, r.down5_pct, r.up5_pct)}
     <div class="mini">
-      ${cell("PER 25·26E·27E", `${n(r.per25, 1)} · ${n(r.per26, 1)} · ${n(r.per27, 1)}`)}
-      ${cell("PBR 25·26E·27E", `${n(r.pbr25, 2)} · ${n(r.pbr26, 2)} · ${n(r.pbr27, 2)}`)}
-      ${cell("PEG (26E)", n(r.peg, 2))}
-      ${cell("ROE 26E", pct(r.roe26))}
-      ${cell("부채비율 26E", pct(r.debt26, 0))}
+      ${cell(`PER ${Yl}`, `${n(r.per25, 1)} · ${n(r.per26, 1)} · ${n(r.per27, 1)}`)}
+      ${cell(`PBR ${Yl}`, `${n(r.pbr25, 2)} · ${n(r.pbr26, 2)} · ${n(r.pbr27, 2)}`)}
+      ${cell(`PEG (${Y}E)`, n(r.peg, 2))}
+      ${cell(`ROE ${Y}E`, pct(r.roe26))}
+      ${cell(`부채비율 ${Y}E`, pct(r.debt26, 0))}
       ${cell("고점 대비", `${pct(r.mdd, 0)}`)}
       ${cell("EPS 성장(26~28)", pct(r.eps_g, 0, true))}
       ${cell("매출 성장(25~27)", pct(r.sales_g, 0, true))}

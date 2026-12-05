@@ -121,7 +121,7 @@ def kr_row(wise, hist, price, cap, px, own_cap=True):
     y = now_kst().year
     w = lambda yy, k: (wise.get(yy) or {}).get(k)  # noqa: E731
     ys = [y - 1, y, y + 1, y + 2]
-    lab = lambda yy: f"{str(yy)[2:]}{'' if yy < y else 'E'}"  # noqa: E731
+    lab = lambda yy: f"{str(yy)[2:]}{'E' if yy >= y or (wise.get(yy) or {}).get('estimate') else ''}"  # noqa: E731 — 27년 1~2월처럼 작년 실적이 아직 안 나왔으면 '26E'
     per12 = C.per12(price, hist)
     eps_cagr = _cagr(w(y + 2, "eps"), w(y - 1, "eps"), 3)
     peg, peg_how = peg_kr(w, price, y, per12)

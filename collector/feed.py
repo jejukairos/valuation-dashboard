@@ -345,7 +345,7 @@ def timeline(today=None):
     for code, rows in (load_yaml("timeline.yaml") or {}).items():
         for r in rows or []:
             put(str(code), {"d": str(r["d"]), "k": r.get("k", "🗞 주요 일"), "t": r["t"], "u": r.get("u"), "dl": r.get("dl"), "src": r.get("src"),
-                            "bad": int(bool(r.get("bad"))), "good": int(bool(r.get("good"))), "up": int(str(r["d"]) >= td), "add": r.get("add")})
+                            "bad": int(bool(r.get("bad"))), "good": int(bool(r.get("good"))), "up": int(str(r["d"]) >= td), "add": r.get("add"), "chk": r.get("chk")})  # chk = 뉴스 확인 (정정·거짓뉴스) → 일정 칸 맨 위
     for code, fs in (_j("filings").get("companies") or {}).items():
         by = {}
         for f in fs or []:  # 국민연금 같은 기관 대주주의 매일 사고팖은 뺌 (임원·최대주주 매매가 아님)
