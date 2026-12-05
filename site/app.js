@@ -5715,49 +5715,90 @@ async function signalHTML() {
 
 /* ---------- 📊 섹터별 대표 ETF (📡 신호 탭 🇰🇷 맨 위, 사용자 11/13 블로그 MTS 표 그대로: 현재가 · 등락률 · L일봉H · 시가총액) ← data/sector_etf.json (collector/sector_etf.py) ---------- */
 let ETFR = [];  // 표의 ETF [{code, name}] — 표 아래 차트의 칩
-function etfPick(code, keep) {  // 줄(또는 차트 위 칩 = keep)을 누르면 표 아래에 핀비즈식 차트 (fv.js 묶음을 옮겨 옴) · 같은 줄을 또 누르면 닫음
+function etfPick(code, keep) {  // 줄(또는 차트 위 칩 = keep)을 누르면 표 아래에 🍩 안에 든 종목 비중 + 핀비즈식 차트 (fv.js 묶음을 옮겨 옴) · 같은 줄을 또 누르면 닫음
   const host = $("#sigEtfCh"), same = !keep && !host.hidden && FV.emb && FV.code === code;
-  host.hidden = same;
+  let hold = $("#sigEtfHold");
+  if (!hold) { hold = document.createElement("div"); hold.id = "sigEtfHold"; hold.style.scrollMarginTop = "110px"; host.before(hold); }
+  host.hidden = hold.hidden = same;
   document.querySelectorAll("#sigEtf tr[data-etf]").forEach((tr) => tr.classList.toggle("on", !same && tr.dataset.etf === code));
   if (same) return;
+  hold.innerHTML = etfHoldHTML((ETFD?.rows || []).find((r) => r.c === code));
   fvOpen(code, ETFR);
-  if (!keep) host.scrollIntoView({ block: "start", behavior: "smooth" });
+  if (!keep) hold.scrollIntoView({ block: "start", behavior: "smooth" });
 }
-let ETFD = null, ETFS = "cap";  // 받은 자료 · 줄 순서 (사용자 12/3 "시가총액이 가장 높은 게 제일 위로") — 칸 이름을 누르면 그 칸 큰 순서로
-function etfSort(k) { ETFS = k; etfHTML(true).then((h) => { $("#sigEtf").innerHTML = h; }); }
+// 🍩 ETF 안에 든 종목 비중 (사용자 12/5 "ETF 누르면 그 안에 비중을 도넛 모양으로 · 그 밑에 네이버 증권 종목분석 내용 · 가장 중요한 건 종목별 비중") ← sector_etf.json rows[].hold (네이버 ETF 분석)
+const ETF_SEC = { IT: "IT", INDUSTRIALS: "산업재", HEALTH_CARE: "헬스케어", HEALTHCARE: "헬스케어", FINANCIALS: "금융", MATERIALS: "소재", CONSUMER_DISCRETIONARY: "경기소비재", CONSUMER_STAPLES: "필수소비재", ENERGY: "에너지", UTILITIES: "유틸리티", COMMUNICATION_SERVICES: "커뮤니케이션", COMMUNICATION: "커뮤니케이션", REAL_ESTATE: "부동산", UNCLASSIFIED: "기타·현금" };
+const ETF_COL = ["var(--s1)", "var(--s2)", "var(--s3)", "var(--s4)", "var(--s7)"];  // 위 5종목만 색 (사이트 색 5개) · 나머지는 회색 '그 밖'
+function etfDonut(top) {
+  const T = top.filter((x) => x[2] > 0), five = T.slice(0, 5), s610 = T.slice(5).reduce((s, x) => s + x[2], 0), rest = Math.max(0, 100 - T.reduce((s, x) => s + x[2], 0));
+  const seg = [...five.map((x, i) => [x[0], x[2], ETF_COL[i]]), ...(s610 > 0.05 ? [["6~10위 합", s610, "var(--muted)"]] : []), ...(rest > 0.05 ? [["11위 아래·현금", rest, "var(--grid)"]] : [])];  // 회색 두 가지: 진한 = 6~10위, 연한 = 나머지
+  const R = 62, r0 = 38, C = 70, tot = seg.reduce((s, x) => s + x[1], 0) || 1;
+  let a = -Math.PI / 2, g = "";
+  for (const [nm, w, col] of seg) {
+    const b = a + (w / tot) * Math.PI * 2, big = b - a > Math.PI ? 1 : 0, P = (rr, t) => `${(C + rr * Math.cos(t)).toFixed(2)} ${(C + rr * Math.sin(t)).toFixed(2)}`;
+    g += `<path d="M ${P(R, a)} A ${R} ${R} 0 ${big} 1 ${P(R, b)} L ${P(r0, b)} A ${r0} ${r0} 0 ${big} 0 ${P(r0, a)} Z" fill="${col}" stroke="var(--surface)" stroke-width="2"><title>${esc(nm)} ${n(w, 1)}%</title></path>`;
+    a = b;
+  }
+  const s10 = T.reduce((s, x) => s + x[2], 0);
+  return `<svg viewBox="0 0 140 140" width="150" height="150" role="img" aria-label="ETF 안 종목 비중 도넛">${g}<text x="70" y="66" text-anchor="middle" class="qx" style="font-size:10px">위 10종목</text><text x="70" y="82" text-anchor="middle" style="font-size:15px;font-weight:700;fill:var(--ink)">${n(s10, 0)}%</text></svg>`;
+}
+function etfHoldHTML(r) {
+  const h = r?.hold;
+  if (!h?.top?.length) return r ? `<div class="card" style="margin-bottom:10px"><b>🍩 ${esc(r.n)}</b> <span class="src">안에 든 종목 비중을 아직 못 받았어요 (다음 갱신 때 다시)</span></div>` : "";
+  const mine = (code) => { const c = (DASH?.stocks || []).find((x) => x.code === code); return c ? ` <span class="src">${{ 보유: "💼", 관심: "⭐", 공동: "🤝" }[grp(c)] || ""}</span>` : ""; };
+  const rows = h.top.map((x, i) => `<tr><td style="text-align:left;white-space:nowrap">${i < 5 ? `<span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${ETF_COL[i]};margin-right:4px"></span>` : `<span style="display:inline-block;width:13px"></span>`}${x[1] && (DASH?.stocks || []).some((c) => c.code === x[1]) ? `<a href="#stock/${esc(x[1])}">${esc(x[0])}</a>` : esc(x[0])}${mine(x[1])}</td><td><b>${x[2] == null ? "-" : n(x[2], 1) + "%"}</b></td></tr>`).join("");
+  const R_ = h.ret || {}, rp = (k) => (R_[k] == null ? "-" : `<span style="color:${R_[k] > 0 ? "var(--bad)" : R_[k] < 0 ? "var(--s1)" : "var(--ink)"}">${R_[k] > 0 ? "+" : ""}${n(R_[k], 1)}%</span>`);
+  const F = h.flow || {}, fl = (k) => esc(F[k] || "-"), ld = h.lst ? `${h.lst.slice(0, 4)}.${h.lst.slice(4, 6)}.${h.lst.slice(6)}` : "-";
+  const secw = (h.secw || []).slice(0, 4).map(([k, w]) => `${esc(ETF_SEC[k] || k)} ${n(w, 0)}%`).join(" · ");
+  return `<div class="card" style="margin-bottom:10px"><div class="chart-title" style="margin-top:0"><b>🍩 ${esc(r.n)} 안에 든 종목 비중</b> <span class="src">${esc(r.sec || "")} · 네이버 증권 ETF 분석 · ${esc(h.rd || "")} 기준</span></div>
+    <div style="display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-top:4px">${etfDonut(h.top)}
+      <div class="tbl-wrap" style="flex:1;min-width:210px"><table class="compact" style="width:100%"><thead><tr><th style="text-align:left">종목</th><th>비중</th></tr></thead><tbody>${rows}</tbody></table><div class="src">💼 보유 · ⭐ 관심 · 🤝 공동 · 이름 누르면 그 종목 상세</div></div></div>
+    <div class="note" style="margin-top:6px">📈 수익률 <span class="src">(${esc(h.rd || "")})</span> 1주 ${rp("W1")} · 1개월 ${rp("M1")} · 3개월 ${rp("M3")} · 6개월 ${rp("M6")} · 1년 ${rp("Y1")} · 올해 ${rp("YTD")}</div>
+    <div class="note">💧 들어온 돈 (순유입) <span class="src">(${esc(h.fd || "")})</span> 1주 ${fl("1w")} · 1개월 ${fl("1m")} · 3개월 ${fl("3m")} · 1년 ${fl("1y")}</div>
+    <div class="note src">기초지수 ${esc(h.idx || "-")} · 운용사 ${esc(h.iss || "-")} · 상장 ${esc(ld)} · 순자산 ${esc(h.aum || "-")} · 총보수 ${h.fee == null ? "-" : n(h.fee, 2) + "%"} · NAV ${h.nav == null ? "-" : n(h.nav, 0)}원 (괴리율 ${h.dev == null ? "-" : (h.dev > 0 ? "+" : "") + n(h.dev, 2) + "%"}) · 추적오차 ${h.te == null ? "-" : n(h.te, 2) + "%"} · 분배금 수익률 ${h.div == null ? "-" : n(h.div, 2) + "%"}${secw ? ` · 업종 ${secw}` : ""}</div>
+    ${h.sum ? `<details class="fvt"><summary class="chart-title">ⓘ 어떤 ETF 인가 (운용사 설명)</summary><div class="src" style="margin-top:4px">${esc(h.sum)}</div></details>` : ""}
+    <div class="kidbox" style="margin-top:6px;font-size:13px">🐣 도넛 = 이 ETF 1주를 사면 그 돈이 어느 종목에 얼마씩 들어가는지예요 (위 5종목만 색 · 진한 회색 = 6~10위 · 연한 회색 = 11위 아래와 현금). <b>괴리율</b> = 시장 가격이 실제 담긴 주식 값(NAV)보다 비싸면 +, 싸면 − · <b>추적오차</b> = 따라가려는 지수와 얼마나 어긋났나 (작을수록 잘 따라감) · <b>순유입</b> = 그 기간에 이 ETF 로 새로 들어온 돈 (− 면 빠져나감).</div></div>`;
+}
+let ETFD = null, ETFS = "ma", ETFO = -1;  // 받은 자료 · 줄 순서 (사용자 12/5 "세 선 위에 다 올라가 있는 순으로 먼저 · 시가총액·현재가·등락률 누르면 오름·내림차순") · -1 = 큰 순서
+function etfSort(k) { ETFO = ETFS === k ? -ETFO : -1; ETFS = k; etfHTML(true).then((h) => { $("#sigEtf").innerHTML = h; }); }
 async function etfHTML(keep) {
   let E = keep && ETFD;
   try { E = ETFD = E || await (await fetch("data/sector_etf.json?t=" + Date.now(), { cache: "no-store" })).json(); } catch (_) { return ""; }
-  const R = [...(E.rows || [])].sort((a, b) => (b[ETFS] ?? -Infinity) - (a[ETFS] ?? -Infinity));
+  // 흐름 (사용자 12/1 → 12/5 '20일·20주·200일선'): 지금 값이 세 선 위(▲)인지 아래(▼)인지 — 봉이 모자라면 –
+  const MAK = [["m20", "20일선"], ["w20", "20주선"], ["m200", "200일선"]];
+  const up = (r) => MAK.filter(([k]) => r[k] != null && r.p >= r[k]).length;
+  const val = (r) => (ETFS === "ma" ? up(r) * 1e9 + (r.cap ?? 0) : r[ETFS]);  // 세 선 위 개수 → 같으면 시가총액
+  const R = [...(E.rows || [])].sort((a, b) => ((val(a) ?? -Infinity) - (val(b) ?? -Infinity)) * ETFO || (b.cap ?? 0) - (a.cap ?? 0));  // ETFO -1 = 큰 순서
   if (!R.length) return "";
-  const sth = (k, t) => `<span onclick="etfSort('${k}')" style="cursor:pointer${ETFS === k ? ";color:var(--ink);text-decoration:underline" : ""}">${t}</span>`;  // 칸 두 개를 위아래 한 칸에 (휴대폰 폭에 시가총액·거래대금까지 다 보이게)
+  const arw = (k) => (ETFS === k ? (ETFO < 0 ? " ▼" : " ▲") : "");
+  const sth = (k, t) => `<span onclick="etfSort('${k}')" style="cursor:pointer${ETFS === k ? ";color:var(--ink);text-decoration:underline" : ""}">${t}${arw(k)}</span>`;  // 칸 두 개를 위아래 한 칸에 (휴대폰 폭에 시가총액·거래대금까지 다 보이게)
   const pc = (r, v) => (v / r.pc - 1) * 100, S = Math.max(3, ...R.flatMap((r) => [Math.abs(pc(r, r.h)), Math.abs(pc(r, r.l))]));  // 모든 줄 같은 눈금 (전일 종가 ±S%)
   const W = 50, X = (v) => W / 2 + (v / S) * (W / 2 - 3);  // 휴대폰 폭에 시가총액 칸까지 들어가게 (12/3 72 → 50)
-  const cnd = (r) => { const up = r.p >= r.o, col = up ? "var(--bad)" : "var(--s1)", a = X(pc(r, Math.min(r.o, r.p))), b = X(pc(r, Math.max(r.o, r.p)));
+  const cnd = (r) => { const upc = r.p >= r.o, col = upc ? "var(--bad)" : "var(--s1)", a = X(pc(r, Math.min(r.o, r.p))), b = X(pc(r, Math.max(r.o, r.p)));
     return `<svg viewBox="0 0 ${W} 16" width="${W}" height="16" style="vertical-align:middle" aria-label="일봉"><line x1="${W / 2}" x2="${W / 2}" y1="1" y2="15" stroke="var(--grid)"/>`
       + `<line x1="${X(pc(r, r.l))}" x2="${X(pc(r, r.h))}" y1="8" y2="8" stroke="${col}" stroke-width="1.5"/><rect x="${a}" y="3" width="${Math.max(1.5, b - a)}" height="10" fill="${col}"/></svg>`; };
   const cl = (v) => (v > 0 ? "var(--bad)" : v < 0 ? "var(--s1)" : "var(--ink)");
   const by = [...R].sort((a, b) => b.r - a.r), top = by.slice(0, 3).filter((r) => r.r > 0), bot = by.slice(-3).reverse().filter((r) => r.r < 0);
-  const sn = (r) => { const s = r.n.replace(/^(KODEX|TIGER|SOL|KoAct|PLUS|ACE) /, ""); return /^\d+$/.test(s) ? r.n : s; };  // 'KODEX 200' 은 그대로
+  const sn = (r) => { const s = r.n.replace(/^(KODEX|TIGER|SOL|KoAct|PLUS|ACE|RISE|HANARO|KIWOOM|TIME) /, ""); return /^\d+$/.test(s) ? r.n : s; };  // 'KODEX 200' 은 그대로
   const nm = (r) => `${esc(sn(r))} ${r.r > 0 ? "+" : ""}${n(r.r, 2)}%`;
-  // 흐름 (사용자 12/1): 지금 값이 20일선 · 20주선 · 100일선(두 분기 심리) 위(▲)인지 아래(▼)인지 — 봉이 모자라면 –
-  const MAK = [["m20", "20일선"], ["w20", "20주선"], ["m100", "100일선"]];
   const ab = (r, k) => (r[k] == null ? `<span style="color:var(--muted)">–</span>` : r.p >= r[k] ? `<span style="color:var(--bad)">▲</span>` : `<span style="color:var(--s1)">▼</span>`);
-  const all3 = (up) => R.filter((r) => MAK.every(([k]) => r[k] != null && (r.p >= r[k]) === up)).map((r) => esc(sn(r))).join(" · ");
+  const all3 = (u) => R.filter((r) => MAK.every(([k]) => r[k] != null && (r.p >= r[k]) === u)).map((r) => esc(sn(r))).join(" · ");
   const hasMa = R.some((r) => r.m20 != null), open = typeof FV !== "undefined" && FV.emb && !$("#sigEtfCh").hidden ? FV.code : "";
   ETFR = R.map((r) => ({ code: r.c, name: sn(r) }));
   const u = E.updated_at || "", live = u.slice(0, 10) === R[0].d && u.slice(11) < "15:40";  // 장중에 갱신된 값이면 종가가 아님
-  return `<div class="card" style="margin-bottom:12px"><div class="chart-title" style="margin-top:0"><b>📊 섹터별 대표 ETF — 오늘 돈 흐름</b> <span class="src">${esc(R[0].d)} ${live ? `<b style="color:var(--warn-ink)">장중 ${esc(u.slice(11))} 값</b>` : "종가"} · ${R.length}개</span></div>
+  const ORD = { ma: "세 선 위 개수 (같으면 시가총액)", p: "현재가", r: "등락률", cap: "시가총액", amt: "거래대금" }[ETFS];
+  const a2s = R.filter((r) => r.a2);
+  return `<div class="card" style="margin-bottom:12px"><div class="chart-title" style="margin-top:0"><b>📊 섹터별 대표 ETF — 오늘 돈 흐름</b> <span class="src">${esc(R[0].d)} ${live ? `<b style="color:var(--warn-ink)">장중 ${esc(u.slice(11))} 값</b>` : "종가"} · ${R.length}개 · 업종 1등 고른 날 ${esc(E.pick_d || "-")}</span></div>
     ${top.length || bot.length ? `<div class="note">🔺 많이 오름: ${top.map(nm).join(" · ") || "없음"}<br>🔻 많이 내림: ${bot.map(nm).join(" · ") || "없음"}</div>` : ""}
-    ${hasMa ? `<div class="note">📈 세 선(20일·20주·100일선) <b>모두 위</b>: ${all3(true) || "없음"}<br>📉 세 선 <b>모두 아래</b>: ${all3(false) || "없음"}</div>` : ""}
-    <div class="src" style="margin:4px 2px">👆 줄을 누르면 표 아래에 그 ETF 차트가 떠요 (일봉·주봉·월봉 · 이동평균선 · 자동 선) — 같은 줄을 또 누르면 닫혀요 · 줄 순서 = <b>${{ cap: "시가총액", amt: "거래대금", r: "등락률" }[ETFS]} 큰 순서</b> (칸 이름 등락률·시가총액·거래대금을 누르면 바뀜) · 오른쪽 칸 윗줄 = 시가총액, 아랫줄 = 거래대금 (억원)</div>
-    <div class="tbl-wrap"><table class="compact"><thead><tr><th style="text-align:left">종목명</th><th style="line-height:1.35">현재가<br>${sth("r", "등락률")}</th>${hasMa ? `<th style="text-align:center;white-space:normal;line-height:1.2">20일·20주<br>·100일선</th>` : ""}<th style="text-align:center">L 일봉 H</th><th style="line-height:1.35">${sth("cap", "시가총액")}<br>${sth("amt", "거래대금")}</th></tr></thead><tbody>
-      ${R.map((r) => `<tr data-etf="${esc(r.c)}" class="${r.c === open ? "on" : ""}" onclick="etfPick('${esc(r.c)}')"><td style="text-align:left;white-space:normal;min-width:6em;line-height:1.3">${esc(r.n)}</td><td style="color:${cl(r.r)};line-height:1.35">${n(r.p, 0)}<br><b>${r.r > 0 ? "+" : ""}${n(r.r, 2)}%</b></td>${hasMa ? `<td style="text-align:center;letter-spacing:3px;white-space:nowrap" title="${MAK.map(([k, l]) => `${l} ${r[k] == null ? "봉 모자람" : n(r[k], 0)}`).join(" · ")}">${MAK.map(([k]) => ab(r, k)).join("")}</td>` : ""}<td style="text-align:center">${cnd(r)}</td><td style="line-height:1.35">${r.cap != null ? n(r.cap, 0) : "-"}<br><span class="src">${r.amt != null ? n(r.amt, 0) : "-"}</span></td></tr>`).join("")}
+    ${hasMa ? `<div class="note">📈 세 선(20일·20주·200일선) <b>모두 위</b>: ${all3(true) || "없음"}<br>📉 세 선 <b>모두 아래</b>: ${all3(false) || "없음"}</div>` : ""}
+    <div class="src" style="margin:4px 2px">👆 줄을 누르면 표 아래에 🍩 안에 든 종목 비중 + 차트가 떠요 — 같은 줄을 또 누르면 닫혀요 · 줄 순서 = <b>${ORD} ${ETFO < 0 ? "큰" : "작은"} 순서</b> (칸 이름 현재가·등락률·세 선·시가총액·거래대금을 누르면 바뀌고, 한 번 더 누르면 반대로) · 오른쪽 칸 윗줄 = 시가총액, 아랫줄 = 거래대금 (억원)</div>
+    <div class="tbl-wrap"><table class="compact"><thead><tr><th style="text-align:left">종목명 <span class="src">업종</span></th><th style="line-height:1.35">${sth("p", "현재가")}<br>${sth("r", "등락률")}</th>${hasMa ? `<th style="text-align:center;white-space:normal;line-height:1.2">${sth("ma", "20일·20주<br>·200일선")}</th>` : ""}<th style="text-align:center">L 일봉 H</th><th style="line-height:1.35">${sth("cap", "시가총액")}<br>${sth("amt", "거래대금")}</th></tr></thead><tbody>
+      ${R.map((r) => `<tr data-etf="${esc(r.c)}" class="${r.c === open ? "on" : ""}" onclick="etfPick('${esc(r.c)}')"><td style="text-align:left;white-space:normal;min-width:6em;line-height:1.3">${esc(r.n)}${r.sec ? `<br><span class="src">${esc(r.sec)}</span>` : ""}</td><td style="color:${cl(r.r)};line-height:1.35">${n(r.p, 0)}<br><b>${r.r > 0 ? "+" : ""}${n(r.r, 2)}%</b></td>${hasMa ? `<td style="text-align:center;letter-spacing:3px;white-space:nowrap" title="${MAK.map(([k, l]) => `${l} ${r[k] == null ? "봉 모자람" : n(r[k], 0)}`).join(" · ")}">${MAK.map(([k]) => ab(r, k)).join("")}</td>` : ""}<td style="text-align:center">${cnd(r)}</td><td style="line-height:1.35">${r.cap != null ? n(r.cap, 0) : "-"}<br><span class="src">${r.amt != null ? n(r.amt, 0) : "-"}</span></td></tr>`).join("")}
     </tbody></table></div>
-    <div class="kidbox" style="margin-top:6px">🐣 업종마다 대표 ETF 하나씩이라, 오늘 돈이 어느 업종으로 갔는지 한눈에 보여요. <b>일봉</b>: 가운데 회색 세로선 = 어제 종가, 가로선 = 오늘 최저가 ~ 최고가, 네모 = 시가 → 종가 (빨강 = 시가보다 올라서 끝남, 파랑 = 내려서 끝남). 모든 줄이 같은 눈금 (어제 종가 ±${n(S, 1)}%).${hasMa ? `<br><b>등락률 옆 세모 3개</b> = 지금 값이 차례로 <b>20일선</b>(한 달 흐름) · <b>20주선</b>(다섯 달 흐름) · <b>100일선</b>(두 분기 심리)보다 위면 <span style="color:var(--bad)">▲</span>, 아래면 <span style="color:var(--s1)">▼</span>예요. 세 개가 다 ▲ 면 짧게·길게 모두 오르는 흐름, 다 ▼ 면 모두 내리는 흐름이에요. <b>거래대금</b>이 클수록 그날 돈이 많이 오간 업종이에요.` : ""}</div>
-    <div class="note src">목록 = 블로그 '요약하는 고잉' 섹터별 대표 ETF 23개 (사용자 11/13 전달) · 12/3 네이버 ETF 목록으로 확인: 23개 중 21개가 그 업종 국내 ETF 시가총액 1등 (로봇 = KODEX 로봇액티브가 시가총액은 더 크고 거래대금은 지금 것이 2배 · 광통신·위성 = 새로 나온 작은 ETF) · 가격 = 네이버 · 시가총액·거래대금 = 억원 · 20주선 = 금요일 종가 20개 평균 (이번 주 포함) · 데이터 갱신 때마다 (장 마감 뒤 18:30 무렵 = 그날 종가) · ${esc(E.updated_at || "")} · 매수·매도 추천 아님</div></div>`;
+    ${a2s.length ? `<div class="note src" style="margin-top:6px">💧 거래대금은 다른 ETF 가 1등인 업종: ${a2s.map((r) => `${esc(r.sec)} = ${esc(r.a2[1])} (${n(r.a2[2], 0)}억)`).join(" · ")}</div>` : ""}
+    <div class="kidbox" style="margin-top:6px">🐣 업종마다 그 업종에서 <b>시가총액이 가장 큰 ETF</b> 하나씩이라 (사람들이 그 업종에서 가장 많이 담은 ETF), 오늘 돈이 어느 업종으로 갔는지 한눈에 보여요. <b>일봉</b>: 가운데 회색 세로선 = 어제 종가, 가로선 = 오늘 최저가 ~ 최고가, 네모 = 시가 → 종가 (빨강 = 시가보다 올라서 끝남, 파랑 = 내려서 끝남). 모든 줄이 같은 눈금 (어제 종가 ±${n(S, 1)}%).${hasMa ? `<br><b>세모 3개</b> = 지금 값이 차례로 <b>20일선</b>(한 달 흐름) · <b>20주선</b>(다섯 달 흐름) · <b>200일선</b>(1년 가까운 큰 흐름)보다 위면 <span style="color:var(--bad)">▲</span>, 아래면 <span style="color:var(--s1)">▼</span>예요. 세 개가 다 ▲ 면 짧게·길게 모두 오르는 흐름, 다 ▼ 면 모두 내리는 흐름이에요. <b>거래대금</b>이 클수록 그날 돈이 많이 오간 업종이에요.` : ""}</div>
+    <div class="note src">고르는 법 (사용자 12/5) = 네이버 ETF 목록의 국내 업종·테마 ETF 중 업종 말이 이름에 든 것의 <b>시가총액 1등</b> (레버리지·인버스·커버드콜·해외 ETF 는 뺌) · 7일마다 다시 골라요 · 코스피200·코스닥150 은 늘 맨 앞 · 가격 = 네이버 · 시가총액·거래대금 = 억원 · 20주선 = 금요일 종가 20개 평균 (이번 주 포함) · 데이터 갱신 때마다 (장 마감 뒤 18:30 무렵 = 그날 종가) · ${esc(E.updated_at || "")} · 매수·매도 추천 아님</div></div>`;
 }
-
 /* ---------- 📡 신호 탭 🇰🇷 한국 / 🇺🇸 미국 (사용자 11/13) — 미국 = 빅테크 8곳 고점 대비 하락률 · 올해 수익률 (전달 그림 2장 본뜸, 매일) ← data/bigtech.json (collector/bigtech.py) ---------- */
 let BIGT = null;
 const BT_HL = "NVDA";  // 그림처럼 엔비디아만 파랑
