@@ -8357,7 +8357,7 @@ function repMerge(code, r) {
 // 🧭 같은 증권사 지난 리포트 → 이번: 목표가 길 + 근거·어조·쓴 사람이 바뀌었나 (요약이 있는 리포트끼리만 비교)
 function repHist(x, mkt) {
   const P = x.prev || [], g = x.dg || {};
-  if (!P.length) return `<div class="rpt src">🧭 이 증권사의 지난 리포트는 자료(최근 7개월)에 없어요</div>`;
+  if (!P.length) return `<div class="rpt src">🧭 이 증권사의 지난 리포트는 자료(최근 1년)에 없어요</div>`;
   const path = [...P].reverse().map((y) => `${mdDay(y.d)} ${y.tp ? tpTxt(y.tp, mkt) : "목표가 없음"}`).join(" → ") + ` → <b>이번 ${x.tp ? tpTxt(x.tp, mkt) : "목표가 없음"}</b>`;
   const p = P.find((y) => y.dg), pg = p?.dg || {}, w0 = P[0].who || P[0].dg?.who, w1 = x.who || g.who;
   const wk = (s) => s.replace(/\s*(수석|책임|선임)?\s*(팀장|연구원|위원|애널리스트|센터장|부장|이사|실장|팀)/g, "").split(/[,·\s]+/).filter(Boolean).sort().join();  // '임은영, 문다빈' = '임은영 팀장, 문다빈' (직함만 다른 건 같은 사람 — 사용자 12/5 "중복은 빼 줘")
@@ -8415,10 +8415,10 @@ function repRow(x, mkt, code) {
 }
 function repRowsHTML(code, r, max = 8, more = true) {
   const mkt = r?.market || mktOf(code), L = repMerge(code, r);
-  if (!L.length) return `<div class="src">최근 7개월 리포트 없음</div>`;
+  if (!L.length) return `<div class="src">최근 리포트 없음 (${esc(REPS?.since || "26-05")}부터 쌓는 중)</div>`;
   if (more) max = Math.min(15, Math.max(max, L.filter((x) => x.d >= kstDay(6)).length));  // 최근 7일 것은 다 펼쳐 둠 (실적 날 10곳 넘게 나와도)
   const rest = L.slice(max);
-  return L.slice(0, max).map((x) => repRow(x, mkt, code)).join("") + (rest.length && more ? `<details style="margin-top:4px"><summary class="src">이전 리포트 ${rest.length}개 더 (최근 7개월)</summary>${rest.map((x) => repRow(x, mkt, code)).join("")}</details>` : "");
+  return L.slice(0, max).map((x) => repRow(x, mkt, code)).join("") + (rest.length && more ? `<details style="margin-top:4px"><summary class="src">이전 리포트 ${rest.length}개 더 (${esc(L.at(-1).d.slice(2).replaceAll("-", "/"))}부터 · 1년치까지 쌓아 둠)</summary>${rest.map((x) => repRow(x, mkt, code)).join("")}</details>` : "");
 }
 // 🧵 종목별 흐름 (요약의 flow — 최신 순으로 이어 쓴 타임라인)
 const repFlowHTML = (code) => { const f = DG?.stocks?.[code]; return f?.flow ? `<div class="note" style="margin-top:6px">🧵 <b>흐름</b> <span class="src">최신 → 예전 · ${esc(f.flow_d || "")}</span><div>${esc(f.flow)}</div></div>` : ""; };
@@ -8446,7 +8446,7 @@ function repSum(r) {
   const up = L.filter((x) => (x.tp_prev && x.tp > x.tp_prev) || x.tp_dir === "상향").length, dn = L.filter((x) => (x.tp_prev && x.tp < x.tp_prev) || x.tp_dir === "하향").length;
   const last = Object.values(Object.fromEntries([...L].reverse().map((x) => [x.firm, x.tp])));
   const avg = last.length ? last.reduce((a, b) => a + b, 0) / last.length : null, c = DASH.stocks.find((s) => s.code === r.code);
-  return L.length || avg ? `<div class="note">최근 7개월 리포트 ${L.length}개 (30일 안 ${n30}개)${tg.length ? ` <span class="src">· 텔레그램 채널 목표가 ${tg.length}개 포함</span>` : ""} · 목표가 <b style="color:var(--good-ink)">올림 ${up}</b> · <b style="color:var(--bad-ink)">내림 ${dn}</b>${avg ? ` · 증권사 ${last.length}곳 최신 목표가 평균 <b>${tpTxt(avg, r.market)}</b>${c?.price ? ` (지금 주가 대비 ${pct((avg / c.price - 1) * 100, 0, true)})` : ""}` : ""}</div>` : "";
+  return L.length || avg ? `<div class="note">최근 1년 리포트 ${L.length}개 (30일 안 ${n30}개)${tg.length ? ` <span class="src">· 텔레그램 채널 목표가 ${tg.length}개 포함</span>` : ""} · 목표가 <b style="color:var(--good-ink)">올림 ${up}</b> · <b style="color:var(--bad-ink)">내림 ${dn}</b>${avg ? ` · 증권사 ${last.length}곳 최신 목표가 평균 <b>${tpTxt(avg, r.market)}</b>${c?.price ? ` (지금 주가 대비 ${pct((avg / c.price - 1) * 100, 0, true)})` : ""}` : ""}</div>` : "";
 }
 // 📨 텔레그램 리포트 채널 (data/tg_reports.json ← collector/tg_reports.py, 하루 두 번): 최근 7개월 글 — 제목·그 종목 줄·목표가만, 원문은 링크
 let TGR = null;
@@ -8623,7 +8623,7 @@ const fKey = (f) => (f || "").replace(/^한투/, "한국").replace(/\s/g, "").sl
 const mdDay = (d) => d.slice(5).replace("-", "/");
 function tgDayHTML(code) {
   if (!TGR && !REPS) return "";
-  const d1 = kstDay(1), mkt = mktOf(code), r = REPS?.stocks?.find((s) => s.code === code);
+  const d1 = kstDay(6), mkt = mktOf(code), r = REPS?.stocks?.find((s) => s.code === code);  // 사용자 12/5 "어제·오늘 말고 1주일을 추적 · 상세에선 1년치" → 카드 = 최근 7일
   // 사용자 11/6: 기업 리포트만 — 시황·전략·산업분석 글, 업종 리포트(📑 리포트 탭 🏭 산업 칩에 있음), 인터넷 글 대체 목록은 뺌
   const co = repMerge(code, r).filter((x) => x.d >= d1 && !REP_MACRO.test(x.t || ""));  // 최신 날짜 먼저 · 같은 날이면 상향이 위
   const at = [REPS?.updated_at, TGR?.updated_at, TGR?.api_at, DG?.updated_at].filter(Boolean).map((s) => s.slice(5)).join(" · ");
@@ -8638,8 +8638,8 @@ function tgDayHTML(code) {
       <span class="src">↔ 우리 한경 목록 ${mdDay(from)}~${mdDay(sm.d)} ${ours.length}곳 · 상향 ${up} · 하향 ${dn}</span> · <a href="${esc(sm.u)}" target="_blank" rel="noopener">종합 글</a></div>`;
   }
   const n_ = Math.min(10, co.length);
-  return (n_ ? `<div class="chart-title" style="margin-top:12px"><b>📄 오늘·어제 기업 리포트 ${n_}개</b> <span class="src">목표가 먼저 · 같은 날이면 상향이 위 · 눌러서 근거·이익 추정·일정 · 확인 ${esc(at)}</span></div>${co.slice(0, 10).map((x) => repRow(x, mkt)).join("")}`
-    : `<div class="src" style="margin-top:10px">📄 오늘·어제 새 기업 리포트 없음 · 확인 ${esc(at)}</div>`) + sumLine + revHTML(code);
+  return (n_ ? `<div class="chart-title" style="margin-top:12px"><b>📄 최근 1주 기업 리포트 ${n_}개</b> <span class="src">목표가 먼저 · 같은 날이면 상향이 위 · 눌러서 근거·이익 추정·일정 · 확인 ${esc(at)}</span></div>${co.slice(0, 10).map((x) => repRow(x, mkt)).join("")}`
+    : (() => { const lst = repMerge(code, r).filter((x) => !REP_MACRO.test(x.t || ""))[0]; return `<div class="src" style="margin-top:10px">📄 최근 1주 새 기업 리포트 없음${lst ? ` · 마지막 리포트 ${esc(lst.d.slice(2).replaceAll("-", "/"))} (${Math.round((Date.parse(kstToday()) - Date.parse(lst.d)) / 864e5)}일 전)` : " · 최근 7개월에도 없음"} · 상세 화면에 1년치 · 확인 ${esc(at)}</div>`; })()) + sumLine + revHTML(code);
 }
 const REP_MACRO = /시황|전략|산업\s*분석|Daily|데일리|모닝|마감|매크로|경제|채권|이슈\s*점검/i;  // 기업 리포트만 (시황·업종 글 빼기)
 // 📌 리포트 탭 맨 위 (사용자 11/9): 보유 → 관심 → 공동 묶음마다 최근 7일 기업 리포트를 ▲상향 → 🆕신규(이닛) → ▼하향 → ➖유지 순, 같은 칸 안은 최신이 위
@@ -8770,7 +8770,7 @@ async function repBlock(code) {
   await dgGet();
   const ib = ibHTML(code), tg = tgHTML(code, 5), has = repMerge(code, r).length;
   if (!has && !ib && !tg) return "";
-  return `<h3>🎯 증권사 시각 <span class="src"><a href="#reports/${esc(code)}">리포트 탭에서 전체 보기 →</a></span></h3><div class="card">${has ? `${r ? repSum(r) : ""}${repFlowHTML(code)}${repRowsHTML(code, r, 4, false)}` : ""}
+  return `<h3>🎯 증권사 시각 <span class="src"><a href="#reports/${esc(code)}">리포트 탭에서 전체 보기 →</a></span></h3><div class="card">${has ? `${r ? repSum(r) : ""}${repFlowHTML(code)}${repRowsHTML(code, r, 4, true)}` : ""}
     ${tg ? `<details style="margin-top:6px"><summary class="src">📨 텔레그램 채널 글</summary>${tg}</details>` : ""}${ib}
     <div class="note"><a href="#reports/${esc(code)}">📑 ${esc(r?.name || "")} 리포트 전체 (요약·목표가 변화) 보기 →</a></div></div>`;
 }

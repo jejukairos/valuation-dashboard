@@ -12,7 +12,7 @@ from common import CACHE, DATA, HTTP, REPORT, load_yaml, now_kst, read_json, wri
 
 HK = "https://consensus.hankyung.com"
 KEEP = 30  # 종목당 최근 리포트 수
-DAYS = 214  # 오늘 기준 7개월 전까지 발행된 리포트 (사용자 요청 2026-11-01)
+DAYS = 366  # 오늘 기준 1년 전까지 발행된 리포트 (11/01 7개월 → 12/5 사용자 "상세에선 1년치 리포트")
 
 
 def _num(s):
