@@ -89,7 +89,14 @@ def pdf_text(url, pages=8, cap=14000):
     r = requests.get(url, headers={"User-Agent": "Mozilla/5.0"}, timeout=60)
     r.raise_for_status()
     P = pypdf.PdfReader(io.BytesIO(r.content)).pages
-    return "\n".join(f"[{i + 1}쪽]\n{p.extract_text() or ''}" for i, p in enumerate(P[:pages]))[:cap], len(P)  # 쪽 표시 = 근거가 원문 어디에 있는지 (val_at)
+    head = "\n".join(f"[{i + 1}쪽]\n{p.extract_text() or ''}" for i, p in enumerate(P[:pages]))  # 쪽 표시 = 근거가 원문 어디에 있는지 (val_at)
+    ex = ""
+    if not VAL_RE.search(head):  # 사용자 12/5 "근거를 못 찾으면 찾을 때까지" — 앞 8쪽에 목표가 산정이 없으면 뒤쪽에서 그 말이 있는 쪽을 2장까지 붙임
+        ex = "\n".join([f"[{i + 1}쪽]\n{t}" for i, t in ((i, P[i].extract_text() or "") for i in range(pages, len(P))) if VAL_RE.search(t)][:2])
+    return (head[:cap - len(ex[:cap // 3])] + ("\n" + ex[:cap // 3] if ex else "")), len(P)
+
+
+VAL_RE = re.compile(r"목표\s*주가\s*(산정|산출)|Valuation|밸류에이션\s*(표|요약|방식)|적용\s*(PER|PBR|EV|배수)|목표\s*(PER|PBR|배수)|Target\s*(Price|multiple)", re.I)
 
 
 fk = lambda f: re.sub(r"\s", "", (f or "").replace("한투", "한국"))[:2].upper()  # noqa: E731 - 증권사 앞 두 글자 (app.js fKey 와 같음)

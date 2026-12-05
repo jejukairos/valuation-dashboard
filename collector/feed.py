@@ -100,7 +100,7 @@ def alarms(today=None):
             s = max(al, ad)
             if s >= cut:
                 out.append({k: v for k, v in {"code": code if code in S else "", "name": S[code][0] if code in S else code, "g": S[code][1] if code in S else "공통",
-                                              "d": d, "dl": dl, "k": r.get("k", "🗓 일정"), "t": r["t"], "u": r.get("u"), "src": r.get("src"),
+                                              "d": d, "dl": dl, "k": r.get("k", "🗓 일정"), "t": r["t"], "u": r.get("u"), "src": r.get("src"), "imp": r.get("imp"),
                                               "d0": d0, "al": al, "s": s, "late": int(ad > al)}.items() if v})
     return sorted(out, key=lambda a: (a["s"], PRI.get(a["g"], 3), a["d"]))
 
@@ -394,7 +394,7 @@ def timeline(today=None):
     # 📅 앞으로 1년 일정 모음 (사용자 12/3 "1년 뒤까지 일정을 수합해서 정리") — 손으로·주간 점검·캘린더·텔레그램 줄 + 실적 예정, 우리 종목이 아닌 열쇠(회사·업종)도
     yr, seen = (today + timedelta(days=365)).isoformat(), set()
     cal = [{k: v for k, v in {"code": c if c in S else "", "name": S[c][0] if c in S else c, "g": S[c][1] if c in S else "공통", "d": r["d"], "dl": r.get("dl"), "k": r["k"],
-                              "t": r["t"], "u": r.get("u"), "src": r.get("src"), "add": r.get("add")}.items() if v}
+                              "t": r["t"], "u": r.get("u"), "src": r.get("src"), "add": r.get("add"), "imp": r.get("imp")}.items() if v}  # imp = 손으로 정한 중요도 1~3 (없으면 화면이 규칙으로)
            for c, rows in tl.items() for r in rows if r.get("up") and td <= r["d"] <= yr and "날짜 없음" not in (r.get("dl") or "") and not (seen & {(c, r["d"], r["t"])} or seen.add((c, r["d"], r["t"])))]
     cal.sort(key=lambda a: (a["d"], PRI.get(a["g"], 3)))
     return {"updated_at": now_kst().strftime("%Y-%m-%d %H:%M"), "days": TL_DAYS, "stocks": out, "alarm": alarms(today), "cal": cal}
