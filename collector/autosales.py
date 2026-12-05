@@ -74,17 +74,44 @@ def _filings(code, days):
         page += 1
 
 
+ALT = []  # 이번 갱신에서 OpenDART 원문 대신 공시 화면으로 읽은 까닭들
+VIEW = re.compile(r'viewDoc\("(\d+)",\s*"(\d+)",\s*"(\d*)",\s*"(\d*)",\s*"(\d*)",\s*"([^"]*)"')
+
+
+def _dart_msg(b):
+    """OpenDART 오류 글(XML·JSON) → 'OpenDART 020 요청 제한을 초과하였습니다.' 처럼 짧게 (키는 이 글에 없음)."""
+    t = b[:400].decode("utf-8", "ignore")
+    s, m = re.search(r"status\W+(\d{3})", t), re.search(r'message\W+([^<"]+)', t)
+    return f"OpenDART {s.group(1) if s else '?'} {m.group(1).strip() if m else t[:40].strip()}"
+
+
+def _viewer(rcept_no):
+    """DART 공시 화면(dart.fss.or.kr, 키 없이 누구나 보는 화면) 본문 HTML — 같은 공시의 같은 표."""
+    m = VIEW.search(HTTP.get(f"https://dart.fss.or.kr/dsaf001/main.do?rcpNo={rcept_no}").text)
+    if not m:
+        raise RuntimeError("DART 공시 화면에서 문서 번호를 못 찾음")
+    return HTTP.get("https://dart.fss.or.kr/report/viewer.do", params=dict(zip(("rcpNo", "dcmNo", "eleId", "offset", "length", "dtd"), m.groups()))).text
+
+
 def _doc(rcept_no):
+    """공시 표 줄들: OpenDART 원문 zip → 안 되면 DART 공시 화면에서 (둘 다 안 되면 오류)."""
     import kr_stock
-    r = HTTP.get("https://opendart.fss.or.kr/api/document.xml", params={"crtfc_key": kr_stock.dart_key(), "rcept_no": rcept_no})
-    z = zipfile.ZipFile(io.BytesIO(r.content))
-    return _rows(z.read(z.namelist()[0]).decode("utf-8", "ignore"))
+    try:
+        r = HTTP.get("https://opendart.fss.or.kr/api/document.xml", params={"crtfc_key": kr_stock.dart_key(), "rcept_no": rcept_no})
+        if r.content[:2] != b"PK":  # 020 요청 제한·014 파일 없음 등은 zip 대신 짧은 오류 글이 옴 (12/5 'File is not a zip file')
+            raise ValueError(_dart_msg(r.content))
+        z = zipfile.ZipFile(io.BytesIO(r.content))
+        return _rows(z.read(z.namelist()[0]).decode("utf-8", "ignore"))
+    except Exception as e:  # noqa: BLE001
+        ALT.append(re.sub(r"crtfc_key=[^&\s]+", "crtfc_key=***", str(e))[:60])  # 오류 글에 주소(키)가 붙어 와도 공개 기록엔 안 남게
+        return _rows(_viewer(rcept_no))
 
 
 def collect():
     db = read_json(CACHE / "autosales.json") or {}
     fresh = db.get("v") != 2  # v2 (11/3): 늦게 나온 공시가 고친 숫자(전기·전년동기)를 쓰도록 → 한 번 처음부터 다시 읽음
     db["v"] = 2
+    bad = []
     try:
         for code, nm in CARS.items():
             d = db.setdefault(code, {"months": {}, "seen": []})
@@ -97,7 +124,11 @@ def collect():
             for f in sorted(_filings(code, days), key=lambda r: r["rcept_dt"]):
                 if f["rcept_no"] in d["seen"]:
                     continue
-                p = parse_sales(_doc(f["rcept_no"]))
+                try:
+                    p = parse_sales(_doc(f["rcept_no"]))
+                except Exception as e:  # noqa: BLE001 - 두 길 다 안 된 공시만 건너뜀 (다음 갱신 때 다시) → 읽은 것은 저장
+                    bad.append(f"{f['rcept_dt']} {type(e).__name__}: {re.sub(r'crtfc_key=[^&\s]+', 'crtfc_key=***', str(e))[:50]}")
+                    continue
                 if not p:
                     miss += 1
                     continue  # 분기 잠정실적 등 다른 공시 — seen 에 안 넣어 읽는 법을 고치면 다시 읽음
@@ -115,6 +146,10 @@ def collect():
             raise ValueError("판매 공시를 하나도 못 읽음 — 표 모양이 바뀌었는지 확인")
         write_json(CACHE / "autosales.json", db)
         REPORT.success("현대차·기아 월 판매 (DART)")
+        if ALT:
+            REPORT.block("OpenDART 공시 원문", f"월 판매 공시 {len(ALT)}건 원문 대신 DART 공시 화면으로 읽음 ({ALT[0]})")
+        if bad:
+            REPORT.block("현대차·기아 월 판매 (DART)", f"공시 {len(bad)}건 못 읽음 — 다음 갱신 때 다시 ({bad[0]})")
     except RuntimeError as e:  # 내 컴퓨터엔 DART 키가 없음 → 쌓아 둔 값으로
         print("  월 판매: 건너뜀 —", str(e)[:60])
     except Exception as e:  # noqa: BLE001
@@ -146,6 +181,12 @@ if __name__ == "__main__":
         assert p["ym"] == "2023-09" and p["cur"] == {"dom": 53911, "ovs": 303240, "tot": 357151} and p["prev"]["tot"] == 351670 and p["ly"]["dom"] == 56910, p
         assert p["ytd"] == 3127001 and p["ytd_ly"] == 2904051, p
         assert parse_sales(_rows(T(["매출액|당해실적|1,000"]))) is None and _ym_add("2026-01", -1) == "2025-12" and _ym_add("2026-10", -12) == "2025-10"
+        # zip 대신 오는 OpenDART 오류 글 (XML·JSON) · 공시 화면의 문서 번호 (12/5 기아 11월 공시 화면 그대로)
+        xml = '<?xml version="1.0" encoding="UTF-8"?><result><status>020</status><message>요청 제한을 초과하였습니다.</message></result>'.encode()
+        assert _dart_msg(xml) == "OpenDART 020 요청 제한을 초과하였습니다.", _dart_msg(xml)
+        assert _dart_msg('{"status":"014","message":"파일이 존재하지 않습니다."}'.encode()) == "OpenDART 014 파일이 존재하지 않습니다."
+        assert VIEW.search('viewDoc(rcpNo, dcmNo);\n viewDoc("20261201800588", "11685461", "0", "0", "0", "HTML", "");').groups() == (
+            "20261201800588", "11685461", "0", "0", "0", "HTML")
         for f in sys.argv[2:]:  # 실제 공시 화면 HTML 로도 확인: python autosales.py --test a.html b.html
             print(f[-14:], parse_sales(_rows(open(f, encoding="utf-8").read())))
         print("ok")

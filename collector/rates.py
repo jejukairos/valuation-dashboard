@@ -28,7 +28,7 @@ def pack(series, source):
 
 def us10y():
     try:
-        r = HTTP.get(f"https://fred.stlouisfed.org/graph/fredgraph.csv?id=DGS10&cosd={START}", timeout=25, tries=1)
+        r = HTTP.get(f"https://fred.stlouisfed.org/graph/fredgraph.csv?id=DGS10&cosd={START}", timeout=25, tries=2)  # 한 번 쉬고 다시 → 그래도 안 되면 야후
         df = pd.read_csv(io.StringIO(r.text))
         df.columns = ["date", "v"]
         s = pd.Series(pd.to_numeric(df["v"], errors="coerce").values, index=pd.to_datetime(df["date"]))

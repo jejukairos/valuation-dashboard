@@ -208,12 +208,12 @@ def stock_detail(h, rates_now, fx):
         # shortcut: 자동 수집은 시킹알파가 막아서 직접 입력, 비어 있으면 나스닥 컨센서스 연평균으로 임시 대신
         my = ((SOMONG.get(code) or {}).get("my") or {})
         try:
-            zk = us_stock.zacks_ltg(code)
+            zk, zk_lab = us_stock.zacks_ltg(code)  # 막힌 날은 받아 둔 값 + 'Zacks(12-03 값)'
         except Exception as e:  # noqa: BLE001
-            zk = None
+            zk, zk_lab = None, "Zacks"
             REPORT.block("Zacks", f"Next 5 Years 접속 실패 ({str(e)[:50]})")
         # 3~5년 성장률 출처 비교 (시킹알파 기준으로 얼마나 다른지 화면에 표시)
-        ltg_cmp = [["시킹알파", my.get("sa_ltg")], ["Zacks", zk], ["Finviz", fv5], ["나스닥(내 계산)", rnd(ltg, 1) if ltg else None]]
+        ltg_cmp = [["시킹알파", my.get("sa_ltg")], [zk_lab, zk], ["Finviz", fv5], ["나스닥(내 계산)", rnd(ltg, 1) if ltg else None]]
         sa, sa_d = my.get("sa_ltg"), str(my.get("sa_ltg_date") or "")
         sa_age = (now_kst().date() - pd.Timestamp(sa_d).date()).days if sa_d else 999
         # 시킹알파 값을 넣을 때마다 그날의 Zacks·나스닥과의 차이를 기록 → 값이 오래되면 평소 더 가까웠던 쪽으로 대체
@@ -1224,6 +1224,16 @@ def main():
         bigtech.collect()
     except Exception as e:  # noqa: BLE001 - 못 받으면 화면은 직전 값 그대로
         REPORT.block("🇺🇸 빅테크 고점 대비·올해 수익률", str(e)[:80])
+
+    sp = "S&P500 후행 PER (multpl)"  # 처음에 못 받았으면 끝에서 한 번 더 (사이트가 잠깐 끊긴 날, 사용자 12/5 '될 때까지')
+    if any(f["item"] == sp for f in REPORT.failures):
+        try:
+            m["sp500_trailing"] = market.sp500_trailing()
+            us_sig["premium_hist"] = premium_hist(m["sp500_trailing"]["hist"][-12 * 20:], (r.get("us10y") or {}).get("hist"))
+            REPORT.failures = [f for f in REPORT.failures if f["item"] != sp]
+            REPORT.success(sp + " — 끝에서 다시 받음")
+        except Exception as e:  # noqa: BLE001 - 그래도 안 되면 직전 값 그대로 (화면에 마지막 달 날짜)
+            print(f"  ✗ {sp} 끝에서 다시: {e}")
 
     out = {
         "updated_at": t0.strftime("%Y-%m-%d %H:%M"),

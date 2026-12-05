@@ -150,6 +150,9 @@ function bondAlert(c) {
   const lim = DASH.settings.bond_signal.stock_alert_above ?? 1.0;
   return c.bond_ratio != null && c.bond_ratio >= lim;
 }
+// 사용자 12/5 "PBR 배수가 12MF 인지 Fwd 인지 TTM 인지 모든 종목 명확하게" — 밴드 배수 = collector build_band: PBR 은 늘 주가 ÷ 그해 연말 BPS (shift 1), PER 은 settings per_basis (trailing = 지난해 확정 EPS)
+const bandBasis = (c, kind) => { const d = kstToday(), y = +d.slice(2, 4), ly = +d.slice(5, 7) >= 4 ? y - 1 : y - 2, fw = kind === "PBR" || (c.band_info || []).find((x) => x.k === kind)?.basis === "forward";
+  return fw ? [`그해 ${kind === "PBR" ? "BPS" : "EPS"} 기준`, `주가 ÷ 그해 연말 ${kind === "PBR" ? "BPS" : "EPS"} (지금 = ${ly + 1}E 추정 · 지난 시점은 그해 실제 값) — 12MF(앞 12개월 섞음)도 TTM(지난 4분기)도 아니에요`] : ["지난해 EPS 기준", `주가 ÷ 지난해 확정 EPS (연간 · 사업보고서가 나온 뒤 바뀜, 지금 = ${ly}년) — 12MF도 TTM(지난 4분기)도 아니에요`]; };
 // 적정주가 표: 행 = 5년·10년 저점/평균/고점 배수, 열 = 연도별 EPS(BPS) × 배수 (지금보다 몇 %)
 function fairTableHTML(c) {
   const fv = c.fv || {};
@@ -161,7 +164,7 @@ function fairTableHTML(c) {
     const head = `적정주가 · ${base} × ${kind} <span class="src">${t.cols.map((k) => `${k} ${base} ${fmtP(t.base[k])}`).join(" · ")}</span>`;
     // 적정가 기준 방식 표는 펼쳐서, 두 번째 방식 표는 접어서 (눌러서 펼침)
     return `<${i ? "details" : "div"} class="fvt" onclick="event.stopPropagation()">${i ? `<summary class="chart-title" style="margin-top:10px">${head}</summary>` : `<div class="chart-title" style="margin-top:10px">${head}</div>`}
-      <table class="compact"><thead><tr><th>${kind} 배수</th>${t.cols.map((k) => `<th>${k}</th>`).join("")}</tr></thead><tbody>
+      <div class="src" style="margin:2px 0 4px">📏 ${kind} 배수 = ${bandBasis(c, kind)[1]} · 저점·평균·고점 = 그 배수의 주간 기록</div>
       ${t.rows.map((r) => `<tr class="${r.label.includes("평균") ? "avg" : ""}"><td>${esc(r.label)} <span class="src">${n(r.mult, kind === "PER" ? 1 : 2)}배</span></td>${t.cols.map((k) => r.cells[k] == null ? "<td>N/A</td>" :
         `<td class="${r.cells[k] >= c.price ? "cheap" : "dear"}">${fmtP(r.cells[k])}<br><span class="src">${pct(r.pct[k], 0, true)}</span></td>`).join("")}</tr>`).join("")}
       </tbody></table></${i ? "details" : "div"}>`;
@@ -449,7 +452,7 @@ function readerScores(c) {
   return [
     ["시장 12MF P/E", mkt, up([15, 16, 18, 19], mkt), `S&P500 · ~15 공포 · 15~16 불안 · 16~18 중립 · 18~19 과열 · 19~ 광기`, `${n(mkt, 1)}배`],
     ["종목 12MF P/E", c.fwd_per, up([10, 20, 30, 50], c.fwd_per), `~10 공포 · 10~20 불안 · 20~30 중립 · 30~50 과열 · 50~ 광기`, `${n(c.fwd_per, 1)}배`],
-    ["목표주가 상승여력", upside, upside == null ? null : 6 - up([0, 5, 10, 20], upside), `TipRanks 평균 $${n(t?.avg, 0)} 대비 · 20%~ 공포 · 10~20 불안 · 5~10 중립 · 0~5 과열 · 0% 미만 광기`, pct(upside, 0, true)],
+    ["목표주가 상승여력", upside, upside == null ? null : 6 - up([0, 5, 10, 20], upside), `${esc((t?.src || "TipRanks").split(" ·")[0])} 평균 $${n(t?.avg, 0)} 대비 · 20%~ 공포 · 10~20 불안 · 5~10 중립 · 0~5 과열 · 0% 미만 광기`, pct(upside, 0, true)],
     ["PEG", c.tbl?.peg, up([1, 1.5, 2, 2.5], c.tbl?.peg), `~1 공포 · 1~1.5 불안 · 1.5~2 중립 · 2~2.5 과열 · 2.5~ 광기`, n(c.tbl?.peg, 2)],
   ];
 }
@@ -512,7 +515,7 @@ function tipranksHTML(c) {
   const t = c.us_tpl?.tipranks;
   if (!t || !t.avg) return "";
   const cell = (lab, v) => `<div><span>${lab}</span><b>$${n(v, 0)}</b><em class="${v >= c.price ? "up" : "dn"}">${pct((v / c.price - 1) * 100, 0, true)}</em></div>`;
-  return `<div class="tpl" onclick="event.stopPropagation()"><div class="tpl-t">🎯 애널리스트 목표주가 <span class="src">TipRanks · 최근 3개월 · ${t.n ?? "-"}명</span></div>
+  return `<div class="tpl" onclick="event.stopPropagation()"><div class="tpl-t">🎯 애널리스트 목표주가 <span class="src">${esc(t.src || "TipRanks · 최근 3개월")} · ${t.n ?? "-"}명</span></div>
     <div class="scen3" style="margin-top:6px">${cell("최저", t.low)}${cell("평균", t.avg)}${cell("최고", t.high)}</div>
     <div class="note">의견 수: 매수 ${t.buy ?? "-"} · 보유 ${t.hold ?? "-"} · 매도 ${t.sell ?? "-"} <span class="src">(애널리스트 의견을 옮긴 것, 이 사이트의 추천 아님)</span></div></div>`;
 }
@@ -2937,7 +2940,7 @@ function precheckHTML(d) {
     if (k === "china" && prof?.revenue_geo) { const cn = prof.revenue_geo.items.find((x) => /중국|China|홍콩|대만/.test(x.name)); if (cn) hint = `매출 중 ${esc(cn.name)} ${n(cn.pct, 0)}%`; }
     if (k === "leader" && c.mdd) hint = `사상 최고가 대비 ${pct(c.mdd.dd, 0)} · 10년 밴드 ${c.band_pos == null ? "-" : n(c.band_pos, 0) + "%"} 위치`;
     if (k === "earn") { const e = nextEvent(s); if (e) hint = `다음 이벤트: ${esc(e.date)} ${esc(e.what)}`; }
-    if (k === "target" && c.scen) hint = `Base ${money(c.scen.base, c.currency)} · Bull ${money(c.scen.bull, c.currency)}${c.us_tpl?.tipranks ? ` · TipRanks 평균 $${n(c.us_tpl.tipranks.avg, 0)}` : ""}`;
+    if (k === "target" && c.scen) hint = `Base ${money(c.scen.base, c.currency)} · Bull ${money(c.scen.bull, c.currency)}${c.us_tpl?.tipranks ? ` · ${esc((c.us_tpl.tipranks.src || "TipRanks").split(" ·")[0])} 평균 $${n(c.us_tpl.tipranks.avg, 0)}` : ""}`;
     if (k === "narrative") hint = "셋 다 맞아야 진짜 내러티브 (예: AI는 셋 다, 코로나 때 나이키는 셋 다 놓침) · 한 테마에 80%를 둬도 20~30%는 다음 테마를 찾아보기";
     if (k === "why" && prof?.one_liner) hint = `참고(조사): ${esc(prof.one_liner)}`;
     return `<div class="preq"><div class="preq-q">${esc(q)}</div>${hint ? `<div class="note src">💡 ${hint}</div>` : ""}${input}</div>`;
@@ -8959,7 +8962,9 @@ async function load() {
 }
 
 for (const id of ["#stockCards", "#watchFull", "#jointCards"]) $(id).addEventListener("click", (e) => {
-  const b = e.target.closest(".stock"); if (!b || e.target.closest(".pseg, .scenseg, .dwm, .pold > summary")) return;  // 주가 기간·강세장 탭·작은 캔들·예전 그림 열기는 상세로 넘어가지 않음
+  const b = e.target.closest(".stock"); if (!b || e.target.closest(".pseg, .scenseg, .dwm, details")) return;  // 주가 기간·강세장 탭·작은 캔들·예전 그림 열기는 상세로 넘어가지 않음
+  const sm = e.target === b && [...b.querySelectorAll("details > summary")].find((s) => { const r = s.getBoundingClientRect(); return e.clientY >= r.top && e.clientY <= r.bottom && e.clientX < r.left + 40; });  // 사용자 12/5 "▶ 단추만 눌러도 상세로 넘어감 (컴퓨터)" — ▶ 바로 왼쪽 카드 여백을 눌러도 접기 단추로 · 접힌 칸 안(details) 은 전부 상세로 안 넘어감
+  if (sm) { sm.parentElement.open = !sm.parentElement.open; return; }
   GOTO = e.target.closest("[data-go]")?.dataset.go || null;  // ‼️ 수출 꼬리표 → 상세 '📦 수출·입국' 칸으로
   location.hash = `#stock/${b.dataset.code}`;
 });

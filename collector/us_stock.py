@@ -1,10 +1,11 @@
 """미국 종목: 야후(yfinance) 가격·추정 EPS, SEC EDGAR 10년 EPS(연락처가 있을 때), Finviz 교차확인."""
 import os
 import re
+from datetime import date
 
 import pandas as pd
 
-from common import CACHE, HTTP, REPORT, num, read_json
+from common import CACHE, HTTP, REPORT, now_kst, num, read_json, write_json
 
 
 def _label(end):
@@ -214,27 +215,61 @@ def finviz_peg(t):
     return num(m.group(1)) if m else None
 
 
+ZK = read_json(CACHE / "zacks_ltg.json") or {}  # 종목 → [값, 받은 날] — Zacks 가 막힌 날은 30일 안의 이 값 (사용자 12/5 '될 때까지')
+
+
 def zacks_ltg(t):
-    """Zacks 'Growth Estimates' 표의 Next 5 Years (향후 5년 연평균 EPS 성장률 %, 첫 칸 = 종목)."""
-    txt = HTTP.get(f"https://www.zacks.com/stock/quote/{t}/detailed-earning-estimates").text
-    m = re.search(r">\s*Next 5 Years\s*</td>\s*<td[^>]*>\s*(-?[\d.]+)\s*<", txt)
-    return num(m.group(1)) if m else None
+    """Zacks 'Growth Estimates' 표의 Next 5 Years (향후 5년 연평균 EPS 성장률 %, 첫 칸 = 종목) → (값, 이름표).
+    봇 차단 화면·접속 실패면 30일 안에 받아 둔 값을 'Zacks(12-03 값)' 이름표로 (비교표는 '(' 앞만 봄)."""
+    try:
+        txt = HTTP.get(f"https://www.zacks.com/stock/quote/{t}/detailed-earning-estimates").text
+        if "_Incapsula_Resource" in txt:  # 200 이지만 봇 차단 화면 (12/5 내 PC·깃허브) — 뚫지 않고 받아 둔 값으로
+            raise RuntimeError("Zacks 봇 차단 화면")
+        m = re.search(r">\s*Next 5 Years\s*</td>\s*<td[^>]*>\s*(-?[\d.]+)\s*<", txt)
+        v = num(m.group(1)) if m else None
+        if v is not None:
+            ZK[t] = [v, now_kst().strftime("%Y-%m-%d")]
+            write_json(CACHE / "zacks_ltg.json", ZK)
+        return v, "Zacks"
+    except Exception as e:  # noqa: BLE001
+        v, d = ZK.get(t) or (None, "")
+        if v is None or (now_kst().date() - date.fromisoformat(d)).days > 30:
+            raise
+        REPORT.block("Zacks", f"Next 5 Years 못 받음 → 받아 둔 값으로 ({str(e)[:50]})")
+        return v, f"Zacks({d[5:]} 값)"
 
 
 def tipranks(t):
-    """TipRanks 애널리스트 목표주가 (최근 3개월): 최저·평균·최고 + 매수·보유·매도 의견 수."""
-    import requests
-    j = requests.get(f"https://www.tipranks.com/api/stocks/getData/?name={t}", timeout=40,
-                     headers={"User-Agent": HTTP.s.headers["User-Agent"], "Accept": "application/json"}).json()
-    pts = j.get("ptConsensus") or []
-    pt = next((p for p in pts if p.get("period") == 3 and p.get("bench") == 0), pts[0] if pts else None)
-    cs = j.get("consensuses") or []
-    c = next((x for x in cs if x.get("isLatest") and x.get("period") == 3 and x.get("bench") == 0), cs[0] if cs else {})
-    if not pt or not pt.get("priceTarget"):
-        raise RuntimeError("TipRanks 목표주가 없음")
-    return {"low": pt.get("low"), "avg": pt.get("priceTarget"), "high": pt.get("high"),
-            "buy": c.get("nB"), "hold": c.get("nH"), "sell": c.get("nS"),
-            "n": sum(c.get(k) or 0 for k in ("nB", "nH", "nS")) or None}  # numOfAnalysts 는 사이트 전체 수라 쓰지 않음
+    """애널리스트 목표주가: 최저·평균·최고 + 매수·보유·매도 의견 수 + src (어느 곳 숫자인지).
+    TipRanks(최근 3개월) 먼저 → 막히면 (12/5 403 차단 화면) 야후 파이낸스 목표주가·이번 달 의견 수."""
+    try:
+        j = HTTP.get(f"https://www.tipranks.com/api/stocks/getData/?name={t}", headers={"Accept": "application/json"}).json()
+        pts = j.get("ptConsensus") or []
+        pt = next((p for p in pts if p.get("period") == 3 and p.get("bench") == 0), pts[0] if pts else None)
+        cs = j.get("consensuses") or []
+        c = next((x for x in cs if x.get("isLatest") and x.get("period") == 3 and x.get("bench") == 0), cs[0] if cs else {})
+        if not pt or not pt.get("priceTarget"):
+            raise RuntimeError("TipRanks 목표주가 없음")
+        return {"low": pt.get("low"), "avg": pt.get("priceTarget"), "high": pt.get("high"),
+                "buy": c.get("nB"), "hold": c.get("nH"), "sell": c.get("nS"), "src": "TipRanks · 최근 3개월",
+                "n": sum(c.get(k) or 0 for k in ("nB", "nH", "nS")) or None}  # numOfAnalysts 는 사이트 전체 수라 쓰지 않음
+    except Exception as e:  # noqa: BLE001
+        REPORT.block("TipRanks", f"목표주가 막힘 → 야후 파이낸스 목표주가로 대체 (…{str(e)[-45:]})")
+        return yahoo_targets(t)
+
+
+def yahoo_targets(t):
+    """야후 파이낸스 애널리스트 목표주가 (최저·평균·최고) + 이번 달 의견 수 — TipRanks 와 같은 칸 모양."""
+    k = _ticker(t)
+    pt = k.analyst_price_targets or {}
+    if not pt.get("mean"):
+        raise RuntimeError("TipRanks·야후 목표주가 둘 다 없음")
+    rc = k.recommendations
+    c = rc[rc["period"] == "0m"].iloc[0] if rc is not None and len(rc) and (rc["period"] == "0m").any() else {}
+    g = lambda *ks: sum(int(c.get(x) or 0) for x in ks)  # noqa: E731
+    return {"low": pt.get("low"), "avg": pt.get("mean"), "high": pt.get("high"), "src": "야후 파이낸스 · 이번 달",
+            "buy": g("strongBuy", "buy"), "hold": g("hold"), "sell": g("sell", "strongSell"),
+            "n": g("strongBuy", "buy", "hold", "sell", "strongSell") or None}
 
 
 def finviz_next_eps(t):
@@ -244,3 +279,17 @@ def finviz_next_eps(t):
     if not m:
         m = re.search(r"EPS next Y.{0,300}?>(-?\d+\.\d+)<", txt, re.S)
     return num(m.group(1)) if m else None
+
+
+if __name__ == "__main__":  # python us_stock.py --test : Zacks 봇 차단 화면이면 30일 안의 받아 둔 값 (네트워크 없이)
+    HTTP.get = lambda *a, **k: type("R", (), {"text": '<script src="/_Incapsula_Resource?x=1"></script>'})
+    ZK.clear()
+    ZK.update({"AAA": [12.5, now_kst().strftime("%Y-%m-%d")], "OLD": [9.0, "2020-01-01"]})
+    assert zacks_ltg("AAA") == (12.5, f"Zacks({now_kst():%m-%d} 값)")
+    for bad in ("OLD", "NONE"):  # 30일 넘었거나 받아 둔 값이 없으면 오류 그대로
+        try:
+            zacks_ltg(bad)
+            raise AssertionError(bad)
+        except RuntimeError:
+            pass
+    print("ok")
