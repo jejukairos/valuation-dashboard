@@ -18,12 +18,12 @@ $today = Get-Date -Format "yyyy-MM-dd"
 
 Log "시작"
 git pull --rebase --autostash -q
-# 종목 묶음: 보유 → 관심 순 (공동은 12/3 부터 뺌), 같은 종목은 한 번 (우선주 005935 는 보통주와 같아서 뺌), 10개씩 한 줄
+# 종목 묶음: 보유 → 관심 → 공동 순 (사용자 12/5 "보유·관심·공동 앞으로 일정은 늘 신문 기사로 검증, 최소 1주일 단위" — 12/3 에 뺐던 공동 다시 넣음), 같은 종목은 한 번 (우선주 005935 는 보통주와 같아서 뺌), 10개씩 한 줄
 $batches = @'
 import yaml
 d = yaml.safe_load(open("config/stocks.yaml", encoding="utf-8"))
 seen, out = set(), []
-for g in ("holdings", "watchlist"):
+for g in ("holdings", "watchlist", "joint"):
     for s in d.get(g) or []:
         c = str(s["code"])
         if c not in seen and c != "005935":
@@ -60,7 +60,7 @@ if ($LASTEXITCODE -eq 0) { Log "바뀐 일정 없음 - 끝"; exit 0 }
 # 커밋 첫 줄 = 🔔 새 소식 탭 문장
 $new = ($sum | ForEach-Object { if ($_ -match "새 (\d+)") { [int]$Matches[1] } else { 0 } } | Measure-Object -Sum).Sum
 $late = ($sum | ForEach-Object { if ($_ -match "늦어짐 (\d+)") { [int]$Matches[1] } else { 0 } } | Measure-Object -Sum).Sum
-$msg = "⭐ 매주 일정 점검 ($(Get-Date -Format 'M/d')) — 구글 캘린더·일정 현모 + 보유·관심 종목 앞으로 1년 일정: 새 재료 ${new}개 · 늦어짐 ${late}개`n`n" + (($sum | Select-Object -First 15 | ForEach-Object { "- $_" }) -join "`n") + "`n`nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
+$msg = "⭐ 매주 일정 점검 ($(Get-Date -Format 'M/d')) — 구글 캘린더·일정 현모 + 보유·관심·공동 종목 앞으로 1년 일정 (검증·정정 포함): 새 재료 ${new}개 · 늦어짐 ${late}개`n`n" + (($sum | Select-Object -First 15 | ForEach-Object { "- $_" }) -join "`n") + "`n`nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 git commit -q -m $msg -- $tl
 for ($i = 0; $i -lt 3; $i++) {
     git push -q 2>&1 | Out-Null
