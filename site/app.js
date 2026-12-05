@@ -3009,21 +3009,23 @@ function wirePrecheck() {
 
 /* ---------- 점수 체크리스트 탭 ---------- */
 let SCORE_MKT = "전체";
+const SC_GO = { 보유: 0, 관심: 1, 공동: 2 }, SC_G = ["💼 보유", "⭐ 관심", "🤝 공동자산", "그 밖"], scGo = (c) => SC_GO[c.group] ?? 3;
 function scoreColor(v) { return v == null ? "na" : v >= 80 ? "green" : v >= 60 ? "yellow" : "red"; }
 function renderScore() {
   if (!DASH) return;
   const mk = ["전체", "한국", "미국"];
   $("#scoreMkt").innerHTML = mk.map((x) => `<button data-m="${x}" class="chip ${x === SCORE_MKT ? "on" : ""}">${x}</button>`).join("");
   const list = DASH.stocks.filter((c) => c.score && (SCORE_MKT === "전체" || (SCORE_MKT === "미국") === (c.market === "US")))
-    .sort((a, b) => (b.score.total ?? -1) - (a.score.total ?? -1));
-  $("#scoreCards").innerHTML = list.map((c) => {
+    .sort((a, b) => scGo(a) - scGo(b) || (b.score.total ?? -1) - (a.score.total ?? -1));  // 사용자 12/5 "보유 → 관심 → 공동 → 나머지", 묶음 안은 점수 높은 순
+  const head = (c, i) => (i && scGo(list[i - 1]) === scGo(c) ? "" : `<h3 style="grid-column:1/-1;margin:${i ? 14 : 4}px 0 0">${SC_G[scGo(c)]} <span class="src">${list.filter((x) => scGo(x) === scGo(c)).length}종목 · 점수 높은 순</span></h3>`);
+  $("#scoreCards").innerHTML = list.map((c, i) => {
     const s = c.score;
     const bars = s.sections.map((x) => `<div class="sbar"><span>${esc(x.name.replace(" (직접 입력)", ""))}</span><i><b style="width:${x.max ? (x.got / x.max) * 100 : 0}%"></b></i>
       <em>${x.max ? `${x.got}/${x.max}` : "입력 전"}</em></div>`).join("");
     const detail = s.sections.map((x) => `<div class="chart-title" style="margin-top:10px"><b>${esc(x.name)}</b> <span class="src">${x.max ? `${x.got} / ${x.max}점` : "점수 없음"}</span></div>
       <table class="compact" style="width:100%"><tbody>${x.rows.map((r) => `<tr><td>${esc(r.item)}<br><span class="src">${esc(r.why || "")}</span></td>
         <td style="text-align:right;font-weight:700">${r.pt == null ? '<span class="src">-</span>' : r.pt + "점"}</td></tr>`).join("")}</tbody></table>`).join("");
-    return `<div class="card score-card">
+    return `${head(c, i)}<div class="card score-card">
       <div class="row1" style="display:flex;justify-content:space-between;align-items:baseline;gap:8px">
         <span style="font-weight:700;font-size:17px">${esc(c.name)} <span class="src">${esc(c.industry || "")}</span></span>
         <span class="verdict ${scoreColor(s.total)}" style="font-size:26px">${s.total == null ? "N/A" : n(s.total, 0)}<span class="src" style="font-size:12px"> / 100</span></span></div>
