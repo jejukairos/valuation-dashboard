@@ -342,22 +342,35 @@ def dart_latest(stock_code):
         # 손익계산서(IS)를 먼저, 없으면 포괄손익계산서(CIS)
         pl = sorted((r for r in rows if r.get("sj_div") in ("IS", "CIS")), key=lambda r: r.get("sj_div") != "IS")
         for k, (ids, names) in ACCTS.items():
-            def hit(r):
-                aid = r.get("account_id", "").split("_", 1)[-1]
-                nmr = r.get("account_nm", "").replace(" ", "")
-                if aid in ids or nmr in names:
-                    return True
-                # 지배주주 순이익은 회사마다 이름이 달라서 한 번 더: '지배' + '순이익', 포괄·비지배 제외
-                return k == "ni" and "지배" in nmr and "순이익" in nmr and "비지배" not in nmr and "포괄" not in nmr
-            for r in pl:
-                if hit(r):
-                    v = _amt(r.get("thstrm_add_amount")) if rc != "11011" else None
-                    v = v if v is not None else _amt(r.get("thstrm_amount"))
-                    if v is not None:
-                        out[k] = v
-                        break
+            v = _pick_pl(pl, ids, names, k == "ni", rc != "11011")
+            if v is not None:
+                out[k] = v
         return out
     raise RuntimeError("DART 정기보고서 없음")
+
+def _pick_pl(pl, ids, names, ni, add):
+    """손익 줄에서 값 하나 (분기 = 누적 thstrm_add_amount 먼저): 표준 계정 id 가 맞는 줄 먼저 → 이름이 맞는 줄.
+    순이익(지배)은 '총포괄손익' 아래 같은 이름 줄('지배기업 소유주지분')을 잡지 않음 — 12/5 롯데쇼핑 1,286억(총포괄 지배 몫) vs 2,568억(순이익 지배 몫, 공시 원문과 같음)."""
+    def aid(r):
+        return r.get("account_id", "").split("_", 1)[-1]
+    exact = [r for r in pl if aid(r) in ids]
+    rest, ci, sj = [], False, None
+    for r in pl:
+        nmr = r.get("account_nm", "").replace(" ", "")
+        if r.get("sj_div") != sj:
+            sj, ci = r.get("sj_div"), False
+        ci = ci or "총포괄" in nmr or aid(r).startswith("ComprehensiveIncome")
+        if ni and ci:
+            continue
+        # 지배주주 순이익은 회사마다 이름이 달라서 한 번 더: '지배' + '순이익', 포괄·비지배 제외
+        if nmr in names or (ni and "지배" in nmr and "순이익" in nmr and "비지배" not in nmr and "포괄" not in nmr):
+            rest.append(r)
+    for r in exact + rest:
+        v = _amt(r.get("thstrm_add_amount")) if add else None
+        v = v if v is not None else _amt(r.get("thstrm_amount"))
+        if v is not None:
+            return v
+    return None
 
 
 QREP = {"11013": "03", "11012": "06", "11014": "09", "11011": "12"}
@@ -641,6 +654,15 @@ def merged_history(code, splits=()):
 
 
 if __name__ == "__main__":  # 자체 점검: 분기 3개월 영업이익과 1년 전 같은 분기 (4분기 = 연간 − 3분기 누적)
+    # 12/5 롯데쇼핑: 이름이 같은 '지배기업 소유주지분' 줄이 총포괄손익 아래에도 있음 → 순이익 지배 몫(2,568)을 잡아야
+    pl = [{"sj_div": "CIS", "account_id": "-표준계정코드 미사용-", "account_nm": "분기총포괄손익", "thstrm_add_amount": "164"},
+          {"sj_div": "CIS", "account_id": "-표준계정코드 미사용-", "account_nm": "지배기업 소유주지분", "thstrm_add_amount": "1286"}]
+    assert _pick_pl(pl, ACCTS["ni"][0], ACCTS["ni"][1], True, True) is None
+    pl = [{"sj_div": "CIS", "account_id": "-표준계정코드 미사용-", "account_nm": "지배기업 소유주지분", "thstrm_add_amount": "2568"}] + pl
+    assert _pick_pl(pl, ACCTS["ni"][0], ACCTS["ni"][1], True, True) == 2568
+    pl = [{"sj_div": "CIS", "account_id": "ifrs-full_ComprehensiveIncomeAttributableToOwnersOfParent", "account_nm": "지배기업 소유주지분", "thstrm_add_amount": "1286"},
+          {"sj_div": "CIS", "account_id": "ifrs-full_ProfitLossAttributableToOwnersOfParent", "account_nm": "지배기업 소유주지분", "thstrm_add_amount": "2568"}]
+    assert _pick_pl(pl, ACCTS["ni"][0], ACCTS["ni"][1], True, True) == 2568
     rep = {"2025_11014": {"op": {"thstrm_amount": 30, "thstrm_add_amount": 80, "frmtrm_q_amount": 20, "frmtrm_add_amount": 60}},
            "2025_11011": {"op": {"thstrm_amount": 120, "frmtrm_amount": 90}},
            "2026_11013": {"op": {"thstrm_amount": 50, "frmtrm_q_amount": None, "frmtrm_add_amount": 25}}}

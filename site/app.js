@@ -161,10 +161,11 @@ function fairTableHTML(c) {
   return Object.entries(fv).map(([kind, t], i) => {
     if (!t.rows || !t.rows.length) return "";
     const base = kind === "PER" ? "EPS" : "BPS";
-    const head = `적정주가 · ${base} × ${kind} <span class="src">${t.cols.map((k) => `${k} ${base} ${fmtP(t.base[k])}`).join(" · ")}</span>`;
+    const head = `적정주가 · ${base} × ${KLAB(kind)} <span class="src">${t.cols.map((k) => `${k} ${base} ${fmtP(t.base[k])}`).join(" · ")}</span>`;
     // 적정가 기준 방식 표는 펼쳐서, 두 번째 방식 표는 접어서 (눌러서 펼침)
     return `<${i ? "details" : "div"} class="fvt" onclick="event.stopPropagation()">${i ? `<summary class="chart-title" style="margin-top:10px">${head}</summary>` : `<div class="chart-title" style="margin-top:10px">${head}</div>`}
-      <div class="src" style="margin:2px 0 4px">📏 ${kind} 배수 = ${bandBasis(c, kind)[1]} · 저점·평균·고점 = 그 배수의 주간 기록</div>
+      <div class="src" style="margin:2px 0 4px">📏 ${KLAB(kind)} 배수 = ${bandBasis(c, kind)[1]} · 저점·평균·고점 = 그 배수의 주간 기록</div>
+      <table class="compact"><thead><tr><th>${KLAB(kind)} 배수<br><span class="src">${bandBasis(c, kind)[0]}</span></th>${t.cols.map((k) => `<th>${k}</th>`).join("")}</tr></thead><tbody>
       ${t.rows.map((r) => `<tr class="${r.label.includes("평균") ? "avg" : ""}"><td>${esc(r.label)} <span class="src">${n(r.mult, kind === "PER" ? 1 : 2)}배</span></td>${t.cols.map((k) => r.cells[k] == null ? "<td>N/A</td>" :
         `<td class="${r.cells[k] >= c.price ? "cheap" : "dear"}">${fmtP(r.cells[k])}<br><span class="src">${pct(r.pct[k], 0, true)}</span></td>`).join("")}</tr>`).join("")}
       </tbody></table></${i ? "details" : "div"}>`;
@@ -191,13 +192,13 @@ function scenHTML(c) {
   function scenBoxes(v, parts) {
     return `<div class="scen3">${pts.map(([k, l, ko]) => {
       const up = (v[k] / c.price - 1) * 100;
-      const why = (parts || []).map((p) => `${p.kind} ${n(p.mult[k], p.kind === "PBR" ? 2 : 1)}배`).join(" · ") + ((parts || []).length > 1 ? " 평균" : "");
+      const why = (parts || []).map((p) => `${KLAB(p.kind)} ${n(p.mult[k], p.kind === "PBR" ? 2 : 1)}배`).join(" · ") + ((parts || []).length > 1 ? " 평균" : "");
       return `<div class="${k}${k === "base" ? " on" : ""}"><span>${l} <b>${ko}</b></span><b>${fmtP(v[k])}</b><span class="src basis">${why}</span><em class="${up >= 0 ? "up" : "dn"}">${pct(up, 0, true)}</em></div>`;
     }).join("")}</div>`;
   }
   // PER·PBR 을 같이 보는 종목(현대차 등): 칸 바로 아래에 방법마다 하방·적정·최대를 따로 (위 칸은 두 값의 평균)
   const partRows = (parts) => ((parts || []).length > 1 ? `<div class="tbl-wrap"><table class="compact" style="width:100%;margin-top:6px"><thead><tr><th style="text-align:left">방법별 <span class="src">위 칸 = 평균</span></th>${pts.map(([, l, ko]) => `<th>${l} ${ko}</th>`).join("")}</tr></thead><tbody>
-    ${parts.map((p) => `<tr><td style="text-align:left"><b>${esc(p.kind)}</b> <span class="src">${pts.map(([k]) => n(p.mult[k], p.kind === "PBR" ? 2 : 1)).join(" · ")}배 × ${BASE_OF[p.kind]}</span></td>${pts.map(([k]) => {
+    ${parts.map((p) => `<tr><td style="text-align:left"><b>${esc(KLAB(p.kind))}</b> <span class="src">${pts.map(([k]) => n(p.mult[k], p.kind === "PBR" ? 2 : 1)).join(" · ")}배 × ${BASE_OF[p.kind]}</span></td>${pts.map(([k]) => {
       const x = p.base_val * p.mult[k], up = (x / c.price - 1) * 100;
       return `<td><b>${fmtP(x)}</b><br><em class="${up >= 0 ? "up" : "dn"}">${pct(up, 0, true)}</em></td>`;
     }).join("")}</tr>`).join("")}</tbody></table></div>` : "");
@@ -225,7 +226,7 @@ function scenHTML(c) {
     ${tabs}
     ${regLine}
     <div data-sm-box="now"${m0 === "now" ? "" : " hidden"}>${bar(s)}${scenBoxes(s, s.parts)}${partRows(s.parts)}${perAlt("tight")}${multHTML(s)}</div>
-    ${bv ? `<div data-sm-box="bull"${m0 === "bull" ? "" : " hidden"}>${bar(bv)}${scenBoxes(bv, bparts)}${partRows(bparts)}${perAlt("easy")}<div class="note src">🐂 금리가 내려가 돈이 풀릴 때 · ${bparts.map((p) => `${p.kind} ${[p.mult.bear, p.mult.base, p.mult.bull].map((x) => n(x, p.kind === "PBR" ? 2 : 1)).join(" · ")}배`).join(" + ")} <span>(성장률 방식 = 기준 PER × 1.5 · 1.75 · 2, 업종·내가 정한 배수는 그 강세장 배수)</span></div></div>` : ""}
+    ${bv ? `<div data-sm-box="bull"${m0 === "bull" ? "" : " hidden"}>${bar(bv)}${scenBoxes(bv, bparts)}${partRows(bparts)}${perAlt("easy")}<div class="note src">🐂 금리가 내려가 돈이 풀릴 때 · ${bparts.map((p) => `${KLAB(p.kind)} ${[p.mult.bear, p.mult.base, p.mult.bull].map((x) => n(x, p.kind === "PBR" ? 2 : 1)).join(" · ")}배`).join(" + ")} <span>(성장률 방식 = 기준 PER × 1.5 · 1.75 · 2, 업종·내가 정한 배수는 그 강세장 배수)</span></div></div>` : ""}
     ${s.y2 ? `<details class="fvt" onclick="event.stopPropagation()"><summary class="chart-title" style="margin-top:6px">📅 ${esc(s.y2.label)} 기준 <span class="src">같은 배수 × ${baseOf(s.y2.parts, s.y2.label)}${c.notes?.y2?.length ? ` · 🗒 메모 ${c.notes.y2.length}` : ""}</span></summary>${scenBoxes(s.y2, s.y2.parts)}${notesHTML(c.notes?.y2, c, s.y2)}</details>` : ""}
     ${c.notes?.memo?.length ? `<details class="fvt" onclick="event.stopPropagation()"><summary class="chart-title" style="margin-top:6px">🗒 증권사 메모 <span class="src">${c.notes.memo.length}개</span></summary>${notesHTML(c.notes.memo, c)}</details>` : ""}
     ${floorHTML(c)}
@@ -241,6 +242,9 @@ document.addEventListener("click", (e) => {
   box.querySelectorAll("[data-sm-box]").forEach((x) => { x.hidden = x.dataset.smBox !== b.dataset.sm; });
 }, true);
 // 배수를 어떻게 정했는지 한 줄 (성장률 / 업종 PER / 10년 밴드) — 하방·적정주가·상방 칸 아래, '28E 기준' 바로 위 (사용자 11/6 마지막 요청) · 35배 상한 노란 칸은 뺌
+// 사용자 12/5 "PBR 이라고만 하면 헷갈림 — 12MF·TTM·Fwd 를 모든 종목에서 꼭 구분": 사이트 PBR 은 세 가지뿐
+const KLAB = (k) => (k === "PBR" ? "FY PBR" : k);  // 밴드·적정주가·바닥 기록의 PBR = 주가 ÷ 그해 연말 BPS (collector build_band shift 1)
+const PB_DEF = "FY PBR = 주가 ÷ 그해 연말 BPS (올해 칸은 추정치 · 밴드·적정주가·바닥 기록) · 12MF PBR = 주가 ÷ 앞으로 12개월 BPS (12M Fwd 와 같은 말 · 카드 맨 위) · TTM PBR = 주가 ÷ 마지막 발표 BPS (네이버 PBR · 업종 PBR)";
 const BASE_OF = { PER: "EPS", PBR: "BPS", PSR: "매출/주" };  // PSR = 적자 회사 매출 배수 (앤트로픽 11/20, main.py psr_scen)
 function multHTML(s) {
   const r = s.sa_ref, ref = r && (r["5y"] != null || r.sector != null)  // 시킹알파 같은 줄의 참고값
@@ -249,7 +253,7 @@ function multHTML(s) {
     const m = p.mult, d = p.kind === "PBR" ? 2 : 1;
     // PSR: 비교한 회사들의 내년 PSR 표 (높은 순, 지금 이 종목 자리 노란 줄)
     const pr = p.peers ? [...p.peers, ["👉 지금 이 종목", p.now]].sort((a, b) => b[1] - a[1]) : null;
-    return `<div class="note src">📐 ${p.kind} ${n(m.bear, d)} · ${n(m.base, d)} · ${n(m.bull, d)}배 = ${esc(p.how || p.src)}${p.kind === "PER" && /성장률/.test(p.how || "") ? ref : ""}</div>${pr ? `<details class="fvt" onclick="event.stopPropagation()"><summary class="chart-title" style="margin-top:6px">🔎 비교한 ${p.peers.length}곳 내년 PSR <span class="src">시가총액 ÷ 다음 회계연도 예상 매출 (야후) · 눌러서 보기</span></summary>
+    return `<div class="note src">📐 ${KLAB(p.kind)} ${n(m.bear, d)} · ${n(m.base, d)} · ${n(m.bull, d)}배 = ${esc((p.how || p.src || "").replace(" PBR ", " FY PBR "))}${p.kind === "PBR" ? `<br>📏 ${PB_DEF}` : ""}${p.kind === "PER" && /성장률/.test(p.how || "") ? ref : ""}</div>${pr ? `<details class="fvt" onclick="event.stopPropagation()"><summary class="chart-title" style="margin-top:6px">🔎 비교한 ${p.peers.length}곳 내년 PSR <span class="src">시가총액 ÷ 다음 회계연도 예상 매출 (야후) · 눌러서 보기</span></summary>
       <table class="compact" style="width:100%;font-size:12px"><tr><th style="text-align:left">회사</th><th>내년 PSR</th></tr>${pr.map(([t, v]) => `<tr${t.startsWith("👉") ? ' style="background:var(--warn-bg)"' : ""}><td style="text-align:left">${esc(t)}</td><td>${n(v, 1)}배</td></tr>`).join("")}</table>
       <div class="src">가운데 값(중앙값) = 하방 배수 · 적자 회사는 이익이 없어 PER 을 못 써서 '매출의 몇 배'로 비교해요 · 성장이 빠른 회사일수록 PSR 이 높게 매겨지는 편이라 보수적인 기준이에요</div></details>` : ""}`;
   }).join("");
@@ -287,7 +291,7 @@ function floorHTML(c) {
 }
 // 🏷 업종 PBR · 리레이팅 메모 (사용자 11/6: 업종 PER 메모처럼 — 이 종목 PBR 10년 하단·평균·상단 + 업종 PBR 하단·평균·상단) — PBR 종목만, 열 때 stocks/*.json 으로 계산
 const pbrKey = (c) => c.scen?.sector?.name || c.industry;
-const pbrMemoBox = (c) => ((c.methods || []).includes("PBR") && c.market !== "US" ? `<details class="fvt pbrmemo" data-code="${esc(c.code)}" onclick="event.stopPropagation()"><summary class="chart-title" style="margin-top:6px">🏷 업종 PBR · 리레이팅 메모${c.scen?.ind?.pbr_med ? ` <span class="src">같은 업종 지금 ${n(c.scen.ind.pbr_med, 2)}배</span>` : ""}</summary><div class="pmb src">불러오는 중…</div></details>` : "");
+const pbrMemoBox = (c) => ((c.methods || []).includes("PBR") && c.market !== "US" ? `<details class="fvt pbrmemo" data-code="${esc(c.code)}" onclick="event.stopPropagation()"><summary class="chart-title" style="margin-top:6px">🏷 업종 PBR · 리레이팅 메모${c.scen?.ind?.pbr_med ? ` <span class="src">같은 업종 지금 TTM PBR ${n(c.scen.ind.pbr_med, 2)}배</span>` : ""}</summary><div class="pmb src">불러오는 중…</div></details>` : "");
 document.addEventListener("toggle", async (e) => {
   const el = e.target;
   if (!el.classList?.contains("pbrmemo") || !el.open || el.dataset.done) return;
@@ -320,11 +324,11 @@ function pbrMemoHTML(c, ds) {
   const ind = c.scen?.ind, ps = c.scen?.pbr_sec, key = pbrKey(c);
   const where = own ? (own.cur <= own.low ? "10년 하단(하위 10%) 아래 — 가장 싼 쪽" : own.cur >= own.high ? "10년 상단(상위 10%) 위 — 가장 비싼 쪽" : own.cur < own.avg ? "10년 평균 아래" : "10년 평균 위") : "";
   return `${own ? `<div class="note" style="margin-top:4px">지금 ${esc(c.name)} PBR <b>${f(own.cur)}</b> → ${where}${sec ? ` · ${esc(key)} 업종(추적 ${ds.length}곳 평균) 지금 ${f(sec.cur)}, 업종 평균 ${f(sec.avg)}` : ""}</div>` : ""}
-    <div class="tbl-wrap"><table class="compact" style="width:100%;margin-top:4px"><thead><tr><th style="text-align:left">10년 PBR</th><th>하단</th><th>평균</th><th>상단</th><th>지금</th></tr></thead><tbody>
+    <div class="tbl-wrap"><table class="compact" style="width:100%;margin-top:4px"><thead><tr><th style="text-align:left">10년 FY PBR</th><th>하단</th><th>평균</th><th>상단</th><th>지금</th></tr></thead><tbody>
       ${row(esc(c.name), own, true)}${sec ? row(`${esc(key)} 업종`, sec) : ""}
       ${ds.filter((d) => d.code !== c.code).map((d) => row(`<span class="src">${esc(d.name)}</span>`, pbrStats(d.bands.PBR.dates, d.bands.PBR.mult))).join("")}</tbody></table></div>
     <div class="note src">가장 낮음~가장 높음: ${[span(esc(c.name), own), span(`${esc(key)} 업종`, sec)].filter(Boolean).join(" · ")} · 하단 = 10년 중 아래 10% 자리 · 상단 = 위 10% 자리 · ${sec ? `업종 = 사이트가 추적하는 ${ds.map((d) => esc(d.name)).join("·")} 의 주마다 평균 · ` : ""}PBR = 주가 ÷ 그때 기준 1년 뒤 BPS (주간, ${esc((own || sec)?.from?.slice(0, 4) || "")}년~) · 위 카드의 12MF PBR 과 기준이 달라요${ds.length < 2 ? ` · ${esc(key)} 업종은 사이트가 이 종목만 추적해서 업종 줄이 없어요` : ""}</div>
-    ${ind?.pbr_med ? `<div class="note">🏭 지금 같은 업종 PBR${ind.wics ? ` (WICS ${esc(ind.wics)})` : ""}: ${ind.peers.filter((p) => p.pbr > 0).length}곳 중앙값 <b>${n(ind.pbr_med, 2)}배</b>${ind.pbr_own ? ` · ${esc(c.name)} ${n(ind.pbr_own, 2)}배 (${pct((ind.pbr_own / ind.pbr_med - 1) * 100, 0, true)})` : ""}
+    ${ind?.pbr_med ? `<div class="note">🏭 지금 같은 업종 TTM PBR (네이버 = 마지막 발표 BPS)${ind.wics ? ` (WICS ${esc(ind.wics)})` : ""}: ${ind.peers.filter((p) => p.pbr > 0).length}곳 중앙값 <b>${n(ind.pbr_med, 2)}배</b>${ind.pbr_own ? ` · ${esc(c.name)} ${n(ind.pbr_own, 2)}배 (${pct((ind.pbr_own / ind.pbr_med - 1) * 100, 0, true)})` : ""}
       <span class="src">(${ind.peers.filter((p) => p.pbr > 0).map((p) => `${esc(p.name)} ${n(p.pbr, 2)}`).join(" · ")}) · 네이버, 지난 결산 BPS 기준</span></div>` : ""}
     ${ps?.history ? `<div class="note src">📰 ${esc(ps.name || key)} PBR 역사 (리포트·기사): ${esc(ps.history)}</div>` : ""}
     ${ps?.rerating ? `<div class="note src">🔁 PBR 리레이팅: ${esc(ps.rerating)}</div>` : ""}
@@ -594,7 +598,7 @@ function stockCard(c) {
   const pe = [];
   if (c.fwd_per > 0) pe.push(`12MF EPS ${money(c.price / c.fwd_per, c.currency)} × PER <b>${n(c.fwd_per, 1)}배</b>`);
   const pbr = (c.fwd_mult?.PBR || {})["12MF"];
-  if (pbr > 0 && (c.methods || []).includes("PBR")) pe.push(`12MF BPS ${money(c.price / pbr, c.currency)} × PBR <b>${n(pbr, 2)}배</b>`);
+  if (pbr > 0 && (c.methods || []).includes("PBR")) pe.push(`12MF BPS ${money(c.price / pbr, c.currency)} × 12MF PBR <b>${n(pbr, 2)}배</b>`);
   // 📐 PEG (사용자 11/11): 12MF PER ÷ ② 보정값 성장률(시킹알파 3~5년) + 사람들이 많이 보는 값 (Finviz 자동 · 시킹알파 화면은 somong.yaml my.sa_peg 에 적은 값)
   //    미국은 모든 종목 (사용자 11/11): 보정값이 없으면 Finviz 5년 성장률로, 12MF EPS 적자면 '-' + 이유
   const gB = (c.scen?.ways || []).find((w) => w.name === "보정값")?.g, fv5 = c.us_tpl?.finviz_5y, fvp = c.us_tpl?.finviz_peg, sp = smData(c)?.my?.sa_peg;
@@ -611,7 +615,7 @@ function stockCard(c) {
     <div class="sub">시가총액 ${capTxt(c)} ${c.stale ? '<span class="stale">⚠ 직전 데이터</span>' : ""}</div>
     <div class="row2">${lamp(c.verdict)}<div>
       <div class="verdict ${c.verdict}">${L.stock}</div>
-      <div class="why">${esc(c.why)}</div></div></div>
+      <div class="why">${esc((c.why || "").replace("10년 밴드", `10년 ${(c.band_info || []).map((b) => BAND_NM[b.k]).join("·") || "PER"} 밴드`))}</div></div></div>
     ${c.scen ? scenHTML(c) : `<div class="kv">
       <div class="k">적정주가 <b>Base</b> <span class="src">${esc(c.fair_basis)}</span></div><div class="v">${money(c.fair, c.currency)}</div>
       <div class="k">괴리율 <span class="src nowrap">현재가 ÷ 적정가 − 1</span></div><div class="v">${gap}</div>
@@ -757,14 +761,14 @@ function pbrFloorHTML(d, c) {
   const mk = (PBR?.items || []).find((x) => x.code === d.code)?.marks || [];
   const heard = mk.filter((x) => /바닥/.test(x[1])).map((x) => `${n(x[0], 1)}배 ${esc(x[1])}`).join(" · ");
   const basis = b.basis === "forward" ? "주가 ÷ 그때 기준 1년 뒤 BPS (아직 안 나온 해는 추정치)" : "주가 ÷ 그때 이미 발표된 BPS";
-  return `<div class="note" style="margin-top:4px">지금 이 기준 PBR <b>${n(m[L], 2)}배</b> · 지난 바닥들 가운데 값 <b>${n(mid, 2)}배</b> (지금보다 ${pct((mid / m[L] - 1) * 100, 0, true)}) · 바닥 범위 ${n(vals[0], 2)} ~ ${n(vals.at(-1), 2)}배</div>
+  return `<div class="note" style="margin-top:4px">지금 FY PBR <b>${n(m[L], 2)}배</b> · 지난 바닥들 가운데 값 <b>${n(mid, 2)}배</b> (지금보다 ${pct((mid / m[L] - 1) * 100, 0, true)}) · 바닥 범위 ${n(vals[0], 2)} ~ ${n(vals.at(-1), 2)}배</div>
     ${heard ? `<div class="note">🗣 들은 기준 (12MF): ${heard} · 지금 12MF PBR <b>${f12 ? n(f12, 2) + "배" : "-"}</b>${f12 ? mk.filter((x) => /바닥/.test(x[1])).map((x) => ` · ${n(x[0], 1)}배까지 ${pct((x[0] / f12 - 1) * 100, 0, true)}`).join("") : ""} <span class="src">(🧮 PBR 탭 기준선)</span></div>` : ""}
-    <div class="tbl-wrap"><table class="compact" style="width:100%;margin-top:4px"><thead><tr><th style="text-align:left">바닥</th><th>PBR</th><th>그때 주가</th><th>6개월 뒤</th><th>1년 뒤</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="tbl-wrap"><table class="compact" style="width:100%;margin-top:4px"><thead><tr><th style="text-align:left">바닥</th><th>FY PBR</th><th>그때 주가</th><th>6개월 뒤</th><th>1년 뒤</th></tr></thead><tbody>${rows}</tbody></table></div>
     <div class="kidbox" style="margin-top:6px">🐣 PBR 은 '회사 순자산의 몇 배에 거래되나'예요. 과거에 비슷한 PBR 에서 여러 번 하락이 멈추고 다시 올랐다면, 그 근처를 '바닥권'으로 봐요. 다만 이익이 크게 줄거나(적자) 업황이 나빠지면 바닥이 더 내려가기도 해요.</div>
-    <div class="note src">PBR = ${basis} · 주간 · ${esc(ds[0].slice(0, 4))}년~ · 바닥 = 앞뒤 반년 중 가장 낮고, 그 뒤 반년 안에 PBR 이 15% 넘게 다시 오른 주 · 12MF PBR(카드 위 숫자)과는 기준이 달라 숫자가 달라요 · 참고용 (매수·매도 추천 아님)</div>`;
+    <div class="note src">FY PBR = ${basis} · 주간 · ${esc(ds[0].slice(0, 4))}년~ · 바닥 = 앞뒤 반년 중 가장 낮고, 그 뒤 반년 안에 PBR 이 15% 넘게 다시 오른 주 · 12MF PBR(카드 위 숫자)과는 기준이 달라 숫자가 달라요 · 참고용 (매수·매도 추천 아님)</div>`;
 }
 // ② 지난 10년 밴드 위치 (사용자 11/6: 주가 그림 아래로 · 무슨 PER 인지 눌러서 근거) — collector main.py band_info
-const BAND_NM = { PER: "PER", PBR: "PBR", DIV: "배당수익률" };
+const BAND_NM = { PER: "PER", PBR: "FY PBR", DIV: "배당수익률" };  // FY PBR = 그해 연말 BPS 기준 (KLAB 과 같은 이름)
 // 밴드 위치에 쓰는 배수 (main.py poss 와 같은 규칙): 적정가 방법 중 PER·PBR, 없으면 배당수익률
 const bandKinds = (c, bands) => { const k = ["PER", "PBR"].filter((x) => (c.methods || []).includes(x) && bands?.[x]); return k.length ? k : bands?.DIV ? ["DIV"] : []; };
 function bandPosHTML(c, pos) {
@@ -794,7 +798,7 @@ function estWarnHTML(d, mode, v, fut = true) {  // fut = 오른쪽에 '앞으로
 }
 function nvOne(d, px, which, tag = "button") {  // 네이버식 밴드 하나 (PER 또는 PBR) — 자기 기간 탭
   const v = which === "per" ? "EPS" : "BPS";
-  return `<h3>${which === "per" ? "PER" : "PBR"} 밴드 차트 <span class="src">네이버 방식 · 그해 ${v}</span></h3><div class="card">${segTabs(`${px}nv-${which}-seg`, NV_PERIODS, "5", tag)}${nvBlock(`${px}nv-${which}`, "")}${estWarnHTML(d, "year", v)}</div>`;
+  return `<h3>${which === "per" ? "PER" : "FY PBR"} 밴드 차트 <span class="src">네이버 방식 · 그해 ${v} (연말 값을 달마다 이음 — 12MF·TTM 아님)</span></h3><div class="card">${segTabs(`${px}nv-${which}-seg`, NV_PERIODS, "5", tag)}${nvBlock(`${px}nv-${which}`, "")}${estWarnHTML(d, "year", v)}</div>`;
 }
 function wireNvOne(d, px, which) {
   if (!document.getElementById(`${px}nv-${which}`)) return;
@@ -4874,7 +4878,7 @@ function gapSeries(d, yrs = "5", key = "eps") {
   const g = pts.filter((p) => p[1] != null && p[2] != null).map((p) => (p[1] / p[2] - 1) * 100).sort((a, b) => a - b);
   return { pts, tr: L[1], fw: L[2], cap, gmed: g.length >= 20 ? g[g.length >> 1] : null, asof: new Date(A.at(-1)[0]).toISOString().slice(0, 10) };  // tr·fw = 자르기 전 지금 값 (tr null = 지난 12개월 적자)
 }
-const GAP_T = (key) => (key === "eps" ? "지난 12개월" : "지금 순자산");
+const GAP_T = (key) => (key === "eps" ? "TTM · 지난 12개월" : "TTM · 지금 순자산");  // 사용자 12/5 PER·PBR 기준 이름 꼭
 function gapHTML(d, px = "", tag = "button", key = "eps") {
   const K = P12K(key);
   if (!gapSeries(d, "5", key)) return "";
