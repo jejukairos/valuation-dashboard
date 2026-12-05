@@ -22,6 +22,33 @@ def _prior(w, T):
     return out
 
 
+def _prior_sig(w, T):
+    """전고점 신호 하나만 (돌파 > 지지 시험 > 아래로 내려옴) → (kind, 고점 주, 처음 넘은 주, 값) | None — 주봉 차트 모양(weekly)과 📶 차트 신호(ma_signal)가 같이 씀."""
+    pri = _prior(w, T)
+    far = [p for p in pri if T - p[1] >= 4 and w[p[1]:T + 1].max() >= p[2] * 1.10]  # 넘은 뒤 10%+ 더 올랐던 전고점
+    for kind, ps in (("brk", [p for p in pri if T - p[1] <= 2 and w[T] > p[2]]), ("test", [p for p in far if p[2] * 0.97 <= w[T] <= p[2] * 1.05]),
+                     ("lost", [p for p in far if w[T] < p[2] * 0.97 and T - max(i for i in range(p[1], T + 1) if w[i] >= p[2] * 0.97) <= 4])):
+        if ps:
+            return (kind, *max(ps, key=lambda p: p[2]))
+    return None
+
+
+def _round(w, T):
+    """둥근 바닥 (주봉 종가 · 📶 차트 신호, 사용자 12/5 옴니콤 그림: 고점에서 내려와 1~2년 접시처럼 바닥을 다지고 다시 올라옴 — 손잡이가 없어 컵앤핸들엔 안 잡히는 모양).
+    왼쪽 고점 a (좌우 4주 최고 + 앞 26주 최고, 30~156주 전) → 15~50% 내려간 바닥 b (전체 기간의 가운데 60% 안 = V 자 아님) → 떨어진 폭의 3/4 넘게 되찾음 + 바닥 뒤 최고 종가의 3% 안 (아직 올라가는 중) ·
+    a~지금 절반 넘는 주가 a 보다 10%+ 아래 (접시) · a 를 넘은 적 없으면 '만드는 중', 2주 안에 처음 넘었으면 out. → {a, b, out, ago} | None"""
+    for a in sorted((i for i in _piv(w, 4) if T - 156 <= i <= T - 30), key=lambda i: -w[i]):
+        H, b = w[a], a + 1 + int(w[a + 1:T + 1].argmin())
+        over = np.nonzero(w[a + 1:T + 1] > H)[0]
+        t = a + 1 + int(over[0]) if len(over) else None  # a 를 처음 넘은 주
+        if H < w[max(0, a - 26):a + 1].max() or not 0.15 <= 1 - w[b] / H <= 0.50 or not 0.2 <= (b - a) / (T - a) <= 0.8 or (t is not None and (T - t > 2 or w[T] <= H)):
+            continue
+        if w[T] < w[b] + 0.75 * (H - w[b]) or w[T] < 0.97 * w[b:T + 1].max() or (w[a + 1:T + 1] < 0.9 * H).mean() < 0.5:
+            continue
+        return {"a": a, "b": b, "out": t is not None, "ago": T - t if t is not None else 0}
+    return None
+
+
 def _line(w, T, hi):
     """하락 추세선: 최근 2.5년 안 가장 높은 고점 A ~ 그 뒤 더 낮은 고점 B (저점선은 A 뒤 첫 큰 저점 ~ 더 낮은 저점).
     A~B 사이 종가가 선 밖(2% 넘게)으로 나간 적 없어야 함. → (A, B, 기울기, 처음 뚫은 주 | None)"""
@@ -179,20 +206,14 @@ def weekly(px, dg=0, weeks=156):
         if brk is not None and T - brk <= 3 and (w[T] > w[A] + sl * (T - A)) == hi:
             sig.append({"k": "hi" if hi else "lo", "t": "하락 추세선 위로 돌파" if hi else "하락 추세 아래선 이탈",
                         "d": f"{D[A][:7]}·{D[B][:7]} {'고점' if hi else '저점'}을 이은 선을 {D[brk][5:]} 주 종가로 {'뚫고 올라감' if hi else '깨고 내려감'}"})
-    pri = _prior(w, T)
-    fresh = [p for p in pri if T - p[1] <= 2 and w[T] > p[2]]
-    near = [p for p in pri if T - p[1] >= 4 and w[p[1]:T + 1].max() >= p[2] * 1.10 and p[2] * 0.97 <= w[T] <= p[2] * 1.05]
-    lost = [p for p in pri if T - p[1] >= 4 and w[T] < p[2] * 0.97 and T - max(i for i in range(p[1], T + 1) if w[i] >= p[2] * 0.97) <= 4
-            and w[p[1]:T + 1].max() >= p[2] * 1.10]
-    for kind, ps, t in (("brk", fresh, "전고점 돌파"), ("test", near, "돌파한 전고점 지지 시험"), ("lost", lost, "돌파한 전고점 아래로 다시 내려옴")):
-        if ps:
-            j, t0, L = max(ps, key=lambda p: p[2])
-            levels.append({"v": r(L), "t": "전고점"})
-            d = {"brk": f"{D[j][:7]} 고점 {r(L):,} 을 {t0 - j}주 만에 주봉 종가로 넘음",
-                 "test": f"{D[t0][:7]} 넘었던 {D[j][:7]} 고점 {r(L):,} 근처로 내려옴 (지금 {(w[T] / L - 1) * 100:+.1f}%) — 여기서 버티는지가 관심",
-                 "lost": f"{D[t0][:7]} 넘었던 {D[j][:7]} 고점 {r(L):,} 아래로 내려옴 (지금 {(w[T] / L - 1) * 100:+.1f}%)"}[kind]
-            sig.append({"k": kind, "t": t, "d": d})
-            break  # 전고점 신호는 하나만 (돌파 > 지지 시험 > 이탈)
+    ps = _prior_sig(w, T)
+    if ps:
+        kind, j, t0, L = ps
+        levels.append({"v": r(L), "t": "전고점"})
+        d = {"brk": f"{D[j][:7]} 고점 {r(L):,} 을 {t0 - j}주 만에 주봉 종가로 넘음",
+             "test": f"{D[t0][:7]} 넘었던 {D[j][:7]} 고점 {r(L):,} 근처로 내려옴 (지금 {(w[T] / L - 1) * 100:+.1f}%) — 여기서 버티는지가 관심",
+             "lost": f"{D[t0][:7]} 넘었던 {D[j][:7]} 고점 {r(L):,} 아래로 내려옴 (지금 {(w[T] / L - 1) * 100:+.1f}%)"}[kind]
+        sig.append({"k": kind, "t": {"brk": "전고점 돌파", "test": "돌파한 전고점 지지 시험", "lost": "돌파한 전고점 아래로 다시 내려옴"}[kind], "d": d})
     return {"asof": D[T], "w": [[D[i], r(w[i])] for i in range(max(0, T - weeks + 1), T + 1)], "sig": sig, "lines": lines, "levels": levels}
 
 
@@ -253,4 +274,13 @@ if __name__ == "__main__":  # 간단 점검: 모양을 일부러 만든 주가�
     assert _rsidiv(dv[:-3], rr[:-3], len(dv) - 4) is None and _rsidiv(np.linspace(150, 80, 120), pd.Series(rsi_s(pd.Series(np.linspace(150, 80, 120))), dtype=float).values, 119) is None
     x = _rsidiv(1 / (300 - dv), 100 - pd.Series(rsi_s(pd.Series(300 - dv)), dtype=float).values, len(dv) - 1)
     assert x and (300 - dv[x[0]], 300 - dv[x[1]]) == (200, 203), x  # 뒤집으면 하락 다이버전스 (고점은 높아지는데 RSI 는 낮아짐)
+    # 둥근 바닥 (주봉, 사용자 12/5 옴니콤 그림): 60→100 오름 → 25주 동안 70 까지 → 25주 동안 95 까지 (만드는 중) → 101·102 (왼쪽 고점 100 을 넘음)
+    rb = np.array(seg(60, 100, 30) + seg(100, 70, 25) + seg(70, 95, 25) + [95.0])
+    g = _round(rb, len(rb) - 1)
+    assert g and not g["out"] and (rb[g["a"]], rb[g["b"]]) == (100, 70), g
+    g = _round(np.r_[rb, 101.0, 102.0], len(rb) + 1)
+    assert g and g["out"] and g["ago"] == 1, g
+    assert _round(rb[:-8], len(rb) - 9) is None  # 8주 전: 아직 3/4 을 못 되찾음
+    assert _round(np.array(seg(60, 100, 30) + seg(100, 70, 5) + seg(70, 95, 45) + [95.0]), 80) is None  # 5주 만에 급락한 V 자는 둥근 바닥이 아님
+    assert _prior_sig(np.array(v), len(v) - 1)[0] == "test"
     print("patterns 점검 통과")

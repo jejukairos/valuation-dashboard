@@ -12,7 +12,7 @@ import requests
 from common import DATA, load_yaml, now_kst, read_json, write_json
 from compute import weekly_close
 from bigtech import rsi_s
-from patterns import _cup, _dtl, _ihs, _rsidiv
+from patterns import _cup, _dtl, _ihs, _prior_sig, _round, _rsidiv
 
 MAS = (5, 20, 50, 100, 200)
 OTHER_MIN = 92  # 우리 종목이 아닌 업종 시총판 종목은 이 점수 이상만 (정배열·역배열 막 완성 · 200일선 돌파·이탈 1일 안 · 50/200 교차) — 84 로는 하루 54곳이라 너무 많았음
@@ -22,7 +22,11 @@ RULE = {"align": (100, 4, 5), "rev": (100, 4, 5), "p200": (96, 4, 5), "x50_200":
         # 차트 모양 (사용자 12/3 "역헤드앤숄더·헤드앤숄더도 신호로 · 컵앤핸들은 주봉으로"): 목선 돌파·이탈 = 큰 신호, 만드는 중 = 참고 · 업종 종목도 돌파·이탈(SHAPE)은 점수와 상관없이 보여 줌 (12/3 에 320곳 중 7곳)
         "ihs": (90, 3, 5), "hs": (90, 3, 5), "cup": (88, 1, 14), "ihsf": (58, 0, 0), "hsf": (58, 0, 0), "cupf": (56, 0, 0),
         # 사용자 12/4 코스피 그림: 하락 추세선(쐐기 윗선) 돌파 = 큰 신호 · 닿음 = 참고 · RSI 다이버전스 = 중간 (저점·고점이 확정된 날부터 10일, 좌우 3일을 봐야 해서 빨라도 3일 뒤) — 업종 종목엔 안 띄움 (우리 종목만)
-        "dtl": (90, 3, 5), "dtlf": (58, 0, 0), "rdiv": (76, 2, 10), "rdivb": (76, 2, 10)}
+        "dtl": (90, 3, 5), "dtlf": (58, 0, 0), "rdiv": (76, 2, 10), "rdivb": (76, 2, 10),
+        # 긴 흐름 — 주봉(w)·월봉(m) (사용자 12/5 그림 5장: 치폴레·디즈니 월봉 하락 채널·수렴 윗선 돌파 · 옴니콤 주봉 둥근 바닥 · 엔비디아 주봉 상승 추세선 이탈 + 200주선(침체 방어선) + 주봉 RSI 30 + 전고점 지지)
+        #   셋째 값 = 그 봉으로 몇 개 전까지 · 업종 종목엔 안 띄움 (전부 OTHER_MIN 아래 · 업종 종목은 일봉을 800일만 받아 200주선도 없음)
+        "wdtl": (88, 0.6, 6), "wutl": (88, 0.6, 6), "mdtl": (90, 0.5, 2), "mutl": (90, 0.5, 2), "wdtlf": (57, 0, 0), "wutlf": (57, 0, 0), "mdtlf": (59, 0, 0), "mutlf": (59, 0, 0),
+        "w200": (90, 1, 3), "w200t": (74, 0, 0), "wrsi": (74, 1, 3), "pbrk": (88, 1, 0), "ptest": (60, 0, 0), "plost": (78, 0, 0), "rnd": (88, 1, 0), "rndf": (58, 0, 0)}
 SHAPE = ("ihs", "hs", "cup")
 
 
@@ -163,8 +167,9 @@ def signals(close, us=False):
     wk = weekly_close(c)
     w, Tw = wk.values.astype(float), len(wk) - 1
     cup = _cup(w, Tw) if Tw >= 45 else None
+    pw = c.index.searchsorted(wk.index, side="right") - 1  # 주마다 그 주 마지막 일봉 자리
+    day = lambda i: int(pw[i])  # noqa: E731
     if cup:
-        day = lambda i: int(c.index.searchsorted(wk.index[i], side="right")) - 1  # noqa: E731 — 그 주 마지막 일봉 자리
         a, b_, cc, R = cup["a"], cup["b"], cup["c"], cup["R"]
         e = day(Tw - cup["ago"])
         sh = f"{wk.index[a]:%y년 %m월} 고점 {f(w[a])} → {(1 - w[b_] / w[a]) * 100:.0f}% 눌린 컵 {cc - a}주 → 손잡이 고점 {f(R)}"
@@ -172,6 +177,70 @@ def signals(close, us=False):
             else f"컵앤핸들 만드는 중 (주봉) — {sh} 까지 {(1 - w[Tw] / R) * 100:.1f}%"
         add("cup" if cup["out"] else "cupf", T - e if cup["out"] else 0, True, t,
             pts=[pt(day(i), w[i]) for i in (a, b_, cc)] + [pt(T, v[T])], ln=[pt(day(cc), R), pt(T, R)])
+    # ── 긴 흐름 (주봉·월봉 종가, 사용자 12/5 그림 5장) — 그림 점은 [날짜, 값] 이라 fv.js 가 주봉·월봉에서도 그림 · tf = 큰 차트를 열 봉 종류 · on = 신호가 생긴 봉 날짜
+    D = lambda i: f"{c.index[int(i)]:%y-%m-%d}"  # noqa: E731
+    ym = lambda i: f"{c.index[int(i)]:%y년 %m월}"  # noqa: E731
+    dp = lambda i, y: [D(i), float(f"{y:.5g}")]  # noqa: E731
+    ago = lambda k, u: f"이번 {u}" if not k else f"{k}{'주' if u == '주' else '달'} 전"  # noqa: E731
+    pm = pd.Series(range(T + 1), index=c.index).groupby(c.index.to_period("M")).last().values  # 달마다 그 달 마지막 일봉 자리 (마지막 달은 아직 덜 찬 봉)
+    # ① 추세선: 하락 추세선(고점-고점) 위로 돌파 · 상승 추세선(저점-저점) 아래로 이탈 — 일봉이 볼 수 있는 선(130일)은 일봉에서, 주봉이 볼 수 있는 선(130주)은 주봉에서만 (같은 선이 두 번 안 나오게)
+    #   shortcut: 상승 추세선은 주가를 위아래로 뒤집어(K − 주가) 하락 추세선 식을 그대로 씀 — 직선은 그대로지만 2%·4% 여유가 자리마다 조금 달라요. 어긋난 종목이 보이면 patterns._line 에 저점용 식을 따로 둘 것.
+    broke = set()  # 월봉 선을 넘은(깬) 쪽은 주봉 선을 또 안 띄움 (같은 흐름이 두 줄로 안 나오게 · 더 긴 선이 먼저)
+    for key, u, pos in (("m", "달", pm), ("w", "주", pw)):
+        x, Tx, nm = v[pos], len(pos) - 1, f"{'주' if key == 'w' else '월'}봉"
+        if Tx < 40:
+            continue
+        K = x[max(0, Tx - 130):].max() + x[max(0, Tx - 130):].min()
+        seen = T - 130 if key == "w" else int(pw[max(0, Tw - 130)])  # 이 자리보다 최근에 시작한 선은 더 짧은 봉 몫
+        for dn in (True, False):
+            k = key + ("dtl" if dn else "utl")
+            g = _dtl(x if dn else K - x, Tx, RULE[k][2])
+            if not g or dn in broke or (pos[g["A"]] >= seen and (dn or key == "m")):
+                continue
+            broke |= {dn} if g["out"] else set()
+            A, B, ln, e, lo = g["A"], g["B"], (g["up"] if dn else K - g["up"]), Tx - g["ago"], g["lo"] if dn else None
+            hl, way = ("고점", "하락") if dn else ("저점", "상승")
+            base = f"{ym(pos[A])} {hl} {f(x[A])} · {ym(pos[B])} {hl} {f(x[B])} 을 이은 선"
+            tail = " · 저점선과 모이는 쐐기 모양" if dn and g["wedge"] else " · 저점을 이은 아랫선과 함께 내려오던 채널" if lo else ""
+            t = (f"{nm} {way} 추세선 {'돌파' if dn else '이탈'} ({ago(g['ago'], u)}) — {base} {f(ln[e])} {'위로' if dn else '아래로'} {nm} 종가가 {'올라섬' if dn else '내려감 (오르던 흐름이 꺾였는지 볼 자리)'}{tail}") if g["out"] \
+                else f"{nm} {way} 추세선에 닿음 — {base} {f(ln[Tx])} 까지 {abs(ln[Tx] / v[T] - 1) * 100:.1f}% ({'넘는지' if dn else '버티는지'} 볼 자리){tail}"
+            add(k if g["out"] else k + "f", T - int(pos[e]) if g["out"] else 0, dn or not g["out"], t, tf=key, on=D(pos[e]),
+                pts=[dp(pos[A], x[A]), dp(T, ln[Tx])], ln=[dp(pos[lo[0]], lo[2][lo[0]]), dp(T, lo[2][Tx])] if lo else [])
+    # ② 200주선 (약 4년 평균 — '침체 방어선') · 주봉 RSI 30 아래 (과매도)
+    rw = rsi_s(wk)
+    if rw[-1] is not None:
+        st["wrsi"] = round(rw[-1])
+        low = [i for i in range(max(0, Tw - RULE["wrsi"][2] + 1), Tw + 1) if rw[i] is not None and rw[i] <= 30]
+        if low:
+            add("wrsi", T - day(low[-1]), True, f"주봉 RSI 30 아래 ({'' if low[-1] == Tw else f'{Tw - low[-1]}주 전 {rw[low[-1]]:.0f} · '}지금 {rw[-1]:.0f}) — 많이 팔린 자리 (과매도). 반등이 자주 나오던 자리지만 더 빠질 수도 있어요", tf="w", on=D(day(low[-1])))
+    if Tw >= 201:
+        m2 = wk.rolling(200).mean()
+        L, lo10 = float(m2.iloc[-1]), float(v[-10:].min())
+        st["w200"] = round(float(v[T] / L - 1) * 100, 1)
+        x = _last_cross(wk - m2, RULE["w200"][2])
+        if x:
+            e = day(Tw - x[0])
+            add("w200", T - e, x[1], f"200주선 {'위로 올라섬' if x[1] else '아래로 내려감'} ({ago(x[0], '주')}) — 약 4년 평균값 {f(L)} " + ("을 되찾음 (큰 지지선 회복)" if x[1] else "이 깨짐 ('침체 방어선' 아래 · 급락 조심)"), tf="w", on=D(e))
+        elif v[T] > L and lo10 <= L * 1.10 and w[-27:].max() >= v[T] * 1.2:  # 반년 안 고점에서 크게 내려와 선 10% 안까지 옴
+            add("w200t", 0, True, f"200주선(침체 방어선) 근처까지 내려옴 — 2주 안 가장 낮은 종가 {f(lo10)} 가 200주선 {f(L)} 보다 {(lo10 / L - 1) * 100:+.1f}% · 지금 {st['w200']:+.1f}% (버티는지 볼 자리 · 종가만 봐서 장중 꼬리는 못 봐요)", tf="w", on=D(T))
+    # ③ 전고점: 오래 못 넘던 고점을 넘음 · 넘은 뒤 그 자리로 다시 내려옴 (지지 시험) · 그 아래로 내려감 ← patterns._prior_sig (종목 상세 주봉 차트 모양과 같은 규칙)
+    ps = _prior_sig(w, Tw) if Tw >= 60 else None
+    if ps:
+        kind, j, t0, Lv = ps
+        gap = f"지금 {(w[Tw] / Lv - 1) * 100:+.1f}%"
+        t = {"brk": f"전고점 돌파 (주봉 · {ago(Tw - t0, '주')}) — {ym(day(j))} 고점 {f(Lv)} 을 {t0 - j}주 만에 주봉 종가로 넘음",
+             "test": f"돌파했던 전고점 지지 시험 (주봉) — {ym(day(t0))} 에 넘었던 {ym(day(j))} 고점 {f(Lv)} 근처로 내려옴 ({gap} · 버티는지 볼 자리)",
+             "lost": f"돌파했던 전고점 아래로 (주봉) — {ym(day(t0))} 에 넘었던 {ym(day(j))} 고점 {f(Lv)} 아래로 내려옴 ({gap})"}[kind]
+        add("p" + kind, T - day(t0) if kind == "brk" else 0, kind != "lost", t, tf="w", on=D(day(t0) if kind == "brk" else T), pts=[dp(day(j), Lv), dp(T, Lv)], ln=[])
+    # ④ 둥근 바닥 (주봉 · 컵앤핸들이 잡았으면 그쪽만)
+    rb = _round(w, Tw) if Tw >= 45 and not cup else None
+    if rb:
+        a, b_ = rb["a"], rb["b"]
+        sh = f"{ym(day(a))} 고점 {f(w[a])} → {(1 - w[b_] / w[a]) * 100:.0f}% 내려간 바닥 ({ym(day(b_))}) → {Tw - a}주에 걸쳐 둥글게 올라옴"
+        t = f"둥근 바닥 돌파 (주봉 · {ago(rb['ago'], '주')}) — {sh}, 왼쪽 고점 위로 주봉 종가가 올라섬" if rb["out"] \
+            else f"둥근 바닥 만드는 중 (주봉) — {sh}, 왼쪽 고점까지 {(w[a] / w[Tw] - 1) * 100:.1f}%"
+        e = day(Tw - rb["ago"])
+        add("rnd" if rb["out"] else "rndf", T - e if rb["out"] else 0, True, t, tf="w", on=D(e), pts=[dp(day(i), w[i]) for i in (a, b_, Tw)], ln=[dp(day(a), w[a]), dp(T, w[a])])
     ev.sort(key=lambda e: -e["s"])
     return {"st": st, "ev": ev}
 
@@ -206,15 +275,15 @@ def build():
     kr = [u for u in U if u["mkt"] == "KR"]
     ses = requests.Session()
 
-    def kr_close(code):
+    def kr_close(u):
         try:
-            cl = closes(ses, code, days=800)  # 약 545 거래일 = 200일선 + 주봉 컵앤핸들 볼 여유 (110주)
+            cl = closes(ses, u["code"], days=800 if u["g"] == "업종" else 3700)  # 업종 종목 = 약 545 거래일 (200일선 + 주봉 컵앤핸들) · 우리 종목·지수 = 10년 (200주선 · 월봉 추세선, 12/5)
             return pd.Series([x[1] for x in cl], index=pd.to_datetime([x[0] for x in cl]))
         except Exception:  # noqa: BLE001 — 한 종목 실패는 빠짐
             return None
     with ThreadPoolExecutor(8) as ex:
-        px = dict(zip([u["code"] for u in kr], ex.map(kr_close, [u["code"] for u in kr])))
-    usd = us_ohlcv([u["code"] for u in U if u["mkt"] == "US"], period="3y")
+        px = dict(zip([u["code"] for u in kr], ex.map(kr_close, kr)))
+    usd = us_ohlcv([u["code"] for u in U if u["mkt"] == "US"], period="10y")
     px.update({t: d["Close"] for t, d in usd.items()})
     rows, last = [], {}
     for u in U:
@@ -274,6 +343,25 @@ def _test():
     assert "하락 쐐기 윗선에 닿음" in ks["dtlf"]["t"] and ks["dtlf"]["pts"][0] == [97, 200.0] and len(ks["dtlf"]["ln"]) == 2, ks
     e = next(x for x in signals(pd.Series(wd + [124.0, 126.0], index=pd.bdate_range("2025-01-01", periods=len(wd) + 2)))["ev"] if x["k"] == "dtl")
     assert e["up"] and e["d"] == 1 and e["s"] == 87 and "돌파 (1일 전)" in e["t"], e
+    # 긴 흐름 (12/5): 5년 넘게 오르다 최근 급락 → 200주선 근처 + 주봉 RSI 30 아래 + 주봉 상승 추세선 이탈
+    lg = pd.Series(seg(50, 80, 300) + seg(80, 60, 100) + seg(60, 120, 300) + seg(120, 100, 100) + seg(100, 200, 400) + seg(200, 125, 40), index=pd.bdate_range("2021-01-01", periods=1240))
+    r = signals(lg)
+    ks = {x["k"]: x for x in r["ev"]}
+    assert {"w200t", "wrsi"} <= set(ks) and ks["wrsi"]["tf"] == "w" and 0 < r["st"]["w200"] < 25 and r["st"]["wrsi"] <= 30, (r["st"], list(ks))
+    assert not ks["mutl"]["up"] and ks["mutl"]["tf"] == "m" and ks["mutl"]["pts"][0] == ["22-07-29", 62.0] and "wutl" not in ks, ks.get("mutl")  # 저점 60(22년 7월)·100(24년 1월)을 이은 선 = 주봉 130주보다 옛날 → 월봉 몫
+    # 주봉 둥근 바닥 + 전고점: 60→100 → 70 → 95 (만드는 중) → 101·102 (왼쪽 고점 = 전고점 돌파)
+    rbw = seg(60, 100, 30) + seg(100, 70, 25) + seg(70, 95, 25) + [95.0]
+    wi = lambda k: pd.date_range("2024-01-05", periods=k, freq="W-FRI")  # noqa: E731
+    e = next(x for x in signals(pd.Series(rbw, index=wi(len(rbw))))["ev"] if x["k"] == "rndf")
+    assert e["up"] and e["tf"] == "w" and [p[1] for p in e["pts"]] == [100.0, 70.0, 95.0], e
+    ks = {x["k"]: x for x in signals(pd.Series(rbw + [101.0, 102.0], index=wi(len(rbw) + 2)))["ev"]}
+    assert ks["rnd"]["d"] == 1 and "1주 전" in ks["rnd"]["t"] and ks["pbrk"]["pts"][0][1] == 100.0, ks
+    # 월봉 하락 추세선: 5년 전 고점 200 에서 고점을 낮추며 내려오다 (주봉 130주보다 옛날 선) 이번 달에 선 위로
+    z = []
+    for i in range(5):
+        z += seg(200 - i * 25, 150 - i * 25, 130) + seg(150 - i * 25, 175 - i * 25, 130)
+    ks = {x["k"]: x for x in signals(pd.Series(seg(100, 200, 200) + z + seg(75, 92, 25), index=pd.bdate_range("2020-01-01", periods=1525)))["ev"]}
+    assert "mdtl" in ks and ks["mdtl"]["up"] and ks["mdtl"]["tf"] == "m" and "wdtl" not in ks, list(ks)
     print("ok", fr["st"], [e["t"] for e in fr["ev"]][:4])
 
 

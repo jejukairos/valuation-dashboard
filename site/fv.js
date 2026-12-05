@@ -186,26 +186,34 @@ function fvRender() {
   LG.forEach(([t, cl], k) => { c.fillStyle = cl; c.fillText(t, 6, top + 10 + k * 15); });
   // 📶 차트 신호에서 열었을 때 (FV.mk · 일봉만): 신호가 생긴 날 = 번호 동그라미 + 가는 점선 + 그 선 위 동그라미 · 글은 차트 위 칩(#fvMk)
   //   사용자 12/3 "글씨 상자가 차트를 다 방해" → 차트 안엔 번호만
-  if (FV.mk && FV.tf === "d") {
+  //   12/5 긴 흐름 신호 (주봉·월봉 추세선·200주선·전고점·둥근 바닥): 점이 [날짜, 값] · m.on = 신호 봉 날짜 → 주봉·월봉에서도 같은 자리에 그림 (그 날짜가 든 봉)
+  const mkI = (d, ib) => (typeof d === "string" ? b.t.findIndex((t) => t >= d) : FV.tf === "d" ? ib - d : -1);
+  if (FV.mk) {
     let ib = b.N - 1; while (ib > 0 && b.t[ib] > FV.mk.d) ib--;  // 신호를 계산한 날의 봉 — 그 뒤에 새 봉이 생겼어도 자리가 안 밀리게
     const put = [];
     FV.mk.L.forEach((m, k) => {
-      if (m.pts) {  // 차트 모양 (역헤드앤숄더·헤드앤숄더·컵앤핸들, 사용자 12/3): 어깨·머리를 이은 굵은 선 + 목선(손잡이 고점) 점선 ← ma_signal.py pts·ln [며칠 전, 값]
-        const path = (P) => { c.beginPath(); P.forEach(([d, v], j) => c[j ? "lineTo" : "moveTo"](X(ib - d), Y(v))); c.stroke(); };
+      if (m.pts && mkI(m.pts[0][0], ib) >= 0) {  // 차트 모양 (역헤드앤숄더·헤드앤숄더·컵앤핸들, 사용자 12/3): 어깨·머리를 이은 굵은 선 + 목선(손잡이 고점) 점선 ← ma_signal.py pts·ln [며칠 전, 값]
+        const path = (P) => { c.beginPath(); let on = false; P.forEach(([d, v], j) => {
+          let k = mkI(d, ib);
+          if (typeof d === "string" && d < b.t[0]) {  // 이 차트의 첫 봉보다 옛날 점 (월봉 선을 일봉으로 볼 때): 그 선이 첫 봉을 지나는 값에서 시작 — 안 그러면 기울기가 틀어짐
+            const nx = P[j + 1]; if (!nx || nx[0] <= b.t[0]) return;
+            v += ((nx[1] - v) * (dwDay(b.t[0]) - dwDay(d))) / (dwDay(nx[0]) - dwDay(d)); k = 0;
+          }
+          c[on ? "lineTo" : "moveTo"](X(k < 0 ? b.N - 1 : k), Y(v)); on = true; }); c.stroke(); };
         c.save(); c.beginPath(); c.rect(0, top, pw, ph); c.clip(); c.strokeStyle = FV_MK; c.globalAlpha = 0.85; c.lineJoin = "round";
         c.lineWidth = 2.5; path(m.pts); c.lineWidth = 1.5; c.setLineDash([6, 4]); path(m.ln || []); c.restore();
       }
-      const i = ib - m.d; if (i < i0 || i > i1) return;
+      const i = FV.tf === "d" ? ib - m.d : m.on ? mkI(m.on) : -1; if (i < i0 || i > i1) return;
       const x = X(i); let row = 0; while (put.some((p) => p[1] === row && Math.abs(p[0] - x) < 18)) row++;  // 같은 날·바로 옆 날 신호는 번호를 아래로 쌓음 (안 겹치게)
       put.push([x, row]);
-      const y = Y((m.p && b.ma[m.p][i]) || b.c[i]), by = top + 10 + row * 19;
+      const y = Y((m.p && (m.tf || "d") === FV.tf && b.ma[m.p][i]) || b.c[i]), by = top + 10 + row * 19;
       c.strokeStyle = FV_MK; c.globalAlpha = 0.55; c.lineWidth = 1; c.setLineDash([3, 3]); line(x, by + 8, x, top + ph); c.setLineDash([]); c.globalAlpha = 1;
       c.lineWidth = 2; c.beginPath(); c.arc(x, y, 6, 0, 7); c.stroke();
       c.fillStyle = FV_MK; c.beginPath(); c.arc(x, by, 8, 0, 7); c.fill();
       c.fillStyle = "#fff"; c.textAlign = "center"; c.font = "bold 11px system-ui, sans-serif"; c.fillText(k + 1, x, by + 0.5); c.font = "11px system-ui, sans-serif";
     });
   }
-  const mkh = FV.mk ? FV.mk.L.map((m, k) => `<span class="pill ${m.up ? "green" : "red"}"><b style="color:${FV_MK}">${"①②③④⑤⑥⑦⑧⑨"[k] || k + 1}</b> ${m.up ? "▲" : "▼"} ${esc(m.t)} <span class="src">${m.d ? `${m.d}일 전` : "오늘"}</span></span>`).join(" ") + (FV.tf === "d" ? "" : ` <span class="src">· 번호 표시는 일봉에서만</span>`) : "";
+  const mkh = FV.mk ? FV.mk.L.map((m, k) => `<span class="pill ${m.up ? "green" : "red"}"><b style="color:${FV_MK}">${"①②③④⑤⑥⑦⑧⑨"[k] || k + 1}</b> ${m.up ? "▲" : "▼"} ${esc(m.t)} <span class="src">${m.d ? `${m.d}일 전` : "오늘"}</span></span>`).join(" ") + (FV.tf === "d" || FV.mk.L.every((m) => m.on) ? "" : ` <span class="src">· 일봉 신호의 번호·선은 일봉에서만 보여요</span>`) : "";
   if (mkh !== FV.mkh) { FV.mkh = mkh; $("#fvMk").innerHTML = mkh; $("#fvMk").hidden = !mkh; }
   // RSI 14 (아래 칸): 70 위 = 과열 쪽 · 30 아래 = 침체 쪽
   c.strokeStyle = K.grid; c.strokeRect(0.5, ry0 + 0.5, pw - 1, rh - 1);
@@ -275,6 +283,7 @@ async function fvOpen(code, emb, opt) {
   if (!emb && !DW_US && !own(code) && code.includes(".")) await dwUsLoad();  // 🇺🇸 미국 큰 회사 (draw.js)
   const o = emb ? null : own(code), ex0 = emb ? null : FV.extra.find((x) => x.code === code), ix = emb ? null : DW_IDXL.find((x) => x.code === code), us = emb ? null : DW_US?.map.get(code), ex = emb ? emb.find((x) => x.code === code) : ex0 || ix || us;
   if (!o && !ex) return emb ? null : fvOpen(DASH.stocks[0].code);
+  if (opt?.tf && FV_TF[opt.tf] && opt.tf !== FV.tf) { FV.tf = opt.tf; FV.B = null; }  // 📶 차트 신호: 가장 큰 신호의 봉 종류(일봉·주봉·월봉)로 엶 — 저장한 기본값(fv:opt)은 안 바꿈
   if (code === FV.code && FV.B) return fvAsk();
   const say = (t) => { FV.head = ""; $("#fvHead").innerHTML = `<div class="fvh1"><b>${esc(FV.name)}</b></div><div class="src">${t}</div>`; };
   FV.code = code; FV.name = (o || ex).name; FV.dec = o ? (o.currency === "USD" ? 2 : 0) : ex.idx || ex.us ? 2 : 0; FV.B = null; FV.cur = -1;
