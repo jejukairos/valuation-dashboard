@@ -348,10 +348,20 @@ const dwFind = (x, y) => { for (let k = DW.dr.length - 1; k >= 0; k--) if (dwHit
 function dwAdd(d) { DW.dr.push(d); DW.sel = -1; DW.tool = ""; DW.pend = null; dwSave(); dwUi(); dwPickDraw(); }  // 긋고 나면 색 막대는 안 뜸 — 선을 눌러야 나옴 (사용자 11/25)
 const DW_FS = ['<path d="M4 10V4h6M18 4h6v6M24 18v6h-6M10 24H4v-6"/>', '<path d="M10 4v6H4M24 10h-6V4M18 24v-6h6M4 18h6v6"/>'];  // 전체 화면 켜기 · 끄기
 // 전체 화면: 차트 칸을 화면 안에 꽉 채우기만 함. 브라우저의 진짜 전체 화면(주소 줄 숨김)은 "종료하려면 드래그…" 안내가 떠서 뺌 (사용자 11/25)
+function dwBackTo(b) {  // 상세는 다시 그리는 데 1~2초 걸려서, 그 높이가 될 때까지 0.1초마다 (최대 3초) 보던 자리로
+  let k = 0;
+  const go = () => {
+    const sh = document.getElementById("sheet"), inSheet = b.s != null && sh?.classList.contains("open");
+    const el = inSheet ? sh : document.documentElement, want = inSheet ? b.s : b.y;
+    if (el.scrollHeight - el.clientHeight >= want - 2 || ++k > 30) { if (inSheet) sh.scrollTop = want; else scrollTo(0, want); if (k <= 30) return; }
+    if (k <= 30) setTimeout(go, 100);
+  };
+  setTimeout(go, 60);
+}
 function dwFull(on) {
   $("#dwBox").classList.toggle("full", on);
   if (on) history.pushState({ dwFull: 1 }, "");  // 폰 뒤로 가기 = 전체 화면 끄기 (popstate)
-  else if (history.state?.dwFull) history.back();
+  else if (history.state?.dwFull) history.go(DW.back != null && /\/full$/.test(location.hash) ? -2 : -1);  // 사용자 12/5 "전체 화면 끄면 바로 전 화면으로": 카드 ⤢ 로 왔으면 두 칸 뒤 (= 그 카드·상세 화면), 아니면 한 칸
   else if (/\/full$/.test(location.hash)) {  // 종목 카드의 ⤢ 로 들어온 전체 화면: 끄면 그 카드로 돌아감 (주소로 바로 열었으면 내 차트 탭에 남음)
     if (DW.back != null) history.back(); else history.replaceState(null, "", location.hash.replace(/\/full$/, ""));
   }
@@ -380,7 +390,7 @@ async function dwmDraw(el) {
 document.addEventListener("click", (e) => {
   const b = e.target.closest(".dwm [data-m], .dwm canvas"), el = b?.closest(".dwm"); if (!el) return;
   const m = b.dataset.m;
-  if (!m || m === "fs") { DW.back = scrollY; location.hash = "#draw/" + el.dataset.code + "/full"; return; }  // ⤢·그림 = 내 차트 전체 화면 (돌아올 때 보던 자리로)
+  if (!m || m === "fs") { const sh = document.getElementById("sheet"); DW.back = { y: scrollY, s: sh?.classList.contains("open") ? sh.scrollTop : null }; location.hash = "#draw/" + el.dataset.code + "/full"; return; }  // ⤢·그림 = 내 차트 전체 화면 (돌아올 때 보던 자리로 — 탭 화면이면 창, 종목 상세면 상세 칸의 스크롤)
   el.dataset.tf = m; el.querySelectorAll("[data-m]").forEach((x) => x.classList.toggle("on", x === b)); dwmDraw(el);
 });
 // 화면에 보이는 카드만 그림 (종목이 수십 개) · 다시 보일 때마다 다시 그려서 새로 그은 선도 반영 · 폭이 바뀌면 다시
@@ -663,9 +673,9 @@ function dwInit() {
   $("#dwInfo").addEventListener("click", (e) => { if (e.target.closest("[data-x]")) { dwInfo(null); dwAsk(); } });
   $("#dwFs").addEventListener("click", () => dwFull(!box.classList.contains("full")));
   window.addEventListener("popstate", () => {  // 폰 뒤로 가기 (전체 화면 끄기 단추도 이리로 옴)
-    const y = DW.back; DW.back = null;
+    const b = DW.back; DW.back = null;
     if (box.classList.contains("full")) dwFull(false);
-    if (y != null && !/^#draw/.test(location.hash)) setTimeout(() => scrollTo(0, y), 60);  // 카드 화면이 다시 그려진 뒤, 보던 카드 자리로
+    if (b != null && !/^#draw/.test(location.hash)) dwBackTo(b);  // 카드 화면·상세가 다시 그려진 뒤, 보던 카드 자리로
   });
   $("#dwPick").addEventListener("input", (e) => { if (e.target.id !== "dwQ") return; clearTimeout(dwQT); const q = e.target.value; dwQT = setTimeout(() => dwSearch(q), 300); });
   document.addEventListener("keydown", (e) => {
