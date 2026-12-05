@@ -7,7 +7,7 @@
 const FV_MA = [[5, "#1fb141"], [20, "#e0453a"], [50, "#e85aad"], [100, "#f08c00"], [200, "ink"]], FV_240 = [240, "#00a3b4"];  // 사용자 12/3: 5일 초록 · 20일 빨강 · 50일 분홍 · 100일 주황 · 200일 검정
 const FV_TF = { d: ["일봉", "일", 190], w: ["주봉", "주", 160], m: ["월봉", "개월", 160], y: ["연봉", "년", 40] };  // 이름 · 이동평균 단위 · 한 화면 봉 수 (일봉 190개 = 핀비즈 일봉 화면쯤)
 const FV_UP = "#1e9e55", FV_DN = "#d8443c", FV_TR = "#9c27b0", FV_HZ = "#8a8f98", FV_MK = "#1e88e5", FV_BB = "#78909c";  // HZ = 가로 지지·저항 (회색, 100일선 주황과 안 겹치게) · MK = 📶 신호 번호 (이동평균 색과 안 겹치는 파랑) · BB = 볼린저 밴드
-const FV = { init: false, code: "", name: "", dec: 0, grp: "보유", tf: "d", m240: false, vp: true, al: true, bb: false, full: false, end: null, cnt: null, mk: null, emb: null, extra: [], S: null, B: null, cur: -1, G: null, raf: 0, head: "" };
+const FV = { init: false, code: "", name: "", dec: 0, grp: "보유", tf: "d", m240: false, vp: true, al: true, bb: false, sg: true, full: false, end: null, cnt: null, mk: null, emb: null, extra: [], S: null, B: null, cur: -1, G: null, raf: 0, head: "" };
 const fvMas = () => (FV.m240 && "dw".includes(FV.tf) ? [...FV_MA, FV_240] : FV_MA);  // 월봉·연봉은 240개가 안 돼서 단추도 숨김
 const fvGet = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch (_) { return d; } };
 const fvSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) { /* 저장 공간이 없으면 그냥 넘어감 */ } };
@@ -188,7 +188,7 @@ function fvRender() {
   //   사용자 12/3 "글씨 상자가 차트를 다 방해" → 차트 안엔 번호만
   //   12/5 긴 흐름 신호 (주봉·월봉 추세선·200주선·전고점·둥근 바닥): 점이 [날짜, 값] · m.on = 신호 봉 날짜 → 주봉·월봉에서도 같은 자리에 그림 (그 날짜가 든 봉)
   const mkI = (d, ib) => (typeof d === "string" ? b.t.findIndex((t) => t >= d) : FV.tf === "d" ? ib - d : -1);
-  if (FV.mk) {
+  if (FV.mk && FV.sg) {  // sg = ① 신호 단추 (사용자 12/5 "번호 신호도 누르면 잠깐 사라지게, 기본은 보이게")
     let ib = b.N - 1; while (ib > 0 && b.t[ib] > FV.mk.d) ib--;  // 신호를 계산한 날의 봉 — 그 뒤에 새 봉이 생겼어도 자리가 안 밀리게
     const put = [];
     FV.mk.L.forEach((m, k) => {
@@ -213,7 +213,7 @@ function fvRender() {
       c.fillStyle = "#fff"; c.textAlign = "center"; c.font = "bold 11px system-ui, sans-serif"; c.fillText(k + 1, x, by + 0.5); c.font = "11px system-ui, sans-serif";
     });
   }
-  const mkh = FV.mk ? FV.mk.L.map((m, k) => `<span class="pill ${m.up ? "green" : "red"}"><b style="color:${FV_MK}">${"①②③④⑤⑥⑦⑧⑨"[k] || k + 1}</b> ${m.up ? "▲" : "▼"} ${esc(m.t)} <span class="src">${m.d ? `${m.d}일 전` : "오늘"}</span></span>`).join(" ") + (FV.tf === "d" || FV.mk.L.every((m) => m.on) ? "" : ` <span class="src">· 일봉 신호의 번호·선은 일봉에서만 보여요</span>`) : "";
+  const mkh = FV.mk ? FV.mk.L.map((m, k) => `<span class="pill ${m.up ? "green" : "red"}"><b style="color:${FV_MK}">${"①②③④⑤⑥⑦⑧⑨"[k] || k + 1}</b> ${m.up ? "▲" : "▼"} ${esc(m.t)} <span class="src">${m.d ? `${m.d}일 전` : "오늘"}</span></span>`).join(" ") + (FV.tf === "d" || FV.mk.L.every((m) => m.on) ? "" : ` <span class="src">· 일봉 신호의 번호·선은 일봉에서만 보여요</span>`) + (FV.sg ? "" : ` <span class="src">· 차트 안 번호·선은 잠깐 숨김 (① 신호 단추로 다시)</span>`) : "";
   if (mkh !== FV.mkh) { FV.mkh = mkh; $("#fvMk").innerHTML = mkh; $("#fvMk").hidden = !mkh; }
   // RSI 14 (아래 칸): 70 위 = 과열 쪽 · 30 아래 = 침체 쪽
   c.strokeStyle = K.grid; c.strokeRect(0.5, ry0 + 0.5, pw - 1, rh - 1);
@@ -223,7 +223,7 @@ function fvRender() {
   const band = (y, h, base, cl) => { c.save(); c.beginPath(); c.rect(0, y, pw, h); c.clip(); c.beginPath(); c.moveTo(X(i0), RY(base)); for (let i = i0; i <= i1; i++) c.lineTo(X(i), RY(b.rsi[i] ?? base)); c.lineTo(X(i1), RY(base)); c.fillStyle = cl; c.globalAlpha = 0.45; c.fill(); c.restore(); };
   band(RY(30), RY(0) - RY(30), 30, "#4aa3df"); band(ry0, RY(70) - ry0, 70, "#d86fd0");
   c.strokeStyle = K.ink; c.lineWidth = 1.3; path(b.rsi, RY);
-  if (FV.mk && FV.tf === "d") {  // RSI 다이버전스 (사용자 12/4 코스피 그림): 주가 두 저점(고점) 날의 RSI 를 이은 굵은 선 — 주가 칸의 선과 기울기가 반대
+  if (FV.mk && FV.sg && FV.tf === "d") {  // RSI 다이버전스 (사용자 12/4 코스피 그림): 주가 두 저점(고점) 날의 RSI 를 이은 굵은 선 — 주가 칸의 선과 기울기가 반대
     let ib = b.N - 1; while (ib > 0 && b.t[ib] > FV.mk.d) ib--;
     c.save(); c.beginPath(); c.rect(0, ry0, pw, rh); c.clip(); c.strokeStyle = FV_MK; c.lineWidth = 2.5;
     FV.mk.L.forEach((m) => { if (!m.rsi) return; const [a, e] = m.pts.map(([d]) => ib - d); if (b.rsi[a] != null && b.rsi[e] != null) line(X(a), RY(b.rsi[a]), X(e), RY(b.rsi[e])); });
@@ -250,7 +250,7 @@ function fvPickDraw() {
   const list = FV.grp === "검색" ? FV.extra : DASH.stocks.filter((c) => (c.group || "보유") === FV.grp), GL = { 검색: "🔎 종목 검색", 지수: "📊 지수·ETF", 미국: "🇺🇸 미국" };
   const chip = (code, name, sub) => `<button class="chip${code === FV.code ? " on" : ""}" data-code="${esc(code)}">${esc(name)}${sub ? ` <span class="src">${esc(sub)}</span>` : ""}</button>`;
   const bar = `<div class="seg">${Object.entries(FV_TF).map(([k, [l]]) => `<button data-tf="${k}" class="${k === FV.tf ? "on" : ""}">${l}</button>`).join("")}</div>
-    <div class="seg"><button data-tg="vp" class="${FV.vp ? "on" : ""}" aria-pressed="${FV.vp}">▤ 매물대</button><button data-tg="al" class="${FV.al ? "on" : ""}" aria-pressed="${FV.al}">📐 자동 선</button><button data-tg="bb" class="${FV.bb ? "on" : ""}" aria-pressed="${FV.bb}">볼린저</button>${"dw".includes(FV.tf) ? `<button data-tg="m240" class="${FV.m240 ? "on" : ""}" aria-pressed="${FV.m240}">240${FV_TF[FV.tf][1]}선</button>` : ""}</div>
+    <div class="seg"><button data-tg="vp" class="${FV.vp ? "on" : ""}" aria-pressed="${FV.vp}">▤ 매물대</button><button data-tg="al" class="${FV.al ? "on" : ""}" aria-pressed="${FV.al}">📐 자동 선</button><button data-tg="bb" class="${FV.bb ? "on" : ""}" aria-pressed="${FV.bb}">볼린저</button>${FV.mk ? `<button data-tg="sg" class="${FV.sg ? "on" : ""}" aria-pressed="${FV.sg}" title="차트 안 ①②③ 번호·선 숨기기/보이기">① 신호</button>` : ""}${"dw".includes(FV.tf) ? `<button data-tg="m240" class="${FV.m240 ? "on" : ""}" aria-pressed="${FV.m240}">240${FV_TF[FV.tf][1]}선</button>` : ""}</div>
     <div class="seg"><button data-fs="1" class="${FV.full ? "on" : ""}" aria-pressed="${FV.full}">${FV.full ? "✕ 전체 화면 끄기" : "⤢ 전체 화면"}</button></div>`;
   if (FV.emb) { $("#fvPick").innerHTML = `<div class="dwbar">${bar}</div>${FV.emb.length > 1 ? `<div class="dwlist">${FV.emb.map((c) => chip(c.code, c.name)).join("")}</div>` : ""}`; return; }  // 신호 탭 ETF 표 아래: 그 표의 ETF 만 칩으로 (표로 안 올라가도 바로 바꿈)
   if (FV.full) { $("#fvPick").innerHTML = `<div class="dwbar">${bar}</div>`; return; }  // 전체 화면: 종목 고르는 줄은 숨김 (차트 자리 넓게)
@@ -277,7 +277,7 @@ async function fvOpen(code, emb, opt) {
   if (!FV.init) fvInit();
   const host = emb ? opt?.host || $("#sigEtfCh") : $("#fvView"), wr = $("#fvWrap"), was = wr.parentNode;
   if (was !== host) { host.prepend(wr); FV.code = ""; FV.B = null; if (was.id !== "fvView") was.hidden = true; }  // 빌려 쓰던 칸은 닫음
-  FV.emb = emb || null; FV.mk = (emb && opt?.mk) || null;
+  FV.emb = emb || null; FV.mk = (emb && opt?.mk) || null; FV.sg = true;  // 새 신호를 열면 번호는 늘 보이게 (숨김은 잠깐만, 저장 안 함)
   const own = (c) => DASH.stocks.find((x) => x.code === c);
   code = code || FV.code || fvGet("fv:last", {}).code || DASH.stocks[0].code;
   if (!emb && !DW_US && !own(code) && code.includes(".")) await dwUsLoad();  // 🇺🇸 미국 큰 회사 (draw.js)
