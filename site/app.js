@@ -570,7 +570,7 @@ function stockCard(c) {
   }
   if ((c.checks || []).some((x) => x.warn)) pills.push(`<span class="pill yellow">⚠ 출처 간 EPS 차이 큼</span>`);
   for (const x of expNew(c.code)) pills.unshift(`<span class="pill red" data-go="expw" style="font-weight:700">‼️ ${EXPW_K[x.k].t} ${x.r.p || `${+x.r.ym.slice(5)}월`} 나옴 · 누르면 그래프</span>`);  // 가장 중요한 표시라 맨 앞
-  const ac = accelOf(c), aw = ac && accVerd(ac.v[1], ac.v[2]);  // 🚀 내년 이익 증가율이 올해보다 높아지나 (accelHTML 과 같은 잣대)
+  const ac = accelOf(c), aw = ac && accVerd(ac.v[accOi(ac)], ac.v[accOi(ac) + 1]);  // 🚀 내년 이익 증가율이 올해보다 높아지나 (accelHTML 과 같은 잣대)
   if (aw === 1 || aw === -1) pills.push(`<span class="pill ${aw === 1 ? "green" : "yellow"}">${ACC_E[aw + 1]} ${ac.b} 증가율 ${esc(ac.ys[1])} ${accVal(ac.v[1])} → ${esc(ac.ys[2])} ${accVal(ac.v[2])}</span>`);
   const newPosts = (c.us_tpl?.street?.posts || []).filter((p) => p.new).length;
   if (newPosts) pills.push(`<span class="pill green">🆕 채널 새 글 ${newPosts}개</span>`);
@@ -1984,6 +1984,8 @@ function dotMap(o) {  // o = {id, t, pts: [{x, y, n, own}], fx, fy, xt, yt}
   }
   if (xl < 0) g += `<line x1="${X(0)}" x2="${X(0)}" y1="${top}" y2="${bot}" stroke="var(--axis)"/>`;
   g += `<line x1="${X(xl)}" x2="${X(xh)}" y1="${Y(fit(xl))}" y2="${Y(fit(xh))}" stroke="var(--muted)" stroke-dasharray="4 3" clip-path="url(#${o.id}c)"/>`;
+  if (o.ref) { let xe = xh; while (xe > xl && o.ref.f(xe) > 0.9 * yh) xe -= (xh - xl) / 80;  // 기준선 (ROE÷10% 같은 어림셈 선) — 이름표는 선이 그림 위쪽에 닿는 자리 옆
+    const lx = X(xe), lf = lx < (x0 + x1) / 2; g += `<line x1="${X(xl)}" x2="${X(xh)}" y1="${Y(o.ref.f(xl))}" y2="${Y(o.ref.f(xh))}" stroke="var(--s2)" stroke-width="1.8" clip-path="url(#${o.id}c)"/><text x="${lf ? lx + 5 : lx - 5}" y="${Y(o.ref.f(xe)) + 10}" text-anchor="${lf ? "start" : "end"}" class="qx" style="fill:var(--s2);font-weight:700">${esc(o.ref.t)}</text>`; }
   g += `<text x="${x1}" y="${bot + 24}" text-anchor="end" class="qx">${esc(o.xt)} →</text><text x="4" y="10" class="qx">↑ ${esc(o.yt)}</text>`;
   // 이름표: 점·다른 이름표와 안 겹치는 자리(오른쪽 → 왼쪽 → 위 → 아래)를 차례로 찾음
   const boxes = inn.map((p) => [X(p.x) - 3.5, Y(p.y) - 3.5, X(p.x) + 3.5, Y(p.y) + 3.5]);
@@ -2023,16 +2025,22 @@ function dotMapHTML(list, g, mk) {  // 사용자 11/6: 탭마다 그 탭 종목�
     }
     if (kinds(c).includes("PBR") && B["12MF"] > 0 && P["12MF"] > 0) pbr.push({ x: (B["12MF"] / P["12MF"]) * 100, y: B["12MF"], n: nm(c), own: own(c) });
   });
-  const card =(m, t, unit, kid, src) => {
+  const card =(m, t, unit, kid, src, extra = "") => {
     if (!m) return "";
     const top = (arr) => arr.map((p) => `${esc(p.n)} <span class="src">${pct(m.gap(p), 0, true)}</span>`).join(" · ");
     return `<div class="qp"><div class="qt"><b>${esc(t)}</b></div>
       <div class="src" style="margin:2px 0 4px">선보다 아래 (같은 ${unit}에 비해 배수 낮음): ${top(m.rk.slice(0, 3))}<br>선보다 위 (배수 높음): ${top(m.rk.slice(-3).reverse())}</div>
       ${m.svg}<div class="src">${g === "전체" ? "● 보유 · ○ 관심·공동" : `● ${g === "공동" ? "공동자산" : g} 종목`} · 점선 = 이 종목들 평균 관계 · 이름 옆 % = 점선에서 위아래로 떨어진 정도 · 점을 누르면 숫자${m.out.length ? ` · 그림 밖: ${m.out.map((p) => `${esc(p.n)} (${n(p.x, 0)}%, ${n(p.y, 1)}배)`).join(", ")}` : ""}</div>
-      <div class="kidbox" style="margin-top:6px">🐣 ${kid}${m.b < 0 ? ` <b>지금 이 종목들은 점선이 거꾸로(오른쪽 아래로) 기울어 있어요</b> — ${unit}이 높은 종목이 오히려 배수가 낮게 거래되는 중이에요.` : ""}</div><div class="note src">${src}</div></div>`;
+      <div class="kidbox" style="margin-top:6px">🐣 ${kid}${m.b < 0 ? ` <b>지금 이 종목들은 점선이 거꾸로(오른쪽 아래로) 기울어 있어요</b> — ${unit}이 높은 종목이 오히려 배수가 낮게 거래되는 중이에요.` : ""}</div>${extra}<div class="note src">${src}</div></div>`;
   };
   const m1 = per.length >= 3 && dotMap({ id: `dmper${key}`, t: "", pts: per, fx: (v) => `${n(v, 0)}%`, fy: (v) => `${n(v, 0)}배`, xt: "다음 1년 EPS 증가율", yt: "12개월 선행 PER" });
-  const m2 = pbr.length >= 3 && dotMap({ id: `dmpbr${key}`, t: "", pts: pbr, cap: 3, yd: 2, fx: (v) => `${n(v, 0)}%`, fy: (v) => `${n(v, 1)}배`, xt: "ROE (12MF)", yt: "PBR (12MF)" });
+  const m2 = pbr.length >= 3 && dotMap({ id: `dmpbr${key}`, t: "", pts: pbr, cap: 3, yd: 2, fx: (v) => `${n(v, 0)}%`, fy: (v) => `${n(v, 1)}배`, xt: "ROE (12MF)", yt: "PBR (12MF)", ref: { f: (x) => x / 10, t: "적정선 PBR = ROE ÷ 10%" } });
+  // 사용자 12/5 "ROE·PBR 관계에 더 들어가고 싶다 — PBR 1배면 ROE 10% 적당 · PBR 2배인데 ROE 30%면 저평가 · PBR 2배 = ROE 20%를 10년 이어 간다는 값, 21·22·25%로 오르면 저평가 — 언급·강조" → 어림셈 선 + 종목마다 적정 PBR
+  const roeT = pbr.length >= 3 ? `<div style="margin-top:8px;padding:8px 10px;border:2px solid var(--s2);border-radius:10px"><b>📏 ROE로 보는 PBR 어림셈</b> <span class="src">시장에서 흔히 쓰는 말 — 정답 규칙은 아니에요</span>
+    <ul class="irl" style="margin:4px 0"><li><b>PBR 1배 ↔ ROE 10% = 적당</b> — 주주가 바라는 1년 수익률이 10% 안팎이라서, <b>적정 PBR ≈ ROE ÷ 10%</b> (그림의 주황 실선)</li><li><b>PBR 2배인데 ROE 30% = 저평가</b> 쪽 — ROE로 본 적정 PBR 은 3배라서</li><li><b>PBR 2배 = "ROE 20%를 10년쯤 이어 간다"는 값</b> — 그 뒤 ROE 가 21·22·25%로 오르면 저평가, 18%로 내려가면 고평가 쪽</li>
+      <li>⚠ <b>그 ROE 가 오래 이어질 때만</b> 맞는 셈이에요. 반도체처럼 호황 때 ROE 가 잠깐 높아지는 업종은 ROE 가 내려가면 적정선도 같이 내려가요.</li></ul>
+    <div class="tbl-wrap"><table class="compact" style="width:100%"><thead><tr><th style="text-align:left">종목</th><th>ROE<br><span class="src">12MF</span></th><th>지금 PBR</th><th>적정 PBR<br><span class="src">ROE÷10%</span></th><th>지금 ÷ 적정</th></tr></thead><tbody>${[...pbr].sort((a, b) => a.y / (a.x / 10) - b.y / (b.x / 10)).map((p) => { const f = p.x / 10, r = p.y / f; return `<tr${r < 0.8 ? ' style="background:rgba(27,175,122,.10)"' : r > 1.25 ? ' style="background:rgba(214,59,59,.08)"' : ""}><td style="text-align:left">${esc(p.n)}</td><td>${n(p.x, 1)}%</td><td>${n(p.y, 2)}배</td><td>${n(f, 2)}배</td><td><b>${n(r * 100, 0)}%</b> <span class="src">${r < 0.8 ? "ROE에 비해 낮음" : r > 1.25 ? "ROE에 비해 높음" : "비슷"}</span></td></tr>`; }).join("")}</tbody></table></div>
+    <div class="src">지금 ÷ 적정 = 100% 면 어림셈과 같은 값 · 80% 아래 초록 칸 = ROE에 비해 PBR 이 낮음 · 125% 위 빨강 칸 = 높음 · ROE ≈ 12MF PBR ÷ 12MF PER · 살펴볼 거리이지 사고팔 판단이 아니에요</div></div>` : "";
   if (!m1 && !m2) return "";
   return `<details class="card" open style="margin-bottom:12px"><summary class="chart-title"><b>📍 ${g === "공동" ? "공동자산" : g} 종목 지도</b> <span class="src">${{ KR: "🇰🇷 ", US: "🇺🇸 " }[mk] || ""}이익 증가율 대비 PER · ROE 대비 PBR · 참고용 (매수·매도 추천 아님)</span></summary>
     <div class="qgrid">${card(m1, "다음 1년 EPS 증가율 × 12개월 선행 PER", "EPS 증가율",
@@ -2040,42 +2048,50 @@ function dotMapHTML(list, g, mk) {  // 사용자 11/6: 탭마다 그 탭 종목�
       "PER 로 적정가를 매기는 종목만 · 12개월 선행 PER = 지금 주가 ÷ 앞으로 12개월 EPS (증권사 컨센서스) · EPS 증가율 = 앞으로 12개월 EPS → 그다음 12개월 EPS · PBR 로 매기는 종목(삼성전자·SK하이닉스 등)은 ROE × PBR 그림")}
     ${card(m2, "ROE × PBR (12개월 선행)", "ROE",
       "ROE 는 '내 돈(자본) 100원으로 1년에 얼마 버나', PBR 은 '자본의 몇 배에 사고파나'예요. 돈을 잘 버는(ROE 높은) 회사일수록 PBR 이 높은 게 보통이라 점선 근처에 모여요. 점선보다 아래면 버는 힘에 비해 싸게, 위면 비싸게 거래되는 쪽이에요.",
-      "적정가를 BPS × PBR 로 매기는 종목 (현대차·기아처럼 PER·PBR 둘 다 쓰면 양쪽 그림에 다 나옴) · ROE ≈ 12MF PBR ÷ 12MF PER")}</div></details>`;
+      "적정가를 BPS × PBR 로 매기는 종목 (현대차·기아처럼 PER·PBR 둘 다 쓰면 양쪽 그림에 다 나옴) · ROE ≈ 12MF PBR ÷ 12MF PER · 주황 실선 = 적정선 PBR = ROE ÷ 10%", roeT)}</div></details>`;
 }
 // 🚀 이익 증가율이 1년 전보다 높아지나 (사용자 2026-11-04, 하나증권: 코스피는 이익 '증가율 변화'에 민감 — 2011·2016년 순이익은 2년 연속 사상 최대였지만
 //    증가율은 꺾였고, 그때 증가율이 전년보다 높아진 업종이 주도) — EPS 증가율(scen.growth: 마지막 실적 연도 + E 두 해), 없으면 영업이익(tbl.op_g, E 두 해만)
 function accelOf(c) {
   const t0 = c.tbl || {};
   if (mktOf(c.code) === "KR" && (t0.op_g || []).some((x) => x != null))  // 한국은 영업이익 증가율 (사용자 11/5) — 작년 = 분기보고서 영업이익 합 (card.op_last), 올해·내년 = 컨센서스
-    return { b: "영업이익", ys: (t0.years || []).slice(0, 3), v: [c.op_last ?? null, t0.op_g[0], t0.op_g[1]] };
+    return { b: "영업이익", ys: (t0.years || []).slice(0, 4), v: [c.op_last ?? null, t0.op_g[0], t0.op_g[1], t0.op_g[2] ?? null] };  // 12/5 후년(28E) 칸도
   const g = c.scen?.growth, ys = g?.years || [], i = ys.findLastIndex((y) => !/E$/.test(y));
   if (i >= 0 && ys[i + 2]) {
     const e = g.eps || [];
-    return { b: "EPS", ys: ys.slice(i, i + 3), v: [0, 1, 2].map((k) => (e[i + k] <= 0 ? "적자" : e[i + k - 1] <= 0 ? "흑전" : g.yoy[i + k])) };
+    return { b: "EPS", ys: ys.slice(i, i + 4), v: [0, 1, 2, 3].slice(0, Math.min(4, ys.length - i)).map((k) => (e[i + k] <= 0 ? "적자" : e[i + k - 1] <= 0 ? "흑전" : g.yoy[i + k])) };
   }
   const t = c.tbl || {};
-  return (t.op_g || []).some((x) => x != null) ? { b: "영업이익", ys: (t.years || []).slice(0, 3), v: [null, t.op_g[0], t.op_g[1]] } : null;
+  return (t.op_g || []).some((x) => x != null) ? { b: "영업이익", ys: (t.years || []).slice(0, 4), v: [null, t.op_g[0], t.op_g[1], t.op_g[2] ?? null] } : null;
 }
 // 1 = 증가율 높아짐(+5%p 넘게 · 흑자 전환 · 흑전 다음 해 플러스), -1 = 낮아짐, 0 = 비슷, null = 못 셈 (하나증권 표와 같은 잣대: 흑전 → 플러스면 상승)
 const accVerd = (a, b) => (b === "흑전" ? 1 : typeof b !== "number" ? null : a === "흑전" ? (b > 0 ? 1 : -1) : typeof a !== "number" ? null : b - a >= 5 ? 1 : b - a <= -5 ? -1 : 0);
 const ACC_E = ["🐢", "↔", "🚀"];
+const accOi = (a) => { const Y = +kstToday().slice(2, 4), i = a.ys.findIndex((y) => +String(y).replace(/\D/g, "") === Y); return i >= 1 && i + 1 < a.v.length ? i : 1; };  // 올해 칸 자리 (27년 1월부터 27E 가 올해)
 const accVal = (v) => (v == null ? "-" : typeof v === "number" ? pct(v, 0, true) : v === "흑전" ? "흑자 전환" : v);
 function accelHTML(list) {
-  const rows = list.filter((c) => !/우$/.test(c.name)).map((c) => ({ c, a: accelOf(c) })).filter((x) => x.a);  // 우선주는 보통주와 같아서 뺌
+  // 사용자 12/5 "한 달 뒤면 27년이 올해 · 지금부터 연도를 앞에 · 27년 1월엔 25→26, 27→28 둘 다" → 칸 이름 = '24→25' 같은 연도 · 후년(27→28E) 칸 · 올해 칸은 달력 해로 찾음 (27년 1월부터 27E 가 올해)
+  //   "값이 바뀌니 최소 일주일에 한 번 갱신 · 못 하면 꼭 언급" → 이번 갱신에서 예상 이익을 못 받은 종목 이름 + 갱신 날짜 (7일 넘으면 빨강)
+  const all = list.filter((c) => !/우$/.test(c.name)), rows = all.map((c) => ({ c, a: accelOf(c) })).filter((x) => x.a), miss = all.filter((c) => !accelOf(c));  // 우선주는 보통주와 같아서 뺌
   if (rows.length < 2) return "";
-  const dif = ({ v }) => (typeof v[1] === "number" && typeof v[2] === "number" ? Math.round(v[2] - v[1]) : null);
-  const key = ({ a }) => dif(a) ?? (accVerd(a.v[1], a.v[2]) === 1 ? 1e3 : -1e9);
+  const yn = (s) => +String(s).replace(/\D/g, ""), oi = accOi;
+  const dif = (a) => { const i = oi(a), v = a.v; return typeof v[i] === "number" && typeof v[i + 1] === "number" ? Math.round(v[i + 1] - v[i]) : null; };
+  const key = ({ a }) => dif(a) ?? (accVerd(a.v[oi(a)], a.v[oi(a) + 1]) === 1 ? 1e3 : -1e9);
   rows.sort((x, y) => key(y) - key(x));
-  const ups = rows.filter((x) => accVerd(x.a.v[1], x.a.v[2]) === 1), kr = list.some((c) => c.market !== "US");
+  const ups = rows.filter((x) => accVerd(x.a.v[oi(x.a)], x.a.v[oi(x.a) + 1]) === 1), kr = list.some((c) => c.market !== "US");
+  const H = (rows.find((x) => x.a.ys.length === 4 && mktOf(x.c.code) === "KR") || rows.find((x) => x.a.ys.length === 4) || rows[0]).a, hi = oi(H), NC = Math.max(...rows.map((x) => x.a.v.length));
+  const hl = (k) => `${k ? H.ys[k - 1] : yn(H.ys[k]) - 1}→${H.ys[k] ?? ""}${k === hi ? "<br><span class=\"src\">올해</span>" : k === hi + 1 ? "<br><span class=\"src\">내년</span>" : k === hi - 1 ? "<br><span class=\"src\">작년</span>" : ""}`;
+  const upd = DASH.updated_at || DASH.generated_at || "", age = upd ? (Date.parse(kstToday()) - Date.parse(upd.slice(0, 10))) / 864e5 : 99;
   const td = (v, w) => `<td class="${typeof v === "number" && v < 0 ? "dear" : ""}">${accVal(v)}${w == null ? "" : " " + ACC_E[w + 1]}</td>`;
   const body = rows.map(({ c, a }) => {
-    const d = dif(a), w = accVerd(a.v[1], a.v[2]);
-    return `<tr><td style="text-align:left;white-space:normal"><a href="#stock/${esc(c.code)}">${esc(c.name.replace("디펜스앤에어로스페이스", " D&A"))}</a>${a.b === "영업이익" && mktOf(c.code) !== "KR" ? "*" : ""}${a.ys.join() !== "25,26E,27E" ? ` <span class="src">${esc(a.ys.join("→"))}</span>` : ""}</td>`
-      + `${td(a.v[0])}${td(a.v[1], accVerd(a.v[0], a.v[1]))}${td(a.v[2], w)}<td><b style="color:var(${w === 1 ? "--good" : w === -1 ? "--bad" : "--muted"})">${d == null ? (w === 1 ? "🚀" : "-") : (d > 0 ? "+" : "") + n(d || 0, 0) + "%p"}</b></td></tr>`;
+    const d = dif(a), i = oi(a), w = accVerd(a.v[i], a.v[i + 1]);
+    return `<tr><td style="text-align:left;white-space:normal"><a href="#stock/${esc(c.code)}">${esc(c.name.replace("디펜스앤에어로스페이스", " D&A"))}</a>${a.b === "영업이익" && mktOf(c.code) !== "KR" ? "*" : ""}${a.ys.join() !== H.ys.join() ? ` <span class="src">${esc(a.ys.join("→"))}</span>` : ""}</td>`
+      + Array.from({ length: NC }, (_, k) => td(a.v[k], k ? accVerd(a.v[k - 1], a.v[k]) : null)).join("") + `<td><b style="color:var(${w === 1 ? "--good" : w === -1 ? "--bad" : "--muted"})">${d == null ? (w === 1 ? "🚀" : "-") : (d > 0 ? "+" : "") + n(d || 0, 0) + "%p"}</b></td></tr>`;
   }).join("");
-  return `<details class="card" open style="margin-bottom:12px" onclick="event.stopPropagation()"><summary class="chart-title"><b>🚀 이익 증가율이 1년 전보다 높아지나</b> <span class="src">${kr && list.some((c) => c.market === "US") ? "한국 = 영업이익 · 미국 = EPS" : kr ? "영업이익" : "EPS"} 증가율 · 내년이 올해보다 많이 높아지는 순 · 참고용 (매수·매도 추천 아님)</span></summary>
+  return `<details class="card" open style="margin-bottom:12px" onclick="event.stopPropagation()"><summary class="chart-title"><b>🚀 이익 증가율이 1년 전보다 높아지나</b> <span class="src">${kr && list.some((c) => c.market === "US") ? "한국 = 영업이익 · 미국 = EPS" : kr ? "영업이익" : "EPS"} 증가율 · 내년(${esc(H.ys[hi + 1] || "")})이 올해(${esc(H.ys[hi] || "")})보다 많이 높아지는 순 · <span style="${age > 7 ? "color:var(--bad-ink);font-weight:700" : ""}">${esc(upd.slice(0, 10))} 갱신${age > 7 ? " — ⚠ 7일 넘게 못 바꿈" : " (매일)"}</span> · 참고용 (매수·매도 추천 아님)</span></summary>
     ${ups.length ? `<div class="note">📈 내년 증가율이 올해보다 높아지는 종목 <b>${ups.length}곳</b>: ${ups.map((x) => esc(x.c.name)).join(" · ")}</div>` : ""}
-    <div class="tbl-wrap"><table class="compact" style="width:100%;margin-top:6px"><thead><tr><th style="text-align:left">종목</th><th>작년</th><th>올해E</th><th>내년E</th><th>내년−올해</th></tr></thead><tbody>${body}</tbody></table></div>
+    <div class="tbl-wrap"><table class="compact" style="width:100%;margin-top:6px"><thead><tr><th style="text-align:left">종목</th>${Array.from({ length: NC }, (_, k) => `<th style="line-height:1.25">${hl(k)}</th>`).join("")}<th style="line-height:1.25">내년−올해<br><span class="src">${esc(String(H.ys[hi + 1] || ""))}−${esc(String(H.ys[hi] || ""))}</span></th></tr></thead><tbody>${body}</tbody></table></div>
+    ${miss.length ? `<div class="warnbox" style="margin-top:6px">⚠ 이번 갱신(${esc(upd.slice(0, 10))})에서 예상 이익을 못 받은 종목 <b>${miss.length}곳</b>: ${miss.map((c) => esc(c.name)).join(" · ")} — 표에서 빠졌어요 (다음 갱신 때 다시 받아요)</div>` : ""}
     <div class="kidbox" style="margin-top:6px">🐣 이익이 '얼마나 많은지'보다 '늘어나는 속도가 빨라지는지'를 봐요. 2011년·2016년에 코스피 이익은 2년 연속 사상 최대였지만 늘어나는 속도는 느려졌고, 그때 시장을 이끈 건 속도가 1년 전보다 빨라진 업종이었어요 (하나증권). 🚀 = 1년 전보다 증가율이 5%p 넘게 높아짐 · 🐢 = 5%p 넘게 낮아짐 · ↔ = 비슷.</div>
     <div class="note src">${kr ? "한국 = 영업이익 증가율 (올해·내년 = 에프앤가이드 컨센서스 · 작년 = 분기보고서 영업이익 4개 분기 합) · " : ""}미국 = EPS 증가율 (야후·나스닥·Finviz 평균, 회계연도라 이름 옆에 연도) · * = EPS 증가율이 없어 영업이익 증가율 (올해·내년만) · 흑자 전환은 증가율 대신 글자로</div>
     ${kr ? `<div class="accSec"></div>` : ""}</details>`;
@@ -7745,7 +7761,8 @@ function estAlertHTML(list = (DASH?.stocks || []).filter((c) => mktOf(c.code) ==
   if (!L.length) return "";
   const cnt = (s) => L.filter((c) => c.est.sig === s).length, turn = L.filter((c) => /전환|꺾임/.test(c.est.sig));
   return `<div class="card" style="margin-bottom:12px"><b>📈 이익 추정치 방향</b> <span class="src">증권사 예상 이익이 올라가면 기대감·수급이 따라올 수 있어요 · 매일 갱신 · 참고용</span>
-    <div style="margin-top:4px">${Object.keys(EST_ORD).map((s) => `${s} <b>${cnt(s)}</b>`).join(" · ")}</div>
+    <div style="margin-top:4px">${Object.keys(EST_ORD).filter(cnt).map((s) => `<div style="margin-top:4px">${s} <b>${cnt(s)}</b>: ${L.filter((c) => c.est.sig === s).sort((a, b) => (b.est["1개월"] ?? 0) - (a.est["1개월"] ?? 0)).map((c) => `<span style="white-space:nowrap"><a href="#stock/${esc(c.code)}">${esc(c.name)}</a> ${estP(c.est["1개월"])}</span>`).join(" · ")}</div>`).join("")}
+      <div class="src" style="margin-top:3px">${Object.keys(EST_ORD).filter((s) => !cnt(s)).map((s) => `${s} 0`).join(" · ")}${Object.keys(EST_ORD).some((s) => !cnt(s)) ? " · " : ""}숫자 = 1개월 동안 예상 이익이 바뀐 폭 (한국 = 영업이익 · 미국 = EPS, 종목 카드 📈 칸과 같음)</div></div>  <!-- 사용자 12/5 "방향이 달라진 게 무엇인지 보여 줘야" → 개수만 말고 종목 이름 -->
     ${turn.length ? `<ul class="irl">${turn.map((c) => `<li><a href="#stock/${esc(c.code)}">${esc(c.name)}</a> <b>${esc(c.est.sig)}</b> — ${esc(c.est.y)}년 ${esc(c.est.what)} 예상 1주 ${estP(c.est["1주"])} · 1개월 ${estP(c.est["1개월"])}</li>`).join("")}</ul>` : ""}</div>`;
 }
 /* ---------- 📐 주봉 차트 모양 (collector/patterns.py → stocks/{코드}.json pattern · 카드 pat) — 조건에 맞는 모양만 알려 줌, 매수·매도 판단 아님 ---------- */
