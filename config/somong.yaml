@@ -597,8 +597,10 @@ NVDA:
     override: {}
     my_per: 30
     my_per_note: 하방잡기
-    sa_ltg: 49.44
-    sa_ltg_date: '2026-11-20'
+    sa_ltg: 47.36
+    sa_ltg_5y: 33.76
+    sa_ltg_sector: 20.90
+    sa_ltg_date: '2026-12-05'  # 사용자 12/5 시킹알파 Growth 탭 화면
     sa_peg: {ngaap: 0.38, gaap: 0.18, date: '2026-11-10'}  # 시킹알파 밸류에이션 탭 PEG Non-GAAP (FWD) · PEG GAAP (TTM) — 사용자 11/11 화면
 MSFT:
   name: 마이크로소프트
@@ -650,8 +652,10 @@ MSFT:
     override: {}
     my_per: 20
     my_per_note: 하방잡기, 오픈 AI, 에져, MS
-    sa_ltg: 15.95
-    sa_ltg_date: '2026-10-26'
+    sa_ltg: 16.38
+    sa_ltg_5y: 13.61
+    sa_ltg_sector: 20.90
+    sa_ltg_date: '2026-12-05'  # 사용자 12/5 시킹알파 Growth 탭 화면
 GOOG:
   name: 알파벳
   wallet:
@@ -700,8 +704,10 @@ GOOG:
     override: {}
     my_per: 20
     my_per_note: 하방잡기, 스페이스x 지분, 제미나이, 유튜브, 자율주행, 로봇
-    sa_ltg: 13.27
-    sa_ltg_date: '2026-10-26'
+    sa_ltg: 17.46
+    sa_ltg_5y: 16.54
+    sa_ltg_sector: 11.88
+    sa_ltg_date: '2026-12-05'  # 사용자 12/5 시킹알파 Growth 탭 화면
 META:
   name: 메타
   wallet:
@@ -750,8 +756,10 @@ META:
     override: {}
     my_per: 15
     my_per_note: 하방잡기, 스마트글래스(애플), SNS독점
-    sa_ltg: 19.30
-    sa_ltg_date: '2026-10-26'
+    sa_ltg: 19.39
+    sa_ltg_5y: 16.93
+    sa_ltg_sector: 11.88
+    sa_ltg_date: '2026-12-05'  # 사용자 12/5 시킹알파 Growth 탭 화면
 TSLA:
   name: 테슬라
   wallet:
@@ -801,23 +809,25 @@ TSLA:
     override: {}
     my_per: 50
     my_per_note: 밸류를 얼마나 더 줘야, 옵티머스로봇, 자율주행(FSD), 스페이스X지분, Xai(그록)
-    sa_ltg: 32.73
-    sa_ltg_date: '2026-10-26'
+    sa_ltg: 34.40
+    sa_ltg_5y: 26.91
+    sa_ltg_sector: 11.20
+    sa_ltg_date: '2026-12-05'  # 사용자 12/5 시킹알파 Growth 탭 화면
 # ---------- 공동자산 (체크리스트 조사 전 — 직접 적는 칸만) ----------
 AMZN:
   name: 아마존
   my:
-    sa_ltg: 21.11
-    sa_ltg_5y: 25.87
-    sa_ltg_sector: 11.79
-    sa_ltg_date: '2026-10-28'
+    sa_ltg: 23.60
+    sa_ltg_5y: 25.79
+    sa_ltg_sector: 11.20
+    sa_ltg_date: '2026-12-05'  # 사용자 12/5 시킹알파 Growth 탭 화면
 PLTR:
   name: 팔란티어
   my:
-    sa_ltg: 53.43
-    sa_ltg_5y: 44.76
-    sa_ltg_sector: 20.31
-    sa_ltg_date: '2026-10-28'
+    sa_ltg: 59.18
+    sa_ltg_5y: 44.25
+    sa_ltg_sector: 20.90
+    sa_ltg_date: '2026-12-05'  # 사용자 12/5 시킹알파 Growth 탭 화면
 O:
   name: 리얼티 인컴
   my:
