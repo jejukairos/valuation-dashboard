@@ -5,7 +5,7 @@ from datetime import date
 
 import pandas as pd
 
-from common import CACHE, HTTP, REPORT, now_kst, num, read_json, write_json
+from common import CACHE, HTTP, REPORT, load_yaml, now_kst, num, read_json, write_json
 
 
 def _label(end):
@@ -163,7 +163,11 @@ def history(t):
             hist[nxt_y].setdefault("srcs", {})["Finviz"] = fv
     except Exception:  # noqa: BLE001
         pass
-    # 시킹알파(유료)를 못 쓰니, 추정치는 받을 수 있는 출처들의 평균으로 (출처가 하나면 그 값).
+    # 5) 시킹알파 'Annual EPS Estimate' (무료 화면 — 사용자가 올린 그림·PC 크롬으로 받은 값, somong.yaml my.sa_eps)
+    for y, v in sa_eps(t).items():
+        if hist.get(y, {}).get("estimate"):
+            hist[y].setdefault("srcs", {})["시킹알파"] = v
+    # 추정치는 받을 수 있는 출처들의 평균으로 (출처가 하나면 그 값).
     # 단 출처끼리 15% 넘게 다르면 (예: 알파벳 26E 야후 11.9 vs 나스닥 20.6 — 일회성 투자이익 포함 여부 차이) 야후 값
     for y, r in hist.items():
         s = {k: v for k, v in (r.get("srcs") or {}).items() if v is not None}
@@ -175,6 +179,17 @@ def history(t):
                 r["eps"] = sum(s.values()) / len(s)
                 r["src"] = "추정치 평균: " + " · ".join(s)
     return hist
+
+
+def sa_eps(t, today=None):
+    """시킹알파 'Annual EPS Estimate' (사용자 12/5 "시킹알파도 모든 종목 무료로 27·28년 예상치까지 제공") —
+    config/somong.yaml {종목: {my: {sa_eps: {date: '2026-12-05', 'Jan 2027': 9.66, 'Jan 2028': 16.61}}}} → {화면 연도: EPS}.
+    45일 지난 값은 안 씀 (오래된 추정치가 평균·크로스체크를 흐리지 않게)."""
+    d = ((((load_yaml("somong.yaml") or {}).get(t) or {}).get("my") or {}).get("sa_eps")) or {}
+    day = str(d.get("date") or "")
+    if not day or (pd.Timestamp(today or now_kst().date()) - pd.Timestamp(day)).days > 45:
+        return {}
+    return {_label(pd.Timestamp(k) + pd.offsets.MonthEnd(0)): float(v) for k, v in d.items() if k != "date" and v is not None}
 
 
 def nasdaq_eps(t):
@@ -292,4 +307,6 @@ if __name__ == "__main__":  # python us_stock.py --test : Zacks 봇 차단 화�
             raise AssertionError(bad)
         except RuntimeError:
             pass
+    # 시킹알파 연간 EPS (12/5 엔비디아 화면: Jan 2027 = 9.66 → 화면 연도 2026) · 45일 지나면 안 씀
+    assert sa_eps("NVDA", "2026-12-06") == {2026: 9.66, 2027: 16.61} and sa_eps("NVDA", "2027-03-01") == {}, sa_eps("NVDA", "2026-12-06")
     print("ok")

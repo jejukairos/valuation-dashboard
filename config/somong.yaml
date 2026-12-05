@@ -602,6 +602,7 @@ NVDA:
     sa_ltg_sector: 20.90
     sa_ltg_date: '2026-12-05'  # 사용자 12/5 시킹알파 Growth 탭 화면
     sa_peg: {ngaap: 0.38, gaap: 0.18, date: '2026-11-10'}  # 시킹알파 밸류에이션 탭 PEG Non-GAAP (FWD) · PEG GAAP (TTM) — 사용자 11/11 화면
+    sa_eps: {date: '2026-12-05', 'Jan 2027': 9.66, 'Jan 2028': 16.61}  # 시킹알파 Earnings 탭 'Annual EPS Estimate' (무료 · 52·55명) — 사용자 12/5 화면 · 매출 423.80B·727.02B
 MSFT:
   name: 마이크로소프트
   wallet:
