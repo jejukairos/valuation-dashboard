@@ -563,31 +563,31 @@ function stockCard(c) {
   const pos = c.band_pos;
   const pills = [];
   if (bondAlert(c)) pills.push(`<span class="pill red">⚠ 금리 대비 비쌈: 선행 PER ${times(c.fwd_per)} > ${esc(c.bond_label)} 환산 PER ${times(c.bond_per, 1)}</span>`);
-  if (c.div_signal) pills.push(`<span class="pill ${c.div_signal === "na" ? "" : c.div_signal}">${LIGHT[c.div_signal]?.emoji || ""} 배당 ${pct(c.div_yield, 2)}</span>`);
+  if (c.div_signal) pills.push(`<span class="pill ${c.div_signal === "na" ? "" : c.div_signal}" data-go="g-biz">${LIGHT[c.div_signal]?.emoji || ""} 배당 ${pct(c.div_yield, 2)}</span>`);
   if (c.short_history) pills.push(`<span class="pill">📅 ${esc((c.band_start || "").slice(0, 4))}년부터 데이터 (10년 미만)</span>`);
   if (c.rerating_warning) pills.push(`<span class="pill yellow">⚠ 리레이팅 반영 가능성</span>`);
-  if (c.new_orders) pills.push(`<span class="pill green">🆕 새 수주 공시 ${c.new_orders}건</span>`);
-  if (c.insider?.major_sell) pills.push(`<span class="pill red">⚠ 대주주 장내매도 ${eok(c.insider.major_sell)} (3개월)</span>`);
-  if (c.insider?.exec_sellers) pills.push(`<span class="pill red">⚠ ${c.insider.ceo_sell ? `대표이사 포함 ` : ""}임원 ${c.insider.exec_sellers}명 장내매도 ${eok(c.insider.exec_sell)} (3개월)</span>`);
-  if (c.insider?.exec_buyers) pills.push(`<span class="pill green">👀 임원 ${c.insider.exec_buyers}명 장내매수 (3개월)</span>`);
-  if (c.kq_new) pills.push(`<span class="pill green">🧾 ${esc(c.kq_new)} 실적 나옴</span>`);
-  if (c.kq_wait) pills.push(`<span class="pill yellow">🧾 ${esc(c.kq_wait)} 잠정실적 공시 · 숫자 반영 대기</span>`);
+  if (c.new_orders) pills.push(`<span class="pill green" data-go="g-flow">🆕 새 수주 공시 ${c.new_orders}건</span>`);
+  if (c.insider?.major_sell) pills.push(`<span class="pill red" data-go="g-flow">⚠ 대주주 장내매도 ${eok(c.insider.major_sell)} (3개월)</span>`);
+  if (c.insider?.exec_sellers) pills.push(`<span class="pill red" data-go="g-flow">⚠ ${c.insider.ceo_sell ? `대표이사 포함 ` : ""}임원 ${c.insider.exec_sellers}명 장내매도 ${eok(c.insider.exec_sell)} (3개월)</span>`);
+  if (c.insider?.exec_buyers) pills.push(`<span class="pill green" data-go="g-flow">👀 임원 ${c.insider.exec_buyers}명 장내매수 (3개월)</span>`);
+  if (c.kq_new) pills.push(`<span class="pill green" data-go="g-earn">🧾 ${esc(c.kq_new)} 실적 나옴</span>`);
+  if (c.kq_wait) pills.push(`<span class="pill yellow" data-go="g-earn">🧾 ${esc(c.kq_wait)} 잠정실적 공시 · 숫자 반영 대기</span>`);
   for (const x of c.holder_changes || []) {
-    pills.push(`<span class="pill ${x.chg < 0 ? "red" : "green"}">👥 ${esc(x.name.replace("공단", ""))} 지분 ${x.chg < 0 ? "▼" : "▲"}${n(Math.abs(x.chg), 2)}%p (${esc(x.date.slice(5))})</span>`);
+    pills.push(`<span class="pill ${x.chg < 0 ? "red" : "green"}" data-go="g-flow">👥 ${esc(x.name.replace("공단", ""))} 지분 ${x.chg < 0 ? "▼" : "▲"}${n(Math.abs(x.chg), 2)}%p (${esc(x.date.slice(5))})</span>`);
   }
-  if ((c.checks || []).some((x) => x.warn)) pills.push(`<span class="pill yellow">⚠ 출처 간 EPS 차이 큼</span>`);
-  for (const x of expNew(c.code)) pills.unshift(`<span class="pill red" data-go="expw" style="font-weight:700">‼️ ${EXPW_K[x.k].t} ${x.r.p || `${+x.r.ym.slice(5)}월`} 나옴 · 누르면 그래프</span>`);  // 가장 중요한 표시라 맨 앞
+  if ((c.checks || []).some((x) => x.warn)) pills.push(`<span class="pill yellow" data-go="g-past">⚠ 출처 간 EPS 차이 큼</span>`);
+  for (const x of expNew(c.code)) pills.unshift(`<span class="pill red" data-go="expw" style="font-weight:700">‼️ ${EXPW_K[x.k].t} ${expPoint(x.k, x.r) || `${x.r.p || `${+x.r.ym.slice(5)}월`} 나옴`}</span>`);  // 가장 중요한 표시라 맨 앞
   const ac = accelOf(c), aw = ac && accVerd(ac.v[accOi(ac)], ac.v[accOi(ac) + 1]);  // 🚀 내년 이익 증가율이 올해보다 높아지나 (accelHTML 과 같은 잣대)
-  if (aw === 1 || aw === -1) pills.push(`<span class="pill ${aw === 1 ? "green" : "yellow"}">${ACC_E[aw + 1]} ${ac.b} 증가율 ${esc(ac.ys[1])} ${accVal(ac.v[1])} → ${esc(ac.ys[2])} ${accVal(ac.v[2])}</span>`);
+  const ai = ac ? accOi(ac) : 1;
   const newPosts = (c.us_tpl?.street?.posts || []).filter((p) => p.new).length;
   if (newPosts) pills.push(`<span class="pill green">🆕 채널 새 글 ${newPosts}개</span>`);
-  if (c.dart_check?.warn) pills.push(`<span class="pill yellow">⚠ DART 공시와 숫자 차이</span>`);
+  if (c.dart_check?.warn) pills.push(`<span class="pill yellow" data-go="g-past">⚠ DART 공시와 숫자 차이</span>`);
   const m2 = c.chart?.ma200_state;  // 200일선: 다시 위로 올라왔거나(🔔) 아래에 있을 때만 표시
   if (m2?.cross_up) pills.push(`<span class="pill green">🔔 200일선 위로 다시 올라옴 (${esc(m2.cross_up.slice(5).replace("-", "/"))})</span>`);
   else if (m2 && m2.gap < 0) pills.push(`<span class="pill ${ma200Sig(m2) === "🔴" ? "red" : "yellow"}">${ma200Sig(m2)} 200일선 아래 ${pct(m2.gap, 1)} · 선 ${ma200Dir(m2)}</span>`);
   if (c.fcf?.length === 2 && (c.fcf[0][1] < 0 || c.fcf[1][1] < 0)) {  // 현금흐름이 마이너스이거나 막 플러스로 돌아선 종목만
     const [[, a], [q, b]] = c.fcf, [t, cls] = fcfTag(a, b);
-    pills.push(`<span class="pill ${cls === "bad" ? "red" : cls ? "yellow" : "green"}">💸 현금흐름 ${t} ${qMoney(b, c.currency === "USD")} (${esc(q)})</span>`);
+    pills.push(`<span class="pill ${cls === "bad" ? "red" : cls ? "yellow" : "green"}" data-go="g-past">💸 현금흐름 ${t} ${qMoney(b, c.currency === "USD")} (${esc(q)})</span>`);
   }
   let mine = "";
   if (c.avg_price && c.quantity) {
@@ -618,7 +618,7 @@ function stockCard(c) {
       <div class="why">${esc((c.why || "").replace("10년 밴드", `10년 ${(c.band_info || []).map((b) => BAND_NM[b.k]).join("·") || "PER"} 밴드`))}</div></div></div>
     ${c.scen ? scenHTML(c) : `<div class="kv">
       <div class="k">적정주가 <b>Base</b> <span class="src">${esc(c.fair_basis)}</span></div><div class="v">${money(c.fair, c.currency)}</div>
-      <div class="k">괴리율 <span class="src nowrap">현재가 ÷ 적정가 − 1</span></div><div class="v">${gap}</div>
++
     </div>`}
     ${divSaHTML(c)}
     ${divPlanHTML(c)}
@@ -4345,7 +4345,28 @@ function expRel(k) {  // 가장 최근에 새 숫자를 받은 날 {ym, d}
   return out.sort((a, b) => b.d.localeCompare(a.d) || b.ym.localeCompare(a.ym))[0] || null;
 }
 const expNew = (code) => (EXPW[code] || []).map((k) => ({ k, r: expRel(k) })).filter((x) => x.r && kDays(x.r.d) >= -1 && kDays(x.r.d) <= 7);
-function expwOne(k, isNew) {
+// 사용자 12/5 "수출 데이터 나옴이 아니라 최고치를 경신했는지·추세가 꺾였는지 가장 중요한 한 문장 + 끝에 괄호로 (11월 수출 데이터)" — 월별 확정 숫자로 판단
+function expPoint(k, r) {
+  const K = EXPW_K[k], M = K.s?.()?.[K.m] || {}, ks = Object.keys(M).sort();
+  // 아직 확정 전인 달(채널 '11월 한 달'·'1~10일' 잠정)은 그 숫자로 — [금액 백만$, 1년 전보다 %, 지난달보다 %] + ath (사상 최고 표시)
+  const T = r.p && M[r.ym] == null && K.lk ? xTen().find((x) => x.ym === r.ym && x[K.lk]) : null, tk = T && [K.m, "전체", K.m.split(" ")[0]].find((x) => T[K.lk][x]?.[1] != null);
+  const ym = tk ? r.ym : M[r.ym] != null ? r.ym : ks.at(-1);
+  if (!ym) return "";
+  const full = !tk || /한 달/.test(T.p), yo = (x) => (M[x] != null && M[ymAdd(x, -12)] ? (M[x] / M[ymAdd(x, -12)] - 1) * 100 : null);
+  const v = tk ? T[K.lk][tk][0] : M[ym], a = tk ? T[K.lk][tk][1] : yo(ym), b = yo(ymAdd(ym, -1));
+  const before = ks.filter((x) => x < ym).map((x) => M[x]), same = ks.filter((x) => x < ym && x.slice(5) === ym.slice(5)).map((x) => M[x]);
+  const ath = (T?.ath?.[K.lk] || []).includes(tk) || (full && v != null && before.length >= 12 && v > Math.max(...before));
+  const fv = v == null ? "" : `${n(v / K.dv, K.dg)}${K.u}`, sg = (x) => `${x > 0 ? "+" : ""}${n(x, 0)}%`;
+  const s = ath ? `🏆 사상 최고 경신 ${fv}${a == null ? "" : ` (1년 전보다 ${sg(a)})`}`
+    : a != null && b != null && a < 0 && b >= 0 ? `⚠ 1년 전보다 줄어듦 — 늘던 흐름이 꺾임 (${sg(b)} → ${sg(a)})`
+    : a != null && b != null && a > 0 && b <= 0 ? `🔄 1년 전보다 다시 늘어남 (${sg(b)} → ${sg(a)})`
+    : full && v != null && same.length >= 2 && v > Math.max(...same) ? `📈 ${+ym.slice(5)}월로는 가장 많음 ${fv}${a == null ? "" : ` (1년 전보다 ${sg(a)})`}`
+    : a != null && b != null && a > 0 && a < b - 10 ? `🐢 늘긴 하지만 속도가 느려짐 (1년 전보다 ${sg(b)} → ${sg(a)})`
+    : a != null && b != null && a > b + 10 ? `🚀 늘어나는 속도가 빨라짐 (1년 전보다 ${sg(b)} → ${sg(a)})`
+    : `${full ? fv : ""}${a == null ? "" : `${full && fv ? " · " : ""}1년 전보다 ${sg(a)}`}${b == null ? "" : ` (지난달 ${sg(b)})`}`;
+  const what = k === "tour" ? "입국 데이터" : "수출 데이터";
+  return `${s} (${tk ? `${esc(T.p.replace(" 한 달", ""))} ${what} · 잠정` : r.p && M[r.ym] == null ? `${+ym.slice(5)}월 확정 ${what} · ${esc(r.p)} 잠정은 따로` : `${+ym.slice(5)}월 ${what}`})`;
+}function expwOne(k, isNew) {
   const K = EXPW_K[k], S = K.s(), M = S[K.m], last = Object.keys(M).sort().at(-1), lab = Array.from({ length: 25 }, (_, i) => ymAdd(last, i - 24));
   const V = (s, x) => (s?.[x] == null ? null : s[x] / K.dv), ch = (a, b) => (a != null && b ? (a / b - 1) * 100 : null);
   const yo = (s, x) => ch(s?.[x], s?.[ymAdd(x, -12)]), mo = (s, x) => ch(s?.[x], s?.[ymAdd(x, -1)]), fv = (v) => `${n(v, K.dg)}${K.u}`;
