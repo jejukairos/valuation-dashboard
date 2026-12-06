@@ -45,6 +45,7 @@ CAR = {"8703": {"승용차 (HS 8703)": ("8703",)}, "8704": {"화물차 (HS 8704)
 #   다올 9월 한 달(톡신 42.7백만$)·10월 표와 맞으면 '후보'를 뗌
 MEDX = {"3002": {"톡신 (3002.49 후보)": ("300249",)}, "3304": {"필러·기타 화장품 (3304.99.9000)": ("3304999",)}, "9018": {"미용의료기기 (9018.90 후보)": ("901890",)}}
 GROUPS = {"tech": TECH, "power": POWER, "food": FOOD, "car": CAR, "medx": MEDX}  # 나라 합계만 · d[묶음][품목]
+BODY = ("ramen", "cosmetics", "skincare", "makeup", *GROUPS, "med", "seen")  # 관세청이 채우는 월별 칸 (파일 아래쪽) — 나머지는 손으로 적은 위쪽 칸
 DRAM_UP = "D램 단가 (천$/kg)"  # 💾 수출 금액 ÷ 수출 무게 (사용자 11/11 메리츠 'DRAM 중량 기준 수출 단가 사상 최고') — tech 묶음에 같이
 Y0 = 2020
 
@@ -260,8 +261,8 @@ def main():
         d["tech_latest"], ch = table(d, newt, ("tech",)), True
     if ch:  # 표를 새로 쓰면 손으로 단 줄 끝 메모는 사라짐 (power_latest·food_latest 같은 손으로 적은 표도 그대로 다시 씀)
         head = "".join(x + "\n" for x in head.splitlines() if x.startswith("#")) + yaml.safe_dump(
-            {k: d[k] for k in d if (k == "latest" or k.endswith("_latest")) and d[k]}, allow_unicode=True, sort_keys=False, width=1000, default_flow_style=None)
-    body = yaml.safe_dump({k: {s: dict(sorted(v.items())) for s, v in d[k].items()} for k in ("ramen", "cosmetics", "skincare", "makeup", *GROUPS, "med", "seen") if k in d},
+            {k: d[k] for k in d if k not in BODY and d[k]}, allow_unicode=True, sort_keys=False, width=1000, default_flow_style=None)  # 손으로 적은 칸 모두 (kr_all·kr_hist·samyang_est 도 — 전엔 *_latest 만 남겨 지워질 뻔함)
+    body = yaml.safe_dump({k: {s: dict(sorted(v.items())) for s, v in d[k].items()} for k in BODY if k in d},
                           allow_unicode=True, sort_keys=False, width=1000)
     PATH.write_text(head.rstrip() + "\n" + body, encoding="utf-8")
     write_json(DATA / "exports.json", yaml.safe_load(PATH.read_text(encoding="utf-8")))

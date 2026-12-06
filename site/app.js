@@ -4686,17 +4686,69 @@ function krAllHTML() {
     ${top}${(A.notes || []).length ? `<ul class="irl" style="margin-top:6px">${A.notes.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
     <div class="note src">출처: ${esc(A.src)}${A.u ? ` · <a href="${esc(A.u)}" target="_blank" rel="noopener">기사 원문</a>` : ""} · 시장 예상 = 발표 전에 증권가가 미리 내놓은 전망 (예상보다 높으면 '서프라이즈') · 달마다 받은 글로 한 줄씩 쌓아요 (자동 아님) · 매수·매도 추천 아님</div></div></section>`;
 }
+/* ---------- 🇰🇷 수출입 한눈에 — 연도별·분기별·업종별 (사용자 12/6 좋은생각 블로그 표: "이런 식으로 정리 · 나는 검증 · 원문은 링크로") ← exports.yaml kr_hist (천 달러, 손으로) ---------- */
+function krHistHTML() {
+  const H = EXP?.kr_hist;
+  if (!H?.yr || !H.qt?.x || !H.sec?.rows) return "";
+  const B = (v) => v / 1e5, b0 = (v) => n(B(v), 0), M = (v) => n(v / 1e3, 0), yy = (a, b) => (b > 0 ? (a / b - 1) * 100 : null), RED = "var(--bad)";  // B = 억 달러 · M = 백만 달러 (검증 표)
+  const qn = (q0, i) => { const k = +q0.slice(0, 4) * 4 + +q0[5] - 1 + i; return `${String(Math.floor(k / 4)).slice(2)}.${(k % 4) + 1}Q`; };
+  const qp = (t, sub, svg, leg) => `<div class="qp"><div class="qt"><b>${t}</b></div><div class="src" style="line-height:1.5">${sub}</div>${svg}${leg ? `<div class="src" style="padding:0 4px 4px">${leg}</div>` : ""}</div>`;
+  const sw = (c, t) => `<span style="color:${c}">■</span> ${t}`, balC = (V) => (i) => (V[i] < 0 ? RED : F4C.a), balLeg = `${sw(F4C.a, "흑자")} · ${sw(RED, "적자")}`;
+  // ① 연도별
+  const ys = Object.keys(H.yr).sort(), yN = ys.length - 1, YL = ys.map((y, i) => y.slice(2) + (H.ypart && i === yN ? "*" : "")), YX = ys.map((y) => B(H.yr[y][0])), YB = ys.map((y) => B(H.yr[y][0] - H.yr[y][1]));
+  const y1 = ys[yN].slice(2), y0 = ys[yN - 1].slice(2), yt = `${y1}년${H.ypart ? ` ${H.ypart}` : ""}`;
+  const p1 = qp(`연도별 수출 <span class="src">(억$)</span>`, `${yt} <b>${n(YX[yN])}억$</b> — ${y0}년 한 해(${n(YX[yN - 1])}억$)보다 <b>${sg(yy(YX[yN], YX[yN - 1]))}</b>`, f4Bars(YL, [{ n: "수출", v: YX, c: F4C.a }]));
+  const p2 = qp(`연도별 무역수지 <span class="src">(억$)</span>`, `${yt} 흑자 <b>${n(YB[yN])}억$</b>${YB[yN - 1] > 0 ? ` — ${y0}년(${n(YB[yN - 1])}억$)의 ${n(YB[yN] / YB[yN - 1], 1)}배` : ""} · 적자였던 해: ${ys.filter((_, i) => YB[i] < 0).map((y) => y.slice(2) + "년").join("·") || "없음"}`,
+    f4Bars(YL, [{ n: "무역수지", v: YB, c: balC(YB) }]), balLeg);
+  // ② 분기별 (덜 찬 마지막 분기는 그림에서 뺌 — 두 달 치라 꺾인 것처럼 보임)
+  const QX = H.qt.x, QI = H.qt.im, QA = QX.map((_, i) => qn(H.qt.q0, i)), qN = QX.length - (H.qpart ? 1 : 0), k = qN - 1, QL = QA.slice(0, qN), QB = QL.map((_, i) => B(QX[i] - QI[i]));
+  const p3 = qp(`분기별 수출 · 수입 <span class="src">(억$)</span>`, `${QL[k]} 수출 <b>${b0(QX[k])}억$</b> (1년 전보다 ${sg(yy(QX[k], QX[k - 4]))}) · 수입 ${b0(QI[k])}억$ (${sg(yy(QI[k], QI[k - 4]))})`,
+    f4Lines(QL, [{ n: "수출", v: QL.map((_, i) => B(QX[i])), c: F4C.a }, { n: "수입", v: QL.map((_, i) => B(QI[i])), c: F4C.b, below: true }]), `${sw(F4C.a, "수출")} · ${sw(F4C.b, "수입")}`);
+  const p4 = qp(`분기별 무역수지 <span class="src">(억$)</span>`, `${QL[k]} 흑자 <b>${n(QB[k])}억$</b>${QB[k] >= 1000 ? " — 분기 흑자가 1,000억$ 를 넘음" : ""} · 지난 분기 ${n(QB[k - 1])}억$ · 1년 전 ${n(QB[k - 4])}억$`, f4Bars(QL, [{ n: "무역수지", v: QB, c: balC(QB) }]), balLeg);
+  // ③ 업종별 (반도체 = 전체에서 차지하는 몫까지)
+  const S = H.sec, SN = Object.keys(S.rows).sort((a, b) => S.rows[b].at(-1) - S.rows[a].at(-1)), SL = S.rows[SN[0]].map((_, i) => qn(S.q0, i)), m = SL.length - 1, off = SL.indexOf(QA[0]), semi = S.rows["반도체"];
+  let p5 = "", p6 = "", kidSemi = "";
+  if (semi && off >= 0 && SL[m] === QL[k]) {
+    const shr = QL.map((_, i) => (semi[i + off] / QX[i]) * 100), ex = yy(QX[k] - semi[m], QX[k - 4] - semi[m - 4]), top = semi[m] >= Math.max(...semi);
+    p5 = qp(`반도체 분기 수출 <span class="src">(억$)</span>`, `${SL[m]} <b>${b0(semi[m])}억$</b> (1년 전보다 <b>${sg(yy(semi[m], semi[m - 4]))}</b>)${top ? ` — ${SL[0]} 뒤 가장 큼` : ""}`, f4Bars(SL, [{ n: "반도체", v: semi.map(B), c: F4C.b }]));
+    p6 = qp(`전체 수출 가운데 반도체 <span class="src">(%)</span>`, `${QL[k]} <b>${n(shr[k], 1)}%</b> (1년 전 ${n(shr[k - 4], 1)}%) · 반도체를 뺀 수출은 1년 전보다 <b>${sg(ex, 1)}</b>`, f4Lines(QL, [{ n: "반도체 비중", v: shr, c: F4C.b }]));
+    kidSemi = ` ${+QL[k][3]}분기엔 판 것의 ${n(shr[k])}%가 반도체였어요 (1년 전엔 ${n(shr[k - 4])}%). 반도체를 빼도 ${sg(ex)} 늘었어요.`;
+  }
+  const lastY = SL.map((q, i) => (q.startsWith(y0 + ".") ? i : -1)).filter((i) => i >= 0), pc = (v) => `<span class="${kcol(v)}">${sg(v)}</span>`;
+  const srow = (nm) => { const v = S.rows[nm];
+    return `<tr><td style="text-align:left"><b>${esc(nm)}</b></td><td><b>${n(B(v[m]), 1)}</b></td><td>${pc(yy(v[m], v[m - 4]))}</td><td>${pc(yy(v[m], v[m - 1]))}</td><td>${S.ytd?.[nm] ? n(B(S.ytd[nm]), 0) : "-"}<br><span class="src">${n(B(lastY.reduce((a, i) => a + v[i], 0)), 0)}</span></td><td>${tinySpark(v, `${esc(nm)} ${SL[0]}~${SL[m]} 분기 수출`)}</td></tr>`; };
+  // 🔎 검증용 표 — 블로그 표와 같은 숫자 (백만 달러로 줄임), 최신이 위
+  const ng = (v) => (v < 0 ? `<span style="color:var(--bad-ink)">${M(v)}</span>` : M(v)), tb = (head, rows) => `<div class="tbl-wrap"><table class="compact"><thead><tr>${head.map((x, i) => `<th${i ? "" : ' style="text-align:left"'}>${x}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table></div>`;
+  const r3 = (lab, x, im) => `<tr><td style="text-align:left">${lab}</td><td>${M(x)}</td><td>${M(im)}</td><td>${ng(x - im)}</td></tr>`;
+  const vt1 = tb(["연도", "수출", "수입", "무역수지"], [...ys].reverse().map((y) => r3(`${y}${H.ypart && y === ys[yN] ? ` (${H.ypart})` : ""}`, H.yr[y][0], H.yr[y][1])));
+  const vt2 = tb(["분기", "수출", "수입", "무역수지"], QA.map((q, i) => r3(`${q}${H.qpart && i === QA.length - 1 ? ` (${H.qpart})` : ""}`, QX[i], QI[i])).reverse());
+  const vt3 = tb(["분기", ...SN], SL.map((q, i) => `<tr><td style="text-align:left">${q}</td>${SN.map((nm) => { const v = S.rows[nm]; return `<td>${M(v[i])}${i >= 4 ? `<br>${pc(yy(v[i], v[i - 4]))}` : ""}</td>`; }).join("")}</tr>`).reverse());
+  const part = H.qpart ? ` · 분기 그림은 ${QL[k]} 까지 — ${QA.at(-1)} 는 ${H.qpart} 두 달 치만 나와서 뺐어요 (수출 ${b0(QX.at(-1))}억$ · 흑자 ${b0(QX.at(-1) - QI.at(-1))}억$)` : "";
+  return `<section data-jump="🇰🇷 연도별·분기별 수출입" data-jname="🇰🇷 연도별·분기별 수출입" style="margin-top:8px"><div class="card"><b>📚 수출입 한눈에 — 연도별 · 분기별 · 업종별</b> <span class="src">${esc(String(H.d).slice(5).replace("-", "/"))} 표 기준</span>
+    <div class="kidbox" style="margin-top:6px">🐣 올해 ${esc(H.ypart || "한 해")} 동안 외국에 판 물건이 ${n(YX[yN])}억$ 로, 작년 한 해 전체(${n(YX[yN - 1])}억$)보다 ${sg(yy(YX[yN], YX[yN - 1]))} 많아요. 판 것에서 사 온 것을 뺀 무역흑자는 ${n(YB[yN])}억$ 예요 (작년 ${n(YB[yN - 1])}억$).${kidSemi}</div>
+    <div class="qgrid">${p1}${p2}${p3}${p4}${p5}${p6}</div>
+    <div class="note src">억$ = 억 달러${H.ypart ? ` · * ${y1}년은 ${esc(H.ypart)}` : ""}${part}</div>
+    <div style="margin-top:8px"><b>업종별 수출 — ${SL[m]}</b> <span class="src">큰 순서 · 억$</span></div>
+    ${tb(["업종", `${SL[m]}`, "1년 전보다", "지난 분기보다", `${y1}년 ${esc(H.ypart || "")}<br><span class="src">${y0}년 한 해</span>`, `흐름<br><span class="src">${SL[0]}~</span>`], SN.map(srow))}
+    ${(H.links || []).length ? `<div class="note" style="margin-top:8px">🔗 <b>원문 자료 (직접 확인)</b>: ${H.links.map(([t, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`).join(" · ")}</div>` : ""}
+    <details style="margin-top:6px"><summary>🔎 검증용 숫자 표 — 받은 표와 같은 숫자 (백만 달러 · 최신이 위)</summary>
+      <div class="src" style="margin-top:6px">① 연도별</div>${vt1}<div class="src" style="margin-top:8px">② 분기별</div>${vt2}<div class="src" style="margin-top:8px">③ 업종별 분기 수출 · 아래 줄 = 1년 전보다</div>${vt3}</details>
+    ${(H.notes || []).length ? `<ul class="irl" style="margin-top:6px">${H.notes.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
+    <div class="note src">출처: ${esc(H.src || "")} · 새 표를 받으면 칸을 덧붙여요 (자동 아님) · 매수·매도 추천 아님</div></div></section>`;
+}
 async function renderExports() {
   const get = (f) => fetch(`data/${f}.json?t=` + Date.now(), { cache: "no-store" }).then((r) => r.json()).catch(() => ({}));
   if (!EXP || !EXP.ramen) EXP = await get("exports");
   if (!XT) XT = await get("exp_ten");
   if (!TWR) TWR = await get("tw_rev");
   const h = XP_ITEMS.map(xpItem).join("");
-  $("#exportsBody").innerHTML = h ? expBanner() + krAllHTML() + sggHTML() + `<div id="twRev">${twRevHTML()}</div>` + h : `<div class="empty">수출 데이터를 불러오지 못했어요.</div>`;
+  $("#exportsBody").innerHTML = h ? expBanner() + krAllHTML() + krHistHTML() + sggHTML() + `<div id="twRev">${twRevHTML()}</div>` + h : `<div class="empty">수출 데이터를 불러오지 못했어요.</div>`;
   jumpBar("#exportsBody", "#expJump", "🔎 품목 검색 (예: 화장품) → Enter");
   setTimeout(kcGo, 50);
 }
 /* ---------- 🇹🇼 대만 기업 월매출 판 (사용자 12/6 대만 20종목 표 그림: "해외 기업 팔로우할 때 이렇게 · 월매출 + 26E 매출(원화)·영업이익 + 주가 12·24개월") ← data/tw_rev.json (collector/tw_rev.py) ---------- */
+const tinySpark = (A, lab) => { const V = (A || []).filter((v) => v != null); if (V.length < 2) return `<span class="src">-</span>`; const mx = Math.max(...V), mn = Math.min(...V), W = 64, H = 20;  // 작은 선 그림 (오르면 빨강·내리면 파랑)
+  return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="vertical-align:middle" role="img" aria-label="${lab}"><polyline fill="none" stroke="${V.at(-1) >= V[0] ? "var(--bad)" : "var(--s1)"}" stroke-width="1.5" points="${V.map((v, i) => `${(1 + (i / (V.length - 1)) * (W - 2)).toFixed(1)},${(H - 2 - ((v - mn) / (mx - mn || 1)) * (H - 4)).toFixed(1)}`).join(" ")}"/></svg>`; };
 let TWR = null, TWS = "yoy", TWO = -1;  // 줄 순서: 그림처럼 YoY 큰 순서 · 칸 이름 누르면 바뀜
 function twSort(k) { TWO = TWS === k ? -TWO : -1; TWS = k; $("#twRev").innerHTML = twRevHTML(); }
 function twRevHTML() {
@@ -4705,8 +4757,7 @@ function twRevHTML() {
   const cl = (v) => (v > 0 ? "var(--bad)" : v < 0 ? "var(--s1)" : "var(--ink)"), no = `<span class="src">-</span>`;
   const pc = (v, d = 1) => (v == null ? no : `<span style="color:${cl(v)}">${v > 0 ? "+" : ""}${n(v, d)}%</span>`);
   const kw = (v) => { if (v == null || !fx) return no; const w = v * fx, a = Math.abs(w); return a >= 1e12 ? n(w / 1e12, a >= 1e13 ? 0 : 1) + "조" : n(w / 1e8, 0) + "억"; };  // 대만달러 → 원
-  const sp = (A, lab) => { const V = (A || []).filter((v) => v != null); if (V.length < 2) return no; const mx = Math.max(...V), mn = Math.min(...V), W = 64, H = 20;
-    return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="vertical-align:middle" role="img" aria-label="${lab}"><polyline fill="none" stroke="${V.at(-1) >= V[0] ? "var(--bad)" : "var(--s1)"}" stroke-width="1.5" points="${V.map((v, i) => `${(1 + (i / (V.length - 1)) * (W - 2)).toFixed(1)},${(H - 2 - ((v - mn) / (mx - mn || 1)) * (H - 4)).toFixed(1)}`).join(" ")}"/></svg>`; };
+  const sp = tinySpark;
   const bar = (v) => (v == null ? "" : `<div style="height:4px;background:var(--surface-2);border-radius:2px;margin-top:2px"><div style="height:4px;border-radius:2px;width:${Math.min(Math.abs(v), 200) / 2}%;background:${cl(v)}"></div></div>`);  // 그림의 막대 (±200% 에서 가득)
   const R = [...T.rows].sort((a, b) => ((a[TWS] ?? -Infinity) - (b[TWS] ?? -Infinity)) * TWO), y0 = T.fy ? String(T.fy).slice(2) : "올해", y1 = T.fy ? String(T.fy + 1).slice(2) : "내년";
   const sth = (k, t) => `<span onclick="twSort('${k}')" style="cursor:pointer${TWS === k ? ";color:var(--ink);text-decoration:underline" : ""}">${t}${TWS === k ? (TWO < 0 ? " ▼" : " ▲") : ""}</span>`;
