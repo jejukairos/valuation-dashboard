@@ -1232,6 +1232,13 @@ def main():
     except Exception as e:  # noqa: BLE001 - 못 받으면 화면은 직전 값 그대로
         REPORT.block("📊 섹터별 대표 ETF", str(e)[:80])
 
+    print("■ 🇹🇼 대만 기업 월매출 판 (📦 수출입 탭)")
+    try:
+        import tw_rev
+        tw_rev.collect()
+    except Exception as e:  # noqa: BLE001 - 못 받으면 화면은 직전 값 그대로
+        REPORT.block("🇹🇼 대만 월매출", str(e)[:80])
+
     print("■ 🇺🇸 빅테크 8곳 고점 대비·올해 수익률 (📡 신호 탭 미국)")
     try:
         import bigtech

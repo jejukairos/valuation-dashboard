@@ -4690,10 +4690,37 @@ async function renderExports() {
   const get = (f) => fetch(`data/${f}.json?t=` + Date.now(), { cache: "no-store" }).then((r) => r.json()).catch(() => ({}));
   if (!EXP || !EXP.ramen) EXP = await get("exports");
   if (!XT) XT = await get("exp_ten");
+  if (!TWR) TWR = await get("tw_rev");
   const h = XP_ITEMS.map(xpItem).join("");
-  $("#exportsBody").innerHTML = h ? expBanner() + krAllHTML() + sggHTML() + h : `<div class="empty">수출 데이터를 불러오지 못했어요.</div>`;
+  $("#exportsBody").innerHTML = h ? expBanner() + krAllHTML() + sggHTML() + `<div id="twRev">${twRevHTML()}</div>` + h : `<div class="empty">수출 데이터를 불러오지 못했어요.</div>`;
   jumpBar("#exportsBody", "#expJump", "🔎 품목 검색 (예: 화장품) → Enter");
   setTimeout(kcGo, 50);
+}
+/* ---------- 🇹🇼 대만 기업 월매출 판 (사용자 12/6 대만 20종목 표 그림: "해외 기업 팔로우할 때 이렇게 · 월매출 + 26E 매출(원화)·영업이익 + 주가 12·24개월") ← data/tw_rev.json (collector/tw_rev.py) ---------- */
+let TWR = null, TWS = "yoy", TWO = -1;  // 줄 순서: 그림처럼 YoY 큰 순서 · 칸 이름 누르면 바뀜
+function twSort(k) { TWO = TWS === k ? -TWO : -1; TWS = k; $("#twRev").innerHTML = twRevHTML(); }
+function twRevHTML() {
+  const T = TWR, fx = T?.fx;
+  if (!T?.rows?.length) return "";
+  const cl = (v) => (v > 0 ? "var(--bad)" : v < 0 ? "var(--s1)" : "var(--ink)"), no = `<span class="src">-</span>`;
+  const pc = (v, d = 1) => (v == null ? no : `<span style="color:${cl(v)}">${v > 0 ? "+" : ""}${n(v, d)}%</span>`);
+  const kw = (v) => { if (v == null || !fx) return no; const w = v * fx, a = Math.abs(w); return a >= 1e12 ? n(w / 1e12, a >= 1e13 ? 0 : 1) + "조" : n(w / 1e8, 0) + "억"; };  // 대만달러 → 원
+  const sp = (A, lab) => { const V = (A || []).filter((v) => v != null); if (V.length < 2) return no; const mx = Math.max(...V), mn = Math.min(...V), W = 64, H = 20;
+    return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="vertical-align:middle" role="img" aria-label="${lab}"><polyline fill="none" stroke="${V.at(-1) >= V[0] ? "var(--bad)" : "var(--s1)"}" stroke-width="1.5" points="${V.map((v, i) => `${(1 + (i / (V.length - 1)) * (W - 2)).toFixed(1)},${(H - 2 - ((v - mn) / (mx - mn || 1)) * (H - 4)).toFixed(1)}`).join(" ")}"/></svg>`; };
+  const bar = (v) => (v == null ? "" : `<div style="height:4px;background:var(--surface-2);border-radius:2px;margin-top:2px"><div style="height:4px;border-radius:2px;width:${Math.min(Math.abs(v), 200) / 2}%;background:${cl(v)}"></div></div>`);  // 그림의 막대 (±200% 에서 가득)
+  const R = [...T.rows].sort((a, b) => ((a[TWS] ?? -Infinity) - (b[TWS] ?? -Infinity)) * TWO), y0 = T.fy ? String(T.fy).slice(2) : "올해", y1 = T.fy ? String(T.fy + 1).slice(2) : "내년";
+  const sth = (k, t) => `<span onclick="twSort('${k}')" style="cursor:pointer${TWS === k ? ";color:var(--ink);text-decoration:underline" : ""}">${t}${TWS === k ? (TWO < 0 ? " ▼" : " ▲") : ""}</span>`;
+  const mo = +T.ym.slice(5), late = R.filter((r) => r.ym !== T.ym);
+  const tr = (r) => `<tr><td style="text-align:left;white-space:normal;min-width:7.5em;line-height:1.3"><b>${esc(r.n)}</b> <span class="src">${esc(r.c)}</span>${r.hi ? ` <span style="font-size:11px;padding:0 5px;border-radius:8px;background:var(--bad);color:#fff;white-space:nowrap">최고</span>` : ""}<br><span class="src">${esc(r.g)}${r.ym !== T.ym ? ` · ${+r.ym.slice(5)}월 숫자` : ""}</span></td>
+    <td style="line-height:1.35">${kw(r.rev)}<br><b>${pc(r.yoy)}</b>${bar(r.yoy)}</td><td style="text-align:center">${sp(r.s, "24개월 월매출")}</td>
+    <td style="line-height:1.35">${pc(r.mom)}<br>${pc(r.y3)}</td><td>${pc(r.ytd)}</td>
+    <td style="line-height:1.35">${kw(r.re?.[0])}<br>${kw(r.re?.[1])}</td><td style="line-height:1.35">${kw(r.ni?.[0])}<br>${kw(r.ni?.[1])}</td><td>${r.opm == null ? no : n(r.opm, 0) + "%"}</td>
+    <td style="line-height:1.35">${pc(r.r12, 0)}<br>${pc(r.r24, 0)}</td><td style="text-align:center">${sp(r.px, "24개월 주가")}</td></tr>`;
+  return `<div class="card" id="twrev" style="margin-bottom:12px"><div class="chart-title" style="margin-top:0"><b>🇹🇼 대만 기업 월매출 — ${esc(T.ym)} 공시 완료 ${R.length - late.length}종목</b> <span class="src">${late.length ? `아직 ${late.length}종목은 지난달 숫자 · ` : ""}매달 10일까지 지난달 매출 공시 · 원화 환산 (1대만달러 = ${n(fx, 2)}원)</span></div>
+    <div class="kidbox">🐣 대만 회사는 <b>매달</b> 지난달 매출을 공시해요. 한국 회사 분기 실적보다 먼저 나와서 반도체·기판·아이폰 쪽 분위기를 미리 볼 수 있어요. <b>YoY</b> = 1년 전 같은 달보다 얼마나 늘었나 · <b>최고</b> = 지금까지 가장 많이 판 달이에요. 줄 순서는 칸 이름을 누르면 바뀌어요 (옆으로 밀면 예상 실적·주가가 더 나와요).</div>
+    <div class="tbl-wrap"><table class="compact"><thead><tr><th style="text-align:left">종목 <span class="src">묶음</span></th><th style="line-height:1.35">${sth("rev", `${mo}월 매출`)}<br>${sth("yoy", "YoY")}</th><th style="text-align:center">매출<br>24개월</th><th style="line-height:1.35">${sth("mom", "MoM")}<br>${sth("y3", "3개월 YoY")}</th><th>${sth("ytd", "연초누계<br>YoY")}</th>
+      <th style="line-height:1.35">매출 ${y0}E<br>매출 ${y1}E</th><th style="line-height:1.35">순이익 ${y0}E<br>순이익 ${y1}E</th><th>${sth("opm", "영업<br>이익률")}</th><th style="line-height:1.35">${sth("r12", "주가 12개월")}<br>${sth("r24", "24개월")}</th><th style="text-align:center">주가<br>24개월</th></tr></thead><tbody>${R.map(tr).join("")}</tbody></table></div>
+    <div class="note src" style="margin-top:6px">⚠ <b>영업이익 예상치</b>는 무료 자료에 없어서 <b>순이익 예상</b> (증권사 평균 예상 EPS × 주식 수)과 <b>영업이익률</b> (최근 12개월 실제)로 대신 보여 줘요 · 예상 매출·순이익 = 야후 (증권사 평균, 없는 회사는 -) · ${y0}E·${y1}E 는 해가 바뀌어 결산이 나오면 저절로 ${y1}E·${T.fy ? String(T.fy + 2).slice(2) : ""}E 로 넘어가요 · 월매출 = 대만 거래소 공시 (FinMind 공개 자료) · MoM = 전달 대비 · 3개월 YoY = 최근 3달 합계의 1년 전 대비 · 주가 = 대만달러 기준 등락률 (${esc(R.find((r) => r.pd)?.pd || "")}) · 금액은 오늘 환율로 바꾼 원화 · ${esc(T.updated_at || "")} · 매수·매도 추천 아님</div></div>`;
 }
 // 🔔 새 소식 탭 (사용자 11/11 "오늘·어제·그 주에 바뀐 것·올라온 것을 가장 최신이 위로 — 놓치지 않게 · 자동으로 업데이트한 것도 · 보유 → 관심 → 공동")
 //   ← data/feed.json (collector/feed.py: 실적·IR·리포트·증권사 요약·공시·수출·추정치 + 사이트 반영 커밋, 7일 · tg.yml·update.yml)
