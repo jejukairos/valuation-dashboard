@@ -5,7 +5,7 @@
   python collector/sector_etf.py [--test]"""
 import re
 import sys
-from datetime import date
+from datetime import date, datetime, timezone
 
 from common import DATA, REPORT, now_kst, read_json, write_json
 
@@ -26,6 +26,12 @@ FALL = FIX + [("반도체", "396500", "TIGER 반도체TOP10"), ("반도체 소�
               ("태양광·ESS", "457990", "PLUS 태양광&ESS"), ("신재생", "385510", "KODEX 신재생에너지액티브"), ("여행·레저", "228800", "TIGER 여행레저"),
               ("K팝·엔터", "475050", "ACE KPOP포커스"), ("소프트웨어", "157490", "TIGER 소프트웨어"), ("광통신·위성", "0219B0", "KoAct 광통신&위성네트워크액티브"),
               ("건설", "117700", "KODEX 건설"), ("은행", "466940", "TIGER 은행고배당플러스TOP10"), ("증권", "102970", "KODEX 증권")]
+# 🇺🇸 미국 (사용자 12/6 "미국 ETF도 · CIBR·BUG · 섹터별 대표 ETF · 누르면 비중·시가총액 · 거래대금") — (업종, 티커)
+# shortcut: 손 목록 = 내 차트 📊 지수·ETF 의 미국 업종 ETF (11/30 업종마다 순자산 가장 큰 것, draw.js DW_IDX) + 사이버보안 2개 — 미국은 자동 고르기 없음, 1등이 바뀌면 여기만
+US = [("S&P 500", "SPY"), ("나스닥100", "QQQ"),("기술", "VGT"), ("반도체", "SMH"), ("소프트웨어", "IGV"), ("사이버보안", "CIBR"), ("사이버보안", "BUG"),
+      ("금융", "XLF"), ("헬스케어", "XLV"), ("바이오", "XBI"), ("리츠", "VNQ"), ("에너지", "XLE"), ("산업재", "XLI"), ("방산·항공", "ITA"),
+      ("유틸리티", "XLU"), ("우라늄·원전", "URA"), ("경기소비재", "XLY"), ("통신·미디어", "XLC"), ("필수소비재", "XLP"), ("소재", "XLB"),
+      ("금광", "GDX"), ("K-뷰티", "KBTY")]
 
 
 def screen(items):
@@ -50,8 +56,9 @@ def row(code, name, df, cap=None, amt=None):
     t, y, c = df.iloc[-1], df.iloc[-2], df["Close"]
     w = c.resample("W-FRI").last().dropna()
     ma = lambda s, k: round(float(s.iloc[-k:].mean()), 2) if len(s) >= k else None  # noqa: E731
-    return {"c": code, "n": name, "d": f"{df.index[-1]:%Y-%m-%d}", "p": float(t["Close"]), "o": float(t["Open"]), "h": float(t["High"]),
-            "l": float(t["Low"]), "pc": float(y["Close"]), "r": round((t["Close"] / y["Close"] - 1) * 100, 2), "cap": cap, "amt": amt,
+    f = lambda v: round(float(v), 2)  # noqa: E731 - 미국 달러 가격 소수점 둘째 자리까지
+    return {"c": code, "n": name, "d": f"{df.index[-1]:%Y-%m-%d}", "p": f(t["Close"]), "o": f(t["Open"]), "h": f(t["High"]),
+            "l": f(t["Low"]), "pc": f(y["Close"]), "r": round(float(t["Close"] / y["Close"] - 1) * 100, 2), "cap": cap, "amt": amt,
             "m20": ma(c, 20), "w20": ma(w, 20), "m200": ma(c, 200)}
 
 
@@ -74,6 +81,52 @@ def analysis(j):
             "flow": {k.replace("cumulativeNetInflow", ""): v for k, v in fl.items() if k != "referenceDate"}, "fd": fl.get("referenceDate"),
             "secw": [[x["detailTypeCode"], x["weight"]] for x in j.get("sectorPortfolioList") or [] if x.get("weight")],
             "sum": re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", j.get("etfSummary") or "")).strip()[:500]}
+
+
+def _short(s):
+    """휴대폰 폭에 맞게 회사 이름 꼬리 ('Inc Class A' · 'Co Ltd ADR' · '& Co') 뺌."""
+    return re.sub(r",?\s+(?:(?:&|and)\s+)?(?:Inc|Corp|Corporation|Co|Company|Ltd|PLC|Holdings?|Ordinary|Class|ADR|NV|SA|AG|SE)\b.*$", "", s or "") or s
+
+
+def analysis_us(t, df):
+    """🇺🇸 야후 → 한국 analysis 와 같은 모양 (위 10종목 비중 · 순자산 · 총보수 · 분배금) · 수익률 = 일봉 종가로 (분배금 뺀 주가 기준)."""
+    import yfinance as yf
+    tk = yf.Ticker(t)
+    i, fd, c = tk.info or {}, tk.funds_data, df["Close"]
+    back = lambda k: round(float(c.iloc[-1] / c.iloc[-1 - k] - 1) * 100, 2) if len(c) > k else None  # noqa: E731 - k 거래일 전 대비
+    py = c[c.index.year < c.index[-1].year]
+    ta, inc = i.get("totalAssets"), i.get("fundInceptionDate")
+    return {"top": [[_short(r["Name"]), s, round(float(r["Holding Percent"]) * 100, 2)] for s, r in fd.top_holdings.head(10).iterrows()],
+            "ln": i.get("longName"), "iss": i.get("fundFamily"), "lst": f"{datetime.fromtimestamp(inc, timezone.utc):%Y%m%d}" if inc else None,
+            "fee": i.get("netExpenseRatio"), "nav": i.get("navPrice"), "aum": f"{ta / 1e8:,.0f}억 달러" if ta else None, "aum_v": ta,
+            "ret": {"W1": back(5), "M1": back(21), "M3": back(63), "M6": back(126), "Y1": back(252),
+                    "YTD": round(float(c.iloc[-1] / py.iloc[-1] - 1) * 100, 2) if len(py) else None},
+            "rd": f"{c.index[-1]:%Y.%m.%d}", "div": None if i.get("yield") is None else round(i["yield"] * 100, 2),
+            "secw": sorted([[k, round(v * 100, 1)] for k, v in (fd.sector_weightings or {}).items() if v], key=lambda x: -x[1])}
+
+
+def collect_us(prev):
+    """🇺🇸 미국 대표 ETF → 한국 rows 와 같은 모양 (cap = 순자산, amt = 그날 종가 × 거래량, 둘 다 억 달러) · 못 받은 칸은 지난번 그대로."""
+    from board import us_ohlcv
+    old, rows = {r["c"]: r for r in prev.get("us") or []}, []
+    px = us_ohlcv([t for _, t in US], period="2y", adj=False, least=2)  # adj=False = 증권사 차트와 같은 값 (분배금 안 뺌)
+    for sec, t in US:
+        o = old.get(t) or {}
+        if t not in px:
+            REPORT.block("📊 미국 대표 ETF", f"{t}: 일봉 못 받음")
+            if o:
+                rows.append(o)
+            continue
+        df = px[t]
+        r = row(t, t, df, o.get("cap"), round(float(df["Close"].iloc[-1] * df["Volume"].iloc[-1]) / 1e8, 2))
+        try:
+            h = analysis_us(t, df)
+            r["cap"] = round(h["aum_v"] / 1e8, 2) if h.get("aum_v") else r["cap"]
+        except Exception as e:  # noqa: BLE001 - 못 받으면 지난번 비중 그대로
+            h = o.get("hold")
+            REPORT.block("📊 미국 ETF 안에 든 종목", f"{t}: {str(e)[:50]}")
+        rows.append({**r, "hold": h, "sec": sec})
+    return rows
 
 
 def collect():
@@ -115,8 +168,13 @@ def collect():
         rows.append({**r, "sec": p["sec"], "a2": p.get("a2")})
     if not rows:
         raise RuntimeError("ETF 가격을 하나도 못 받음")
-    write_json(DATA / "sector_etf.json", {"updated_at": now_kst().strftime("%Y-%m-%d %H:%M"), "pick_d": pick_d, "pick": pick, "rows": rows})
-    print(f"📊 섹터별 대표 ETF {len(rows)}/{len(pick)}개 · {rows[0]['d']} · 고른 날 {pick_d}")
+    try:
+        us = collect_us(prev)
+    except Exception as e:  # noqa: BLE001 - 미국이 통째로 안 되면 지난번 그대로
+        us = prev.get("us") or []
+        REPORT.block("📊 미국 대표 ETF", str(e)[:60])
+    write_json(DATA / "sector_etf.json", {"updated_at": now_kst().strftime("%Y-%m-%d %H:%M"), "pick_d": pick_d, "pick": pick, "rows": rows, "us": us})
+    print(f"📊 섹터별 대표 ETF {len(rows)}/{len(pick)}개 · 미국 {len(us)}/{len(US)}개 · {rows[0]['d']} · 고른 날 {pick_d}")
 
 
 if __name__ == "__main__":
@@ -141,6 +199,13 @@ if __name__ == "__main__":
                       "deviationSign": "-", "deviationRate": 0.09, "cumulativeNetInflowList": {"referenceDate": "2026.12.03", "cumulativeNetInflow1w": "-197억"}})
         assert h["top"] == [["SK하이닉스", "000660", 26.86]] and h["dev"] == -0.09 and h["flow"] == {"1w": "-197억"}, h
         assert len({c for _, c, _ in FALL}) == len(FALL) == 23
+        assert len({t for _, t in US}) == len(US), "미국 티커 겹침"
+        assert [_short(x) for x in ["Taiwan Semiconductor Manufacturing Co Ltd ADR", "JPMorgan Chase & Co", "Eli Lilly and Co",
+                                    "Johnson & Johnson", "Alphabet Inc Class A", "ExxonMobil Holdings Corp"]] == \
+            ["Taiwan Semiconductor Manufacturing", "JPMorgan Chase", "Eli Lilly", "Johnson & Johnson", "Alphabet", "ExxonMobil"]
         print("ok")
+    elif sys.argv[1:] == ["--us"]:  # 미국만 받아 보기 (파일은 안 씀)
+        for r in collect_us(read_json(DATA / "sector_etf.json") or {}):
+            print(r["c"], r["sec"], r["d"], r["p"], r["r"], "cap", r["cap"], "amt", r["amt"], "top", (r.get("hold") or {}).get("top", [])[:2])
     else:
         collect()
