@@ -649,6 +649,8 @@ function stockCard(c) {
 const UP_HL = "background:#ffe45c;color:#3a2f00;border-radius:4px;padding:0 3px";  // 📌 확정 = 진한 노란 형광펜 (어두운 화면에서도 글자색 고정)
 const UP_HL2 = "background:#fff6c4;color:#3a2f00;border-radius:4px;padding:0 3px;border-bottom:1.5px dashed #b39500";  // ⏳ 예상 = 연한 형광펜 + 점선
 const upHl = (r) => (r.dl ? UP_HL2 : UP_HL), upFix = (r) => (r.dl ? "⏳" : "📌");
+// 사용자 12/6 "일정이면 날짜 글자를 크게·굵게" — 날짜만 크게, 뒤 ' (설명)' 은 작은 회색
+const upDate = (s) => { const m = s.match(/^(.+?) (\(.*)$/); return `<b style="font-size:1.15em">${esc(m ? m[1] : s)}</b>${m ? ` <span class="src">${esc(m[2])}</span>` : ""}`; };
 const upImp = (r) => /^[⭐⚠]/.test(r.k || "");  // ★ 재료·⚠ 위험 = 중요
 const upMark = (r) => (/^⭐/.test(r.k || "") ? '<b style="color:#d03b3b">★</b>' : /^⚠/.test(r.k || "") ? "⚠" : "🗓");
 // 🔁 사용자 12/5 "이런 숫자들 굉장히 중요 — 주가가 바뀔 때마다 크로스체크, 어려우면 월~금 장 마감 후, 일주일 넘기지 말 것"
@@ -676,7 +678,7 @@ function xcheckHTML(c) {
   // 카드(max 4)는 ★·⚠ 를 먼저 고르고 남는 자리에 🗓 — 보이는 순서는 날짜순
   const pick = U.length > max ? [...U].sort((a, b) => upImp(b) - upImp(a) || a.d.localeCompare(b.d)).slice(0, max).sort((a, b) => a.d.localeCompare(b.d)) : U;
   const Y = String(new Date().getFullYear()), md = (d) => `${d.slice(0, 4) === Y ? "" : `${d.slice(2, 4)}년 `}${+d.slice(5, 7)}/${+d.slice(8, 10)}`;
-  const li = (r) => `<li>${upMark(r)} <span style="${upHl(r)}">${upFix(r)} <b>${esc(r.dl || md(r.d))}</b> ${esc(r.t)}</span>${r.src ? ` <span class="src">(${esc(r.src)})</span>` : ""}</li>`;
+  const li = (r) => `<li>${upMark(r)} <span style="${upHl(r)}">${upFix(r)} ${upDate(r.dl || md(r.d))} ${esc(r.t)}</span>${r.src ? ` <span class="src">(${esc(r.src)})</span>` : ""}</li>`;
   return `${chk}<div style="margin-top:8px;text-align:left"><b>⭐ 앞으로 일정</b> <span class="src">${U.length > max ? `중요한 ${max}개 / ${U.length}개 · 나머지는 종목 상세` : `${U.length}개`} · <b style="color:#d03b3b">★</b> 주가를 움직일 만한 재료 · <span style="${UP_HL}">📌 날짜 확정</span> · <span style="${UP_HL2}">⏳ 예상(쯤)</span> — 늦어지면 실망, 빨라지면 깜짝</span>
     <ul class="irl" style="margin-top:4px">${pick.map(li).join("")}</ul></div>`;
 }
@@ -4716,7 +4718,9 @@ const capPx = (cap, px) => (cap ? ` <span style="white-space:nowrap;font-size:14
 const feedCap = (code) => { const c = DASH.stocks.find((s) => s.code === code);
   return c && (c.market_cap || c.market_cap_usd) ? capPx(capTxt(c), c.price ? (c.currency === "USD" ? `$${n(c.price, 2)}` : `${n(c.price)}원`) : "") : ""; };  // 달러 옆 원화는 wonDOM 이 자동으로 붙임
 let FEED_PX = new Map();  // 시장·업종 줄의 종목 이름 → 오늘 종가 (sector_rank.json rows[].k 의 끝 = 종가) — renderFeed 가 채움
-const feedT = (x, noName) => (!noName && x.cap && x.nm && x.t.includes(x.nm) ? esc(x.t).replace(esc(x.nm), `<b>${esc(x.nm)}</b>${capPx(srCap(x.cap), FEED_PX.has(x.nm) ? `${n(FEED_PX.get(x.nm))}원` : "")}`) : esc(x.t));
+const feedT = (x, noName) => { const a = x.k === "⏰ 6개월 앞 일정" && x.t.match(/^(.*?) — (.*)$/s);  // 일정 날짜 크게 (12/6) · 늦게 넣은 꼬리는 회색
+  return a ? `${upDate(a[1])} — ${esc(a[2]).replace(/ (\(늦게 넣은 일정[^)]*\))$/, ' <span class="src">$1</span>')}` : feedT0(x, noName); };
+const feedT0 = (x, noName) => (!noName && x.cap && x.nm && x.t.includes(x.nm) ? esc(x.t).replace(esc(x.nm), `<b>${esc(x.nm)}</b>${capPx(srCap(x.cap), FEED_PX.has(x.nm) ? `${n(FEED_PX.get(x.nm))}원` : "")}`) : esc(x.t));
 const feedRow = (x, noName) => `<div class="note" style="margin:6px 0;line-height:1.55${x.bad ? ";color:var(--bad-ink)" : ""}"><span class="pill">${esc(x.k)}</span> ${x.name && !noName ? `<a href="${esc(x.go || "#")}"><b>${esc(x.name)}</b></a>${x.cap ? "" : feedCap(x.code)} ` : ""}${feedT(x, noName)}${!x.name && x.go ? ` <a href="${esc(x.go)}">보기</a>` : ""}${x.u ? ` <a href="${esc(x.u)}" target="_blank" rel="noopener">원문</a>` : ""}${x.hm ? ` <span class="src">${esc(x.hm)}</span>` : ""}</div>`
   + ((x.x || []).length ? `<ul class="irl" style="margin:-2px 0 8px">${x.x.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : "");
 // 사용자 11/13 "상세 화면이 아니라 오늘 있었던 일 그대로 · 실적발표면 내용 모두" → 실적은 🧾 실적 탭 카드 그대로, 리포트는 리포트 탭 줄 그대로 펼쳐서
@@ -8369,7 +8373,7 @@ function tlHTML(code) {
   const row = (r) => {
     const tn = tone(r), hl = r.up ? ` style="${upHl(r)}"` : tn ? ` style="background:color-mix(in srgb, var(--${tn}) 13%, transparent);color:var(--${tn}-ink);border-radius:4px;padding:0 3px"` : "";  // 앞으로 = 노란 형광펜
     const sub = [...(r.h ? [`그날 기사: ${r.h}`] : []), ...(r.x || [])], link = r.u ? ` <a href="${esc(r.u)}" target="_blank" rel="noopener">↗</a>` : "";
-    const line = `${r.up ? `${upMark(r)} ${upFix(r)} ` : ""}<span style="display:inline-block;min-width:${r.up ? 64 : 40}px;color:var(--ink-2)">${r.dl ? esc(r.dl) : md(r.d) + (r.up ? `(${wd(r.d)})` : "")}</span> <span class="src">${esc(r.k.replace(/^📢 /, ""))}</span> <span${hl}>${esc(r.t)}</span>${link}${r.src ? ` <span class="src">(${esc(r.src)})</span>` : ""}`;
+    const line = `${r.up ? `${upMark(r)} ${upFix(r)} ` : ""}<span style="display:inline-block;min-width:${r.up ? 64 : 40}px;color:var(--ink-2)">${r.up ? upDate(r.dl || `${md(r.d)}(${wd(r.d)})`) : r.dl ? esc(r.dl) : md(r.d)}</span> <span class="src">${esc(r.k.replace(/^📢 /, ""))}</span> <span${hl}>${esc(r.t)}</span>${link}${r.src ? ` <span class="src">(${esc(r.src)})</span>` : ""}`;
     return `<li>${sub.length ? `<details><summary>${line}</summary><div class="src" style="margin-left:44px">${sub.map(esc).join("<br>")}</div></details>` : line}</li>`;
   };
   const past = R.filter((r) => !r.up), up = R.filter((r) => r.up), old = past.slice(0, -15), rec = past.slice(-15);
@@ -8648,7 +8652,7 @@ async function cat6HTML() {
   const gp = (g) => { const [t, bg, fg] = GP[g] || GP.공통; return `<span style="background:${bg};color:${fg};border-radius:6px;padding:0 5px;font-size:12px;font-weight:700;white-space:nowrap">${t}</span>`; };
   const mv = (code) => { const c = DASH.stocks.find((s) => s.code === code)?.chart?.close, L = c?.length; return L > 60 && c[L - 61] ? (c[L - 1] / c[L - 61] - 1) * 100 : null; };
   const quiet = (a) => { const m = a.code ? mv(a.code) : null; return m == null ? "" : ` <span class="${Math.abs(m) < 5 ? "" : kcol(m)}" style="font-size:12.5px;white-space:nowrap${Math.abs(m) < 5 ? ";font-weight:700" : ""}">${Math.abs(m) < 5 ? "🤫 " : ""}3개월 주가 ${sg(m, 0)}</span>`; };
-  const head = (a, hot) => `${stars(star(a))} ${gp(a.g)} ${/^⚠/.test(a.k || "") ? "⚠ " : ""}${nm(a)} <span${hot ? ` style="${upHl(a)}"` : ""}>${upFix(a)} <b>${esc(a.dl || ymd(a.d))}</b> ${esc(a.t)}</span>${quiet(a)}${isNew(a) ? ' <span class="pill green" style="font-size:11px">🆕</span>' : ""}`;
+  const head = (a, hot) => `${stars(star(a))} ${gp(a.g)} ${/^⚠/.test(a.k || "") ? "⚠ " : ""}${nm(a)} <span${hot ? ` style="${upHl(a)}"` : ""}>${upFix(a)} ${upDate(a.dl || ymd(a.d))} ${esc(a.t)}</span>${quiet(a)}${isNew(a) ? ' <span class="pill green" style="font-size:11px">🆕</span>' : ""}`;
   const srcH = (a) => `${a.src ? esc(a.src) : ""}${a.u ? ` · <a href="${esc(a.u)}" target="_blank" rel="noopener">원문</a>` : ""}`;
   const row = (a, hot) => `<li style="margin:6px 0">${head(a, hot)}<div class="src">기준일 ${ymd(a.d0)} − 6개월 = 알림 ${ymd(a.al)}${a.late ? " · 🆕 새로 넣은 일정 (6개월 전 알림일은 이미 지남)" : ""}${a.src || a.u ? ` · ${srcH(a)}` : ""}</div></li>`;
   const crow = (a) => `<li style="margin:6px 0">${head(a)}${a.src || a.u ? `<div class="src">${srcH(a)}</div>` : ""}</li>`;
