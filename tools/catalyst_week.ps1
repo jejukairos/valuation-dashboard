@@ -13,7 +13,7 @@ function Log($m) { Add-Content -Path $log -Value "$(Get-Date -Format 'yyyy-MM-dd
 $py = Join-Path $repo ".venv\Scripts\python.exe"
 $claude = Join-Path $env:USERPROFILE ".local\bin\claude.exe"
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8; $OutputEncoding = New-Object System.Text.UTF8Encoding $false  # 파이썬에 넘길 때 BOM 없이
-$tl = "config/timeline.yaml"
+$tl = "config/timeline.yaml"; $kc = "config/keychart.yaml"  # keychart = 0번 묶음의 🔐 양자보안 표만 (사용자 12/6)
 $today = Get-Date -Format "yyyy-MM-dd"
 
 Log "시작"
@@ -39,7 +39,7 @@ $tools = "Read,Edit,Write,Grep,Glob,WebSearch,WebFetch"
 foreach ($b in @("캘린더·일정 현모") + $batches) {
     if (-not $b.Trim()) { continue }
     $n++
-    Copy-Item $tl "$tl.bak" -Force
+    Copy-Item $tl "$tl.bak" -Force; Copy-Item $kc "$kc.bak" -Force
     Remove-Item (Join-Path $td "catalyst_week_last.txt") -ErrorAction SilentlyContinue
     $prompt = "tools/catalyst_task.md 를 읽고 그대로 해줘 (맨 아래 '0번 묶음' 부분은 하지 마). 오늘: $today. 이번 종목: $b. 파일 수정만 하고 git 은 하지 마. 모든 답변은 쉬운 한국어로."
     $allow = $tools
@@ -49,19 +49,19 @@ foreach ($b in @("캘린더·일정 현모") + $batches) {
     }
     Log "묶음 $n : $b"
     & $claude -p $prompt --permission-mode acceptEdits --allowedTools $allow 2>&1 | Out-File -Append -FilePath $log -Encoding utf8
-    & $py -X utf8 tools\yaml_ok.py $tl 2>&1 | Out-Null
-    if ($LASTEXITCODE -ne 0) { Log "묶음 $n timeline.yaml 깨짐 - 이 묶음은 되돌림"; Copy-Item "$tl.bak" $tl -Force; continue }
+    & $py -X utf8 tools\yaml_ok.py $tl $kc 2>&1 | Out-Null
+    if ($LASTEXITCODE -ne 0) { Log "묶음 $n YAML 깨짐 - 이 묶음은 되돌림"; Copy-Item "$tl.bak" $tl -Force; Copy-Item "$kc.bak" $kc -Force; continue }
     $f = Join-Path $td "catalyst_week_last.txt"
     if (Test-Path $f) { $sum += Get-Content $f -Encoding UTF8 }
 }
-Remove-Item "$tl.bak" -ErrorAction SilentlyContinue
-git diff --quiet -- $tl
+Remove-Item "$tl.bak", "$kc.bak" -ErrorAction SilentlyContinue
+git diff --quiet -- $tl $kc
 if ($LASTEXITCODE -eq 0) { Log "바뀐 일정 없음 - 끝"; exit 0 }
 # 커밋 첫 줄 = 🔔 새 소식 탭 문장
 $new = ($sum | ForEach-Object { if ($_ -match "새 (\d+)") { [int]$Matches[1] } else { 0 } } | Measure-Object -Sum).Sum
 $late = ($sum | ForEach-Object { if ($_ -match "늦어짐 (\d+)") { [int]$Matches[1] } else { 0 } } | Measure-Object -Sum).Sum
 $msg = "⭐ 매주 일정 점검 ($(Get-Date -Format 'M/d')) — 구글 캘린더·일정 현모 + 보유·관심·공동 종목 앞으로 1년 일정 (검증·정정 포함): 새 재료 ${new}개 · 늦어짐 ${late}개`n`n" + (($sum | Select-Object -First 15 | ForEach-Object { "- $_" }) -join "`n") + "`n`nCo-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
-git commit -q -m $msg -- $tl
+git commit -q -m $msg -- $tl $kc
 for ($i = 0; $i -lt 3; $i++) {
     git push -q 2>&1 | Out-Null
     if ($LASTEXITCODE -eq 0) { Log "올림: 새 $new · 늦어짐 $late"; exit 0 }
