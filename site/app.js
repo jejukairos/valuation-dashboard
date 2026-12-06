@@ -7438,7 +7438,7 @@ function vcHTML(vc) {
   const ours = [...new Set((DASH?.stocks || []).map((c) => c.name))].sort((a, b) => b.length - a.length);
   const bold = (t) => ours.reduce((s, nm) => s.split(esc(nm)).join(`<b>${esc(nm)}</b>`), esc(t));
   return vc.map((v) => `<details class="fvt"${v.fold ? "" : " open"} style="margin-top:8px"><summary class="chart-title"><b>🔗 ${esc(v.t)}</b> <span class="src">굵은 글씨 = 이 사이트에서 보는 종목</span></summary>
-    <div class="tbl-wrap"><table class="compact" style="width:100%"><tbody>${v.rows.map(([s, x]) => `<tr><td style="white-space:nowrap;text-align:left"><b>${esc(s)}</b></td><td style="text-align:left;white-space:normal">${bold(x)}</td></tr>`).join("")}</tbody></table></div>
+    <div class="tbl-wrap"><table class="compact" style="width:100%"><tbody>${v.rows.map(([s, x]) => `<tr><td style="text-align:left"><b style="display:inline-block;max-width:9em">${esc(s)}</b></td><td style="text-align:left;white-space:normal">${bold(x)}</td></tr>`).join("")}</tbody></table></div>
     ${v.kid ? `<div class="kidbox" style="margin-top:6px">🐣 ${esc(v.kid)}</div>` : ""}${v.why ? `<div class="note src">${esc(v.why)}</div>` : ""}</details>`).join("");
 }
 // ⏱ AI 서버 부품 리드타임 (사용자 11/17: "리드타임 트래킹, 산업별로 · 특히 MLCC·ABF·DRAM·NAND · 완만해지면 위험 신호") ← keychart.yaml leadtime {items, weeks, fe}

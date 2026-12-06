@@ -51,7 +51,20 @@ async function px(code) {
   const now = new Date(Date.now() + 9 * 36e5), ymd = (d) => d.toISOString().slice(0, 10).replace(/-/g, ""), from = ymd(new Date(now - 13 * 365.25 * 864e5));
   const o = { t: [], o: [], h: [], l: [], c: [], v: [] };
   const add = (d8, op, hi, lo, cl, v) => { const c = +cl; if (!(c > 0)) return; o.t.push(`${d8.slice(2, 4)}-${d8.slice(4, 6)}-${d8.slice(6)}`); o.o.push(+op || c); o.h.push(+hi || c); o.l.push(+lo || c); o.c.push(c); o.v.push(+v || 0); };
-  if (fx) {
+  if (code === "BTC") {  // 🪙 사용자 12/6 "내 차트 지수 쪽에 비트코인" — 업비트 원화 일봉 (공개 시세, 17년 9월부터) · 한 번에 200개라 최신부터 거꾸로 이어 받음
+    const B = [];
+    for (let to = "", i = 0; i < 30; i++) {
+      const u = `https://api.upbit.com/v1/candles/days?market=KRW-BTC&count=200${to ? "&to=" + to : ""}`;
+      let r = await fetch(u, NV);
+      if (r.status === 429) { await new Promise((f) => setTimeout(f, 1100)); r = await fetch(u, NV); }  // 초당 횟수 제한이면 1초 쉬고 한 번 더
+      if (!r.ok) break;
+      const L = await r.json();
+      B.push(...L);
+      if (L.length < 200) break;
+      to = L.at(-1).candle_date_time_utc + "Z";
+    }
+    for (const x of B.reverse()) add(x.candle_date_time_kst.slice(0, 10).replace(/-/g, ""), x.opening_price, x.high_price, x.low_price, x.trade_price, x.candle_acc_trade_volume);
+  } else if (fx) {
     const r = await fetch(`https://api.stock.naver.com/chart/foreign/${ix ? "index/" + code : "item/" + code.replace(/\.$/, "")}/day?startDateTime=${from}0000&endDateTime=${ymd(now)}0000`, NV);
     if (!r.ok) return J({ err: "가격 없음" }, 404);
     for (const x of await r.json()) add(String(x.localDate), x.openPrice, x.highPrice, x.lowPrice, x.closePrice, x.accumulatedTradingVolume);
