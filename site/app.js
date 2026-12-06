@@ -4710,7 +4710,7 @@ function krHistHTML() {
   let p5 = "", p6 = "", kidSemi = "";
   if (semi && off >= 0 && SL[m] === QL[k]) {
     const shr = QL.map((_, i) => (semi[i + off] / QX[i]) * 100), ex = yy(QX[k] - semi[m], QX[k - 4] - semi[m - 4]), top = semi[m] >= Math.max(...semi);
-    p5 = qp(`반도체 분기 수출 <span class="src">(억$)</span>`, `${SL[m]} <b>${b0(semi[m])}억$</b> (1년 전보다 <b>${sg(yy(semi[m], semi[m - 4]))}</b>)${top ? ` — ${SL[0]} 뒤 가장 큼` : ""}`, f4Bars(SL, [{ n: "반도체", v: semi.map(B), c: F4C.b }]));
+    p5 = qp(`반도체 분기 수출 <span class="src">(억$)</span>`, `${SL[m]} <b>${b0(semi[m])}억$</b> (1년 전보다 <b>${sg(yy(semi[m], semi[m - 4]))}</b>)${top ? ` — ${SL[0]} 뒤 가장 큼` : ""}`, f4Bars(SL, [{ n: "반도체", v: semi.map(B), c: F4C.b }]).replace("<svg ", '<svg style="overflow:visible" '));  // 칸이 43개라 마지막 숫자가 오른쪽에서 잘림
     p6 = qp(`전체 수출 가운데 반도체 <span class="src">(%)</span>`, `${QL[k]} <b>${n(shr[k], 1)}%</b> (1년 전 ${n(shr[k - 4], 1)}%) · 반도체를 뺀 수출은 1년 전보다 <b>${sg(ex, 1)}</b>`, f4Lines(QL, [{ n: "반도체 비중", v: shr, c: F4C.b }]));
     kidSemi = ` ${+QL[k][3]}분기엔 판 것의 ${n(shr[k])}%가 반도체였어요 (1년 전엔 ${n(shr[k - 4])}%). 반도체를 빼도 ${sg(ex)} 늘었어요.`;
   }
