@@ -3,6 +3,15 @@
 # 예약 작업(tools/earnings_task.md 3-3)이 발표 3일 전부터 공개 기사·리포트에서 예상치를 찾아 넣고, 발표 뒤 실적을 채워요.
 #   분기 키 "26.3Q" (달력 분기) · src 출처 · items: {n 이름, est 예상, act 실적, u 단위(기본 미국 "$B" / 한국 "억원"), neutral: true = 많고 적음이 좋고 나쁨이 아님(CapEx 등)}
 #   memo: 한 줄 (일회성 손익 등)
+COST:
+  "26.4Q":   # 회계 27년 1분기 · 9~11월 (11/30 끝, 12주)
+    src: "발표 전 기사 모음 (12/7 검색) — 팁랭크스 = https://www.tipranks.com/news/costco-heads-into-q1-2027-earnings-heres-why-bernstein-expects-an-uneventful-quarter · 마켓비트 = https://www.marketbeat.com/earnings/reports/2026-12-10-costco-wholesale-co-stock/"
+    items:
+      - {n: 매출 (팁랭크스), est: 74.35}
+      - {n: 매출 (마켓비트), est: 74.42}
+      - {n: EPS (팁랭크스), est: 4.91, u: "$"}
+      - {n: EPS (마켓비트), est: 4.92, u: "$"}
+    memo: "12/10 장 마감 뒤 발표 (미국 동부 4:15pm, 콜 5pm = 한국 12/11 아침) · 예상이 기관마다 조금 다름: 매출 741억~748.5억$ (Zacks 가장 낮음·Futu 가장 높음), EPS 4.87~4.94$ · 1년 전 EPS 4.50$ (세금 혜택 빼면 4.34$, 기사 한 곳) · 기사: 12주 순매출 743.6억$(+12.7%)·기존점 +11.0% 로 이미 나와 매출은 거의 알려짐 — 볼 것은 이익률·회원비 · 번스타인 '조용한 분기', RBC 기존점 강하나 비싼 주가 우려"
 "035900":
   "26.3Q":
     src: "스마트투데이 10/16 (증권사 평균·iM증권 추정) — https://www.smarttoday.co.kr/ko-kr/articles/112766"
