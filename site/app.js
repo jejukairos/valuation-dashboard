@@ -26,7 +26,7 @@ function won(v) { return v == null ? "N/A" : n(v) + "원"; }
 let FXR = null;
 const FXCUR = { 대만달러: "TWD", 홍콩달러: "HKD", 스위스프랑: "CHF", 달러: "USD", $: "USD", 엔: "JPY", 유로: "EUR", "€": "EUR", 파운드: "GBP", "£": "GBP", 위안: "CNY" };
 const FXMAG = { 조: 1e12, 천억: 1e11, 억: 1e8, 천만: 1e7, 만: 1e4 };
-const FXRE = /(\d[\d,]*(?:\.\d+)?)\s?(조|천억|억|천만|만)\s?(대만달러|홍콩달러|스위스프랑|달러|유로|파운드|위안|엔(?!비|진|터)|\$|€|£)(?!\s?\(약?\s?[\d.,]+\s?[조억만]?원)/g;
+const FXRE = /(\d[\d,]*(?:\.\d+)?)\s?(조|천억|억|천만|만)\s?(대만달러|홍콩달러|스위스프랑|달러|유로|파운드|위안|엔(?!비|진|터)|\$|€|£)(?!\s?\(약?\s?[\d.,]+\s?[조억만]?\s?원)/g;  // '(약 3,840억 원)' 처럼 띄어 쓴 원화도 이미 있는 걸로 봄
 const wonize = (s) => s.replace(FXRE, (m, v, mag, u) => {
   const w = parseFloat(v.replace(/,/g, "")) * FXMAG[mag] * (FXR?.[FXCUR[u]] || NaN);
   return !(w > 0) ? m : `${m} (약 ${w >= 1e12 ? n(w / 1e12, w >= 1e14 ? 0 : 1) + "조" : w >= 1e8 ? n(w / 1e8) + "억" : n(w / 1e4) + "만"}원)`;
