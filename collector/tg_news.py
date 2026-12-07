@@ -200,7 +200,7 @@ def export(items, T, today):
         g = min((T[c][1] for c in x["codes"] if c in T), key=PRI.get, default="그 외")
         e = dg.get(x["id"]) or {}
         out.append({**{k: x[k] for k in ("id", "d", "hm", "t", "u", "src", "codes", "sec") if x.get(k)}, "g": g, "x": e.get("pts") or x["x"],
-                    "sch": e.get("sched") or sched([x["t"], *x["x"]], today), **({"ai": 1} if e else {}), **({"p": x["p"]} if x.get("p") else {})})
+                    "sch": e.get("sched") or sched([x["t"], *x["x"]], today), **({"ai": 1} if e else {}), **({"imp": e["imp"]} if e.get("imp") else {}), **({"p": x["p"]} if x.get("p") else {})})
     out.sort(key=lambda x: (x["d"], -PRI.get(x["g"], 3), x["hm"]), reverse=True)
     return {"updated_at": now_kst().strftime("%Y-%m-%d %H:%M"), "items": out,
             "source": f"텔레그램 뉴스 채널 {len(CH)}곳 ({' · '.join(CH.values())}) + 구글 뉴스 · 같은 기사는 하나로"}
@@ -249,7 +249,8 @@ def merge(path):
     for k, v in new.items():
         if isinstance(v, dict) and (v.get("pts") or v.get("sched")):
             dg[str(k)] = {"pts": [str(p) for p in v.get("pts") or []][:4], "sched": [{"when": str(s.get("when", "")), "what": str(s.get("what", "")), **({"kind": s["kind"]} if s.get("kind") else {})}
-                                                                             for s in v.get("sched") or [] if isinstance(s, dict)][:3], "d": now_kst().strftime("%Y-%m-%d")}
+                                                                             for s in v.get("sched") or [] if isinstance(s, dict)][:3], "d": now_kst().strftime("%Y-%m-%d"),
+                         **({"imp": int(v["imp"])} if str(v.get("imp", "")).isdigit() else {})}
     write_json(CACHE / "news_digest.json", {k: v for k, v in dg.items() if v.get("d", "") >= cut})
 
 

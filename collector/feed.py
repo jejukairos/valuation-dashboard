@@ -290,7 +290,7 @@ def build(today=None, days=DAYS, git=True):
             continue
         sr = a.get("src") or []
         x = [("🧠 " if a.get("ai") else "") + l for l in a.get("x") or []] + [f"📅 {s['when']} — {s['what']}" + (f" ({s['kind']})" if s.get("kind") else "") for s in a.get("sch") or []]
-        t = a["t"] + f" — {' · '.join(sr[:3])}" + (f" 외 {len(sr) - 3}곳" if len(sr) > 3 else "")
+        t = ("‼️ " if a.get("imp", 0) >= 3 else "") + a["t"] + f" — {' · '.join(sr[:3])}"  # ‼️ = Claude 가 원문을 읽고 '중요(실적·수주·규제·소송 등)'로 본 기사 + (f" 외 {len(sr) - 3}곳" if len(sr) > 3 else "")
         for code in [c for c in a.get("codes") or [] if c in S] or [""]:
             add(a["d"], code, "📰 뉴스" if code else "📰 업종 뉴스", t if code else f"[{'·'.join(a.get('sec') or [])}] {t}", u=a.get("u", ""), hm=a.get("hm", ""), g=None if code else "공통", x=x)
     # 🛠 사이트에 반영 · 🤖 자동 정리 (커밋 제목, 봇 정기 갱신은 뺌) — 제목에 종목 이름이 있으면 그 종목 묶음
@@ -450,7 +450,7 @@ def archive(items):
         old = []
     if not old:
         items = build(days=ARCH_FIRST, git=False)["items"]
-    key = lambda x: (x["d"], x.get("code", ""), x["k"]) + (() if x["k"] == "📈 추정치" else (x["t"].rsplit(" — ", 1)[0] if x["k"] == "📰 뉴스" else x["t"],))  # noqa: E731 - 뉴스는 쓴 곳이 늘어도 한 줄
+    key = lambda x: (x["d"], x.get("code", ""), x["k"]) + (() if x["k"] == "📈 추정치" else (x["t"].rsplit(" — ", 1)[0].removeprefix("‼️ ") if x["k"] == "📰 뉴스" else x["t"],))  # noqa: E731 - 뉴스는 쓴 곳이 늘어도 한 줄
     cut, seen, out = (now_kst().date() - timedelta(days=ARCH_DAYS)).isoformat(), set(), []
     for x in [*items, *old]:
         if x["k"].startswith(("🛠", "🤖", "📰 업종")) or x["d"] < cut or key(x) in seen:  # 업종 뉴스는 하루 수십 개라 안 쌓음 (내 종목 뉴스는 쌓음)
