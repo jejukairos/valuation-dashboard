@@ -7128,7 +7128,28 @@ function pbHTML() {
       <li>🧪 <b>전고점 지지 시험</b> (넘었던 전고점까지 다시 내려옴 = 눌림목 자리): ${has("test")}</li>
       <li>🪜 <b>주도 업종 후보</b> (와인스타인 2단계 업종): ${s2} · 🔭 차트 스캔 칸은 돌파 쪽 조건(30주선·12주 고점·10개월선 돌파, 갭 상승)이에요</li></ul>
       <div class="src">📚 와인스타인 책도 두 자리를 같이 다뤄요 — 1단계 → 2단계로 넘어가며 저항선을 거래량과 함께 뚫는 돌파가 첫 자리, 돌파한 뒤 그 선 근처로 되돌아오는 눌림이 두 번째 자리예요.</div></div>
-    <div class="note src">공부용 요약이에요 · 모양이 맞아도 실패가 많아요 · 매수·매도 추천이 아니에요</div>`;
+    <div class="note src">공부용 요약이에요 · 모양이 맞아도 실패가 많아요 · 매수·매도 추천이 아니에요</div>${leadSecHTML(s2)}`;
+}
+// 📚 주도 섹터 3가지 + 역사적 신고가 (사용자 12/7 그림 2장: '그달의 주도 섹터 = 스토리 · 이익 성장성 기대 · 전고점 돌파가 계속' + 지니언스 월봉 올타임하이 예시)
+function leadSecHTML(s2) {
+  const acc = (c) => { const a = accelOf(c); return !!a && accVerd(a.v[accOi(a)], a.v[accOi(a) + 1]) === 1; };
+  const both = (DASH?.stocks || []).filter((c) => c.pat?.some((s) => s.k === "brk") && acc(c)).map((c) => `<a href="#stock/${esc(c.code)}">${esc(c.name)}</a>`).join(" · ") || "지금은 없음";
+  // 지니언스 월봉 모양만 따라 그림 (천 원, 대략) — [21년 8월부터 몇 달째, 종가]
+  const G = [[0, 7], [6, 11], [12, 9], [18, 14], [24, 12], [30, 10], [36, 10], [42, 11], [46, 22], [49, 28], [52, 20], [56, 13], [60, 15], [62, 20], [63, 27], [64, 48], [65, 66]];
+  const X = (m) => 10 + m * 4.4, Y = (p) => 112 - (p / 70) * 100, ath = Y(31.013);
+  const svg = `<svg viewBox="0 0 310 120" style="width:100%;max-width:420px" role="img" aria-label="역사적 신고가 선을 뚫는 모양"><line x1="6" x2="304" y1="${ath}" y2="${ath}" stroke="#e040a0" stroke-width="1.5"/><text x="8" y="${ath - 4}" style="font-size:10px;fill:#e040a0">31,013원 = 그때까지 가장 비쌌던 값</text>`
+    + `<polyline points="${G.map(([m, p]) => `${X(m)},${Y(p)}`).join(" ")}" fill="none" stroke="var(--bad)" stroke-width="2"/><circle cx="${X(63.2)}" cy="${ath}" r="6" fill="none" stroke="#2e9d4f" stroke-width="2"/><text x="${X(65) - 4}" y="10" text-anchor="end" style="font-size:10px;fill:var(--ink)">최고 69,700원 (26/12)</text></svg>`;
+  return `<h2 data-jump="lead" data-jname="📚 주도 섹터 3가지">📚 주도 섹터는 어디서 나오나 — 스토리 + 이익 성장 + 전고점 돌파 <span class="src">사용자 전달 그림 2장 요약 · 12/7</span></h2>
+    <div class="card"><ol class="irl"><li><b>스토리(내러티브)</b> — '앞으로 이게 뜬다'는 이야기가 있어요</li><li><b>이익 성장성 기대</b> — 이익이 더 빨리 늘 거라는 예상이 있어요</li><li><b>차트에서 전고점 돌파가 계속</b> — 그 업종 종목들이 차례로 예전 고점을 넘어요</li></ol>
+      <div class="chart-title" style="margin-top:8px"><b>📈 예시 — 지니언스(보안 회사) 월봉</b> <span class="src">모양만 따라 그림 (월봉 종가 대략)</span></div>${svg}
+      <div class="note">분홍선 31,013원(25년 고점)이 <b>역사적 신고가</b> 선 · 26년 하반기에 이 선(초록 ○)을 뚫은 뒤 12월 최고 69,700원 = 선 위로 약 2.2배 더 감 · 21년 8월 최저 6,500원부터는 약 10.7배 (직접 계산)</div>
+      <div class="kidbox" style="margin-top:6px">🐣 역사적 신고가 = 그 주식이 생긴 뒤 가장 비쌌던 값이에요. 이 값을 넘으면 '비싸게 샀다가 물려서 본전만 오면 팔려던 사람'이 없어요. 그래서 팔려는 물량이 적어 더 가볍게 오를 수 있다는 생각이에요. 글쓴이는 주도주는 이 선을 결국 지나가고, 거기서부터 힘이 더 붙는다고 봐요.</div>
+      <div class="note src">🗣 글쓴이: 올해 상반기에 이런 종목이 많았고, 내년 강세장에서도 '스토리 + 차트 자리'가 겹친 종목을 잘 잡아 보자는 생각 (개인 의견)</div>
+      <div class="card" style="margin-top:8px"><b>📍 지금 이 사이트에서 ② + ③ 이 겹친 종목</b> <span class="src">보유·관심·공동 · ① 스토리는 숫자로 못 재서 직접 보기</span><ul class="irl">
+        <li>🚀 내년 이익 증가율이 올해보다 높아짐 + 주봉 전고점 돌파: ${both}</li>
+        <li>🪜 주도 업종 후보 (와인스타인 2단계 업종): ${s2}</li></ul>
+        <div class="src">⚠ 여기 '전고점 돌파'는 13주 넘게 못 넘던 큰 고점이라 역사적 신고가와 다를 수 있어요 · 업종 흐름은 📶 차트 신호 탭 🧭 섹터 단계판(주도주 업종)도 같이 보기</div></div>
+      <div class="note src">공부용 요약이에요 · 매수·매도 추천이 아니에요</div></div>`;
 }
 // 차트 탭 맨 위 바로가기 (사용자 11/4: 키워드를 누르면 그 칸으로) — 칸 제목의 data-jump 를 모음
 const chartJump = () => jumpBar("#chartBody", "#chartJump", "🔎 칸 이름 검색 (예: 4단계) → Enter");
