@@ -16,7 +16,7 @@ PRI = {"보유": 0, "관심": 1, "공동": 2, "공통": 3}
 EXP_CODES = {"ramen": ["003230"], "cosmetics": ["278470", "483650", "241710", "251970", "092730"], "medx": ["214450", "214150"],
              "tech": ["005930", "000660"], "power": ["034020"]}
 EXP_NAME = {"ramen": "라면", "cosmetics": "화장품", "medx": "미용 의료기기", "tech": "반도체", "power": "변압기"}
-BOT = re.compile(r"^(데이터 갱신|리포트·뉴스|관세청 수출|텔레그램 API 채널|시장 그룹판|글로벌 동종|실적발표 요약 \(매일 점검\)|Merge)")
+BOT = re.compile(r"^(데이터 갱신|리포트·뉴스|📰 뉴스 \(|관세청 수출|텔레그램 API 채널|시장 그룹판|글로벌 동종|실적발표 요약 \(매일 점검\)|Merge)")
 AUTO = re.compile(r"실적발표 요약|녹취록 요약|리포트 한 장 요약|어닝콜")  # PC 예약 작업(claude -p)이 스스로 정리한 커밋
 
 
@@ -283,6 +283,16 @@ def build(today=None, days=DAYS, git=True):
         if dd >= cut and code in S and isinstance(e.get("1주"), (int, float)) and abs(e["1주"]) >= 3:
             add(dd, code, "📈 추정치", f"{e.get('y', '')}년 {e.get('what', '이익')} 추정치 1주 {e['1주']:+.1f}%" + (f" · 1개월 {e['1개월']:+.1f}%" if isinstance(e.get("1개월"), (int, float)) else ""))
             items[-1].update({k: e[k] for k in ("v", "un", "cd", "yrs", "reps") if e.get(k)})  # 얼마에서 얼마로 · 바뀐 날 · 그 무렵 리포트 (사용자 12/3, 화면 feedEst)
+    # 📰 뉴스 (tg_news.py, 사용자 12/7 "채널 뉴스를 내 종목에 뿌려 주고 나머지는 골라서 · 원문에서 일정·중요한 것 · 중복 빼고")
+    #   텔레그램 데일리 뉴스 채널 + 구글 뉴스(두 곳 넘게 쓴 기사) · 같은 기사는 하나 · 내 종목 = 그 종목 묶음, 아니면 '📰 업종 뉴스' (화면에서 접힘)
+    for a in _j("tg_news").get("items") or []:
+        if a.get("d", "") < cut:
+            continue
+        sr = a.get("src") or []
+        x = [("🧠 " if a.get("ai") else "") + l for l in a.get("x") or []] + [f"📅 {s['when']} — {s['what']}" + (f" ({s['kind']})" if s.get("kind") else "") for s in a.get("sch") or []]
+        t = a["t"] + f" — {' · '.join(sr[:3])}" + (f" 외 {len(sr) - 3}곳" if len(sr) > 3 else "")
+        for code in [c for c in a.get("codes") or [] if c in S] or [""]:
+            add(a["d"], code, "📰 뉴스" if code else "📰 업종 뉴스", t if code else f"[{'·'.join(a.get('sec') or [])}] {t}", u=a.get("u", ""), hm=a.get("hm", ""), g=None if code else "공통", x=x)
     # 🛠 사이트에 반영 · 🤖 자동 정리 (커밋 제목, 봇 정기 갱신은 뺌) — 제목에 종목 이름이 있으면 그 종목 묶음
     for d, hm, an, subj, body in commits(cut) if git else []:
         if BOT.match(subj) or an in ("valuation-bot", "github-actions[bot]"):
@@ -440,10 +450,10 @@ def archive(items):
         old = []
     if not old:
         items = build(days=ARCH_FIRST, git=False)["items"]
-    key = lambda x: (x["d"], x.get("code", ""), x["k"]) + (() if x["k"] == "📈 추정치" else (x["t"],))  # noqa: E731
+    key = lambda x: (x["d"], x.get("code", ""), x["k"]) + (() if x["k"] == "📈 추정치" else (x["t"].rsplit(" — ", 1)[0] if x["k"] == "📰 뉴스" else x["t"],))  # noqa: E731 - 뉴스는 쓴 곳이 늘어도 한 줄
     cut, seen, out = (now_kst().date() - timedelta(days=ARCH_DAYS)).isoformat(), set(), []
     for x in [*items, *old]:
-        if x["k"].startswith(("🛠", "🤖")) or x["d"] < cut or key(x) in seen:
+        if x["k"].startswith(("🛠", "🤖", "📰 업종")) or x["d"] < cut or key(x) in seen:  # 업종 뉴스는 하루 수십 개라 안 쌓음 (내 종목 뉴스는 쌓음)
             continue
         seen.add(key(x))
         out.append({k: x[k] for k in ("d", "code", "name", "g", "k", "t", "u", "go", "bad") if x.get(k)})

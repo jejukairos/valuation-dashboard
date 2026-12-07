@@ -218,3 +218,23 @@ if (($now.Hour -ge 7 -or $now.Hour -le 1) -and -not (Test-Path $rstamp)) {
         else { Log "rep_digest.yaml 점검 실패 - 되돌리고 다음 시간에 다시"; git checkout -- config/rep_digest.yaml }
     }
 }
+
+# 📰 뉴스 (사용자 12/7 "채널 뉴스를 보유·관심·공동 종목에 뿌려 주고, 원문을 읽고 일정·중요한 내용을 뽑아 · 오차 10분 안"): 10분마다
+#   collector/tg_news.py = 텔레그램 데일리 뉴스 채널 8곳 + 구글 뉴스 → 같은 기사 하나로 → 내 종목에 붙임
+#   새 내 종목 기사가 있으면 원문 글자(transcripts/news) → Claude 가 tools/news_digest_task.md 대로 요약·일정 → merge → feed.py → 바뀐 게 있을 때만 올림
+git pull --rebase --autostash -q 2>$null
+Push-Location collector; & $py -X utf8 tg_news.py 2>&1 | Out-Null; $nf = @(& $py -X utf8 tg_news.py --fetch | Where-Object { $_ -like "transcripts/*" }); Pop-Location
+if ($nf.Count) {
+    $nn = "transcripts/news/new_digest.yaml"; Remove-Item $nn -ErrorAction SilentlyContinue
+    $prompt = "tools/news_digest_task.md 를 읽고, 아래 뉴스 원문 파일들을 그 형식 그대로 요약해서 $nn 에 새 파일로 써줘 (이번 파일들만). 파일: $($nf -join ', '). 원문에 없는 숫자는 만들지 말고 쉬운 한국어로. 파일 쓰기만 하고 git 은 하지 마."
+    & $claude -p $prompt --permission-mode acceptEdits --allowedTools "Read,Write" 2>&1 | Out-File -Append -FilePath $log -Encoding utf8
+    if (Test-Path $nn) {
+        Push-Location collector; & $py -X utf8 tg_news.py merge "..\$nn"; $ok = $LASTEXITCODE -eq 0; Pop-Location
+        if ($ok) { Add-Content -Path "transcripts/news/.sent" -Value ($nf | ForEach-Object { [IO.Path]::GetFileNameWithoutExtension($_) }) -Encoding UTF8 } else { Log "뉴스 요약 YAML 읽기 실패 - 다음에 다시" }
+    } else { Log "뉴스 요약 파일이 안 생김 - 다음에 다시" }
+}
+if (git status --porcelain cache/tg_news.json cache/news_digest.json) {
+    Push-Location collector; & $py -X utf8 feed.py 2>&1 | Out-Null; Pop-Location
+    $nfiles = @("cache/tg_news.json", "site/data/tg_news.json", "site/data/feed.json", "site/data/feed_all.json", "site/data/timeline.json") + @(if (Test-Path cache/news_digest.json) { "cache/news_digest.json" })
+    if (Publish "📰 뉴스 (텔레그램 채널·구글 뉴스 → 내 종목$(if ($nf.Count) { " · 원문 요약 $($nf.Count)개" }))" $nfiles) { Log "뉴스 올림 (원문 요약 $($nf.Count)개)" }
+} else { git checkout -- site/data/tg_news.json 2>$null }  # 새 기사 없으면 갱신 시각만 바뀐 파일은 되돌림

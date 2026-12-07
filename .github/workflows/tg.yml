@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["collector/tg_reports.py", "collector/exp_ten.py", "collector/feed.py", ".github/workflows/tg.yml", "config/scenario.yaml", "config/timeline.yaml"]
+    paths: ["collector/tg_reports.py", "collector/exp_ten.py", "collector/feed.py", "collector/tg_news.py", ".github/workflows/tg.yml", "config/scenario.yaml", "config/timeline.yaml"]
 
 permissions:
   contents: write
@@ -46,6 +46,11 @@ jobs:
         env:
           PYTHONIOENCODING: utf-8
         run: cd collector && python -u reports.py --all && python -u news.py
+      - name: 📰 뉴스 채널 → 내 종목 (텔레그램 데일리 뉴스 8곳 + 구글 뉴스, 같은 기사 하나로 — 사용자 12/7 · PC 가 10분마다 + 원문 요약, 여기는 PC 가 꺼졌을 때 대비)
+        if: always()
+        env:
+          PYTHONIOENCODING: utf-8
+        run: cd collector && python -u tg_news.py --test && python -u tg_news.py
       - name: 📊 GPM 증권사 추정 (새 리포트 PDF 의 추정 손익표 → gpm_est.json, 사용자 11/29)
         if: always()
         env:
@@ -63,7 +68,7 @@ jobs:
         run: |
           git config user.name "valuation-bot"
           git config user.email "valuation-bot@users.noreply.github.com"
-          git add site/data/tg_reports.json site/data/exp_ten.json site/data/feed.json site/data/feed_all.json site/data/timeline.json site/data/scenario.json site/data/reports.json site/data/news.json cache/news.json cache/reports_pdf.json site/data/rep_all.json cache/ind_pages.json site/data/gpm_est.json cache/gpm_pdf.json 2>/dev/null || true
+          git add site/data/tg_reports.json site/data/exp_ten.json site/data/feed.json site/data/feed_all.json site/data/timeline.json site/data/scenario.json site/data/reports.json site/data/news.json cache/news.json site/data/tg_news.json cache/tg_news.json cache/reports_pdf.json site/data/rep_all.json cache/ind_pages.json site/data/gpm_est.json cache/gpm_pdf.json 2>/dev/null || true
           if git diff --cached --quiet; then echo "변경 없음"; exit 0; fi
           git commit -m "리포트·뉴스 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')"
           for i in 1 2 3; do git push && exit 0; git pull --rebase -X theirs -q || exit 1; done
