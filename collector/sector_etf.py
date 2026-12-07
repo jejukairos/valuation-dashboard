@@ -16,7 +16,8 @@ SEC = [("반도체", r"반도체", r"소부장|장비|소재"), ("반도체 소�
        ("전력설비", r"전력|그리드", ""), ("원자력", r"원자력|원전", ""), ("로봇", r"로봇|휴머노이드", ""), ("화장품", r"화장품|뷰티", ""),
        ("조선", r"조선", ""), ("방산", r"방산|방위", ""), ("우주항공", r"우주|항공", r"방산"), ("태양광·ESS", r"태양광|ESS", r"배터리|2차전지|전고체"),
        ("신재생", r"신재생|친환경|수소", ""), ("여행·레저", r"여행|레저|면세", ""), ("K팝·엔터", r"KPOP|K-POP|엔터|미디어|콘텐츠|컨텐츠", ""),
-       ("소프트웨어", r"소프트웨어", ""), ("광통신·위성", r"광통신|위성|통신", ""), ("건설", r"건설", ""), ("은행", r"은행", ""), ("증권", r"증권", "")]
+       ("소프트웨어", r"소프트웨어", ""), ("광통신·위성", r"광통신|위성|통신", ""), ("건설", r"건설", ""),
+       ("지주회사", r"지주", r"금융"), ("은행", r"은행", ""), ("증권", r"증권", "")]  # 지주회사 = 사용자 12/7 블로그 표 크로스체크 (금융지주 고배당은 뺌)
 BAD = re.compile(r"레버리지|인버스|2X|3X|선물|커버드|위클리|타겟|프리미엄|채권|혼합|미국|글로벌|차이나|중국|일본|인도|베트남|유럽|대만|합성|월배당")
 # 고르기가 안 될 때 쓰는 목록 (11/13 블로그 23개 · 12/3 손으로 확인한 업종 1등)
 FALL = FIX + [("반도체", "396500", "TIGER 반도체TOP10"), ("반도체 소부장", "455850", "SOL AI반도체소부장"), ("바이오·헬스케어", "462900", "KoAct 바이오헬스케어액티브"),
@@ -25,7 +26,7 @@ FALL = FIX + [("반도체", "396500", "TIGER 반도체TOP10"), ("반도체 소�
               ("조선", "466920", "SOL 조선TOP3플러스"), ("방산", "449450", "PLUS K방산"), ("우주항공", "421320", "PLUS 우주항공"),
               ("태양광·ESS", "457990", "PLUS 태양광&ESS"), ("신재생", "385510", "KODEX 신재생에너지액티브"), ("여행·레저", "228800", "TIGER 여행레저"),
               ("K팝·엔터", "475050", "ACE KPOP포커스"), ("소프트웨어", "157490", "TIGER 소프트웨어"), ("광통신·위성", "0219B0", "KoAct 광통신&위성네트워크액티브"),
-              ("건설", "117700", "KODEX 건설"), ("은행", "466940", "TIGER 은행고배당플러스TOP10"), ("증권", "102970", "KODEX 증권")]
+              ("건설", "117700", "KODEX 건설"), ("지주회사", "307520", "TIGER 지주회사"), ("은행", "466940", "TIGER 은행고배당플러스TOP10"), ("증권", "102970", "KODEX 증권")]
 # 🇺🇸 미국 (사용자 12/6 "미국 ETF도 · CIBR·BUG · 섹터별 대표 ETF · 누르면 비중·시가총액 · 거래대금") — (업종, 티커)
 # shortcut: 손 목록 = 내 차트 📊 지수·ETF 의 미국 업종 ETF (11/30 업종마다 순자산 가장 큰 것, draw.js DW_IDX) + 사이버보안 2개 — 미국은 자동 고르기 없음, 1등이 바뀌면 여기만
 US = [("S&P 500", "SPY"), ("나스닥100", "QQQ"),("기술", "VGT"), ("반도체", "SMH"), ("소프트웨어", "IGV"), ("사이버보안", "CIBR"), ("사이버보안", "BUG"),
@@ -142,6 +143,7 @@ def collect():
         REPORT.block("📊 섹터별 대표 ETF 시가총액", str(e)[:60])
     pick, pick_d = prev.get("pick"), prev.get("pick_d") or ""
     old = not pick or not pick_d or (now_kst().date() - date.fromisoformat(pick_d)).days >= 7
+    old = old or bool({s for s, _, _ in SEC} - {p["sec"] for p in pick})  # 업종을 새로 넣으면 7일 안 기다리고 바로 다시 고름 (shortcut: 후보가 없는 업종이면 갱신마다 다시 고름 — 가벼운 일이라 그대로)
     if old and items:  # 일주일마다 업종 1등 다시 고르기
         new = screen(items)
         if len(new) >= len(FIX) + 15:
@@ -198,7 +200,7 @@ if __name__ == "__main__":
         h = analysis({"etfTop10MajorConstituentAssets": [{"itemName": "SK하이닉스", "itemCode": "000660", "etfWeight": "26.86%"}],
                       "deviationSign": "-", "deviationRate": 0.09, "cumulativeNetInflowList": {"referenceDate": "2026.12.03", "cumulativeNetInflow1w": "-197억"}})
         assert h["top"] == [["SK하이닉스", "000660", 26.86]] and h["dev"] == -0.09 and h["flow"] == {"1w": "-197억"}, h
-        assert len({c for _, c, _ in FALL}) == len(FALL) == 23
+        assert len({c for _, c, _ in FALL}) == len(FALL) == 24
         assert len({t for _, t in US}) == len(US), "미국 티커 겹침"
         assert [_short(x) for x in ["Taiwan Semiconductor Manufacturing Co Ltd ADR", "JPMorgan Chase & Co", "Eli Lilly and Co",
                                     "Johnson & Johnson", "Alphabet Inc Class A", "ExxonMobil Holdings Corp"]] == \
