@@ -5894,6 +5894,22 @@ function etfHoldHTML(r) {
 // 🇺🇸 금액 = 억 달러로 받아 $B 로 보여 줌 (사용자 12/6 "미국 ETF 시총 단위 B 로 통일 · 원화로 환산해 주면 더 좋고") · 원화 = 오늘 환율 (peers.json fx, 못 받았으면 빈칸)
 const usB = (v) => (v == null ? "-" : `$${n(v / 10, v >= 1000 ? 0 : v >= 10 ? 1 : 2)}B`);
 const usW = (v) => { const w = v * (FXR?.USD || NaN) * 1e8; return !(w > 0) ? "" : w >= 1e12 ? `${n(w / 1e12, w >= 1e14 ? 0 : 1)}조원` : `${n(w / 1e8)}억원`; };
+// 🔐 사이버보안 CIBR vs BUG 나란히 (사용자 12/7 구독 글 "보안주 ETF BUG·CIBR 중 뭐가?" → "미국 ETF 에서 참고해") — 숫자는 매번 받은 자료로 계산, 글 요지만 손으로
+function cyberHTML(L) {
+  const [a, b] = ["CIBR", "BUG"].map((t) => (L || []).find((r) => r.c === t));
+  if (!a?.hold?.top || !b?.hold?.top) return "";
+  const T = (r) => r.hold.top.map((x) => x[1]), only = (r, o) => r.hold.top.filter((x) => !T(o).includes(x[1])).map((x) => esc(x[0])).join(" · ") || "없음";
+  const both = a.hold.top.filter((x) => T(b).includes(x[1])).map((x) => esc(x[0]));
+  const pct = (v) => (v == null ? "-" : `<span style="color:${v > 0 ? "var(--bad)" : v < 0 ? "var(--s1)" : "var(--ink)"}">${v > 0 ? "+" : ""}${n(v, 1)}%</span>`);
+  const sum10 = (r) => `${n(r.hold.top.reduce((s, x) => s + (x[2] || 0), 0), 0)}%`;
+  const R = [["순자산", (r) => `${usB(r.cap)}${usW(r.cap) ? `<br><span class="src">약 ${usW(r.cap)}</span>` : ""}`], ["총보수 (1년)", (r) => (r.hold.fee == null ? "-" : n(r.hold.fee, 2) + "%")],
+    ["위 10종목 비중 합", sum10], ["1년 수익률", (r) => pct(r.hold.ret?.Y1)], ["올해 수익률", (r) => pct(r.hold.ret?.YTD)]];
+  return `<div class="card" style="margin:10px 0 0;padding:10px"><div class="chart-title" style="margin-top:0"><b>🔐 사이버보안 ETF 두 개 — CIBR vs BUG</b> <span class="src">야후 위 10종목 · ${esc(a.hold.rd || "")} 기준</span></div>
+    <div class="tbl-wrap" style="max-width:560px"><table class="compact"><thead><tr><th style="text-align:left"></th><th>CIBR<br><span class="src">First Trust</span></th><th>BUG<br><span class="src">Global X</span></th></tr></thead><tbody>${R.map(([k, f]) => `<tr><td style="text-align:left">${k}</td><td>${f(a)}</td><td>${f(b)}</td></tr>`).join("")}</tbody></table></div>
+    <div class="note" style="margin-top:6px">🤝 둘 다 위 10개에 든 종목 ${both.length}개: ${both.join(" · ") || "없음"}<br>🅲 CIBR 에만: ${only(a, b)}<br>🅱 BUG 에만: ${only(b, a)}</div>
+    <div class="note src">📝 구독 글 요지 (사용자 12/7 전달 · 글쓴이 의견): BUG 는 순수 보안 회사에 더 몰려 있고, CIBR 은 보안 + 테크(시스코·브로드컴 같은 큰 기술 회사)에 조금 나눠 담음 → 글쓴이는 '보안 집중'이면 요즘 BUG 위주로 이야기한다고 함</div>
+    <div class="kidbox" style="margin-top:6px;font-size:13px">🐣 같은 '보안 ETF' 라도 속이 달라요. CIBR 은 덩치(순자산)가 약 ${n(a.cap / b.cap, 0)}배 크고, 위 'CIBR 에만' 줄처럼 보안 회사 말고 큰 기술 회사도 섞여 있어요. BUG 는 보안 회사만 담아서 보안 업종 흐름을 더 크게 탈 수 있어요 (오를 때 더 오르고, 빠질 때 더 빠질 수 있음). 매수·매도 추천 아님.</div></div>`;
+}
 let ETFD = null, ETFS = "ma", ETFO = -1, ETFM = "kr";  // 받은 자료 · 줄 순서 (사용자 12/5 "세 선 위에 다 올라가 있는 순으로 먼저 · 시가총액·현재가·등락률 누르면 오름·내림차순") · -1 = 큰 순서 · 🇰🇷/🇺🇸 (12/6)
 function etfSort(k) { ETFO = ETFS === k ? -ETFO : -1; ETFS = k; etfHTML(true).then((h) => { $("#sigEtf").innerHTML = h; }); }
 function etfMkt(m) { ETFM = m; $("#sigEtfCh").hidden = true; const h = $("#sigEtfHold"); if (h) h.hidden = true; etfHTML(true).then((x) => { $("#sigEtf").innerHTML = x; }); }  // 나라를 바꾸면 열려 있던 비중·차트는 닫음
@@ -5938,6 +5954,7 @@ async function etfHTML(keep) {
     </tbody></table></div>
     ${a2s.length ? `<div class="note src" style="margin-top:6px">💧 거래대금은 다른 ETF 가 1등인 업종: ${a2s.map((r) => `${esc(r.sec)} = ${esc(r.a2[1])} (${n(r.a2[2], 0)}억)`).join(" · ")}</div>` : ""}
     <div class="kidbox" style="margin-top:6px">🐣 업종마다 그 업종에서 <b>시가총액이 가장 큰 ETF</b> 하나씩이라 (사람들이 그 업종에서 가장 많이 담은 ETF), 오늘 돈이 어느 업종으로 갔는지 한눈에 보여요. <b>일봉</b>: 가운데 회색 세로선 = 어제 종가, 가로선 = 오늘 최저가 ~ 최고가, 네모 = 시가 → 종가 (빨강 = 시가보다 올라서 끝남, 파랑 = 내려서 끝남). 모든 줄이 같은 눈금 (어제 종가 ±${n(S, 1)}%).${hasMa ? `<br><b>세모 3개</b> = 지금 값이 차례로 <b>20일선</b>(한 달 흐름) · <b>20주선</b>(다섯 달 흐름) · <b>200일선</b>(1년 가까운 큰 흐름)보다 위면 <span style="color:var(--bad)">▲</span>, 아래면 <span style="color:var(--s1)">▼</span>예요. 세 개가 다 ▲ 면 짧게·길게 모두 오르는 흐름, 다 ▼ 면 모두 내리는 흐름이에요. <b>거래대금</b>이 클수록 그날 돈이 많이 오간 업종이에요.` : ""}</div>
+    ${US ? cyberHTML(E.us) : ""}
     ${US ? `<div class="note src">고르는 법 = 업종마다 순자산이 가장 큰 ETF 하나 (11/30 손으로 고름 · ✏️ 내 차트 📊 지수·ETF 와 같은 목록) + 사이버보안 CIBR·BUG 둘 다 (사용자 12/6) · 자동으로 다시 고르지는 않아요 · 가격 = 야후 일봉 (분배금 안 뺀 실제 가격) · 시가총액 = 순자산 · 거래대금 = 그날 종가 × 거래량 · 둘 다 $B (10억 달러) · 원화 = 오늘 환율 ·비중 = 야후 위 10종목 · ${esc(E.updated_at || "")} · 매수·매도 추천 아님</div></div>` : `<div class="note src">고르는 법 (사용자 12/5) = 네이버 ETF 목록의 국내 업종·테마 ETF 중 업종 말이 이름에 든 것의 <b>시가총액 1등</b> (레버리지·인버스·커버드콜·해외 ETF 는 뺌) · 7일마다 다시 골라요 · 코스피200·코스닥150 은 늘 맨 앞 · 가격 = 네이버 · 시가총액·거래대금 = 억원 · 20주선 = 금요일 종가 20개 평균 (이번 주 포함) · 데이터 갱신 때마다 (장 마감 뒤 18:30 무렵 = 그날 종가) · ${esc(E.updated_at || "")} · 매수·매도 추천 아님</div></div>`}`;
 }
 /* ---------- 📡 신호 탭 🇰🇷 한국 / 🇺🇸 미국 (사용자 11/13) — 미국 = 빅테크 8곳 고점 대비 하락률 · 올해 수익률 (전달 그림 2장 본뜸, 매일) ← data/bigtech.json (collector/bigtech.py) ---------- */
