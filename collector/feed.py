@@ -283,16 +283,7 @@ def build(today=None, days=DAYS, git=True):
         if dd >= cut and code in S and isinstance(e.get("1주"), (int, float)) and abs(e["1주"]) >= 3:
             add(dd, code, "📈 추정치", f"{e.get('y', '')}년 {e.get('what', '이익')} 추정치 1주 {e['1주']:+.1f}%" + (f" · 1개월 {e['1개월']:+.1f}%" if isinstance(e.get("1개월"), (int, float)) else ""))
             items[-1].update({k: e[k] for k in ("v", "un", "cd", "yrs", "reps") if e.get(k)})  # 얼마에서 얼마로 · 바뀐 날 · 그 무렵 리포트 (사용자 12/3, 화면 feedEst)
-    # 📰 뉴스 (tg_news.py, 사용자 12/7 "채널 뉴스를 내 종목에 뿌려 주고 나머지는 골라서 · 원문에서 일정·중요한 것 · 중복 빼고")
-    #   텔레그램 데일리 뉴스 채널 + 구글 뉴스(두 곳 넘게 쓴 기사) · 같은 기사는 하나 · 내 종목 = 그 종목 묶음, 아니면 '📰 업종 뉴스' (화면에서 접힘)
-    for a in _j("tg_news").get("items") or []:
-        if a.get("d", "") < cut:
-            continue
-        sr = a.get("src") or []
-        x = [("🧠 " if a.get("ai") else "") + l for l in a.get("x") or []] + [f"📅 {s['when']} — {s['what']}" + (f" ({s['kind']})" if s.get("kind") else "") for s in a.get("sch") or []]
-        t = ("‼️ " if a.get("imp", 0) >= 3 else "") + a["t"] + f" — {' · '.join(sr[:3])}"  # ‼️ = Claude 가 원문을 읽고 '중요(실적·수주·규제·소송 등)'로 본 기사 + (f" 외 {len(sr) - 3}곳" if len(sr) > 3 else "")
-        for code in [c for c in a.get("codes") or [] if c in S] or [""]:
-            add(a["d"], code, "📰 뉴스" if code else "📰 업종 뉴스", t if code else f"[{'·'.join(a.get('sec') or [])}] {t}", u=a.get("u", ""), hm=a.get("hm", ""), g=None if code else "공통", x=x)
+    # 📰 뉴스는 새 소식에 안 띄움 (사용자 12/8 "뉴스는 다 빼 줘 — 뉴스는 내가 빠뜨린 일정을 찾는 데만, 그게 촉매·트리거") → 기사 속 일정만 timeline() 의 ncal
     # 🛠 사이트에 반영 · 🤖 자동 정리 (커밋 제목, 봇 정기 갱신은 뺌) — 제목에 종목 이름이 있으면 그 종목 묶음
     for d, hm, an, subj, body in commits(cut) if git else []:
         if BOT.match(subj) or an in ("valuation-bot", "github-actions[bot]"):
@@ -408,7 +399,41 @@ def timeline(today=None):
                               "t": r["t"], "u": r.get("u"), "src": r.get("src"), "add": r.get("add"), "imp": r.get("imp")}.items() if v}  # imp = 손으로 정한 중요도 1~3 (없으면 화면이 규칙으로)
            for c, rows in tl.items() for r in rows if r.get("up") and td <= r["d"] <= yr and "날짜 없음" not in (r.get("dl") or "") and not (seen & {(c, r["d"], r["t"])} or seen.add((c, r["d"], r["t"])))]
     cal.sort(key=lambda a: (a["d"], PRI.get(a["g"], 3)))
-    return {"updated_at": now_kst().strftime("%Y-%m-%d %H:%M"), "days": TL_DAYS, "stocks": out, "alarm": alarms(today), "cal": cal}
+    # 🔎 뉴스에서 찾은 일정 (사용자 12/8) — 내 종목 기사 속 앞으로의 일정 (tg_news sch, PC Claude 가 원문에서 뽑음) 가운데 손으로 적은 일정에 없는 것
+    #   '이미 있다' = 같은 종목 · 날짜 ±45일 안에 낱말 2개 넘게 겹치는 일정 (손으로 적은 것 · 먼저 뽑은 뉴스 일정)
+    wd = lambda t: set(re.findall(r"[가-힣A-Za-z]{2,}", t)) - {"예정", "발표", "계획", "목표", "예상", "전망", "내년", "올해", "연내", "상반기", "하반기"}  # noqa: E731
+    near = lambda c, d, t, L: any(x["code"] == c and abs((date.fromisoformat(x["d"]) - date.fromisoformat(d)).days) <= 45 and len(wd(t) & wd(x["t"])) >= 2 for x in L)  # noqa: E731
+    mine, ncal = [{"code": c, "d": r["d"], "t": r["t"]} for c, rows in tl.items() for r in rows if r.get("up")], []
+    for a in _j("tg_news").get("items") or []:
+        for s in a.get("sch") or []:
+            d, w = when_date(s.get("when", ""), a.get("d") or td), s.get("when", "")
+            if not d or not td <= d <= yr or (s.get("kind") == "예상" and "월" not in w):  # 날짜 없는 '예상'(업계 전망)은 뺌
+                continue
+            for c in [c for c in a.get("codes") or [] if c in S and not near(c, d, s["what"], mine + ncal)]:
+                ncal.append({"code": c, "name": S[c][0], "g": S[c][1], "d": d, "dl": f"{w} ({'회사·정부 발표' if s.get('kind') == '확정' else '기사 속 예상'})", "k": "⭐ 뉴스", "imp": a.get("imp"),  # imp = PC Claude 가 원문을 읽고 매긴 중요도 1~3 (없으면 화면 규칙)
+                             "t": s["what"], "u": a.get("u"), "src": f"{a.get('d', '')[5:].replace('-', '/')} 기사 '{a['t'][:50]}' — {' · '.join((a.get('src') or [])[:2])}"})
+    ncal.sort(key=lambda a: (a["d"], PRI.get(a["g"], 3)))
+    return {"updated_at": now_kst().strftime("%Y-%m-%d %H:%M"), "days": TL_DAYS, "stocks": out, "alarm": alarms(today), "cal": cal, "ncal": ncal}
+
+
+def when_date(w, base):
+    """기사 속 '언제' 말 → 그 기간 마지막 날 'YYYY-MM-DD' ('2027년 1월 말' → 1/31 · '내년 2월 18일' · '2027년 상반기' → 6/30 · '연내' → 12/31). 못 읽으면 None.
+    해가 안 적힌 'M월'이 기사 날짜보다 앞이면 내년."""
+    import calendar
+    by, y = int(base[:4]), re.search(r"(20\d\d)\s*년", w)
+    yy = int(y[1]) if y else by + 1 if "내년" in w else by if re.search(r"연내|올해|올\s|이달|\d+\s*월", w) else None
+    if yy is None:
+        return None
+    end = lambda m: f"{yy}-{m:02d}-{calendar.monthrange(yy, m)[1]:02d}"  # noqa: E731
+    if (m := re.search(r"(\d{1,2})\s*월\s*(\d{1,2})\s*일", w)) and 1 <= int(m[1]) <= 12:
+        d = f"{yy}-{int(m[1]):02d}-{min(int(m[2]), calendar.monthrange(yy, int(m[1]))[1]):02d}"
+    elif (m := re.search(r"(\d{1,2})\s*(?:~\s*(\d{1,2})\s*)?월", w)) and 1 <= int(m[2] or m[1]) <= 12:
+        d = end(int(m[2] or m[1]))
+    elif (m := re.search(r"([1-4])\s*분기", w)):
+        d = end(int(m[1]) * 3)
+    else:
+        d = end(6) if "상반기" in w else end(12)
+    return d if y or d >= base else f"{yy + 1}{d[4:]}"
 
 
 TRAILER = re.compile(r"^(Co-Authored-By|Claude-Session|Signed-off-by):", re.I)
@@ -453,7 +478,7 @@ def archive(items):
     key = lambda x: (x["d"], x.get("code", ""), x["k"]) + (() if x["k"] == "📈 추정치" else (x["t"].rsplit(" — ", 1)[0].removeprefix("‼️ ") if x["k"] == "📰 뉴스" else x["t"],))  # noqa: E731 - 뉴스는 쓴 곳이 늘어도 한 줄
     cut, seen, out = (now_kst().date() - timedelta(days=ARCH_DAYS)).isoformat(), set(), []
     for x in [*items, *old]:
-        if x["k"].startswith(("🛠", "🤖", "📰 업종")) or x["d"] < cut or key(x) in seen:  # 업종 뉴스는 하루 수십 개라 안 쌓음 (내 종목 뉴스는 쌓음)
+        if x["k"].startswith(("🛠", "🤖", "📰 업종", "📰 뉴스")) or x["d"] < cut or key(x) in seen:  # 뉴스는 12/8 부터 안 쌓음 (예전에 쌓인 것도 지움)
             continue
         seen.add(key(x))
         out.append({k: x[k] for k in ("d", "code", "name", "g", "k", "t", "u", "go", "bad") if x.get(k)})
@@ -467,6 +492,9 @@ if __name__ == "__main__":
         assert kr_all_line({"rows": {"2026-10": {"x": 1, "y": 1}, "2026-11": {"x": 1216.4, "y": 100.2, "c": 96.8}}}) == "11월 전체 수출 1,216.4억 달러 — 1년 전보다 +100.2% · 시장 예상 +96.8% 보다 높음"
         assert kr_all_line({"rows": {"2026-12": {"x": 900, "y": -3.25}}}) == "12월 전체 수출 900.0억 달러 — 1년 전보다 -3.2%"
         assert BOT.match("데이터 갱신 2026-11-11 13:29") and not BOT.match("📦 수출입 탭: …") and AUTO.search("삼성전기 3Q26 실적발표 요약 (발표 자막)")
+        b = "2026-12-08"
+        assert [when_date(w, b) for w in ("2027년 1월 말", "내년 2월 18일", "2027년 상반기", "연내", "2027년 2~3월", "2027년 1분기", "12월 15일", "3월", "미정", "2026년 안", "내년")] == \
+            ["2027-01-31", "2027-02-18", "2027-06-30", "2026-12-31", "2027-03-31", "2027-03-31", "2026-12-15", "2027-03-31", None, "2026-12-31", "2027-12-31"]
         assert body_lines("- 가 줄\n\n- 나 줄\nCo-Authored-By: x\nClaude-Session: y") == ["가 줄", "나 줄"]
         bd = lambda dl: months_before(base_day("2099-12-31", dl))  # noqa: E731 - 사용자 11/30 예: 28년 → 27-07-01 · 27년 하반기 → 27-01-01 · 27년 4월 → 26-10-01
         assert [bd(x) for x in ("28년 (회사 계획)", "27년 하반기", "27년 4월", "27년 1분기", "27년 말 (목표)", "2027년 3Q", "27년 상반기 (FY27 하반기)")] == [

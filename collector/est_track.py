@@ -37,8 +37,10 @@ def _pct(cur, old):
 
 def us(tkr, annual):
     """야후 eps_trend: 올해·내년 EPS 지금 값 + 7·30·90일 전. 연도 = 마지막 연간 실적 다음 회계연도."""
-    t = yf.Ticker(tkr).eps_trend
-    y = int(max(annual)[:4]) if annual else now_kst().year - 1
+    t, rows = yf.Ticker(tkr).eps_trend, H.get(tkr) or {}
+    # 연간 실적이 비면 지난 기록의 연도 그대로 (12/8 야후 빈 표 → '올해 1년 전'으로 떨어져 1월·6월 결산 회사 라벨이 한 칸 밀렸음)
+    # shortcut: 새 회계연도 실적이 막 나온 주에 연간 표까지 비면 한 해 늦은 라벨 — 그땐 info['lastFiscalYearEnd'] 로
+    y = int(max(annual)[:4]) if annual else 1999 + int(min(rows[max(rows)])) if rows else now_kst().year - 1
     vals, trend = {}, {}
     for row, fy in (("0y", y + 1), ("+1y", y + 2)):
         if row not in t.index:

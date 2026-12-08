@@ -502,8 +502,12 @@ def stock_detail(h, rates_now, fx):
         except Exception as e:  # noqa: BLE001
             REPORT.fail(f"{name} 적정주가 템플릿", f"{type(e).__name__}: {e}")
     det["qtrs"] = QTRS.get(tkr) if tkr else None  # 분기 실적 한눈에 (상세 화면 전용)
-    det["pl_year"] = (fins or {}).get("pl")  # 최근 연간 손익 (돈의 흐름 연간판)
-    det["qtrs_y"] = (fins or {}).get("annual")  # 실적 요약 그림 연간 보기
+    # 야후가 연간 표를 빈 채로 줄 때(12/8 서버, 미국 전 종목 · 오류 없이 빈 표) → 지난 상세 값 그대로. 안 그러면 est_track.us 연도 라벨이 한 칸 밀려 가짜 '추정치 +72%' (엔비디아)
+    old = (read_json(DATA / "stocks" / f"{code}.json") or {}) if tkr and not (fins or {}).get("annual") else {}
+    if old.get("qtrs_y"):
+        REPORT.block("야후 재무제표", f"{name}: 연간 표가 비어 지난 값 그대로")
+    det["pl_year"] = (fins or {}).get("pl") or old.get("pl_year")  # 최근 연간 손익 (돈의 흐름 연간판)
+    det["qtrs_y"] = (fins or {}).get("annual") or old.get("qtrs_y")  # 실적 요약 그림 연간 보기
     det["kq"] = None
     oc = str(h.get("data_code") or code)  # 우선주는 보통주 실적으로 (아래 kq.fill 이 먼저 씀 — 11/11 뒤에 두어 채우기가 전 종목 'oc' 오류로 건너뛰어졌음)
     if mkt == "KR" and not h.get("data_code"):  # 최신 분기 실적(잠정) vs 컨센서스

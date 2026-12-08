@@ -4824,21 +4824,20 @@ function feedEst(ys) {
   const fm = (a) => (a || "").replace(/투자증권|금융투자|증권/g, "");  // 'LS증권' ↔ 와이즈리포트 'LS'
   const body = (x) => {
     const y0 = (x.t.match(/^(\d+)년/) || [])[1], cd = x.cd || x.d, kr = x.un !== "$", hk = (REPS?.stocks?.find((s) => s.code === x.code)?.list || []);
-    const R = (x.reps || hk.map((r) => ({ d: r.d, firm: r.firm, who: r.who, t: r.t, rating: r.rating, tp: r.tp ? n(r.tp) : "", tp_chg: r.tp_dir ? `목표주가 ${r.tp_dir}` : "" }))).filter((r) => r.firm !== "해당기업" && dd(cd, r.d) <= 45 && dd(r.d, cd) <= 7).slice(0, 6);
-    const near = R.some((r) => Math.abs(dd(cd, r.d)) <= 3);
+    // 바뀐 날 앞뒤 3일 리포트만 (사용자 12/8 "12/8 에 11/12·10/29 리포트는 의미 없어 — 이렇게는 안 했으면")
+    const R = (x.reps || hk.map((r) => ({ d: r.d, firm: r.firm, who: r.who, t: r.t, rating: r.rating, tp: r.tp ? n(r.tp) : "", tp_chg: r.tp_dir ? `목표주가 ${r.tp_dir}` : "" }))).filter((r) => r.firm !== "해당기업" && Math.abs(dd(cd, r.d)) <= 3).slice(0, 6);
     const rep = (r) => { const h = hk.find((k) => k.d === r.d && fm(k.firm) === fm(r.firm)), g = dd(cd, r.d);
-      return `<li${Math.abs(g) <= 3 ? ' style="background:var(--warn-bg);border-radius:6px;padding:2px 4px"' : ""}><b>${md(r.d)} ${esc(r.firm)}</b>${r.who ? ` <span class="src">${esc(r.who)}</span>` : ""} · ${esc(r.rating || "의견 없음")}${r.tp ? ` · 목표가 <b>${esc(r.tp)}원</b>` : ""}${r.tp_chg && r.tp_chg !== "목표주가 없음" ? ` <span class="src">(${esc(r.tp_chg)})</span>` : ""}
-        <span class="src">· ${g === 0 ? "바뀐 날 당일" : g > 0 ? `바뀐 날 ${g}일 전` : `바뀐 날 ${-g}일 뒤`}</span><br>“${esc(r.t)}”${r.sum && r.sum !== "▶" ? `<div class="src">${esc(r.sum)}</div>` : ""}${h?.u ? ` <a href="${esc(h.u)}" target="_blank" rel="noopener">📄 원문 PDF</a>` : ""}</li>`; };
+      return `<li><b>${md(r.d)} ${esc(r.firm)}</b>${r.who ? ` <span class="src">${esc(r.who)}</span>` : ""} · ${esc(r.rating || "의견 없음")}${r.tp ? ` · 목표가 <b>${kr ? `${esc(r.tp)}원` : `$${esc(r.tp)}`}</b>` : ""}${r.tp_chg && r.tp_chg !== "목표주가 없음" ? ` <span class="src">(${esc(r.tp_chg)})</span>` : ""}
+        <span class="src">· ${g === 0 ? "바뀐 날 당일" : g > 0 ? `바뀐 날 ${g}일 전` : `바뀐 날 ${-g}일 뒤`}</span>${r.t ? `<br>“${esc(r.t)}”` : ""}${r.sum && r.sum !== "▶" ? `<div class="src">${esc(r.sum)}</div>` : ""}${h?.u ? ` <a href="${esc(h.u)}" target="_blank" rel="noopener">📄 원문 PDF</a>` : ""}</li>`; };
     return `<div style="margin:4px 0 2px 2px;font-size:13.5px;line-height:1.6">
       <div>📊 <b>해마다</b> (1주 전 → 지금): ${Object.entries(x.yrs || {}).map(([y, [a, b]]) => `<span style="white-space:nowrap${y === y0 ? ";font-weight:700" : ""}">${y}년 ${fv(x, a)} → ${fv(x, b)}${pc(a, b, y === y0 ? P(x) : null)}</span>`).join(" · ") || "-"}</div>
-      <div>🔎 <b>어디 숫자?</b> ${kr ? "와이즈리포트(에프앤가이드) 컨센서스 — 여러 증권사 예상을 평균한 숫자예요. 네이버 증권 '종목분석 → 컨센서스'와 같은 숫자예요." : "야후 파이낸스 컨센서스 — 여러 증권사 EPS 예상의 평균이에요."} <b>어느 증권사가 숫자를 바꿨는지는 공개되지 않아요</b> — 그래서 바뀐 날(${md(cd)}) 무렵 리포트를 같이 보여 드려요.</div>
-      ${R.length ? `<div style="margin-top:4px">📑 <b>그 무렵 리포트</b> <span class="src">(바뀐 날 앞 45일 ~ 뒤 7일 · 최신이 위 · 노란 줄 = 바뀐 날 앞뒤 3일)</span></div><ul class="irl" style="margin:2px 0">${R.map(rep).join("")}</ul>` : ""}
-      ${kr ? `<div class="src">📄 원문 PDF 는 증권사가 공개한 것만 붙어요 · 이 목록의 출처: <a href="https://navercomp.wisereport.co.kr/v2/company/c1080001.aspx?cmp_cd=${esc(x.code)}" target="_blank" rel="noopener">와이즈리포트 '최근 리포트' 표</a> (제목·요약까지만 공개).</div>` : ""}
-      ${near ? "" : `<div class="src">⚠ 바뀐 날 앞뒤 3일 안에 새 리포트가 없어요 — 증권사가 리포트 없이 예상 숫자만 고쳤거나, 오래된 예상이 평균에서 빠질 때도 이렇게 바뀌어요.</div>`}
+      <div>🔎 <b>어디 숫자?</b> ${kr ? "와이즈리포트(에프앤가이드) 컨센서스 — 네이버 증권 '종목분석 → 컨센서스'와 같은 평균 숫자" : "야후 파이낸스 컨센서스 — 여러 증권사 EPS 예상의 평균"} · <b>어느 증권사가 바꿨는지는 공개되지 않아요.</b>
+        ${R.length ? `바뀐 날(${md(cd)}) 앞뒤 3일에 나온 리포트:` : `바뀐 날(${md(cd)}) 앞뒤 3일에 새 리포트도 없어요 — 리포트 없이 예상 숫자만 고쳤거나, 오래된 예상이 평균에서 빠져도 이렇게 바뀌어요.`}</div>
+      ${R.length ? `<ul class="irl" style="margin:2px 0">${R.map(rep).join("")}</ul>${kr ? `<div class="src">📄 원문 PDF 는 증권사가 공개한 것만 · 출처: <a href="https://navercomp.wisereport.co.kr/v2/company/c1080001.aspx?cmp_cd=${esc(x.code)}" target="_blank" rel="noopener">와이즈리포트 '최근 리포트' 표</a></div>` : ""}` : ""}
       <div><a href="${esc(x.go || "#")}">종목 상세 📈 이익 추정치 흐름 그림 →</a></div></div>`;
   };
   const line = (x, up) => (x.v ? `<details class="fvt" style="margin-top:6px"><summary style="cursor:pointer"><a href="${esc(x.go || "#")}"><b style="font-size:17px">${esc(x.name)}</b></a> <b style="font-size:15px;color:var(--${up ? "good" : "bad"}-ink)">${P(x) > 0 ? "+" : ""}${n(P(x), 1)}%</b>${feedCap(x.code)}
-      <div style="font-size:14px;margin:2px 0 0 2px">${esc(W(x))} 예상 <b>${fv(x, x.v[0])} → ${fv(x, x.v[1])}</b> <span class="src">· ${x.cd ? `${md(x.cd)} 바뀜` : "1주 새"}${M(x) ? ` · 1개월 ${+M(x) > 0 ? "+" : ""}${n(+M(x), 1)}%` : ""} · ${x.un === "$" ? "야후" : "와이즈리포트"} 컨센서스 · 누르면 그 무렵 리포트</span></div></summary>${body(x)}</details>`
+      <div style="font-size:14px;margin:2px 0 0 2px">${esc(W(x))} 예상 <b>${fv(x, x.v[0])} → ${fv(x, x.v[1])}</b> <span class="src">· ${x.cd ? `${md(x.cd)} 바뀜` : "1주 새"}${M(x) ? ` · 1개월 ${+M(x) > 0 ? "+" : ""}${n(+M(x), 1)}%` : ""} · ${x.un === "$" ? "야후" : "와이즈리포트"} 컨센서스 · 누르면 해마다 숫자</span></div></summary>${body(x)}</details>`
     : `<div style="margin-top:6px"><a href="${esc(x.go || "#")}"><b style="font-size:17px">${esc(x.name)}</b></a> <b style="font-size:15px;color:var(--${up ? "good" : "bad"}-ink)">${P(x) > 0 ? "+" : ""}${n(P(x), 1)}%</b>${feedCap(x.code)} <span class="src">· 1주 · ${esc(W(x))}${M(x) ? ` · 1개월 ${+M(x) > 0 ? "+" : ""}${n(+M(x), 1)}%` : ""}</span></div>`);
   const box = (L, up) => (L.length ? `<div style="flex:1 1 250px;border-radius:10px;padding:8px 12px;background:var(--${up ? "good" : "bad"}-bg)"><b style="font-size:15px;color:var(--${up ? "good" : "bad"}-ink)">${up ? "📈 이익 추정치 올림" : "📉 이익 추정치 내림"} ${L.length}곳</b>
     ${L.map((x) => line(x, up)).join("")}</div>` : "");
@@ -4887,14 +4886,15 @@ async function renderFeed() {
       + (nw.length ? `<details class="fvt" style="margin-top:6px"${FEED_NEWS ? " open" : ""}><summary class="src" style="cursor:pointer;font-size:14px">▸ 📰 그 외 업종 뉴스 ${nw.length}개 <span class="src">(내 종목 이름은 없지만 내 종목 업종 말이 든 기사 · 같은 기사는 하나로) — 눌러서 보기</span></summary>${nw.map(row).join("")}</details>` : "")
       + (far.length ? `<details class="fvt" style="margin-top:6px"><summary class="src" style="cursor:pointer;font-size:14px">▸ 내 종목이 없는 업종 소식 ${far.length}개 <span class="src">(${[...new Set(far.map(secOf))].map(esc).join(" · ")}) — 눌러서 보기</span></summary>${far.map(row).join("")}</details>` : ""); };
   // 맨 위 = 오늘 (사용자 11/13 "당일 올라온 게 제일 위") — 예전 '💼 보유 최근 2일' 칸은 어제 것이 오늘보다 위에 와서 지움
-  const head = `<div class="seg" style="margin-bottom:8px"><button class="${FEED_NEWS ? "" : "on"}" onclick="FEED_NEWS=false;renderFeed()">🔔 전체</button><button class="${FEED_NEWS ? "on" : ""}" onclick="FEED_NEWS=true;renderFeed()">📰 뉴스만</button></div>${FEED_NEWS ? `<div class="note src" style="margin-bottom:8px">📰 텔레그램 증권사 데일리 뉴스 채널 8곳 + 구글 뉴스(두 곳 넘게 쓴 기사) · 같은 기사는 하나로 · 💼 보유 → ⭐ 관심 → 🤝 공동 → 그 외 업종(접힘) · 🧠 = 원문을 Claude 가 읽고 요약 · 📅 = 기사 속 앞으로의 일정 · 10분마다 (PC 켜져 있을 때)</div>` : ""}<div class="kidbox" style="margin-bottom:10px${FEED_NEWS ? ";display:none" : ""}">🐣 최근 7일 바뀐 것 ${it.filter(isData).length}개 (${cnt(it.filter(isData))}) · 오늘 것이 맨 위 · 같은 날 안에서는 보유 → 관심 → 공동 → 시장·업종 순서<br>
+  // 📰 뉴스만 단추는 12/8 지움 (사용자 "뉴스는 다 빼고, 뉴스는 빠진 일정 찾는 데만") → 뉴스 속 일정 = 📡 신호 탭 📅 일정 모음 '🔎 뉴스에서 찾음'
+  const head = `<div class="kidbox" style="margin-bottom:10px${FEED_NEWS ? ";display:none" : ""}">🐣 최근 7일 바뀐 것 ${it.filter(isData).length}개 (${cnt(it.filter(isData))}) · 오늘 것이 맨 위 · 같은 날 안에서는 보유 → 관심 → 공동 → 시장·업종 순서<br>
     ⏱ <b>증권사 리포트는 뒤따라와요.</b> 보통 주가가 먼저 움직이고, 목표가는 그 뒤에 바뀌면서 이유가 붙어요. 그래서 '올렸다·내렸다'보다 <b>📐 근거(무엇 × 몇 배)가 새로운지</b>, 다른 사람들도 따라올 만한 논리인지를 봐요. 줄마다 '리포트 전 1개월 주가'를 같이 적어 뒀어요.
     <details style="margin-top:6px"><summary><b>ⓘ 이 탭 소식은 어디서 가져오나요</b></summary><ul class="irl">
       <li><b>🧾 실적</b> — 금융감독원 전자공시(DART) 잠정 실적 공시 + 회사 IR 자료·컨콜을 읽고 정리한 것</li>
       <li><b>📑 리포트</b> — 한경 컨센서스(consensus.hankyung.com)의 리포트 목록과 원문 PDF</li>
       <li><b>🌏 증권사 요약</b> — 텔레그램 리포트 채널: 에픽 AI(ked_epic_ai)·DOC_POOL(요약 + 원문 PDF)·해외 증권사 요약(bumgore·에테르). 근거·어조·리스크는 그 글이나 PDF 앞 8쪽을 Claude가 읽고 요약 — 근거 옆 (원문 ○쪽) = 원문 PDF 어디에 있는지 · 못 찾은 근거는 비워 둬요</li>
       <li><b>📈 이익 추정치</b> — 한국은 와이즈리포트 영업이익 컨센서스, 미국은 야후 EPS 컨센서스 (1주 전과 ±3% 넘게 달라진 것만)</li>
-      <li><b>📰 뉴스</b> — 텔레그램 증권사 데일리 뉴스 채널 8곳(다올·한투·SK·신한·한화·대신·유안타) + 구글 뉴스 중 두 곳 넘게 쓴 기사 · 제목에 내 종목 이름이 있으면 그 종목, 없으면 업종 말이 있을 때만 그 외 업종 · 🧠 원문 요약·📅 일정은 PC 의 Claude 가 원문을 읽고 씀 (못 읽으면 채널 요약 줄)</li>
+      <li><b>📰 뉴스</b> — 12/8 부터 여기엔 안 띄워요. 텔레그램 데일리 뉴스 채널 8곳 + 구글 뉴스의 내 종목 기사를 PC 의 Claude 가 원문까지 읽고, 그 안의 <b>앞으로의 일정</b> 가운데 손으로 적은 일정에 없는 것만 📡 신호 탭 ⏰ 일정 칸 '🔎 뉴스에서 찾은 일정'으로 보내요</li>
       <li><b>📢 중요 공시</b> — DART 공시 목록</li>
       <li><b>📦 수출</b> — 관세청 수출입 통계 + 1~10일·20일 잠정치는 교보·다올·TRASS 텔레그램 글</li>
       <li><b>🏁 시총 순위</b> — 네이버 증권 업종별 시가총액 (평일 하루 두 번)</li>
@@ -6361,7 +6361,7 @@ async function loadPBR() {
   srSigHTML().then((h) => { $("#sigBoard").innerHTML = h[0] || ""; $("#sigRank").innerHTML = h[1] || ""; }).catch(() => {});
   feedGet().then(async (F) => { await repGet().catch(() => {});  // 📈 내 종목 이익 추정치 (새 소식과 같은 칸 · 종목마다 가장 최근 것만)
     const E = (F.items || []).filter((x) => x.k === "📈 추정치").filter((x, i, a) => a.findIndex((y) => y.code === x.code) === i);
-    $("#sigEst").innerHTML = E.length ? `<div class="card" style="margin-bottom:10px"><div class="chart-title"><b>📈 내 종목 이익 추정치 바뀐 것</b> <span class="src">최근 7일 · 1주 새 3% 넘게 · 줄을 누르면 얼마에서 얼마로·그 무렵 리포트</span></div>${feedEst(E)}</div>` : ""; }).catch(() => {});
+    $("#sigEst").innerHTML = E.length ? `<div class="card" style="margin-bottom:10px"><div class="chart-title"><b>📈 내 종목 이익 추정치 바뀐 것</b> <span class="src">최근 7일 · 1주 새 3% 넘게 · 줄을 누르면 해마다 얼마에서 얼마로</span></div>${feedEst(E)}</div>` : ""; }).catch(() => {});
   revWkHTML().then((h) => { $("#sigRev").innerHTML = h; }).catch(() => {});
   big5HTML().then((h) => { $("#sigBig5").innerHTML = h; }).catch(() => {});
   Promise.all([drGet(), keyLoad()]).then(() => { $("#sigDram").innerHTML = drHTML(); }).catch(() => {});  // 💾 D램 (사용자 11/30 "D램 데이터는 신호 탭에 트래킹") — 산업 탭엔 안내 줄만
@@ -8803,8 +8803,8 @@ async function big5HTML() {
 //   s = 뜨기 시작한 날 (알림일, 늦게 넣은 줄은 넣은 날) · 오늘이 s ~ s+6일이면 형광펜으로 맨 위, 그 뒤는 '다음 알림'
 async function cat6HTML() {
   if (!TL) { try { TL = await (await fetch(`data/timeline.json?t=${Date.now()}`, { cache: "no-store" })).json(); } catch (_) { TL = {}; } }
-  const A = TL.alarm || [], C = TL.cal || [], td = kstDay(), w0 = kstDay(6), P = { 보유: 0, 관심: 1, 공동: 2, 공통: 3 };
-  if (!A.length && !C.length) return "";
+  const A = TL.alarm || [], C = TL.cal || [], N = TL.ncal || [], td = kstDay(), w0 = kstDay(6), P = { 보유: 0, 관심: 1, 공동: 2, 공통: 3 };
+  if (!A.length && !C.length && !N.length) return "";
   // 사용자 12/5 "관심·공동도 보유랑 합쳐서 · 중요도는 별 3개가 최고 · 가장 가까운 일정부터 · 보유/관심/공동/나머지는 구분 · 1년까지, 6개월~1년에 기회가 많을 것
   //   — 찾고 싶은 건 사람들이 관심 없어 주가에 반영 안 된 일정" → 묶음 꼬리표 + ★ 1~3 + 3개월 주가 (±5% 안 = 🤫 조용) · 날짜 순
   const ymd = (d) => `${d.slice(2, 4)}/${+d.slice(5, 7)}/${+d.slice(8, 10)}`, isNew = (a) => a.add && a.add >= w0;
@@ -8834,6 +8834,7 @@ async function cat6HTML() {
   return `<div class="card" style="margin-bottom:10px${on.length ? ";border:2px solid #e0a800" : ""}"><div class="chart-title"><b>⏰ 일정 — 이번 주 알림 · 앞으로 1년</b> <span class="src">💼 보유 · ⭐ 관심 · 🤝 공동 · 🌐 그 밖 합쳐서 · 가까운 날짜부터 · ${on.length ? `이번 주 알림 ${on.length}개` : "이번 주 새 알림 없음"}${nx.length ? ` · 다음 알림 = ${ymd(nx[0].s)}` : ""}</span></div>
     <div class="kidbox" style="margin:4px 0;font-size:13px">🐣 찾는 것 = <b>다가오는데 사람들이 관심이 없어 주가가 조용한 일정</b>. 주가는 일정보다 <b>6개월쯤 먼저</b> 움직인다고 보고, 일정 6개월 전에 '이번 주 알림'으로 띄워요. 그래서 <b>🎯 6개월~1년</b> 칸이 아직 덜 알려진 일정을 찾기 좋은 곳이에요.<br>
       <b style="color:#d03b3b">★★★</b> 중요도 (3개가 최고) · <b>🤫 3개월 주가 ±5% 안</b> = 그동안 주가가 조용했다는 뜻 (일정이 좋다는 뜻은 아니에요) · 📌 날짜 확정 · ⏳ 예상(쯤)</div>
+    ${N.length ? `<div style="margin-top:8px;padding:6px 10px 2px;border:2px dashed #e0a800;border-radius:10px"><b style="font-size:16px">🔎 뉴스에서 찾은 일정 ${N.length}개</b> <span class="src">내 종목 기사 속 앞으로의 일정 가운데 손으로 적은 일정(아래 목록)에 없던 것 · 기사에 적힌 날짜 그대로라 확인 전 · 맞으면 타임라인에 옮겨 적어요</span>${list(N.filter((a) => a.d >= td).sort(byDay), crow, false)}</div>` : ""}
     ${on.length ? `<div style="margin-top:6px"><b>📣 이번 주 알림</b> <span class="src">6개월 앞으로 다가온 일정 · 7일 동안 떠 있어요</span>${list(on, (a) => row(a, true))}</div>` : ""}
     ${nx.length ? `<details class="fvt"><summary class="chart-title">다음에 뜰 알림 ${nx.length}개 — 눌러서 보기</summary>${days.map((d) => `<div style="margin-top:8px"><b>${ymd(d)}에 뜸</b> <span class="src">${nx.filter((a) => a.s === d).length}개</span><ul class="irl">${nx.filter((a) => a.s === d).sort(byDay).map((a) => row(a)).join("")}</ul></div>`).join("")}</details>` : ""}
     ${C.length ? `<div style="margin-top:12px;padding-top:8px;border-top:2px solid var(--border)"><b style="font-size:16px">📅 앞으로 1년 일정 ${C.length}개</b> <span class="src">${cnt(C)} · 가까운 날짜부터 · 기간만 아는 일정(⏳)은 그 기간 마지막 날 자리</span>${calH}</div>` : ""}
