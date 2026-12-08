@@ -6266,6 +6266,9 @@ function trendRows() {
     // 🪨 탄산리튬 값 (사용자 12/5 "2차전지 수출뿐만 아니라 리튬값도 추세판에") ← data/lithium.json 매일 종가 → 달 평균 (이번 달은 지금까지 평균) · 매일 바뀌어서 🆕 나온 날은 안 붙임
     { k: "li", t: "탄산리튬 값 (달 평균)", u: "만 위안/톤", d: 1, M: (() => { const by = {}; (LI?.d || []).forEach(([d, v]) => { (by[d.slice(0, 7)] ||= []).push(v); }); return Object.fromEntries(Object.entries(by).map(([m, a]) => [m, a.reduce((x, y) => x + y, 0) / a.length / 1e4])); })(),
       sec: "🔋 2차전지·ESS", rel: /2차전지/, day: "", src: `${LI?.src || "광저우선물거래소 탄산리튬 선물"} · 달마다 평균 (이번 달은 지금까지)`, go: ["#industry", "ess"] },
+    // 🇪🇺 유럽 7개국 BEV (사용자 12/8) ← keychart.yaml 자동차 'eu-bev' 카드 (손으로 · 앞쪽 1년은 거꾸로 계산한 값이라 증가율 기준으로만)
+    ...[Object.values(KEYC?.industry || {}).flatMap((g) => g.cards || []).find((c) => c.id === "eu-bev")?.charts?.find((x) => x.kind === "mq")].filter(Boolean).map((ch) => ({ k: "eu-bev", t: "유럽 7개국 전기차(BEV) 판매", u: "만 대", d: 1,
+      M: Object.fromEntries(Object.entries(mqSum(ch)).map(([m, v]) => [m, v == null ? null : v / 1e4])), sec: "🚗 자동차", rel: /자동차|2차전지/, day: ch.day || "", src: "각국 자동차 협회 (미래에셋 김진석 글, 손으로)", go: ["#industry", "eu-bev"] })),
   ].map((r) => ({ ...r, g: gOf(r), s: trendOf(r.M) })).filter((r) => r.s?.k);
 }
 const trDec = (v) => (v >= 100 ? 0 : v >= 10 ? 1 : 2);
@@ -6297,8 +6300,8 @@ async function trendBoardHTML(onlyNew = false) {  // (trendHTML 은 종목 상�
   if (!AUTOS) { try { AUTOS = await (await fetch("data/autosales.json?t=" + Date.now(), { cache: "no-store" })).json(); } catch (_) { AUTOS = {}; } }
   const today = kstToday(), isNew = (r) => !!r.day && (Date.parse(today) - Date.parse(r.day)) / 864e5 <= 7, GO = { 보유: 0, 관심: 1, 공동: 2, "": 3 };
   await liGet();
+  await keyLoad();  // 🇪🇺 유럽 BEV 줄 = keychart.yaml 'eu-bev' 카드 숫자
   const rows = trendRows().sort((a, b) => Math.abs(trChg(b.s)) - Math.abs(trChg(a.s)) || (b.day || "").localeCompare(a.day || "") || GO[a.g] - GO[b.g]), cnt = (k) => rows.filter((r) => r.s.k === k).length, nw = rows.filter(isNew);
-  await keyLoad();
   if (onlyNew) return nw.length ? `<h3>📊 새로 나온 달별 숫자 <span class="src">최근 7일 · 📡 신호 탭 추세판에서 · 줄을 누르면 막대</span></h3><div class="card" style="margin-bottom:14px">${nw.map((r) => trendRow(r, true)).join("")}</div>` : "";
   if (!rows.length) return leadHTML(null, true);
   return `<h3 style="margin-top:0">📊 데이터 추세판 <span class="src">달마다 나오는 숫자 ${rows.length}개 — 추세가 살았나, 꺾였나</span></h3><div class="card" style="margin-bottom:14px">
@@ -7425,7 +7428,38 @@ function ptmixChart(ch) {
     <div class="src" style="margin-top:8px">굵은 막대 = 이번 달 · 얇은 흐린 막대 = 1년 전 같은 달 · 막대 밑 % = 판매 대수가 1년 전보다 몇 % 늘었나${ch.note ? ` · ${esc(ch.note)}` : ""}</div>
     ${ch.kid ? `<div class="kidbox" style="margin:6px 0 0;font-size:13px">🐣 ${esc(ch.kid)}</div>` : ""}</div>`;
 }
+// 🇪🇺 달별 숫자 한 묶음 → 월별(최근 13개월)·분기별·연도별 그림 + 나라별 표 (사용자 12/8 유럽 BEV "월별로도 분기별로도, 나중엔 연별로도") · keychart kind: mq
+// m = {"YYYY-MM": [cols 값들..., 전체(tn)]} 단위 = 대 · est = [첫 달, 끝 달] = '1년 전보다 %'로 거꾸로 계산한 달 → 막대엔 안 그리고 증가율 기준으로만
+const mqSum = (ch) => Object.fromEntries(Object.entries(ch.m || {}).map(([m, r]) => { const a = r.slice(0, ch.cols.length); return [m, a.every((v) => v != null) ? a.reduce((x, y) => x + y, 0) : null]; }));
+function mqHTML(ch) {
+  const S = mqSum(ch), k = ch.cols.length, dv = 1e4, est = (m) => !!ch.est && m >= ch.est[0] && m <= ch.est[1];
+  const act = Object.keys(S).filter((m) => S[m] != null && !est(m)).sort(), L = act.at(-1);
+  if (!L) return "";
+  const yo = (a, b) => (a != null && b > 0 ? (a / b - 1) * 100 : null), add = (ms) => (ms.every((m) => S[m] != null) ? ms.reduce((a, m) => a + S[m], 0) : null);
+  const span = (a, b) => { const r = []; for (let m = a; m <= b; m = ymAdd(m, 1)) r.push(m); return r; }, ago = (ms) => ms.map((m) => ymAdd(m, -12)), lab = (m) => `${m.slice(2, 4)}.${+m.slice(5)}`;
+  const M = act.slice(-13), ml = +L.slice(5);
+  const mo = keyChart({ t: `${ch.t} — 월별`, u: ch.u, d: 1, q: M.map(lab), every: 3, col: ["var(--s1)"], bars: [{ n: ch.sn, v: M.map((m) => S[m] / dv) }], pct: { n: "1년 전 같은 달보다", v: M.map((m) => yo(S[m], S[ymAdd(m, -12)])) } });
+  // 분기: 석 달이 다 있는 분기 + 진행 중 분기(점선, 몇 월까지인지 이름에)
+  const qn = (m) => `${Math.ceil(+m.slice(5) / 3)}Q${m.slice(2, 4)}`;
+  const qs = act.filter((m) => +m.slice(5) % 3 === 0 && act.includes(ymAdd(m, -2))).map((m) => [qn(m), span(ymAdd(m, -2), m)]);
+  if (ml % 3) { const st = ymAdd(L, -((ml - 1) % 3)); qs.push([`${qn(L)} (${+st.slice(5)}~${ml}월)`, span(st, L)]); }
+  const qu = keyChart({ t: `${ch.t} — 분기별`, u: ch.u, d: 1, q: qs.map((x) => x[0]), gq: ml % 3 ? [qs.at(-1)[0]] : [], col: ["var(--s1)"], bars: [{ n: ch.sn, v: qs.map(([, ms]) => add(ms) / dv) }],
+    pct: { n: "1년 전 같은 분기(같은 달들)보다", v: qs.map(([, ms]) => yo(add(ms), add(ago(ms)))) } });
+  // 연도: 열두 달이 다 있는 해가 둘 넘으면 막대 (거꾸로 계산한 달이 섞인 해는 점선) — 그 전엔 올해 누적 한 줄
+  const yy = (y) => span(`${y}-01`, `${y}-12`), full = [...new Set(Object.keys(S).map((m) => m.slice(0, 4)))].sort().filter((y) => add(yy(y)) != null);
+  const yr = full.length >= 2 ? keyChart({ t: `${ch.t} — 연도별`, u: ch.u, q: full.map((y) => `${y}년`), gq: full.filter((y) => yy(y).some(est)).map((y) => `${y}년`), col: ["var(--s1)"], bars: [{ n: ch.sn, v: full.map((y) => add(yy(y)) / dv) }],
+    pct: { n: "1년 전보다", v: full.map((y) => yo(add(yy(y)), add(yy(+y - 1)))) } }) : "";
+  const ytd = span(`${L.slice(0, 4)}-01`, L), yg = yo(add(ytd), add(ago(ytd))), ytdEst = ago(ytd).some(est);
+  const l3 = act.slice(-3), cv = (i) => (m) => ch.m[m]?.[i] ?? null;
+  const rows = [...ch.cols.map((c, i) => [c, cv(i)]).sort((a, b) => (b[1](L) || 0) - (a[1](L) || 0)), [ch.sn, (m) => S[m]], ...(ch.tn ? [[ch.tn, cv(k)]] : [])];
+  const tb = `<div class="qp"><div class="qt"><b>나라별 — 1년 전 같은 달보다 <span class="src">+ ${ml}월 대수</span></b></div><div style="overflow-x:auto"><table class="compact" style="width:100%"><tr><th></th>${l3.map((m) => `<th>${+m.slice(5)}월</th>`).join("")}<th>${ml}월 대수</th></tr>
+    ${rows.map(([nm, f], ri) => `<tr${ri >= k ? ' style="font-weight:700"' : ""}><td style="text-align:left">${esc(nm)}</td>${l3.map((m) => { const g = yo(f(m), f(ymAdd(m, -12))); return `<td${g < 0 ? ' style="color:var(--bad-ink)"' : ""}>${g == null ? "-" : pct(g, 0, true)}</td>`; }).join("")}<td>${f(L) == null ? "아직" : `${n(f(L), 0)}대`}</td></tr>`).join("")}</table></div>
+    <div class="note">📅 <b>${L.slice(2, 4)}년 1~${ml}월 누적</b> ${n(add(ytd) / dv, 1)}${esc(ch.u)}${yg == null ? "" : ` · 1년 전 같은 기간보다 <b>${pct(yg, 0, true)}</b>${ytdEst ? " (1년 전 일부 달은 거꾸로 계산)" : ""}`} <span class="src">— 한 해 열두 달이 다 차면 연도별 막대가 생겨요</span></div>
+    ${ch.note ? `<div class="src" style="padding:4px">${esc(ch.note)}</div>` : ""}${ch.kid ? `<div class="kidbox" style="margin:4px;font-size:13px">🐣 ${esc(ch.kid)}</div>` : ""}</div>`;
+  return mo + qu + yr + tb;
+}
 function keyChart(ch) {
+  if (ch.kind === "mq") return mqHTML(ch);
   if (ch.kind === "ptmix") return ptmixChart(ch);
   if (ch.kind === "ipomc") return ipoMcap(ch);
   if (ch.kind === "perx") return perxChart(ch);
