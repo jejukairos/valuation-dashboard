@@ -236,7 +236,9 @@ def collect():
         revw = sorted(({"d": x["d"], "u": f"https://t.me/{x['id']}", **r} for x in hits if (r := rev_week(x["text"]))), key=lambda p: p["d"], reverse=True)[:5]
     except Exception as e:  # noqa: BLE001
         fails.append(f"maddingStock 주간 리비전: {str(e)[:50]}")
-    revw = revw or (read_json(DATA / "tg_reports.json", {}) or {}).get("revw") or []  # 못 받으면 지난 것 그대로
+    prev = read_json(DATA / "tg_reports.json", {}) or {}
+    wk5 = lambda old, new: sorted({x["wk"]: x for x in old + new}.values(), key=lambda p: p["d"], reverse=True)[:5]  # noqa: E731 — 지난 주들과 합침 (검색에 안 걸린 주·사용자가 준 글을 손으로 넣은 주도 남게, 같은 주는 새것)
+    revw = wk5(prev.get("revw") or [], revw)
     b5w = []
     try:  # 🏦 운용사 5% 대량보유 — 같은 채널 월요일 글, 최근 5주
         c40 = (now_kst() - pd.Timedelta(days=40)).strftime("%Y-%m-%d")
@@ -252,7 +254,7 @@ def collect():
         b5w = b5w[:5]
     except Exception as e:  # noqa: BLE001
         fails.append(f"maddingStock 대량보유: {str(e)[:50]}")
-    b5w = b5w or (read_json(DATA / "tg_reports.json", {}) or {}).get("b5w") or []
+    b5w = wk5(prev.get("b5w") or [], b5w)
     return {"updated_at": now_kst().strftime("%Y-%m-%d %H:%M"), "days": DAYS, "kr": KR_CH, "us": US_CH, "off": OFF,
             "fails": fails[:30], "stocks": out, "peers": peers, "revw": revw, "b5w": b5w}
 
