@@ -294,6 +294,12 @@ watchlist:
     div_track: true
     div_ann: ["2012-11-28", "2015-01-30", "2017-04-25", "2020-11-16", "2023-12-14"]
     div_new: [{date: "2026-11-10", amt: 30, pay: "2026-12-04", src: "전달받은 글 11/11 (회사 발표 원문은 확인 전)"}]
+  # 📺 광고·미디어·소비 업종 1위 4곳 — 2026-12-08 사용자: "턴어라운드 하는 미국 업종 대표 종목, 관심에 넣고 한 줄 설명도" (전달 글: '광고/미디어/소비주 턴어라운드 중', 12/7 핀비즈 일봉 그림 4개 = 모두 200일선 위)
+  # tag = 카드 이름 아래·상세 제목 옆 한 줄 설명 (사용자가 적은 말 그대로)
+  - {name: 디즈니, market: US, code: DIS, industry: 미디어·테마파크, methods: [PER], tag: "여행·테마파크 1위"}
+  - {name: 스포티파이, market: US, code: SPOT, industry: 음악 스트리밍, methods: [PER], tag: "광고·음악 스트리밍 1위"}   # 실적은 유로 → us_stock.history 가 달러로 바꿈 · 야후에 지난 EPS 가 없어 PER 밴드는 못 그림
+  - {name: 라이브네이션, market: US, code: LYV, industry: 공연, methods: [PER], tag: "콘서트 1위 (티켓마스터)"}
+  - {name: 옴니콤, market: US, code: OMC, industry: 광고, methods: [PER], tag: "광고대행사 1위"}
 
 # ---------- 공동자산 — 🤝 공동자산 탭 ----------
 # 형식은 holdings 와 같아요 (예: - {name: 삼성전자, market: KR, code: "005930", industry: 반도체, methods: [PBR, PER], fair_methods: [PBR]})

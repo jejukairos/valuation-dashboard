@@ -115,13 +115,21 @@ def history(t):
                 if pd.Timestamp(r["filed"]) < sd and pd.Timestamp(e) < sd:
                     v /= ratio
             eps[e] = (v, "SEC EDGAR (10-K, 저장본)")
+    info = tk.info
+    fx = 1.0  # 스포티파이처럼 실적은 유로·주가는 달러면 야후 EPS 를 주가 통화로 (사용자 12/8 관심 추가) — shortcut: 지난 해도 지금 환율 하나로
+    fin, cur = info.get("financialCurrency"), info.get("currency")
+    if fin and cur and fin != cur:
+        try:
+            fx = float(_ticker(f"{fin}{cur}=X").fast_info["last_price"])
+        except Exception as e:  # noqa: BLE001
+            REPORT.block(f"{t} 환율 {fin}→{cur}", str(e)[:80])
     # 2) 최근 실적: 야후 (새 연간 실적이 나오면 자동으로 추가)
     try:
         inc = tk.income_stmt
         row = [r for r in inc.index if "Diluted EPS" in r]
         for c, v in (inc.loc[row[0]].items() if row else []):
             if v == v and str(c.date()) not in eps:
-                eps[str(c.date())] = (float(v), "야후 파이낸스")
+                eps[str(c.date())] = (float(v) * fx, "야후 파이낸스" + (f" ({fin}→{cur} 환산)" if fx != 1 else ""))
     except Exception as e:  # noqa: BLE001
         REPORT.block("야후 재무제표", str(e)[:80])
     for e, (v, src) in eps.items():
@@ -130,7 +138,9 @@ def history(t):
                    "avail": (pd.Timestamp(e) + pd.Timedelta(days=75)).strftime("%Y-%m-%d")}
     # 추정치: 0y = 진행 중인 회계연도, +1y = 그다음 해
     est = tk.earnings_estimate
-    info = tk.info
+    if est is not None and fx != 1:
+        est = est.copy()
+        est[["avg", "low", "high"]] *= fx
     last_end = pd.Timestamp(info.get("lastFiscalYearEnd"), unit="s") if info.get("lastFiscalYearEnd") else None
     if est is not None and last_end is not None:
         for k, add in (("0y", 1), ("+1y", 2)):

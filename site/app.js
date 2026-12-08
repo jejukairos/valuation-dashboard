@@ -616,6 +616,7 @@ function stockCard(c) {
   const xc = xcheckHTML(c); if (xc) pe.push(xc);
   return `<button class="card stock" data-code="${esc(c.code)}" data-jump="${esc(c.code)}" data-jname="${esc(c.name)}">
     <div class="row1"><span class="name">${esc(c.name)}</span><span class="price">${money(c.price, c.currency)}</span></div>
+    ${c.tag ? `<div class="sub">🏷 ${esc(c.tag)}</div>` : ""}
     ${pe.map((x) => `<div class="pe">${x}</div>`).join("")}
     <div class="sub">시가총액 ${capTxt(c)} ${c.stale ? '<span class="stale">⚠ 직전 데이터</span>' : ""}</div>
     <div class="row2">${lamp(c.verdict)}<div>
@@ -5441,7 +5442,7 @@ async function openStock(code) {
   sheet.classList.add("open");
   document.body.style.overflow = "hidden";
   const c = DASH.stocks.find((x) => x.code === code);
-  $("#sheetTitle").textContent = c ? c.name : code;
+  $("#sheetTitle").innerHTML = c ? esc(c.name) + (c.tag ? ` <span class="src" style="font-weight:400">${esc(c.tag)}</span>` : "") : esc(code);
   $("#sheetBody").innerHTML = `<div class="empty">불러오는 중…</div>`;
   sheet.scrollTop = 0;
   try {
