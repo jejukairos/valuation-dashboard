@@ -6463,6 +6463,60 @@ function renderCheck() {
     card.querySelector(".chkn").textContent = `${chkCnt(a)} / 5`;
   });
 }
+// 🎯 트래킹 (사용자 12/8 "기술적으로 곧 매수 신호가 올 것 같거나 · 일정이 다가오거나 · 상승여력은 많은데 하락여력은 적은 것들을 넣는 탭 · GS건설 위에 선 뚫으면 슈팅할 것 같더라")
+//   ✍️ 선 = config/track.yaml (data/track.json) + ✏️ 내 차트에서 이 기기에 그은 가로선·추세선 (localStorage draw:코드, 읽기만) · 🔜 = ma_signals.json · ⏰ = timeline.json · ⚖️ = 적정가 vs 가장 가까운 지지선
+const TRK_SOON = ["dtlf", "wdtlf", "mdtlf", "cupf", "ihsf", "athf", "rndf", "near"], TRK_BRK = ["dtl", "wdtl", "mdtl", "cup", "ihs", "ath", "rnd", "pbrk", "p200", "w200"];  // 막 돌파 = 모양·추세선·큰 지지선만 (정배열·골든크로스는 📶 차트 신호 탭에)
+const trkDay = (s) => Date.parse(s) / 864e5;  // 'YYYY-MM-DD' → 날 수 (draw.js 점 [날 수, 가격] 과 같은 잣대)
+const trkAt = (d, day) => (d.k === "h" ? d.a[1] : d.k === "t" && d.b && d.b[0] !== d.a[0] ? d.a[1] + ((d.b[1] - d.a[1]) * (day - d.a[0])) / (d.b[0] - d.a[0]) : null);  // 오늘 자리 선 가격 (추세선은 오른쪽으로 늘림)
+let TRK_D = null;
+async function renderTrack() {
+  if (!DASH) return;
+  if (!TRK_D) TRK_D = await Promise.all(["ma_signals", "track"].map((f) => fetch(`data/${f}.json?t=${Date.now()}`, { cache: "no-store" }).then((r) => r.json()).catch(() => ({}))));
+  if (!TL) { try { TL = await (await fetch(`data/timeline.json?t=${Date.now()}`, { cache: "no-store" })).json(); } catch (_) { TL = {}; } }
+  const [MA, TR] = TRK_D, P = { 보유: 0, 관심: 1, 공동: 2 }, td = kstDay(), d30 = kstDay(-30), today = trkDay(td);
+  const S = Object.fromEntries(DASH.stocks.filter((c) => c.group in P).map((c) => [c.code, c])), gp = (c) => P[S[c].group];
+  const nm = (c) => `${{ 보유: "💼", 관심: "⭐", 공동: "🤝" }[S[c].group]} <a href="#stock/${esc(c)}"><b>${esc(S[c].name)}</b></a>`;
+  const px = (c, v = S[c].price) => money(v, S[c].currency), hit = {}, mark = (c, k) => (hit[c] ||= new Set()).add(k);
+  const ul = (A, f, k = 6) => (A.length ? `<ul class="irl">${A.slice(0, k).map(f).join("")}</ul>${A.length > k ? `<details class="fvt"><summary class="src" style="cursor:pointer">${A.length - k}개 더 보기</summary><ul class="irl">${A.slice(k).map(f).join("")}</ul></details>` : ""}` : "");  // 칸마다 6개만 펼침
+  const card = (h, sub, body, kid) => `<div class="card" style="margin-bottom:10px"><div class="chart-title"><b>${h}</b> <span class="src">${sub}</span></div>${kid ? `<div class="kidbox" style="margin:4px 0;font-size:13px">🐣 ${kid}</div>` : ""}${body || '<div class="src">지금은 없어요</div>'}</div>`;
+  // ✍️ 지켜보는 선 — 손으로 적은 선 + 내 차트에 그은 선 (지금 가격의 -5% ~ +20% 자리만)
+  const L = [];
+  for (const r of TR.lines || []) if (S[r.code]) for (const l of r.lines || []) L.push({ code: r.code, why: r.why, t: l.t, d: { k: l.b ? "t" : "h", a: [trkDay(l.a[0]), l.a[1]], b: l.b && [trkDay(l.b[0]), l.b[1]] } });
+  for (const c in S) { let dr = []; try { dr = JSON.parse(localStorage.getItem("draw:" + c) || "[]") || []; } catch (_) { /* 못 읽으면 없음 */ }
+    for (const d of dr) if (d.k === "h" || d.k === "t") L.push({ code: c, t: d.k === "h" ? "✏️ 내가 그은 가로선" : "✏️ 내가 그은 추세선", d, mine: 1 }); }
+  const LN = L.map((l) => { const v = trkAt(l.d, today); return { ...l, v, gap: v > 0 ? (v / S[l.code].price - 1) * 100 : null }; }).filter((l) => l.gap != null && (!l.mine || (l.gap > -5 && l.gap < 20)));
+  const lc = [...new Set(LN.map((l) => l.code))].sort((a, b) => gp(a) - gp(b) || Math.min(...LN.filter((l) => l.code === a && l.gap > 0).map((l) => l.gap)) - Math.min(...LN.filter((l) => l.code === b && l.gap > 0).map((l) => l.gap)));
+  const lineH = lc.map((c) => { const my = LN.filter((l) => l.code === c).sort((a, b) => a.gap - b.gap), why = my.find((l) => l.why)?.why;
+    if (my.some((l) => l.gap >= 0 && l.gap <= 5)) mark(c, "선");
+    return `<li style="margin:8px 0">${nm(c)} <span class="src">지금 ${px(c)}</span>${my.map((l) => `<div>${l.gap < 0 ? "✅ 뚫음" : l.gap <= 3 ? "🔥 코앞" : "⬆"} ${esc(l.t)} <b>${px(c, Math.round(l.v * 100) / 100)}</b> — ${l.gap < 0 ? `선보다 ${n(-l.gap, 1)}% 위 (다시 내려와도 버티는지)` : `<b>${n(l.gap, 1)}% 남음</b>`}</div>`).join("")}${why ? `<div class="src">${esc(why)}</div>` : ""}</li>`; }).join("");
+  // 🔜 곧 차트 신호 · 🆕 막 돌파 (5거래일 안) — 📶 차트 신호 탭 계산 그대로
+  const MR = (MA.rows || []).filter((r) => S[r.code]), top = (x) => Math.max(...x.e.map((e) => e.s));
+  const pick = (keys, f) => MR.map((r) => ({ r, e: r.ev.filter((e) => keys.includes(e.k) && f(e)) })).filter((x) => x.e.length).sort((a, b) => gp(a.r.code) - gp(b.r.code) || top(b) - top(a));
+  const soon = pick(TRK_SOON, () => true), brk = pick(TRK_BRK, (e) => e.up && e.d <= 5);
+  const evRow = (x) => { const w = x.r.ev.filter((e) => !e.up && e.d <= 5);
+    return `<li style="margin:8px 0">${nm(x.r.code)} <span class="src">${px(x.r.code)}</span>${x.e.map((e) => `<div>▲ ${esc(e.t)}</div>`).join("")}${w.length ? `<div class="src" style="color:#c0392b">⚠ 같이 뜬 내리는 신호: ${w.map((e) => esc(e.t.split(" — ")[0])).join(" · ")}</div>` : ""}</li>`; };
+  soon.forEach((x) => mark(x.r.code, "차트")); brk.forEach((x) => mark(x.r.code, "차트"));
+  // ⏰ 한 달 안 일정 (손으로 적은 일정 + 🔎 뉴스에서 찾은 일정)
+  const C = [...(TL.cal || []), ...(TL.ncal || [])].filter((a) => S[a.code] && a.d >= td && a.d <= d30).sort((a, b) => a.d.localeCompare(b.d) || calStar(b) - calStar(a));
+  C.filter((a) => calStar(a) >= 2).forEach((a) => mark(a.code, "일정"));
+  const calRow = (a) => `<li style="margin:6px 0"><b style="color:#d03b3b">${"★".repeat(calStar(a))}</b> ${nm(a.code)} <b>${esc(a.dl || `${+a.d.slice(5, 7)}/${+a.d.slice(8, 10)}`)}</b> ${esc(a.t)}${a.k === "⭐ 뉴스" ? ' <span class="src">(🔎 기사 속 일정 · 확인 전)</span>' : ""}</li>`;
+  const hiC = C.filter((a) => calStar(a) >= 2), loC = C.filter((a) => calStar(a) < 2);
+  // ⚖️ 위는 넓고 아래는 좁음 — 위 = 적정가까지 · 아래 = 지금 가격 바로 밑 지지선 (200일선 · 200주선 · 1년 최저 종가 가운데 가장 가까운 것)
+  const RR = MR.map((r) => { const s = S[r.code], p = s.price, cl = s.chart?.close || [];
+    const sup = [["200일선", r.sp?.m200?.at(-1)], ["200주선", r.st?.w200 != null ? r.st.px / (1 + r.st.w200 / 100) : null], ["1년 최저 종가", cl.length ? Math.min(...cl.slice(-250)) : null]].filter(([, v]) => v && v < p).sort((a, b) => b[1] - a[1])[0];
+    return s.fair && sup ? { code: r.code, up: (s.fair / p - 1) * 100, dn: (1 - sup[1] / p) * 100, sup } : null; }).filter((x) => x && x.up >= 20 && x.dn <= 15).sort((a, b) => (a.up > 100) - (b.up > 100) || b.up / Math.max(b.dn, 2) - a.up / Math.max(a.dn, 2));  // 적정가 2배 넘는 것(추정치 의심)은 맨 뒤
+  RR.forEach((x) => mark(x.code, "여력"));
+  const rrRow = (x) => `<li style="margin:6px 0">${nm(x.code)} 위 <b class="pos">+${n(x.up, 0)}%</b> <span class="src">(적정가 ${px(x.code, S[x.code].fair)})</span> · 아래 <b class="neg">−${n(x.dn, 1)}%</b> <span class="src">(${x.sup[0]} ${px(x.code, Math.round(x.sup[1] * 100) / 100)})</span> · 위:아래 = <b>${n(x.up / Math.max(x.dn, 0.5), 1)}배</b>${x.up > 100 ? ' <span class="pill yellow" style="font-size:11px">⚠ 적정가가 지금의 2배 넘음 — 추정치가 이상할 수 있어요</span>' : ""}</li>`;
+  // 🎯 두 칸 넘게 겹친 종목 → 맨 위
+  const both = Object.keys(hit).filter((c) => hit[c].size >= 3).sort((a, b) => hit[b].size - hit[a].size || gp(a) - gp(b));  // 두 칸 겹침은 12/8 기준 22곳이라 너무 많음 → 세 칸 넘게
+  $("#trkBody").innerHTML = (both.length ? card("🎯 세 칸 넘게 겹친 종목", `${both.length}곳 · 아래 칸 세 곳 넘게에 함께 나옴`, `<ul class="irl">${both.map((c) => `<li style="margin:4px 0">${nm(c)} <span class="src">${[...hit[c]].join(" + ")}</span></li>`).join("")}</ul>`) : "")
+    + card("✍️ 지켜보는 선", `${lc.length}곳 · 가까운 선부터 · 🔥 = 3% 안`, lineH && `<ul class="irl">${lineH}</ul>`, "뚫으면 크게 움직일 것 같은 선이에요. ✏️ 내 차트에서 가로선·추세선을 그으면 여기에 자동으로 떠요 (그은 기기에서만, 지금 가격 −5%~+20% 자리) · 말로 알려 주시면 손으로 적어 둘게요.")
+    + card("🔜 곧 차트 신호", `${soon.length}곳 · 돌파 직전 자리 (쐐기 윗선·추세선에 닿음 · 컵앤핸들·역헤드앤숄더 만드는 중 · 올타임하이 바로 아래 · 곧 정배열)`, ul(soon, evRow))
+    + card("🆕 막 돌파한 신호", `${brk.length}곳 · 5거래일 안 · 쐐기·추세선·모양 돌파와 200일선·200주선 회복 · 돌파 뒤 다시 눌려도 버티는지 볼 때`, ul(brk, evRow))
+    + card("⏰ 한 달 안 일정", `${C.length}개 · ★★ 넘는 것 ${hiC.length}개 · 가까운 날짜부터`, `${ul(hiC, calRow, 8)}${loC.length ? `<details class="fvt"><summary class="src" style="cursor:pointer">★ 하나 — 보통 일정 (실적 발표일 등) ${loC.length}개 더</summary><ul class="irl">${loC.map(calRow).join("")}</ul></details>` : ""}`)
+    + card("⚖️ 위는 넓고 아래는 좁은 종목", `${RR.length}곳 · 위 +20% 넘고 아래 15% 안 · 위:아래 큰 순서`, ul(RR, rrRow), "위 = 이 사이트 적정가까지 오를 수 있는 폭 · 아래 = 바로 밑 큰 지지선(200일선·200주선·1년 최저 종가 중 가장 가까운 것)까지. 지지선이 깨지면 더 빠질 수 있어서 '바닥'은 아니에요.")
+    + `<div class="src">📶 차트 신호 ${esc(MA.updated_at || "")} 계산 · 일정 ${esc(TL.updated_at || "")} · 참고용 (매수·매도 추천 아님)</div>`;
+}
 // 📶 차트 신호 (사용자 12/2 "보유 종목이 가장 우선 · 골든크로스·정배열·200일선·20주선… 큰손이 보는 중요한 순서대로 먼저 · 데드크로스·역배열도 · 나머지는 업종 시총판 종목 중 큰 신호만")
 //   ← data/ma_signals.json (collector/ma_signal.py, scan.yml 평일 아침·장 마감 뒤) · 점수 = 중요도 − 지난 날 수 · 초록 ▲ = 오르는 쪽 신호 · 빨강 ▼ = 내리는 쪽 신호
 let MAS_D = null;
@@ -6612,7 +6666,7 @@ function showView() {
   NEWS_CODE = nc ? nc[1] : "";
   REP_CODE = rc ? rc[1] : "";
   // 처음 열면 🧾 실적 보유 탭 (사용자 11/5) — 🇰🇷 보유는 #kr · 🧾 실적 관심은 #earnw (11/8, 같은 화면을 관심 종목으로)
-  const view = { "": "feed", "#": "feed", "#scenario": "scenario", "#kr": "main", "#pbr": "pbr", "#signal": "pbr", "#watch": "watch", "#uswatch": "uswatch", "#joint": "joint", "#market": "market", "#us": "us", "#earn": "earn", "#earnw": "earnw", "#earnj": "earnj", "#score": "score", "#news": "news", "#reports": "reports", "#industry": "industry", "#chart": "chart", "#compare": "compare", "#policy": "policy", "#pattern": "pattern", "#check": "check", "#exports": "exports", "#feed": "feed", "#all": "all", "#draw": "draw", "#fv": "fv", "#masig": "masig" }[nc ? "#news" : rc ? "#reports" : dc ? "#draw" : location.hash] || "main";
+  const view = { "": "feed", "#": "feed", "#scenario": "scenario", "#kr": "main", "#pbr": "pbr", "#signal": "pbr", "#watch": "watch", "#uswatch": "uswatch", "#joint": "joint", "#market": "market", "#us": "us", "#earn": "earn", "#earnw": "earnw", "#earnj": "earnj", "#score": "score", "#news": "news", "#reports": "reports", "#industry": "industry", "#chart": "chart", "#compare": "compare", "#policy": "policy", "#pattern": "pattern", "#check": "check", "#track": "track", "#exports": "exports", "#feed": "feed", "#all": "all", "#draw": "draw", "#fv": "fv", "#masig": "masig" }[nc ? "#news" : rc ? "#reports" : dc ? "#draw" : location.hash] || "main";
   $("#drawView").hidden = view !== "draw";
   if (view === "draw") dwOpen(dc[1], !!dc[2]);
   $("#fvView").hidden = view !== "fv";  // 📊 핀비즈식 차트 (fv.js, 내 차트와 따로)
@@ -6630,6 +6684,8 @@ function showView() {
   if (view === "scenario") loadScenario();
   $("#checkView").hidden = view !== "check";
   if (view === "check") renderCheck();
+  $("#trackView").hidden = view !== "track";
+  if (view === "track") renderTrack();
   $("#reportsView").hidden = view !== "reports";
   if (view === "reports") loadReports();
   $("#pbrView").hidden = view !== "pbr";
@@ -8801,6 +8857,8 @@ async function big5HTML() {
 }
 // ⏰ 6개월 앞 일정 알림 (사용자 11/30 "주가는 일정 6개월 전부터 반영 → 6개월 전에 알려 주고, 신호 탭에 일주일 강조") — timeline.json alarm ← feed.py alarms (config/timeline.yaml 앞으로 줄)
 //   s = 뜨기 시작한 날 (알림일, 늦게 넣은 줄은 넣은 날) · 오늘이 s ~ s+6일이면 형광펜으로 맨 위, 그 뒤는 '다음 알림'
+const CAL_IMPW = /조\s*원|억\s*(달러|원)|수주|입찰|승인|허가|FDA|양산|출시|착공|준공|가동|인수|합병|상장|IPO|분할|매각|계약|규제|관세|판결|소송|선정/;
+const calStar = (a) => a.imp || (/^[⭐⚠]/.test(a.k || "") ? (CAL_IMPW.test(a.t) ? 3 : 2) : 1);  // 손으로 정한 imp 가 먼저 · 없으면: 재료·위험 + 돈·계약·승인·양산 같은 말 = 3 · 다른 재료·위험 = 2 · 보통 일정 = 1 (🎯 트래킹 탭도 씀)
 async function cat6HTML() {
   if (!TL) { try { TL = await (await fetch(`data/timeline.json?t=${Date.now()}`, { cache: "no-store" })).json(); } catch (_) { TL = {}; } }
   const A = TL.alarm || [], C = TL.cal || [], N = TL.ncal || [], td = kstDay(), w0 = kstDay(6), P = { 보유: 0, 관심: 1, 공동: 2, 공통: 3 };
@@ -8809,8 +8867,7 @@ async function cat6HTML() {
   //   — 찾고 싶은 건 사람들이 관심 없어 주가에 반영 안 된 일정" → 묶음 꼬리표 + ★ 1~3 + 3개월 주가 (±5% 안 = 🤫 조용) · 날짜 순
   const ymd = (d) => `${d.slice(2, 4)}/${+d.slice(5, 7)}/${+d.slice(8, 10)}`, isNew = (a) => a.add && a.add >= w0;
   const nm = (a) => (a.code ? `<a href="#stock/${esc(a.code)}"><b>${esc(a.name)}</b></a>` : `<b>${esc(a.name)}</b>`);
-  const IMPW = /조\s*원|억\s*(달러|원)|수주|입찰|승인|허가|FDA|양산|출시|착공|준공|가동|인수|합병|상장|IPO|분할|매각|계약|규제|관세|판결|소송|선정/;
-  const star = (a) => a.imp || (/^[⭐⚠]/.test(a.k || "") ? (IMPW.test(a.t) ? 3 : 2) : 1);  // 손으로 정한 imp 가 먼저 · 없으면: 재료·위험 + 돈·계약·승인·양산 같은 말 = 3 · 다른 재료·위험 = 2 · 보통 일정 = 1
+  const star = calStar;
   const stars = (s) => `<b style="color:#d03b3b;letter-spacing:-1px" title="중요도 ${s}/3">${"★".repeat(s)}</b><span style="color:var(--border);letter-spacing:-1px">${"★".repeat(3 - s)}</span>`;
   const GP = { 보유: ["💼 보유", "#d6e6ff", "#0f3a78"], 관심: ["⭐ 관심", "#fff0bd", "#5a4300"], 공동: ["🤝 공동", "#daf2d6", "#1b561b"], 공통: ["🌐 그 밖", "#e8e8e8", "#404040"] };
   const gp = (g) => { const [t, bg, fg] = GP[g] || GP.공통; return `<span style="background:${bg};color:${fg};border-radius:6px;padding:0 5px;font-size:12px;font-weight:700;white-space:nowrap">${t}</span>`; };

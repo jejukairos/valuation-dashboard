@@ -518,6 +518,7 @@ if __name__ == "__main__":
         print("ok", len(f["items"]), "· 타임라인", len(tl["stocks"]), "종목")
     else:
         write_json(DATA / "scenario.json", load_yaml("scenario.yaml") or {})  # 🎬 시나리오 탭 (손으로 쓰는 config/scenario.yaml 을 그대로 옮김)
+        write_json(DATA / "track.json", load_yaml("track.yaml") or {})  # 🎯 트래킹 탭 '✍️ 지켜보는 선' (config/track.yaml 그대로)
         f = build()
         write_json(DATA / "feed.json", f)
         print(f"■ 새 소식 {len(f['items'])}개 (7일)")
