@@ -4808,12 +4808,13 @@ let FEED = null, FEED_NEWS = false;  // FEED_NEWS = 📰 뉴스만 보기 (사�
 const FG = { 보유: "💼 보유", 관심: "⭐ 관심", 공동: "🤝 공동자산", 공통: "🌐 시장·업종 소식 (내 종목 하나가 아닌 것)" };
 const SITE_K = "🛠 사이트 반영", SITE_KS = new Set([SITE_K, "🤖 자동 정리"]);  // 🤖 = PC 예약 작업 기록 ("리포트 한 장 요약 8개") — 소식이 아니라 작업 기록이라 🛠 칸으로 (사용자 11/27 "시장·공통? 저게 뭐야")
 const kstToday = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+const kstVDay = () => new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10);  // 🔔 새 소식의 '오늘' = 새벽 6시에 바뀜 (사용자 12/10 00시 "오늘 것 누락" — 저녁 20~02시에 보므로 자정 넘어도 그날 저녁 것이 '오늘')
 async function feedGet() {
   if (!FEED) FEED = await fetch("data/feed.json?t=" + Date.now(), { cache: "no-store" }).then((r) => r.json()).catch(() => ({}));
   return FEED;
 }
 function feedBadge() {  // 탭 이름 옆 = 오늘 새 소식 수 (사이트 반영 빼고)
-  const n = (FEED?.items || []).filter((x) => x.d === kstToday() && !SITE_KS.has(x.k) && x.k !== "📰 업종 뉴스").length, a = document.querySelector('#tabbar a[data-view="feed"]');
+  const n = (FEED?.items || []).filter((x) => x.d >= kstVDay() && !SITE_KS.has(x.k) && x.k !== "📰 업종 뉴스").length, a = document.querySelector('#tabbar a[data-view="feed"]');
   if (a) a.innerHTML = `🔔 새 소식${n ? ` <b style="color:var(--bad-ink)">${n}</b>` : ""}`;
   const g = document.querySelector('#tabgrp button[data-g="t"]');  // 다른 묶음에 있어도 새 소식 수가 보이게
   if (g) g.innerHTML = `📰 오늘${n ? ` <b>${n}</b>` : ""}`;
@@ -4887,7 +4888,7 @@ async function feedFind(q) {
       <div class="note src">${L[0].code && !many ? `<a href="#stock/${esc(L[0].code)}">종목 상세 →</a> · <a href="#reports/${esc(L[0].code)}">리포트 모두 →</a> · ` : ""}지난 소식은 ${esc((all.at(-1) || {}).d || "")} 부터 쌓였고, 앞으로 계속 쌓여요 (지우지 않음, 400일) · 검색 칸을 지우면 최근 7일로</div></div>`;
 }
 async function renderFeed() {
-  const [F, , , , SRd] = await Promise.all([feedGet(), tgGet().catch(() => null), repGet().catch(() => null), dgGet(), srGet().catch(() => null)]), it = (F.items || []).filter((x) => !FEED_NEWS || x.k.startsWith("📰")), today = kstToday();
+  const [F, , , , SRd] = await Promise.all([feedGet(), tgGet().catch(() => null), repGet().catch(() => null), dgGet(), srGet().catch(() => null)]), it = (F.items || []).filter((x) => !FEED_NEWS || x.k.startsWith("📰")), today = kstVDay();
   feedBadge();
   const SEC = SRd?.sec || [], mine = new Set(DASH.stocks.map((c) => c.code));
   FEED_PX = new Map(SEC.flatMap((s) => s.rows.filter((r) => r.k).map((r) => [r.name, r.k[4]])));
@@ -4900,7 +4901,7 @@ async function renderFeed() {
   }
   if (!it.length) { $("#feedBody").innerHTML = `<div class="empty">최근 7일 새 소식이 없어요.</div>`; return; }
   const dl = (d) => { const df = Math.round((Date.parse(today) - Date.parse(d)) / 864e5), w = "일월화수목금토"[new Date(`${d}T12:00:00Z`).getUTCDay()];
-    return `${df === 0 ? "오늘" : df === 1 ? "어제" : `${df}일 전`} (${+d.slice(5, 7)}/${+d.slice(8)} ${w})`; };
+    return `${df <= 0 ? "오늘" : df === 1 ? "어제" : `${df}일 전`} (${+d.slice(5, 7)}/${+d.slice(8)} ${w})`; };
   const isData = (x) => !SITE_KS.has(x.k), seen = new Set(), row = (x) => feedRow(x) + feedMore(x, seen), REPK = ["📑 리포트", "🌏 증권사 요약"];
   const cnt = (xs) => Object.keys(FG).map((g) => [g, xs.filter((x) => x.g === g).length]).filter(([, c]) => c).map(([g, c]) => `${FG[g].split(" (")[0]} ${c}`).join(" · ");
   // 종목마다 이름을 크게 한 번 + 그 종목 줄들 (사용자 11/27 "보유 종목 이름이 너무 작다 · 번잡하다") — 리포트는 '한경 줄 + 요약 줄' 대신 합친 리포트 줄만
@@ -4910,7 +4911,11 @@ async function renderFeed() {
       ${rest.map((x) => feedRow(x, true) + (REPK.includes(x.k) ? "" : feedMore(x, seen))).join("")}${more}</div>`; };
   const group = (ys) => { const est = ys.filter((x) => x.k === "📈 추정치"), oth = ys.filter((x) => x.k !== "📈 추정치"), codes = [...new Set(oth.filter((x) => x.code && x.name).map((x) => x.code))];
     const loose0 = oth.filter((x) => !(x.code && x.name)), nw = loose0.filter((x) => x.k === "📰 업종 뉴스"), loose = loose0.filter((x) => !nw.includes(x)), far = loose.filter((x) => secOf(x) && !mySec.has(secOf(x)));
-    return feedEst(est) + codes.map((c) => stock(oth.filter((x) => x.code === c))).join("") + loose.filter((x) => !far.includes(x)).map(row).join("")
+    // 사용자 12/10 "대표로 보이는 거(추정치 +4.5% 칸) 의미 없음 — 가장 우선순위 높은 걸 위에부터" → 묶음 안 순서 = 실적 → 큰 공시 → 목표가 바뀐 리포트·10% 넘는 추정치 → … → 시총 순위·6개월 앞 일정
+    const pri = (x) => (x.k === "🧾 실적" ? 0 : /대주주 매도|유상증자|공급계약|인수/.test(x.k) ? 1 : x.k.startsWith("📢") ? 2 : REPK.includes(x.k) ? (/상향|하향|신규|의견/.test(x.t) ? 2 : 3)
+      : x.k === "📈 추정치" ? (Math.abs(+(x.t.match(/1주 ([+-]?[\d.]+)%/)?.[1] ?? 0)) >= 10 ? 2 : 5) : /📦|🏦|📊/.test(x.k) ? 3 : /🏁|⛰|🧭/.test(x.k) ? 6 : 7);
+    const blk = [...(est.length ? [[Math.min(...est.map(pri)), feedEst(est)]] : []), ...codes.map((c) => { const ys = oth.filter((x) => x.code === c); return [Math.min(...ys.map(pri)), stock(ys)]; })];
+    return blk.sort((a, b) => a[0] - b[0]).map((b) => b[1]).join("") + loose.filter((x) => !far.includes(x)).map(row).join("")
       + (nw.length ? `<details class="fvt" style="margin-top:6px"${FEED_NEWS ? " open" : ""}><summary class="src" style="cursor:pointer;font-size:14px">▸ 📰 그 외 업종 뉴스 ${nw.length}개 <span class="src">(내 종목 이름은 없지만 내 종목 업종 말이 든 기사 · 같은 기사는 하나로) — 눌러서 보기</span></summary>${nw.map(row).join("")}</details>` : "")
       + (far.length ? `<details class="fvt" style="margin-top:6px"><summary class="src" style="cursor:pointer;font-size:14px">▸ 내 종목이 없는 업종 소식 ${far.length}개 <span class="src">(${[...new Set(far.map(secOf))].map(esc).join(" · ")}) — 눌러서 보기</span></summary>${far.map(row).join("")}</details>` : ""); };
   // 맨 위 = 오늘 (사용자 11/13 "당일 올라온 게 제일 위") — 예전 '💼 보유 최근 2일' 칸은 어제 것이 오늘보다 위에 와서 지움
