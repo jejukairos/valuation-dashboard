@@ -1,0 +1,48 @@
+# 🧓 미국 투자 구루 13F (collector/guru13f.py → site/data/guru13f.json) — 사용자 12/9 "투자 구루가 이 주식을 샀는지, 장기 투자자가 팔고 있는지"
+#   13F = 1억 달러 넘게 굴리는 미국 기관이 분기마다 SEC 에 내는 미국 주식 보유 목록 · 분기 끝 45일 안에 내서 최대 4.5개월 늦음 · 공매도·해외 주식·현금은 안 나옴
+#   cik = SEC 번호 (submissions JSON 의 name 으로 12/9 확인) · 새 구루는 한 줄 추가 · 마지막 13F 가 400일 넘으면 자동으로 빠짐 (skipped)
+#   뺀 곳 (12/9): 마이클 버리 사이언 1649339 = 마지막 13F 25/9/30 (펀드 닫음) · 아인혼 그린라이트 1079114 = 이 번호로는 23/12/31 이 마지막
+#   ⚠ 퍼싱스퀘어는 12/9 기준 마지막 13F 가 26/3/31 (그 뒤 공시를 이 번호에서 못 찾음) — 화면에 분기가 같이 보임
+gurus:
+  - {name: "워런 버핏 (버크셔 해서웨이)", en: "Berkshire Hathaway", cik: 1067983}
+  - {name: "빌 애크먼 (퍼싱스퀘어)", en: "Pershing Square Capital Management", cik: 1336528}
+  - {name: "리루 (히말라야 캐피털)", en: "Himalaya Capital Management", cik: 1709323}
+  - {name: "세스 클라먼 (바우포스트)", en: "Baupost Group", cik: 1061768}
+  - {name: "데이비드 테퍼 (아팔루사)", en: "Appaloosa", cik: 1656456}
+  - {name: "스탠리 드러켄밀러 (듀케인 패밀리오피스)", en: "Duquesne Family Office", cik: 1536411}
+  - {name: "모니시 파브라이 (달랄 스트리트)", en: "Dalal Street (Pabrai)", cik: 1549575}
+  - {name: "댄 롭 (서드포인트)", en: "Third Point", cik: 1040273}
+  - {name: "테리 스미스 (펀드스미스)", en: "Fundsmith", cik: 1569205}
+  - {name: "척 애크리 (애크리 캐피털)", en: "Akre Capital Management", cik: 1112520}
+  - {name: "톰 가이너 (마켈)", en: "Markel Group", cik: 1096343}
+  - {name: "체이스 콜먼 (타이거 글로벌)", en: "Tiger Global Management", cik: 1167483}
+  - {name: "필립 라퐁 (코투)", en: "Coatue Management", cik: 1135730}
+  - {name: "스티브 맨델 (론파인)", en: "Lone Pine Capital", cik: 1061165}
+  - {name: "안드레아스 할보르센 (바이킹)", en: "Viking Global Investors", cik: 1103804}
+  - {name: "조지 소로스 (소로스 펀드)", en: "Soros Fund Management", cik: 1029160}
+# 우리 미국 종목 → CUSIP (13F 의 종목 번호) · 알파벳은 A주(GOOGL)·C주(GOOG) 둘 다 더함 · 앤트로픽은 비상장이라 없음
+#   12/9 구루 16곳 + 르네상스·ARK 13F 의 nameOfIssuer 로 확인 · OMC·O 는 13F 에서 못 봐서 알려진 번호 (확인 안 됨)
+cusip:
+  META: ["30303M102"]
+  GOOG: ["02079K305", "02079K107"]
+  MSFT: ["594918104"]
+  NVDA: ["67066G104"]
+  TSLA: ["88160R101"]
+  AAPL: ["037833100"]
+  AMZN: ["023135106"]
+  MU: ["595112103"]
+  ORCL: ["68389X105"]
+  INTC: ["458140100"]
+  AMD: ["007903107"]
+  ARM: ["042068205"]
+  CRWV: ["21873S108"]
+  NBIS: ["N97284108"]
+  AMAT: ["038222105"]
+  CRCL: ["172573107"]
+  COST: ["22160K105"]
+  DIS: ["254687106"]
+  SPOT: ["L8681T102"]
+  LYV: ["538034109"]
+  OMC: ["681919106"]
+  PLTR: ["69608A108"]
+  O: ["756109104"]

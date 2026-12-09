@@ -1154,6 +1154,13 @@ def main():
         if ins.get("major_sell") or ins.get("exec_buyers") or ins.get("exec_sellers"):  # 최근 3개월 대주주 장내매도 / 임원 장내매수 (깡토 백테스트) + 임원·대표 장내매도 (사용자 원칙)
             c["insider"] = {k: ins.get(k) for k in ("major_sell", "exec_buyers", "buy", "sell", "exec_sell", "exec_sellers", "ceo_sell")}
 
+    print("■ 미국 투자 구루 13F")
+    try:  # 🧓 사용자 12/9 "구루가 샀는지 · 장기 투자자가 파는지" — 실패해도 다른 단계는 계속
+        import guru13f
+        write_json(DATA / "guru13f.json", guru13f.collect())
+    except Exception as e:
+        REPORT.block("SEC 13F 구루", str(e)[:80])
+
     print("■ 중요 공시")
     import filings
     write_json(DATA / "filings.json", filings.collect(hd))  # 📢 종목 상세 '중요 공시' (공급계약·자사주·배당·시설투자·장래계획·임원 매매)

@@ -1,0 +1,76 @@
+# 🧓 버핏 서한 점검 (사용자 12/9 — 유튜브 '여의도엿듣기 EP.6' 을 보고 "버핏 40년치 주주서한을 넣어서 종목 이름만 쳐도 조언을 얻고 싶다")
+# 원문(1977~2024 버크셔 주주서한)은 PC 에만 (~/.vd-buffett, 저작권) → tools/buffett_build.py 가 조각으로 나눠 암호 파일(site/data/irnote/bf-연도.bin)로 잠금 — 그 파일도 PC 에만 (.gitignore, 사용자 12/9 'PC 에만' · 서버 묻기 칸은 파일이 없으면 원칙 + 우리 숫자로만 답함)
+# 이 파일 = 원칙(rules, 우리말 요약 — 원문 문장 아님) + 주제별 영어 찾기 규칙(topics) → site/data/buffett.json (원칙·연도·조각 번호만, 원문 없음)
+# 매수·매도 추천이 아니라 '버핏이라면 이런 걸 물었을 것' 점검 · 연도는 그 주제가 가장 많이 나온 서한 (도구가 자동으로 고름)
+rules:
+  - {k: competence, t: "🧠 내가 이해하는 사업인가 (능력 범위)", say: "모르는 사업은 사지 않는다. 범위가 좁아도 괜찮고, 그 경계를 아는 게 중요하다.", self: 1}
+  - {k: moat, t: "🏰 오래가는 경쟁력 (해자)", say: "경쟁자가 쉽게 못 넘보는 해자가 있고, 그 해자가 해마다 넓어지는 회사를 찾는다."}
+  - {k: mgmt, t: "👔 정직하고 주주를 생각하는 경영진", say: "나쁜 소식도 솔직하게 말하고, 주주 돈을 자기 돈처럼 쓰는 경영진인지 본다."}
+  - {k: retained, t: "💰 남긴 이익 1원이 시가총액 1원 이상이 됐나", say: "배당하지 않고 남긴 돈으로 그 이상의 가치를 만들었는지가 경영진 성적표다."}
+  - {k: debt, t: "🏦 빚에 기대지 않나", say: "빚으로 수익을 키우면 한 번의 사고로 모든 걸 잃을 수 있다. 낯선 사람의 친절에 기대지 않는다."}
+  - {k: owner_earn, t: "💵 주인 입장에서 남는 돈 (오너 이익·FCF)", say: "회계 이익보다, 설비를 유지하고도 주인 손에 남는 현금이 진짜 이익이다."}
+  - {k: mos, t: "📉 가치보다 싸게 (안전마진)", say: "훌륭한 회사를 적당한 값에. 내재가치와 가격 사이 여유가 실수를 견디게 해 준다."}
+  - {k: mr_market, t: "😨 남들이 겁낼 때 (미스터 마켓)", say: "시장은 매일 값을 부르는 변덕쟁이일 뿐, 주가 하락은 기회일 수도 있다. 남들이 탐욕스러울 때 조심한다."}
+  - {k: buyback, t: "🔁 자사주는 가치보다 쌀 때만", say: "자사주 매입은 내재가치보다 싸게 살 때만 남은 주주에게 이득이다."}
+  - {k: dilution, t: "🧾 주식을 마구 찍어내지 않나", say: "스톡옵션·새 주식 발행은 비용이다. 주식 수가 계속 늘면 내 몫이 줄어든다."}
+  - {k: longterm, t: "⏳ 10년 동안 들고 갈 수 있나", say: "10년 갖고 있을 생각이 없으면 10분도 갖지 마라. 남의 추천이 아니라 내가 아는 회사를 산다.", self: 1}
+topics:
+  competence: {ko: 능력 범위, re: ["circle of competence", "within (our|my|your) circle", "businesses (we|I) understand", "outside (our|my) circle", "understand the business"]}
+  moat: {ko: 해자, re: ["\\bmoats?\\b", "competitive advantage", "economic castle", "durable", "\\bfranchises?\\b"]}
+  mgmt: {ko: 경영진, re: ["candou?r", "candid", "integrity", "owner-oriented", "managers? who", "trustworth"]}
+  retained: {ko: 남긴 이익, re: ["retained earnings", "every dollar retained", "dollar of market value", "\\$1 of market value", "retain(ed|ing) (earnings|capital)"]}
+  debt: {ko: 빚, re: ["leverage", "borrowed money", "kindness of strangers", "\\bdebt\\b", "liquidity"]}
+  owner_earn: {ko: 오너 이익, re: ["owner earnings", "free cash", "capital expenditures", "maintenance", "depreciation"]}
+  mos: {ko: 안전마진, re: ["margin of safety", "intrinsic value", "wonderful (company|business) at a fair price", "fair (company|business) at a wonderful price", "sensible price"]}
+  mr_market: {ko: 미스터 마켓, re: ["Mr\\. Market", "fearful", "greedy", "\\bpanic", "market fluctuations"]}
+  buyback: {ko: 자사주, re: ["repurchas", "buybacks?", "buy-backs?"]}
+  dilution: {ko: 희석, re: ["stock options?", "dilut", "issu(e|ing) (new )?shares", "options? (grants|expense)"]}
+  longterm: {ko: 오래 보유, re: ["ten years", "forever", "holding period", "favorite holding period", "long[- ]term"]}
+  pricing: {ko: 가격 결정력, re: ["pricing power", "raise prices", "price increases?", "See's"]}
+  commodity: {ko: 경기·원자재 업종, re: ["commodit", "capital[- ]intensive", "cyclical", "textile", "airlines?"]}
+  tech: {ko: 기술 변화, re: ["technolog", "rapid(ly)? chang", "innovation", "obsolete"]}
+  insurance: {ko: 보험, re: ["\\bfloat\\b", "underwriting", "reinsurance"]}
+  banks: {ko: 은행, re: ["\\bbanks?\\b", "Wells Fargo", "lending", "deposits"]}
+  utility: {ko: 전력·에너지, re: ["utilit", "regulated", "MidAmerican", "\\bBHE\\b", "electricity", "pipelines?", "renewable"]}
+  retail: {ko: 유통, re: ["retail", "\\bstores?\\b", "merchant", "Nebraska Furniture"]}
+  housing: {ko: 건설·주택, re: ["home ?build", "housing", "Clayton", "construction", "mortgage"]}
+  brand: {ko: 소비재 브랜드, re: ["\\bbrands?\\b", "Coca-Cola", "\\bCoke\\b", "consumer", "Gillette"]}
+  foreign: {ko: 해외 투자, re: ["foreign", "overseas", "\\bKorea", "\\bJapan", "\\bBYD\\b", "PetroChina", "international"]}
+  accounting: {ko: 회계, re: ["EBITDA", "adjusted earnings", "pro forma", "accounting", "earnings management"]}
+  diversify: {ko: 분산·집중, re: ["diversif", "concentrat", "index funds?", "S&P 500"]}
+# 우리 업종 → 같이 찾을 주제 (app.js 가 card.industry 에 이 글자가 들어 있는지로 견줘요 — '반도체장비'는 '반도체'에 걸림)
+ind:
+  반도체: [tech, commodity]
+  기판: [tech, commodity]
+  하드웨어: [tech, commodity]
+  OLED: [tech, commodity]
+  인터넷: [tech, moat]
+  소프트웨어: [tech, moat]
+  AI: [tech]
+  화장품: [brand, pricing, foreign]
+  음식료: [brand, pricing]
+  의류: [brand]
+  전력: [utility, commodity]
+  원자력: [utility, commodity]
+  원전: [utility, commodity]
+  풍력: [utility, commodity]
+  ESS: [utility, commodity]
+  2차전지: [commodity, tech]
+  정유: [commodity]
+  자동차: [commodity]
+  조선: [commodity]
+  방산: [commodity]
+  항공: [commodity]
+  건설: [housing, commodity]
+  리츠: [housing]
+  증권: [banks]
+  유통: [retail]
+  엔터: [brand]
+  미디어: [brand]
+  음악: [brand, tech]
+  공연: [brand]
+  광고: [brand]
+  바이오: [tech]
+  의료기기: [tech]
+  지주: [retained]
+  스테이블코인: [banks, tech]

@@ -99,21 +99,59 @@ export async function drawSync(ctx) {
   if (n) await kv.put("all", JSON.stringify(cur));
   return J({ ok: 1, n });
 }
-async function irnote(ctx, name) {
-  const H = { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" };
+// 암호 파일 하나를 풀어 글로 돌려줌 — 실패하면 [상태 코드, 이유] 를 던짐
+async function unseal(ctx, name) {
   const k = ctx.env.IRNOTE_KEY;
-  if (!k) return new Response("원문 열쇠(IRNOTE_KEY)가 Cloudflare 에 아직 없어요.", { status: 503, headers: H });
-  if (!/^[\w-]+$/.test(name)) return new Response("잘못된 이름이에요.", { status: 400, headers: H });
+  if (!k) throw [503, "원문 열쇠(IRNOTE_KEY)가 Cloudflare 에 아직 없어요."];
+  if (!/^[\w-]+$/.test(name)) throw [400, "잘못된 이름이에요."];
   const u = new URL(`/data/irnote/${name}.bin`, ctx.request.url);
   const r = await serveSite({ ...ctx, request: new Request(u), next: (req) => ctx.next(req || new Request(u)) });
-  if (!r.ok) return new Response("원문 파일이 없어요.", { status: 404, headers: H });
+  if (!r.ok) throw [404, "원문 파일이 없어요."];
   const b = new Uint8Array(await r.arrayBuffer());
   try {
     const key = await crypto.subtle.importKey("raw", Uint8Array.from(atob(k.trim()), (c) => c.charCodeAt(0)), "AES-GCM", false, ["decrypt"]);
-    return new Response(await crypto.subtle.decrypt({ name: "AES-GCM", iv: b.slice(0, 12) }, key, b.slice(12)), { headers: H });
+    return new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: b.slice(0, 12) }, key, b.slice(12)));
   } catch {
-    return new Response("원문을 풀지 못했어요 (열쇠가 달라요).", { status: 500, headers: H });
+    throw [500, "원문을 풀지 못했어요 (열쇠가 달라요)."];
   }
+}
+async function irnote(ctx, name) {
+  const H = { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" };
+  try { return new Response(await unseal(ctx, name), { headers: H }); }
+  catch (e) { return new Response(e[1] || "원문을 풀지 못했어요.", { status: e[0] || 500, headers: H }); }
+}
+
+// 🧓 버핏 서한에 물어보기 (사용자 12/9) — 화면이 고른 서한 조각 번호(refs) + 우리 자료(facts) + 질문(q) → Claude 답을 그대로 흘려보냄 (SSE)
+// 서한 원문 = 암호 파일 site/data/irnote/bf-연도.bin (tools/buffett_build.py, 조각 사이 = BF_SEP) · 열쇠 = Cloudflare 환경 변수 ANTHROPIC_API_KEY (코드·저장소에 없음)
+// npm 빌드가 없는 Pages Functions 라 SDK 대신 fetch 로 /v1/messages 를 부름
+const BF_SEP = "\n\n⁂\n\n";
+const BF_SYS = `당신은 워런 버핏의 버크셔 해서웨이 주주서한(1977~2024)을 깊이 읽은 도우미입니다. 사용자는 육아로 바쁜 한국 개인 투자자예요.
+- <letters> 안의 서한 조각과 <stock> 안의 우리 사이트 숫자만 근거로, 버핏의 원칙에 비춰 이 종목을 점검해 주세요. 조각에 없는 버핏의 말을 지어내지 마세요.
+- 매수·매도·비중 추천이나 목표가는 말하지 마세요. '버핏이라면 이런 걸 물었을 것'처럼 점검과 질문으로 써 주세요.
+- 쉬운 한국어로. 맨 위에 🐣 로 시작하는 핵심 3줄, 그다음 원칙별 점검 (✅ 맞음 · ⚠ 걸림 · ❓ 자료 부족), 그다음 '버핏이라면 물었을 질문' 3개.
+- 서한을 근거로 쓴 문장 끝에는 [연도] 를 붙이고, 우리 숫자를 쓴 문장은 (우리 자료), 당신의 해석은 (해석) 이라고 적어 주세요. 영어 원문은 한 번에 15단어 넘게 옮기지 마세요.
+- 자료가 없거나 이상해 보이면 (예: 적정가가 지금 가격과 너무 다름) 그렇다고 말해 주세요.`;
+async function buffett(ctx) {
+  const key = ctx.env.ANTHROPIC_API_KEY;
+  if (!key) return J({ err: "Cloudflare 에 ANTHROPIC_API_KEY 가 아직 없어요 (Pages → 설정 → 환경 변수에 넣어 주세요)." }, 503);
+  let b;
+  try { b = await ctx.request.json(); } catch { return J({ err: "잘못된 요청" }, 400); }
+  const q = String(b.q || "").slice(0, 600), facts = String(b.facts || "").slice(0, 8000), name = String(b.name || "").slice(0, 60);
+  const refs = (Array.isArray(b.refs) ? b.refs : []).filter((r) => Number.isInteger(r?.[0]) && r[0] >= 1977 && r[0] < 2100 && Number.isInteger(r[1]) && r[1] >= 0 && r[1] < 1000).slice(0, 30);
+  const years = [...new Set(refs.map((r) => r[0]))].slice(0, 14), text = {};
+  for (const y of years) { try { text[y] = (await unseal(ctx, `bf-${y}`)).split(BF_SEP); } catch (_) { /* 그해 암호 파일이 없으면 뺌 (12/9: 서한 원문은 아직 PC 에만) */ } }
+  const parts = refs.filter((r) => text[r[0]]?.[r[1]]).map((r) => `[${r[0]}]\n${text[r[0]][r[1]]}`);
+  if (!parts.length) parts.push("(서한 조각을 서버에 아직 올리지 않았어요. 서한 내용은 당신이 확실히 아는 것만, 연도를 모르면 연도 없이 쓰고, 답 맨 위에 '서한 원문 조각 없이 쓴 답'이라고 밝혀 주세요.)");
+  const r = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "x-api-key": key, "anthropic-version": "2026-10-21", "anthropic-beta": "server-side-fallback-2026-07-01", "content-type": "application/json" },
+    body: JSON.stringify({
+      model: "claude-opus-5-5", max_tokens: 8000, stream: true, fallbacks: "default", output_config: { effort: "medium" }, system: BF_SYS,
+      messages: [{ role: "user", content: `<letters>\n${parts.join("\n\n---\n\n")}\n</letters>\n\n<stock name="${name.replace(/"/g, "")}">\n${facts}\n</stock>\n\n질문: ${q || "버핏의 원칙으로 보면 이 회사를 어떻게 점검할 수 있을까요?"}` }],
+    }),
+  });
+  if (!r.ok) return J({ err: `Claude 응답 오류 ${r.status}`, detail: (await r.text()).slice(0, 300) }, 502);
+  return new Response(r.body, { headers: { "content-type": "text/event-stream; charset=utf-8", "cache-control": "no-store" } });
 }
 
 export async function onRequest(ctx) {
@@ -162,6 +200,7 @@ s+='쿠키 사용: '+navigator.cookieEnabled+'\\n';o.textContent=s;})();</script
     const path = new URL(ctx.request.url).pathname;
     if (path.startsWith("/irnote/")) return irnote(ctx, path.slice(8));
     if (path === "/draw-sync") { try { return await drawSync(ctx); } catch { return J({ err: "저장 실패" }, 500); } }
+    if (path === "/buffett" && ctx.request.method === "POST") { try { return await buffett(ctx); } catch { return J({ err: "버핏 서한 묻기 실패" }, 500); } }
     try {
       if (path.startsWith("/px/")) return await px(path.slice(4));
       if (path === "/pxq") return await pxq(new URL(ctx.request.url).searchParams.get("q") || "");
@@ -172,8 +211,8 @@ s+='쿠키 사용: '+navigator.cookieEnabled+'\\n';o.textContent=s;})();</script
     return out;
   }
   if (ctx.request.method === "POST") {
-    const form = await ctx.request.formData();
-    if ((form.get("pw") || "") === pw) {
+    const form = await ctx.request.formData().catch(() => null);  // 로그인 전 다른 모양 POST (예: /buffett) 는 비밀번호 화면으로
+    if (form && (form.get("pw") || "") === pw) {
       const url = new URL(ctx.request.url);
       return new Response(null, {
         status: 303,

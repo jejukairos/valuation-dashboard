@@ -5270,6 +5270,162 @@ async function holdersBlock(code) {
     <div class="note src">${esc(HOLDERS.source)} · ${esc(HOLDERS.updated_at)} · 국민연금 같은 기관의 5% 지분 변동은 아래 '내부자 거래'(대주주·임원 본인 돈) 통계와는 다른 성격이에요.</div></div>`;
 }
 function eokS(v) { return !v ? "0" : v >= 1e8 ? `${n(v / 1e8, 1)}억` : `${n(v / 1e4, 0)}만`; }
+
+/* ---------- 🧓 버핏 서한 점검 · 👥 누가 사고 누가 파나 (사용자 12/9 유튜브 '여의도엿듣기 EP.6': 구루가 샀나 · 지금 누가 파나 · 장기 투자자가 파나 + 버핏 40년 서한으로 조언) ---------- */
+// buffett.json = config/buffett.yaml 원칙 + 주제별 서한 조각 번호 (tools/buffett_build.py) · guru13f.json = collector/guru13f.py (SEC 13F)
+let BF = null, GURU = null;
+async function bfLoad() {
+  const v = encodeURIComponent(DASH.updated_at);
+  if (!BF) { try { BF = await (await fetch(`data/buffett.json?v=${v}`)).json(); } catch (_) { BF = { rules: [], topics: {}, ind: {} }; } }
+  if (!GURU) { try { GURU = await (await fetch(`data/guru13f.json?v=${v}`)).json(); } catch (_) { GURU = { stocks: {} }; } }
+  if (HOLDERS === null) { try { HOLDERS = await (await fetch("data/holders.json?t=" + v)).json(); } catch (_) { HOLDERS = { companies: {} }; } }
+}
+// 👥 한 줄씩 [색, 글] — 화면과 버핏 묻기(facts)가 같은 줄을 씀
+function whoLines(c, d) {
+  const L = [], h = HOLDERS?.companies?.[c.code], ago = kstDay(365);
+  for (const [nm, s] of Object.entries(h?.series || {})) {  // 5% 큰손: 마지막 비율 + 1년 새 변화
+    const last = s.at(-1), base = [...s].reverse().find((x) => x.date <= ago) || s[0], ch = last.ratio - base.ratio;
+    if (last.date < kstDay(365 * 3)) continue;  // 3년 넘게 공시 없는 주주는 뺌
+    L.push([ch < -0.005 ? "red" : ch > 0.005 ? "green" : "", `🏦 ${esc(nm)} ${n(last.ratio, 2)}% — ${base === last ? "1년 안 첫 공시" : `1년 새 ${ch > 0 ? "▲" : ch < 0 ? "▼" : ""}${n(Math.abs(ch), 2)}%p`} (마지막 ${esc(last.date.slice(2))} · ${esc(last.reason || "")})`]);
+  }
+  const ins = c.insider || h?.insider;
+  if (ins?.major_sell) L.push(["red", `👔 최근 3개월 대주주 장내매도 ${eok(ins.major_sell)}`]);
+  if (ins?.exec_sellers) L.push(["red", `👔 최근 3개월 ${ins.ceo_sell ? "대표 포함 " : ""}임원 ${ins.exec_sellers}명 장내매도 ${eok(ins.exec_sell)}`]);
+  if (ins?.exec_buyers) L.push(["green", `👔 최근 3개월 임원 ${ins.exec_buyers}명 장내매수`]);
+  const f = d?.flow, D = f?.day, pi = D?.cols ? D.cols.indexOf("연기금") + 1 : 0;
+  if (pi > 0 && D.rows?.length) {  // 연기금 = 오래 들고 가는 돈 (KRX '연기금 등', 백만원)
+    const sum = (k) => D.rows.slice(0, k).reduce((a, r) => a + (r[pi] || 0), 0) / 100;
+    const m1 = sum(20), y1 = sum(250);
+    L.push([m1 < 0 ? "red" : m1 > 0 ? "green" : "", `🏛 연기금: 최근 20거래일 ${m1 > 0 ? "+" : ""}${kqFmt(m1)} · ${D.rows.length >= 250 ? "1년" : `${D.rows.length}거래일`} ${y1 > 0 ? "+" : ""}${kqFmt(y1)} (순매수)`]);
+  }
+  if (f?.groups) L.push(["", `💼 최근 20거래일 순매수: ${FLOW_G.map(([g]) => `${g} ${f.groups[g]?.m1 > 0 ? "+" : ""}${kqFmt(f.groups[g]?.m1 || 0)}`).join(" · ")}`]);
+  const z = (f?.zones || []).find((z) => d.price >= z.lo && d.price <= z.hi);
+  if (z?.days) {
+    const pw = (v) => (v >= 1e5 ? n(v / 1e4, 0) + "만" : n(v));
+    const sell = FLOW_G.filter(([g]) => z[g] < 0).map(([g]) => `${g} ${kqFmt(z[g])}`), buy = FLOW_G.filter(([g]) => z[g] > 0).map(([g]) => `${g} +${kqFmt(z[g])}`);
+    L.push([sell.length ? "" : "green", `📍 지금 가격대 ${pw(z.lo)}~${pw(z.hi)}원 (1년 중 ${z.days}일)에서 판 쪽: ${sell.join(" · ") || "없음"} / 산 쪽: ${buy.join(" · ") || "없음"}`]);
+  }
+  for (const x of GURU?.stocks?.[c.code] || []) {  // 🇺🇸 13F 구루
+    const t = x.act === "새로 삼" ? "새로 삼" : x.act === "전부 팜" ? "전부 팜" : `${x.act}${x.chg_shares_pct != null && x.act !== "그대로" ? ` ${x.chg_shares_pct > 0 ? "+" : ""}${n(x.chg_shares_pct, 1)}%` : ""}`;
+    L.push([/팜|줄임/.test(x.act) ? "red" : /삼|늘림/.test(x.act) ? "green" : "", `🧓 ${esc(x.g)}: ${t}${x.act !== "전부 팜" && x.pct_port != null ? ` (그 사람 포트폴리오의 ${n(x.pct_port, 1)}%)` : ""} · ${esc((x.period || "").slice(2, 7))} 기준`]);
+  }
+  return L;
+}
+// 원칙마다 [표시, 우리 숫자] — ✅ 맞음 · ⚠ 걸림 · ➖ 보통 · ❓ 자료 없음/직접 · 🔎 정보만
+function bfChecks(c, d) {
+  const rows = (c.score?.sections || []).flatMap((s) => s.rows || []), row = (re) => rows.find((r) => re.test(r.item));
+  const byPt = (r, what) => (!r || r.pt == null ? ["❓", `${what} 자료 없음`] : [r.pt >= 10 ? "✅" : r.pt > 0 ? "➖" : "⚠", `${what}: ${r.why}`]);
+  const o = { competence: ["❓", "직접 답할 칸 — 이 회사가 무엇으로 돈을 버는지 한 문장으로 말할 수 있나요? (📝 체크 탭)"],
+    longterm: ["❓", "직접 답할 칸 — 10년 동안 주가를 못 봐도 괜찮은 회사인가요? 누가 추천해서 알게 된 건 아닌가요?"] };
+  const Q = d?.longq || {}, ks = Object.keys(Q).sort().slice(-40).filter((k) => Q[k]?.rev > 0 && Q[k]?.op != null);
+  if (ks.length >= 8) {
+    const m = ks.map((k) => (Q[k].op / Q[k].rev) * 100), avg = m.reduce((a, b) => a + b, 0) / m.length, lo = Math.min(...m);
+    o.moat = [avg >= 15 && lo >= 5 ? "✅" : lo < 0 || avg < 8 ? "⚠" : "➖", `최근 ${Math.round(ks.length / 4)}년 분기 영업이익률 평균 ${n(avg, 1)}% · 가장 낮은 분기 ${n(lo, 1)}%${c.cyclical ? " · 경기 따라 출렁이는 업종" : ""} (해자를 대신 보는 숫자)`];
+  } else o.moat = ["❓", "분기 실적이 8개보다 적어 못 봐요"];
+  const ins = c.insider || HOLDERS?.companies?.[c.code]?.insider;
+  o.mgmt = ins?.major_sell || ins?.exec_sellers ? ["⚠", `최근 3개월 ${[ins.major_sell && `대주주 장내매도 ${eok(ins.major_sell)}`, ins.exec_sellers && `임원 ${ins.exec_sellers}명 장내매도 ${eok(ins.exec_sell)}`].filter(Boolean).join(" · ")}`]
+    : ins?.exec_buyers ? ["✅", `최근 3개월 임원 ${ins.exec_buyers}명이 본인 돈으로 장내매수`]
+    : c.market === "US" ? ["❓", "미국 임원 매매는 아직 안 모아요 — 솔직함은 주주서한·컨콜로 직접 보기"] : ["➖", "최근 3개월 임원·대주주 장내매도 없음 — 솔직함은 컨콜·사업보고서로 직접 보기"];
+  const lg = d?.long;
+  o.retained = lg?.op_cagr == null ? ["❓", "10년 실적 자료 없음"] : [lg.op_cagr > 0 && lg.px_cagr > 0 ? "✅" : lg.op_cagr < 0 ? "⚠" : "➖", `${esc(lg.from)}~${esc(lg.to)} (${n(lg.y, 0)}년): 영업이익 연 ${n(lg.op_cagr, 1)}% · 주가 연 ${n(lg.px_cagr, 1)}% (남긴 이익 시험을 대신 보는 숫자)`];
+  o.debt = byPt(row(/부채비율/), "부채비율");
+  o.owner_earn = byPt(row(/FCF/), "잉여현금흐름 3년");
+  const up = c.fair > 0 && c.price > 0 ? (c.fair / c.price - 1) * 100 : null;
+  o.mos = up == null ? ["❓", "적정가 없음"] : [up >= 25 ? "✅" : up < 0 ? "⚠" : "➖", `우리 적정가 ${n(c.fair)} vs 지금 ${n(c.price)} → ${up >= 0 ? `${n(up, 0)}% 아래` : `${n(-up, 0)}% 위`}${up > 100 || up < -60 ? " · ⚠ 차이가 너무 커서 추정치부터 의심" : ""}`];
+  o.mr_market = ["🔎", c.mdd?.dd != null ? `고점(${esc((c.mdd.peak_date || "").slice(2))}) 대비 ${n(c.mdd.dd, 1)}% — 많이 빠졌다고 싼 건 아니에요, 위 안전마진과 같이 보기` : "고점 대비 자료 없음"];
+  const S = Object.entries(d?.shq?.q || {}).sort(), sl = S.at(-1), s0 = sl && [...S].reverse().find(([t]) => t <= `${+sl[0].slice(0, 4) - 2}${sl[0].slice(4)}`);
+  if (sl && s0) {
+    const yrs = (Date.parse(sl[0]) - Date.parse(s0[0])) / 31557600000, g = ((sl[1] / s0[1]) ** (1 / yrs) - 1) * 100;
+    o.buyback = [g <= -0.5 ? "✅" : g >= 2 ? "⚠" : "➖", `주식 수 ${esc(s0[0].slice(2, 7))} → ${esc(sl[0].slice(2, 7))} 연 ${g > 0 ? "+" : ""}${n(g, 1)}% (줄면 자사주 소각) — 가치보다 쌀 때 샀는지는 따로 보기`];
+    o.dilution = [g >= 2 ? "⚠" : g <= 0.5 ? "✅" : "➖", `주식 수가 1년에 ${n(Math.abs(g), 1)}% ${g >= 0 ? "늘어요" : "줄어요"}${g >= 2 ? " — 내 몫이 그만큼 줄어요" : ""}`];
+  } else o.buyback = o.dilution = ["❓", "주식 수 자료 없음"];
+  return o;
+}
+// 버핏 묻기에 보낼 서한 조각: 핵심 원칙마다 2개 + 업종 주제 3개씩 + 질문 낱말 주제 3개씩 (최대 30개)
+const BF_QW = [[/자사주|소각/, "buyback"], [/배당|유보/, "retained"], [/빚|부채|차입|이자/, "debt"], [/경영|대표|오너|지배구조/, "mgmt"], [/해자|경쟁/, "moat"], [/싸|비싸|가치|적정|PER|PBR/, "mos"],
+  [/하락|폭락|공포|떨어|급락/, "mr_market"], [/기술|AI|반도체/, "tech"], [/원자재|경기|사이클/, "commodity"], [/해외|수출|중국|미국|일본/, "foreign"], [/분산|몰빵|집중/, "diversify"], [/회계|조정|EBITDA/, "accounting"],
+  [/보험/, "insurance"], [/은행|금리|대출/, "banks"], [/원전|원자력|전력|에너지|가스/, "utility"], [/브랜드|소비자/, "brand"], [/가격|인상|판가/, "pricing"], [/희석|유상증자|옵션|전환사채|CB/, "dilution"], [/장기|10년|오래/, "longterm"], [/모르|이해/, "competence"]];
+function bfRefs(c, q) {
+  const T = BF.topics || {}, ks = [], add = (k, m) => { if (T[k]) ks.push([k, m]); };
+  for (const k of ["competence", "moat", "mgmt", "mos", "mr_market", "debt", "owner_earn", "retained", "longterm"]) add(k, 2);
+  for (const [w, L] of Object.entries(BF.ind || {})) if ((c?.industry || "").includes(w)) L.forEach((k) => add(k, 3));
+  for (const [re, k] of BF_QW) if (re.test(q || "")) add(k, 3);
+  const seen = new Set(), yrs = new Set(), out = [];  // 서버가 푸는 해는 14개까지 (_middleware.js buffett)
+  for (const [k, m] of ks) for (const r of T[k].refs.slice(0, m)) {
+    const id = r.join("-");
+    if (seen.has(id) || out.length >= 30 || (!yrs.has(r[0]) && yrs.size >= 14)) continue;
+    seen.add(id); yrs.add(r[0]); out.push(r);
+  }
+  return out;
+}
+function bfFacts(c, d) {
+  if (!c) return "우리 사이트에 없는 종목이에요 — 숫자 자료 없음.";
+  const ck = bfChecks(c, d), L = [`${c.name} (${c.code}) · ${c.market === "US" ? "미국" : "한국"} · 업종 ${c.industry || "-"} · 지금 주가 ${n(c.price)}${c.currency === "USD" ? "달러" : "원"}`];
+  for (const r of BF.rules || []) if (ck[r.k]) L.push(`- ${r.t}: ${ck[r.k][0]} ${ck[r.k][1]}`);
+  for (const s of c.score?.sections || []) for (const r of s.rows || []) if (r.why && !/직접 입력|^-/.test(r.why)) L.push(`- 점수표 ${r.item}: ${r.why}`);
+  if (c.fwd_per) L.push(`- 12개월 앞 PER ${n(c.fwd_per, 1)}배`);
+  if (c.div_yield) L.push(`- 배당수익률 ${n(c.div_yield, 2)}%`);
+  for (const [, t] of whoLines(c, d)) L.push(`- 누가 사고 파나: ${t.replace(/<[^>]+>/g, "")}`);
+  return L.join("\n").replace(/&amp;/g, "&").slice(0, 8000);
+}
+function bfRender(t) { return esc(t).replace(/\*\*(.+?)\*\*/g, "<b>$1</b>").replace(/^#+\s*(.+)$/gm, "<b>$1</b>").replace(/\n/g, "<br>"); }
+async function bfAsk(box) {
+  const code = box.dataset.code || "", name = box.querySelector("[data-bfname]")?.value.trim() || box.dataset.name || "";
+  const c = DASH.stocks.find((x) => x.code === code || (name && (x.name === name || x.code === name.toUpperCase())));
+  const q = box.querySelector("textarea").value.trim(), out = box.querySelector(".bfout"), btn = box.querySelector("[data-bfask]");
+  if (!c && !name) { out.innerHTML = "종목 이름을 넣어 주세요."; return; }
+  await bfLoad();
+  let d = null;
+  if (c) { try { d = await (await fetch(`data/stocks/${c.code}.json?v=${encodeURIComponent(DASH.updated_at)}`)).json(); } catch (_) { d = null; } }
+  btn.disabled = true; out.innerHTML = "🧓 서한을 찾아 읽는 중… (30초~1분)";
+  let txt = "";
+  try {
+    const r = await fetch("/buffett", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: c?.name || name, q, facts: bfFacts(c, d), refs: bfRefs(c, q) }) });
+    if (!r.ok || !(r.headers.get("content-type") || "").includes("event-stream")) { const e = await r.json().catch(() => ({})); throw new Error(e.err || `서버 ${r.status}`); }
+    const rd = r.body.getReader(), dec = new TextDecoder();
+    let buf = "";
+    for (;;) {
+      const { done, value } = await rd.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      const lines = buf.split("\n"); buf = lines.pop();
+      for (const ln of lines) {
+        if (!ln.startsWith("data:")) continue;
+        let ev; try { ev = JSON.parse(ln.slice(5)); } catch (_) { continue; }
+        if (ev.type === "content_block_delta" && ev.delta?.type === "text_delta") { txt += ev.delta.text; out.innerHTML = bfRender(txt); }
+        else if (ev.type === "error") throw new Error(ev.error?.message || "Claude 오류");
+      }
+    }
+    if (!txt) throw new Error("빈 답");
+    localStorage.setItem("bf:" + (c?.code || name), JSON.stringify({ d: kstDay(), q, a: txt }));
+    out.innerHTML = bfRender(txt) + `<div class="note src">${kstDay()} · Claude Opus 5.5 가 버핏 서한 조각과 우리 숫자로 쓴 점검 — 매수·매도 추천 아님</div>`;
+  } catch (e) { out.innerHTML = `⚠ ${esc(e.message)}${txt ? "<br><br>" + bfRender(txt) : ""}`; }
+  btn.disabled = false;
+}
+document.addEventListener("click", (e) => { const b = e.target.closest("[data-bfask]"); if (b) bfAsk(b.closest(".bfbox")); });
+function bfAskHTML(code, name, free) {
+  let old = null; try { old = JSON.parse(localStorage.getItem("bf:" + code) || "null"); } catch (_) { old = null; }
+  return `<div class="bfbox card" data-code="${esc(code)}" data-name="${esc(name)}" style="margin-top:8px"><div class="chart-title"><b>🔎 버핏 서한에 물어보기</b> <span class="src">우리 숫자 + 버핏 원칙을 Claude 에게 보내요 · 한 번에 약 0.1달러</span></div>
+    ${free ? `<input data-bfname placeholder="종목 이름 (예: 두산에너빌리티)" style="width:100%;font-size:16px;padding:10px;border-radius:10px;border:1px solid var(--line);box-sizing:border-box;margin-bottom:6px">` : ""}
+    <textarea rows="2" placeholder="궁금한 점 (비워 두면 '버핏의 원칙으로 보면 어떻게 점검할까?')" style="width:100%;font-size:15px;padding:10px;border-radius:10px;border:1px solid var(--line);box-sizing:border-box">${esc(old?.q || "")}</textarea>
+    <button data-bfask style="margin-top:6px;font-size:15px;padding:10px 14px;border-radius:10px;border:0;background:#2a78d6;color:#fff;font-weight:700">🧓 물어보기</button>
+    <div class="bfout" style="margin-top:8px;line-height:1.6">${old ? bfRender(old.a) + `<div class="note src">${esc(old.d)} 에 물어본 답 (다시 누르면 새로 물어요)</div>` : ""}</div></div>`;
+}
+async function buffettBlock(code, d) {
+  await bfLoad();
+  const c = DASH.stocks.find((x) => x.code === code) || d.card;
+  if (!c) return "";
+  const W = whoLines(c, d), ck = bfChecks(c, d), cls = { red: "dear", green: "cheap" };
+  const who = `<h3>👥 누가 사고 누가 파나 <span class="src">${c.market === "US" ? "SEC 13F 구루 (분기 끝 45일 안 공시 — 최대 4.5개월 늦음)" : "DART 5% 큰손 · 임원 · KRX 투자자별"}</span></h3><div class="card"><ul class="irl">${W.length ? W.map(([k, t]) => `<li class="${cls[k] || ""}">${t}</li>`).join("") : "<li>모은 자료가 아직 없어요</li>"}</ul>
+    <div class="note src">${c.market === "US" ? `구루 = 이름난 투자자 ${(GURU.gurus || []).length}명의 13F (주식만, 공매도·옵션 빠짐) · ${esc(GURU.updated_at || "")}` : "🏦 5% 이상 주주는 1%p 넘게 바뀌어야 공시해요 · 🏛 연기금 = KRX '연기금 등' · 📍 = 1년 동안 지금 가격대에서 쌓인 순매수"} · 사거나 판 사람을 보여 줄 뿐, 따라 하라는 뜻이 아니에요</div></div>`;
+  const rules = (BF.rules || []).map((r) => {
+    const [s, t] = ck[r.k] || ["❓", "자료 없음"];
+    return `<tr><td style="white-space:normal"><b>${esc(r.t)}</b><br><span class="src">${esc(r.say)} · 서한 ${(r.years || []).map((y) => `<a href="https://www.berkshirehathaway.com/letters/${y}${y >= 2004 ? "ltr.pdf" : ".html"}" target="_blank" rel="noopener">${y}</a>`).join("·")}</span></td><td style="white-space:normal;text-align:left">${s} ${t}</td></tr>`;
+  }).join("");
+  return who + `<h3>🧓 버핏 서한으로 점검 <span class="src">${esc(BF.src || "")}</span></h3><div class="card"><div class="kidbox">🐣 버핏이 48년 동안 주주서한에서 되풀이한 원칙에 우리 숫자를 대 봤어요. ✅ 맞음 · ⚠ 걸림 · ➖ 보통 · ❓ 직접 답하거나 자료 없음 · 연도를 누르면 그해 서한 원문 (버크셔 사이트, 영어)</div>
+    <div class="tbl-wrap"><table class="compact"><thead><tr><th>버핏의 원칙</th><th style="text-align:left">우리 숫자로 보면</th></tr></thead><tbody>${rules}</tbody></table></div>
+    <div class="note src">원칙 문장은 우리말 요약이에요 (원문 아님) · 숫자는 대신 보는 값이라 버핏의 기준과 똑같지 않아요 · 매수·매도 추천 아님</div></div>` + bfAskHTML(code, c.name, false);
+}
 // 깡토 백테스트 (2016~2026.10, 임원·주요주주 소유보고 약 14만 건 중 장내매수·장내매도만, 거래대금 10억↑, 같은 날 거래대금 비슷한 종목 대비 초과수익)
 const KKANGTO = {
   major_sell: "대주주 장내매도 496건: 시장 대비 1개월 −2.7% · 5개월 −11.5% · 1년 −19.7%, 이긴 비율 34% → 28% → 20%. 5개월 뒤 시장보다 나았던 해가 11년 중 0번 → '꽤 무거운 경고'",
@@ -5461,6 +5617,7 @@ async function openStock(code) {
     if (!TL) { try { TL = await (await fetch(`data/timeline.json?t=${Date.now()}`, { cache: "no-store" })).json(); } catch (_) { TL = {}; } }  // 🗓 주요 타임라인
     const issueHtml = (await filingsBlock(code)) + (await repBlock(code)) + estHTML(d) + cycHTML(code) + patHTML(d), keyHtml = await keyBlock(code, d);  // 📰 핵심 이슈 칸은 뺌 (사용자 11/5)
     const capexHtml = (await cloudBlock(code)) + (await capexBlock(code));
+    const bufHtml = await buffettBlock(code, d).catch((e) => (console.error("버핏", e), ""));  // 🧓 버핏 서한 점검 · 👥 누가 사고 파나 (12/9)
     const liHtml = (LI_CODES.includes(code) ? (await liGet(), liHTML(code)) : DR_CODES.includes(code) ? (await drGet(), drHTML(code)) : "")  // 🪨 셀 회사는 맨 위에 탄산리튬 · 💾 메모리 회사는 D램 값
       + (c?.industry === "화장품" ? (await amzGet(), amzStockHTML(code)) : "");  // 💄 아마존 Top100 안 우리 브랜드 (에이피알·달바, 11/23)
     await consGet();
@@ -5480,6 +5637,7 @@ async function openStock(code) {
       ["key", "🔑 키팩터 · 키차트", keyHtml],
       ["biz", "🧩 사업부문 · 수출 · 핵심 지표", segcHTML(d) + segBlock(d) + capexHtml + expwHTML(code) + expLink + divHTML(d) + kpiHtml],
       ["val", "💰 밸류에이션 (밴드 · 적정주가 표)", globalPeHTML(d) + bandChartsHTML(d, "", "button", pbrFirstOf(d.card)) + perValHTML(d) + longCagrHTML(d) + tailHtml],
+      ["buf", "🧓 버핏 점검 · 👥 누가 사고 파나", bufHtml],
       ["past", "📚 과거 실적 · IR 자료 · 점검표", (d.kq ? "" : (d.longq ? `<div class="card">${longHTML(d)}</div>` : "") + qtrHTML(d)) + profileHTML(code) + precheckHTML(d)],
       ["flow", "👥 수급 · 내부자 · 수주", flowDayHTML(d) + brokerHtml + usedCar + orderHtml + holderHtml + flowHTML(d) + tourHtml],
       ["peer", "🏁 동종업계 · 경쟁사 컨콜", peerHtml]].filter(([, , h]) => h && h.trim());
@@ -6446,7 +6604,7 @@ function renderCheck() {
   const box = $("#chkBody");
   if (!DASH || box.dataset.done) return;  // 한 번만 그림 (다시 그려도 답은 저장돼 있지만 열어 둔 칸이 닫힘)
   box.dataset.done = 1;
-  box.innerHTML = [["보유", "💼 보유"], ["관심", "⭐ 관심"], ["공동", "🤝 공동자산"]].map(([g, h]) => {
+  box.innerHTML = bfAskHTML("", "", true) + [["보유", "💼 보유"], ["관심", "⭐ 관심"], ["공동", "🤝 공동자산"]].map(([g, h]) => {  // 🧓 맨 위 = 종목 이름만 넣고 버핏 서한에 묻기 (사용자 12/9 "종목 이름만 쳐도 조언")
     const L = DASH.stocks.filter((c) => c.group === g);
     return L.length ? `<h3>${h} <span class="src">${L.length}곳</span></h3>${L.map((c) => {
       const a = chkLoad(c.code);

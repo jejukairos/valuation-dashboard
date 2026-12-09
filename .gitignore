@@ -6,3 +6,5 @@ __pycache__/
 transcripts/
 cache/sec_raw/
 cache/dart_raw/
+# 🧓 버핏 서한 암호 조각 — 사용자 12/9 'PC 에만' (공개 저장소 올리기는 허락 받은 뒤)
+site/data/irnote/bf-*.bin
