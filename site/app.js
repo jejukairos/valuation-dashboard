@@ -6626,11 +6626,44 @@ const CHK_Q = [
 ];
 const chkLoad = (code) => { try { return JSON.parse(localStorage.getItem("chk:" + code) || "{}"); } catch (_) { return {}; } };
 const chkCnt = (a) => CHK_Q.filter(([k]) => String(a[k] || "").trim()).length;
+// 🧮 캔슬림 점수표 (사용자 12/9 '반장의투자공부' CAN SLIM 글 → "점수표·체크리스트로 보유·관심·공동 종목마다") — data/canslim.json ← collector/canslim.py · 오닐 7가지를 몇 개 갖췄는지 (추천 아님)
+const CSL_K = [["C", "최근 분기 EPS", "1년 전 같은 분기보다 +25% 이상 (흑자 전환 포함)"], ["A", "연간 EPS", "최근 3년 해마다 늘고 연평균 +25% 이상 (확정 실적)"], ["N", "신고가 근처", "52주 최고가의 -15% 안 (신제품·새 경영진은 직접 판단)"],
+  ["S", "거래량", "최근 50거래일 오른 날 거래량 ÷ 내린 날 거래량 > 1"], ["L", "주도주", "6개월 수익률이 시장 지수보다 높음 (한국 코스피 · 미국 S&P500, 칸 숫자 = 차이 %p)"], ["I", "기관·외국인", "한국만: 최근 20거래일 기관+외국인 순매수 > 0 (억원)"], ["M", "시장 방향", "지수가 10주선·40주선(≈50일·200일선) 위 = 상승장"]];
+async function cslHTML() {
+  const D = await fetch(`data/canslim.json?t=${Date.now()}`, { cache: "no-store" }).then((r) => r.json()).catch(() => null);
+  if (!D?.rows) return "";
+  const sg = (v, u = "%") => `${v > 0 ? "+" : ""}${n(v, 0)}${u}`;
+  const fv = { C: (x) => (x[1] == null ? (x[0] ? "흑자전환" : "적자") : sg(x[1])), A: (x) => (x[1] == null ? "적자 끼임" : sg(x[1])), N: (x) => sg(x[1]), S: (x) => `×${n(x[1], 2)}`, L: (x) => sg(x[1], "%p"), I: (x) => sg(x[1], "억"), M: () => "" };
+  const cell = (L, x) => `<td title="${esc(CSL_K.find((k) => k[0] === L)[2])}" style="text-align:center">${!x ? "–" : x[0] ? "✅" : "❌"}${x ? `<div class="src" style="font-size:10px;white-space:nowrap">${fv[L](x)}</div>` : ""}</td>`;
+  const mk = Object.entries(D.m || {}).map(([k, m]) => `${{ KR: "🇰🇷", KQ: "🇰🇷", US: "🇺🇸", NQ: "🇺🇸" }[k]} ${esc(m.name)} ${m.ok ? "✅ 상승장" : m.half ? "🟡 40주선 위·10주선 아래" : "❌ 40주선 아래"} <span class="src">(${n(m.px, 0)} · 10주선 ${n(m.m10, 0)} · 40주선 ${n(m.m40, 0)})</span>`).join(" · ");
+  const tbl = (g) => {
+    const L = DASH.stocks.filter((c) => c.group === g && D.rows[c.code]).sort((a, b) => D.rows[b.code].sc - D.rows[a.code].sc || a.name.localeCompare(b.name));
+    if (!L.length) return "";
+    const rows = L.map((c) => {
+      const r = D.rows[c.code], gain = c.avg_price && c.price ? (c.price / c.avg_price - 1) * 100 : null;
+      const memo = (r.brk ? ' <span class="pill green" style="font-size:11px">🚀 신고가 3% 안 + 거래량</span>' : "")
+        + (gain != null && gain <= -7 ? ` <span class="pill ${gain <= -8 ? "red" : "yellow"}" style="font-size:11px">평단 대비 ${pct(gain, 1)} · 오닐 -7~8% 선 ${gain <= -8 ? "아래" : "닿음"}</span>` : "");
+      return `<tr><td style="text-align:left"><a href="#stock/${esc(c.code)}"><b>${esc(c.name)}</b></a>${memo}</td><td style="text-align:center${r.sc >= 5 ? ";background:var(--good-bg)" : ""}"><b>${r.sc}</b><span class="src">/7</span></td>${CSL_K.map(([k]) => cell(k, r.k[k])).join("")}</tr>`;
+    }).join("");
+    const top = L.filter((c) => D.rows[c.code].sc >= 5).length;
+    const t = `<div class="tbl-wrap"><table class="compact"><thead><tr><th>종목</th><th>점수</th>${CSL_K.map(([k, nm]) => `<th title="${esc(nm)}">${k}<br><span class="src" style="font-weight:400">${esc(nm)}</span></th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div>`;
+    const h = `${{ 보유: "💼 보유", 관심: "⭐ 관심", 공동: "🤝 공동자산" }[g]} ${L.length}곳${top ? ` · 5개 이상 ${top}곳` : ""}`;
+    return g === "보유" ? `<div class="chart-title" style="margin-top:8px"><b>${h}</b></div>${t}` : `<details class="fvt" style="margin-top:8px"><summary class="chart-title"><b>${h}</b> <span class="src">눌러서 열기</span></summary>${t}</details>`;
+  };
+  return `<div class="card" style="margin-bottom:12px"><div class="chart-title"><b>🧮 캔슬림(CAN SLIM) 점수표</b> <span class="src">윌리엄 오닐 7가지 · 점수 높은 순 · ${esc(D.updated_at)}</span></div>
+    <div class="kidbox" style="margin:4px 0;font-size:13px">🐣 오닐이 크게 오른 주식 수백 개를 거꾸로 보고 찾은 '오르기 직전 공통점' 7가지예요. 점수는 그중 몇 개를 갖췄는지예요. CAN = 좋은 회사인가 (실적), SLIM = 지금 돈이 몰리나 (거래량·주도주·기관·시장). 오닐은 M(시장)이 ❌이면 나머지가 다 ✅여도 같이 빠질 수 있다고 봤어요. 사라·팔라는 신호가 아니에요.</div>
+    <div class="note" style="margin:6px 0">M 시장 방향: ${mk}</div>
+    ${["보유", "관심", "공동"].map(tbl).join("")}
+    <details class="fvt" style="margin-top:6px"><summary class="src" style="cursor:pointer">7가지를 우리 자료로 어떻게 쟀나 (우리 규칙)</summary><ul class="irl">${CSL_K.map(([k, nm, why]) => `<li><b>${k} ${esc(nm)}</b> — ${esc(why)}</li>`).join("")}
+      <li><b>🚀</b> = 52주 최고가 3% 안 + 거래량 조건 (오닐이 말한 '신고가를 뚫을 때' 자리에 가까움) · <b>평단 대비 -7~8%</b> = 오닐 원칙 '산 가격보다 7~8% 빠지면 판다'의 선에 닿았는지 (보유 종목, 내 평단 기준)</li>
+      <li>오닐 원래 기준과 다른 점: L 은 '전체 주식 중 상위 20%(RS 80)' 대신 '지수보다 강함' · S 는 발행 주식 수 대신 거래량만 · I 는 미국 종목 자료가 없어 '–' · 한국 지수는 코스닥 종목도 코스피와 비교</li></ul></details></div>`;
+}
 function renderCheck() {
   const box = $("#chkBody");
   if (!DASH || box.dataset.done) return;  // 한 번만 그림 (다시 그려도 답은 저장돼 있지만 열어 둔 칸이 닫힘)
   box.dataset.done = 1;
-  box.innerHTML = bfAskHTML("", "", true) + [["보유", "💼 보유"], ["관심", "⭐ 관심"], ["공동", "🤝 공동자산"]].map(([g, h]) => {  // 🧓 맨 위 = 종목 이름만 넣고 버핏 서한에 묻기 (사용자 12/9 "종목 이름만 쳐도 조언")
+  cslHTML().then((h) => { const b = $("#cslBox"); if (b) b.innerHTML = h; });
+  box.innerHTML = `<div id="cslBox"></div>` + bfAskHTML("", "", true) + [["보유", "💼 보유"], ["관심", "⭐ 관심"], ["공동", "🤝 공동자산"]].map(([g, h]) => {  // 🧓 맨 위 = 종목 이름만 넣고 버핏 서한에 묻기 (사용자 12/9 "종목 이름만 쳐도 조언")
     const L = DASH.stocks.filter((c) => c.group === g);
     return L.length ? `<h3>${h} <span class="src">${L.length}곳</span></h3>${L.map((c) => {
       const a = chkLoad(c.code);
