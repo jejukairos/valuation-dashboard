@@ -274,7 +274,7 @@ def stock_detail(h, rates_now, fx):
             pg["part_src"] = "내가 정한 PER" if mine_ else f"{h['sector']} 업종 PER"
             pg["how"] = (("내가 정한 PER " if mine_ else f"{h['sector']} 업종 고정 배수 ") + " · ".join(f"{x:g}" for x in t)
                          + (f" (🐂 강세장 {' · '.join(f'{x:g}' for x in ez)})" if ez else "")
-                         + (" — 사용자 11/6 (업종 PER 대신)" if mine_ else " — 화장품은 모두 같은 기준 (사용자 11/6)"))
+                         + (f" — {fx['why']}" if fx.get("why") else " — 사용자 11/6 (업종 PER 대신)" if mine_ else " — 화장품은 모두 같은 기준 (사용자 11/6)"))
             if ez:
                 pg["easy"] = ez
     scen = C.scenarios(price, hist, bands, [k for k in ("PER", "PBR") if k in fm and k in bands], sec, per_growth=pg, keep=bool(h.get("keep_mult") or s0.get("fixed") or h.get("fixed_per")), hot=h.get("per_free") or hot_sector(str(h["code"])))
