@@ -9174,8 +9174,13 @@ const CAL_IMPW = /조\s*원|억\s*(달러|원)|수주|입찰|승인|허가|FDA|�
 const calStar = (a) => a.imp || (/^[⭐⚠]/.test(a.k || "") ? (CAL_IMPW.test(a.t) ? 3 : 2) : 1);  // 손으로 정한 imp 가 먼저 · 없으면: 재료·위험 + 돈·계약·승인·양산 같은 말 = 3 · 다른 재료·위험 = 2 · 보통 일정 = 1 (🎯 트래킹 탭도 씀)
 async function cat6HTML() {
   if (!TL) { try { TL = await (await fetch(`data/timeline.json?t=${Date.now()}`, { cache: "no-store" })).json(); } catch (_) { TL = {}; } }
-  const A = TL.alarm || [], C = TL.cal || [], N = TL.ncal || [], td = kstDay(), w0 = kstDay(6), P = { 보유: 0, 관심: 1, 공동: 2, 공통: 3 };
+  const A = TL.alarm || [], C = TL.cal || [], N = TL.ncal || [], td = kstDay(), w0 = kstDay(6);
   if (!A.length && !C.length && !N.length) return "";
+  // 사용자 12/10 "보유 종목 → 보유 종목 산업 → 관심 종목 → 관심 종목 산업 → 공동자산 → 그 외로 우선순위를 나눠야" + "일정이 너무 많아 추릴 필요"
+  //   → 묶음 순서로 나누고, 묶음마다 중요한 것(보유 ★★ 넘게 · 나머지 ★★★)만 가까운 날짜부터 6개 먼저 · 나머지는 접음 · 산업 = 종목 없는 '○○ 업종' 줄의 이름에 내 종목 업종 말이 든 것
+  const IND = (g) => [...new Set(DASH.stocks.filter((c) => c.group === g || (c.also || []).includes(g)).flatMap((c) => (c.industry || "").split(/[·\s]+/)).filter((w) => w.length >= 2))], iH = IND("보유"), iW = IND("관심");
+  const tier = (a) => (a.g === "보유" ? 0 : a.g === "관심" ? 2 : a.g === "공동" ? 4 : iH.some((w) => a.name.includes(w)) ? 1 : iW.some((w) => a.name.includes(w)) ? 3 : 5);
+  const TN = ["💼 보유 종목", "🏭 보유 종목의 산업", "⭐ 관심 종목", "🏭 관심 종목의 산업", "🤝 공동자산 종목", "🌐 그 외"];
   // 사용자 12/5 "관심·공동도 보유랑 합쳐서 · 중요도는 별 3개가 최고 · 가장 가까운 일정부터 · 보유/관심/공동/나머지는 구분 · 1년까지, 6개월~1년에 기회가 많을 것
   //   — 찾고 싶은 건 사람들이 관심 없어 주가에 반영 안 된 일정" → 묶음 꼬리표 + ★ 1~3 + 3개월 주가 (±5% 안 = 🤫 조용) · 날짜 순
   const ymd = (d) => `${d.slice(2, 4)}/${+d.slice(5, 7)}/${+d.slice(8, 10)}`, isNew = (a) => a.add && a.add >= w0;
@@ -9183,17 +9188,16 @@ async function cat6HTML() {
   const star = calStar;
   const stars = (s) => `<b style="color:#d03b3b;letter-spacing:-1px" title="중요도 ${s}/3">${"★".repeat(s)}</b><span style="color:var(--border);letter-spacing:-1px">${"★".repeat(3 - s)}</span>`;
   const GP = { 보유: ["💼 보유", "#d6e6ff", "#0f3a78"], 관심: ["⭐ 관심", "#fff0bd", "#5a4300"], 공동: ["🤝 공동", "#daf2d6", "#1b561b"], 공통: ["🌐 그 밖", "#e8e8e8", "#404040"] };
-  const gp = (g) => { const [t, bg, fg] = GP[g] || GP.공통; return `<span style="background:${bg};color:${fg};border-radius:6px;padding:0 5px;font-size:12px;font-weight:700;white-space:nowrap">${t}</span>`; };
+  const gp = (a) => { const k = tier(a), [t, bg, fg] = k === 1 ? ["🏭 보유 산업", GP.보유[1], GP.보유[2]] : k === 3 ? ["🏭 관심 산업", GP.관심[1], GP.관심[2]] : GP[a.g] || GP.공통; return `<span style="background:${bg};color:${fg};border-radius:6px;padding:0 5px;font-size:12px;font-weight:700;white-space:nowrap">${t}</span>`; };
   const mv = (code) => { const c = DASH.stocks.find((s) => s.code === code)?.chart?.close, L = c?.length; return L > 60 && c[L - 61] ? (c[L - 1] / c[L - 61] - 1) * 100 : null; };
   const quiet = (a) => { const m = a.code ? mv(a.code) : null; return m == null ? "" : ` <span class="${Math.abs(m) < 5 ? "" : kcol(m)}" style="font-size:12.5px;white-space:nowrap${Math.abs(m) < 5 ? ";font-weight:700" : ""}">${Math.abs(m) < 5 ? "🤫 " : ""}3개월 주가 ${sg(m, 0)}</span>`; };
-  const head = (a, hot) => `${stars(star(a))} ${gp(a.g)} ${/^⚠/.test(a.k || "") ? "⚠ " : ""}${nm(a)} <span${hot ? ` style="${upHl(a)}"` : ""}>${upFix(a)} ${upDate(a.dl || ymd(a.d))} ${esc(a.t)}</span>${quiet(a)}${isNew(a) ? ' <span class="pill green" style="font-size:11px">🆕</span>' : ""}`;
+  const head = (a, hot) => `${stars(star(a))} ${gp(a)} ${/^⚠/.test(a.k || "") ? "⚠ " : ""}${nm(a)} <span${hot ? ` style="${upHl(a)}"` : ""}>${upFix(a)} ${upDate(a.dl || ymd(a.d))} ${esc(a.t)}</span>${quiet(a)}${isNew(a) ? ' <span class="pill green" style="font-size:11px">🆕</span>' : ""}`;
   const srcH = (a) => `${a.src ? esc(a.src) : ""}${a.u ? ` · <a href="${esc(a.u)}" target="_blank" rel="noopener">원문</a>` : ""}`;
   const row = (a, hot) => `<li style="margin:6px 0">${head(a, hot)}<div class="src">기준일 ${ymd(a.d0)} − 6개월 = 알림 ${ymd(a.al)}${a.late ? " · 🆕 새로 넣은 일정 (6개월 전 알림일은 이미 지남)" : ""}${a.src || a.u ? ` · ${srcH(a)}` : ""}</div></li>`;
   const crow = (a) => `<li style="margin:6px 0">${head(a)}${a.src || a.u ? `<div class="src">${srcH(a)}</div>` : ""}</li>`;
-  const byDay = (a, b) => a.d.localeCompare(b.d) || star(b) - star(a) || P[a.g] - P[b.g];
-  // ★ 하나(보통 일정)는 접어 둠 — 목록이 길어서 (12/5 기준 1년 248개 중 ★ 하나 93개)
-  const list = (L, f, open) => { const hi = L.filter((a) => star(a) >= 2), lo = L.filter((a) => star(a) < 2);
-    return `${hi.length ? `<ul class="irl">${hi.map(f).join("")}</ul>` : ""}${lo.length ? `<details class="fvt"${open ? " open" : ""}><summary class="src" style="cursor:pointer">★ 하나 — 보통 일정 (실적 발표일 등) ${lo.length}개 더</summary><ul class="irl">${lo.map(f).join("")}</ul></details>` : ""}`; };
+  const byDay = (a, b) => tier(a) - tier(b) || a.d.localeCompare(b.d) || star(b) - star(a);
+  const list = (L, f) => TN.map((h, t) => { const T = L.filter((a) => tier(a) === t), vis = T.filter((a) => star(a) >= (t ? 3 : 2)).slice(0, 6), rest = T.filter((a) => !vis.includes(a));
+    return T.length ? `<div style="margin-top:8px"><b>${h}</b> <span class="src">${T.length}개${!rest.length ? "" : vis.length ? ` · 중요한 ${vis.length}개 먼저` : " · 별 많은 일정 없음 — 접어 둠"}</span>${vis.length ? `<ul class="irl">${vis.map(f).join("")}</ul>` : ""}${rest.length ? `<details class="fvt"><summary class="src" style="cursor:pointer">나머지 ${rest.length}개 더 보기 (별이 적거나 더 먼 일정)</summary><ul class="irl">${rest.map(f).join("")}</ul></details>` : ""}</div>` : ""; }).join("");
   const on = A.filter((a) => a.s <= td && a.s >= w0).sort(byDay), nx = A.filter((a) => a.s > td);
   // 📅 앞으로 1년 (구글 캘린더·텔레그램 '일정 현모'·주 1회 뉴스 검색·리포트 일정 칸·실적 발표 예정일) — 1개월 안 · 1~6개월 · 6개월~1년 (기회 구간, 굵은 테두리)
   const dd = (a) => Math.round((Date.parse(a.d) - Date.parse(td)) / 864e5), cnt = (L) => [3, 2].map((s) => `${"★".repeat(s)} ${L.filter((a) => star(a) === s).length}`).join(" · ");
@@ -9201,10 +9205,10 @@ async function cat6HTML() {
   const calH = HZ.map(([h, lo, hi, open], i) => { const L = C.filter((a) => dd(a) >= lo && dd(a) <= hi).sort(byDay);
     return L.length ? `<details class="fvt"${open ? " open" : ""} style="margin-top:8px${i === 2 ? ";border:2px solid #e0a800;border-radius:10px;padding:2px 8px 6px" : ""}"><summary class="chart-title"><b>${h}</b> <span class="src">${L.length}개 · ${cnt(L)} · 🤫 ${L.filter((a) => a.code && Math.abs(mv(a.code) ?? 99) < 5).length}${L.some(isNew) ? ` · 🆕 ${L.filter(isNew).length}` : ""}</span></summary>${list(L, crow)}</details>` : ""; }).join("");
   const days = [...new Set(nx.map((a) => a.s))];
-  return `<div class="card" style="margin-bottom:10px${on.length ? ";border:2px solid #e0a800" : ""}"><div class="chart-title"><b>⏰ 일정 — 이번 주 알림 · 앞으로 1년</b> <span class="src">💼 보유 · ⭐ 관심 · 🤝 공동 · 🌐 그 밖 합쳐서 · 가까운 날짜부터 · ${on.length ? `이번 주 알림 ${on.length}개` : "이번 주 새 알림 없음"}${nx.length ? ` · 다음 알림 = ${ymd(nx[0].s)}` : ""}</span></div>
+  return `<div class="card" style="margin-bottom:10px${on.length ? ";border:2px solid #e0a800" : ""}"><div class="chart-title"><b>⏰ 일정 — 이번 주 알림 · 앞으로 1년</b> <span class="src">💼 보유 → 🏭 보유 산업 → ⭐ 관심 → 🏭 관심 산업 → 🤝 공동 → 🌐 그 외 순서 · 묶음마다 중요한 것(보유 ★★ 넘게 · 나머지 ★★★) 6개 먼저, 나머지는 접음 · 묶음 안은 가까운 날짜부터 · ${on.length ? `이번 주 알림 ${on.length}개` : "이번 주 새 알림 없음"}${nx.length ? ` · 다음 알림 = ${ymd(nx[0].s)}` : ""}</span></div>
     <div class="kidbox" style="margin:4px 0;font-size:13px">🐣 찾는 것 = <b>다가오는데 사람들이 관심이 없어 주가가 조용한 일정</b>. 주가는 일정보다 <b>6개월쯤 먼저</b> 움직인다고 보고, 일정 6개월 전에 '이번 주 알림'으로 띄워요. 그래서 <b>🎯 6개월~1년</b> 칸이 아직 덜 알려진 일정을 찾기 좋은 곳이에요.<br>
       <b style="color:#d03b3b">★★★</b> 중요도 (3개가 최고) · <b>🤫 3개월 주가 ±5% 안</b> = 그동안 주가가 조용했다는 뜻 (일정이 좋다는 뜻은 아니에요) · 📌 날짜 확정 · ⏳ 예상(쯤)</div>
-    ${N.length ? `<div style="margin-top:8px;padding:6px 10px 2px;border:2px dashed #e0a800;border-radius:10px"><b style="font-size:16px">🔎 뉴스에서 찾은 일정 ${N.length}개</b> <span class="src">내 종목 기사 속 앞으로의 일정 가운데 손으로 적은 일정(아래 목록)에 없던 것 · 기사에 적힌 날짜 그대로라 확인 전 · 맞으면 타임라인에 옮겨 적어요</span>${list(N.filter((a) => a.d >= td).sort(byDay), crow, false)}</div>` : ""}
+    ${N.length ? `<div style="margin-top:8px;padding:6px 10px 2px;border:2px dashed #e0a800;border-radius:10px"><b style="font-size:16px">🔎 뉴스에서 찾은 일정 ${N.length}개</b> <span class="src">내 종목 기사 속 앞으로의 일정 가운데 손으로 적은 일정(아래 목록)에 없던 것 · 기사에 적힌 날짜 그대로라 확인 전 · 맞으면 타임라인에 옮겨 적어요</span>${list(N.filter((a) => a.d >= td).sort(byDay), crow)}</div>` : ""}
     ${on.length ? `<div style="margin-top:6px"><b>📣 이번 주 알림</b> <span class="src">6개월 앞으로 다가온 일정 · 7일 동안 떠 있어요</span>${list(on, (a) => row(a, true))}</div>` : ""}
     ${nx.length ? `<details class="fvt"><summary class="chart-title">다음에 뜰 알림 ${nx.length}개 — 눌러서 보기</summary>${days.map((d) => `<div style="margin-top:8px"><b>${ymd(d)}에 뜸</b> <span class="src">${nx.filter((a) => a.s === d).length}개</span><ul class="irl">${nx.filter((a) => a.s === d).sort(byDay).map((a) => row(a)).join("")}</ul></div>`).join("")}</details>` : ""}
     ${C.length ? `<div style="margin-top:12px;padding-top:8px;border-top:2px solid var(--border)"><b style="font-size:16px">📅 앞으로 1년 일정 ${C.length}개</b> <span class="src">${cnt(C)} · 가까운 날짜부터 · 기간만 아는 일정(⏳)은 그 기간 마지막 날 자리</span>${calH}</div>` : ""}
