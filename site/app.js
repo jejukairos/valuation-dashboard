@@ -6200,62 +6200,10 @@ document.addEventListener("click", (e) => {
   const us = b.dataset.mk === "US"; $("#sigKR").hidden = us; $("#sigUS").hidden = !us;
   if (us) renderBigTech();
 });
-// 📐 지표 (신호 탭 맨 위 '📐 지표' 단추, 사용자 12/2 "지표 탭 하나 만들고 ISM 제조업지수 트래킹 · 초등학생도 알게") — keychart.yaml macro (손으로 적는 칸)
-const MAC_C = { good: "var(--good)", bad: "var(--bad)", warn: "var(--warn)" };
-function macRuler(r) {  // 눈금자: 색 띠 = 구간 뜻, 굵은 줄 = 지금, ▼ = 과거 값
-  const W = 320, x0 = 10, X = (v) => x0 + ((W - 2 * x0) * (Math.min(r.hi, Math.max(r.lo, v)) - r.lo)) / (r.hi - r.lo), xn = X(r.now);
-  const z = r.zones.map(([a, b, t, k]) => `<rect x="${X(a)}" y="34" width="${X(b) - X(a) - 1}" height="14" rx="3" fill="${MAC_C[k]}" opacity=".45"/><text x="${(X(a) + X(b)) / 2}" y="62" text-anchor="middle" class="qx">${esc(t)}</text><text x="${X(a)}" y="74" text-anchor="${a === r.lo ? "start" : "middle"}" class="qx">${a}</text>`).join("");
-  return `<div class="qp"><div class="qt"><b>${esc(r.t)}</b></div><svg viewBox="0 0 ${W} 78" role="img" aria-label="${esc(r.t)}">${z}<text x="${W - x0}" y="74" text-anchor="end" class="qx">${r.hi}</text>
-    ${(r.marks || []).map((v) => `<text x="${X(v)}" y="32" text-anchor="middle" class="qx">▼</text>`).join("")}
-    <line x1="${xn}" x2="${xn}" y1="20" y2="52" stroke="var(--ink)" stroke-width="3"/><text x="${xn}" y="14" text-anchor="${xn > W - 60 ? "end" : xn < 60 ? "start" : "middle"}" class="qv b" style="font-size:13px">지금 ${n(r.now, 1)}</text></svg>
-    <div class="kidbox" style="margin:4px;font-size:13px">🐣 ${esc(r.cap || "")}</div></div>`;
-}
-function macLine(c) {  // 달별 선 + 기준선(50): 기준선 위 = 초록 점, 아래 = 빨강 점
-  const M = c.m || [], N = M.length; if (N < 2) return "";
-  const ms = M.map((_, i) => ymAdd(c.m0, i)), W = 320, x0 = 22, top = 24, bot = 132, lo = Math.min(...M, c.base) - 1.5, hi = Math.max(...M) + 1.5;
-  const X = (i) => x0 + ((W - 2 * x0) * i) / (N - 1), Y = (v) => bot - ((v - lo) / (hi - lo)) * (bot - top), iMin = M.indexOf(Math.min(...M)), iMax = M.indexOf(Math.max(...M));
-  const lbl = (i, up) => `<text x="${X(i)}" y="${Y(M[i]) + (up ? -8 : 16)}" text-anchor="${i > N - 3 ? "end" : "middle"}" class="qv${i === N - 1 ? " b" : ""}"${i === N - 1 ? ' style="font-size:13px"' : ""}>${n(M[i], 1)}</text>`;
-  return `<div class="qp"><div class="qt"><b>달마다 제조업지수 <span class="src">${esc(ms[0].slice(2).replace("-", "."))} ~ ${esc(ms[N - 1].slice(2).replace("-", "."))} · 점을 누르면 숫자</span></b></div><svg viewBox="0 0 ${W} 152" role="img" aria-label="달마다 제조업지수">
-    <rect x="${x0 - 8}" y="${top - 8}" width="${W - 2 * x0 + 16}" height="${Y(c.base) - top + 8}" fill="var(--good)" opacity=".07"/><rect x="${x0 - 8}" y="${Y(c.base)}" width="${W - 2 * x0 + 16}" height="${bot - Y(c.base) + 4}" fill="var(--bad)" opacity=".07"/>
-    <line x1="${x0 - 8}" x2="${W - x0 + 8}" y1="${Y(c.base)}" y2="${Y(c.base)}" stroke="var(--ink-2)" stroke-dasharray="4 3"/><text x="${W - x0 + 6}" y="${Y(c.base) + 12}" text-anchor="end" class="qx">${c.base} = 경계선</text>
-    <text x="${x0 - 6}" y="${top + 2}" class="qx" style="fill:var(--good-ink)">↑ 늘어나는 중</text><text x="${W - x0 + 6}" y="${bot}" text-anchor="end" class="qx" style="fill:var(--bad-ink)">↓ 줄어드는 중</text>
-    <path d="${M.map((v, i) => `${i ? "L" : "M"}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(" ")}" fill="none" stroke="var(--ink)" stroke-width="2.5" stroke-linejoin="round"/>
-    ${M.map((v, i) => `<circle cx="${X(i).toFixed(1)}" cy="${Y(v).toFixed(1)}" r="${i === N - 1 ? 4.5 : 2.5}" fill="${v >= c.base ? "var(--good)" : "var(--bad)"}"/>`).join("")}
-    ${[...new Set([iMin, N - 1 - iMax > 6 ? iMax : N - 1, N - 1])].map((i) => lbl(i, i !== iMin)).join("")}
-    ${ms.map((m, i) => (m.endsWith("-01") ? `<text x="${X(i)}" y="${bot + 16}" text-anchor="middle" class="qx">${esc(m.slice(2, 4))}년 1월</text>` : "")).join("")}
-    ${tipCols(X, (W - 2 * x0) / (N - 1), 0, 152, ms.map((m, i) => `${m.slice(2, 4)}년 ${+m.slice(5)}월: ${n(M[i], 1)}${i ? ` (지난달보다 ${M[i] - M[i - 1] >= 0 ? "+" : ""}${n(M[i] - M[i - 1], 1)})` : ""}`))}</svg></div>`;
-}
-// 🌦 경제 날씨 4칸 (사용자 12/2 블룸버그 'ISM 신규주문 vs Prices Paid — ISM 만 보면 골디락스'): 이번 달이 최근 3달 평균보다 높나 낮나로 칸을 고름
-function macWx(ch) {
-  const [a, b] = ch.lines || [], av = (v) => (v.at(-2) + v.at(-3) + v.at(-4)) / 3;
-  if (!a || !b || a.v.length < 4) return "";
-  const ou = a.v.at(-1) > av(a.v), pu = b.v.at(-1) > av(b.v), ar = (x, v) => `${n(v.at(-1), 1)} <span class="src">(최근 3달 평균 ${n(av(v), 1)}보다 ${x ? "▲" : "▼"})</span>`;
-  const C = [[1, 0, "🌤 골디락스", "주문 ↑ · 원가 ↓ — 장사는 잘되는데 물가는 얌전 (딱 좋은 날씨)"], [1, 1, "🔥 과열", "주문 ↑ · 원가 ↑ — 물가 걱정 → 금리 올릴까 걱정"],
-    [0, 0, "🧊 식는 중", "주문 ↓ · 원가 ↓ — 경기가 식어 가요"], [0, 1, "⛈ 스태그플레이션", "주문 ↓ · 원가 ↑ — 제일 나쁜 날씨"]];
-  return `<div class="qp"><div class="qt"><b>🌦 경제 날씨 4칸 — ISM 만 보면 지금은?</b></div>
-    <div class="tiles" style="margin:6px 4px">${C.map(([o, p, t, s]) => { const on = !!o === ou && !!p === pu; return `<div class="tile" style="${on ? "outline:3px solid var(--ink);background:var(--good-bg)" : "opacity:.5"}"><div style="font-weight:700;font-size:15px">${t}${on ? " ← 지금" : ""}</div><div class="tl">${s}</div></div>`; }).join("")}</div>
-    <div class="src" style="padding:0 4px">${esc(a.n)} ${ar(ou, a.v)} · ${esc(b.n)} ${ar(pu, b.v)}</div>
-    <div class="kidbox" style="margin:4px;font-size:13px">🐣 원가 ${n(b.v.at(-1), 1)} 은 아직 50보다 한참 높아요 = 재료값이 '내려간' 게 아니라 '덜 빨리 오르는' 중이에요. 그리고 ISM 하나만 본 날씨예요 — 물가·일자리 숫자는 따로 봐야 해요.</div></div>`;
-}
-function macHTML(K) {
-  const L = K.macro || [], li = (x) => `<li>${esc(x)}</li>`, today = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10), md = (d) => `${+d.slice(5, 7)}/${+d.slice(8)}`;
-  const df = (a, b, w) => (b == null ? "" : `<div class="tl">${w} ${n(b, 1)} → <b style="color:${a > b ? "var(--good-ink)" : a < b ? "var(--bad-ink)" : "inherit"}">${a === b ? "같음" : `${a > b ? "▲" : "▼"}${n(Math.abs(a - b), 1)}`}</b></div>`);
-  if (!L.length) return `<div class="empty">지표 자료는 다음 데이터 갱신 뒤에 보여요.</div>`;
-  return L.map((c) => { const up = (c.m || []).filter((v, i, a) => a.slice(i).every((x) => x >= c.base)).length, mo = +c.ym.slice(5);
-    return `<div class="card" id="kc-mac-${esc(c.id)}"><div class="chart-title" style="margin-top:0"><b>${esc(c.t)}</b> <span class="src">${esc(c.ym.slice(2, 4))}년 ${mo}월치 · ${md(c.d)} 발표${up > 1 ? ` · <b>${up}개월째 ${c.base} 위</b>` : ""}</span>
-      ${c.next && today > c.next ? ` <span class="pill red">⏰ ${mo % 12 + 1}월치가 나왔을 때예요 — 아직 안 고침</span>` : ""}</div>
-    <div class="kidbox" style="margin-bottom:8px">🐣 ${esc(c.kid || "")}</div>
-    <div class="tiles t3">${(c.tiles || []).map((t) => `<div class="tile"><div class="tl">${esc(t.n)}</div><div class="tv">${n(t.v, 1)}</div>${df(t.v, t.est, "예상")}${df(t.v, t.prev, "지난달")}<div class="tl" style="margin-top:4px">${esc(t.say || "")}</div></div>`).join("")}</div>
-    <div class="qgrid">${macLine(c)}${(c.charts || []).map((ch) => keyChart({ ...ch, q: ch.q || ch.lines[0].v.map((_, i) => ymAdd(c.m0, i).slice(2).replace("-", ".")) }) + (ch.wx ? macWx(ch) : "")).join("")}${(c.rulers || []).map(macRuler).join("")}</div>
-    ${(c.story || []).length ? `<div class="chart-title"><b>📖 이번 달 이야기 — 쉽게</b></div><ul class="irl">${c.story.map(li).join("")}</ul>` : ""}
-    ${(c.watch || []).length ? `<div class="kidbox" style="margin-top:6px">🔄 <b>다음 달에 볼 것</b><ul class="irl">${c.watch.map(li).join("")}</ul></div>` : ""}
-    <div class="note src">${c.next ? `다음 발표: ${md(c.next)} 밤 12시쯤 (${mo % 12 + 1}월치) · ` : ""}출처: ${esc(c.src || "")} · 매수·매도 추천 아님</div></div>`; }).join("");
-}
 document.addEventListener("click", (e) => {
   const b = e.target.closest(".sigtop button"); if (!b) return;
   document.querySelectorAll(".sigtop button").forEach((x) => x.classList.toggle("on", x === b));
-  const st = b.dataset.st, mac = st === "mac"; $("#sigMain").hidden = st !== "sig"; $("#sigMac").hidden = !mac; $("#sigEtfP").hidden = st !== "etf";
-  if (mac) keyLoad().then((K) => { $("#sigMac").innerHTML = macHTML(K); });
+  const st = b.dataset.st; $("#sigMain").hidden = st !== "sig"; $("#sigEtfP").hidden = st !== "etf";  // 📐 지표(ISM) 단추는 12/10 사용자 "지표 탭 없애 줘"로 지움
 });
 
 // ⭐ 관심 밖 종목 (사용자 11/17, 리처드 번스타인 『소음과 투자』 "모두가 떠들 때가 아니라 아무 말도 없을 때가 기회") → 📡 신호 탭 맨 위 · 보유 → 관심 → 공동
