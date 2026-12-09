@@ -787,8 +787,10 @@ function pbrFloorHTML(d, c) {
   const rows = fl.map((i) => `<tr><td style="text-align:left">${esc(ds[i].slice(0, 7))}</td><td><b>${n(m[i], 2)}배</b></td><td>${n(p[i])}</td><td>${chg(i, 26)}</td><td>${chg(i, 52)}</td></tr>`).join("");
   const mk = (PBR?.items || []).find((x) => x.code === d.code)?.marks || [];
   const heard = mk.filter((x) => /바닥/.test(x[1])).map((x) => `${n(x[0], 1)}배 ${esc(x[1])}`).join(" · ");
-  const basis = b.basis === "forward" ? "주가 ÷ 그때 기준 1년 뒤 BPS (아직 안 나온 해는 추정치)" : "주가 ÷ 그때 이미 발표된 BPS";
-  return `<div class="note" style="margin-top:4px">지금 FY PBR <b>${n(m[L], 2)}배</b> · 지난 바닥들 가운데 값 <b>${n(mid, 2)}배</b> (지금보다 ${pct((mid / m[L] - 1) * 100, 0, true)}) · 바닥 범위 ${n(vals[0], 2)} ~ ${n(vals.at(-1), 2)}배</div>
+  // 사용자 12/9 "FY PBR 이 Fwd PBR 이야?" — FY = 회계연도(그해 1~12월), 앞 12개월(12MF)과 다름을 숫자 옆에 바로
+  const fwd = b.basis === "forward", yy = ds[L].slice(2, 4);
+  const basis = fwd ? "주가 ÷ 그해 연말 BPS (FY = 회계연도 · 지난해들은 실제 BPS, 올해는 연말 추정치 · 1월 1일에 다음 해 BPS 로 넘어감)" : "주가 ÷ 그때 이미 발표된 BPS";
+  return `<div class="note" style="margin-top:4px">지금 FY PBR <b>${n(m[L], 2)}배</b>${fwd ? ` <span class="src">(주가 ÷ ${yy}년 말 예상 BPS ${n(p[L] / m[L])}원)</span>` : ""} · 지난 바닥들 가운데 값 <b>${n(mid, 2)}배</b> (지금보다 ${pct((mid / m[L] - 1) * 100, 0, true)}) · 바닥 범위 ${n(vals[0], 2)} ~ ${n(vals.at(-1), 2)}배</div>
     ${heard ? `<div class="note">🗣 들은 기준 (12MF): ${heard} · 지금 12MF PBR <b>${f12 ? n(f12, 2) + "배" : "-"}</b>${f12 ? mk.filter((x) => /바닥/.test(x[1])).map((x) => ` · ${n(x[0], 1)}배까지 ${pct((x[0] / f12 - 1) * 100, 0, true)}`).join("") : ""} <span class="src">(🧮 PBR 탭 기준선)</span></div>` : ""}
     <div class="tbl-wrap"><table class="compact" style="width:100%;margin-top:4px"><thead><tr><th style="text-align:left">바닥</th><th>FY PBR</th><th>그때 주가</th><th>6개월 뒤</th><th>1년 뒤</th></tr></thead><tbody>${rows}</tbody></table></div>
     <div class="kidbox" style="margin-top:6px">🐣 PBR 은 '회사 순자산의 몇 배에 거래되나'예요. 과거에 비슷한 PBR 에서 여러 번 하락이 멈추고 다시 올랐다면, 그 근처를 '바닥권'으로 봐요. 다만 이익이 크게 줄거나(적자) 업황이 나빠지면 바닥이 더 내려가기도 해요.</div>
