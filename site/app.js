@@ -1035,6 +1035,10 @@ function cmpCols(mk = MKT) {
     grp: { h: "구분", v: (s) => ({ 보유: 0, 관심: 1, 공동: 2 })[grp(s)] ?? 3, f: (v, s) => [grp(s), ...(s.also || [])].map((g) => GTAG[g] || "").join("") },
     gap: { h: "적정가<br>대비", v: (s) => (s.gap == null ? null : s.gap * 100), f: (v) => (v == null ? "-" : `<b class="${v <= 0 ? "ok" : v >= 30 ? "neg" : ""}">${pct(v, 0, true)}</b>`) },
   };
+  // 사용자 12/10 "보유종목 탭 도표에 적정주가 Bear·Base·Bull — 이걸로 가치평가": 상세 ① 칸과 같은 값 (지금 시장 기준) · 정렬은 지금 주가 대비 % (위로 남은 폭)
+  for (const [k, h] of [["bear", "Bear<br>하방"], ["base", "Base<br>적정"], ["bull", "Bull<br>상방"]])
+    c["fv_" + k] = { h, v: (s) => (s.scen?.[k] > 0 && s.price > 0 ? (s.scen[k] / s.price - 1) * 100 : null),
+      f: (v, s) => (v == null ? "-" : `${money(s.scen[k], s.currency)}<br><b class="${v >= 0 ? "ok" : "neg"}">${pct(v, 0, true)}</b>`) };
   for (let i = 0; i < 3; i++) {
     c["sg" + i] = { h: `매출<br>${arrow(i)}`, v: t("sales_g", i), f: G };
     c["og" + i] = { h: `영업이익<br>${arrow(i)}`, v: t("op_g", i), f: G };
@@ -1096,12 +1100,12 @@ const CMP_GROUPS = [
   // 🌐 전체 탭 첫 화면 (사용자 11/20 "26E·27E PER · PEG · EPS·영업이익 증가율 · 시총 — 무엇이 싸고 성장률이 높은지") — 다른 탭엔 안 보임
   ["scr", "스크리닝", ["grp", "cap", "gap", "|싼가", "per1", "per2", "per12", "peg", "|영업이익 늘어나나", "og0", "og1", "og2", "opC", "|EPS 늘어나나", "eg0", "eg1", "eg2", "epsC"]],
   // 맨 앞 = 해외 증권사가 중요하게 보는 칸 (사용자 11/18): PEG · FCF · 영업이익·EPS 다음 해·그다음 해 증가율 · 내년 예상 PBR — 순서 그대로
-  ["sum", "요약", ["cap", "|성장 대비 값 · 현금", "peg", "fcfT", "fcfY", "pf1",  // pf1 = 야후 FCF 가 비는 종목(삼성전자·현대차 등)도 와이즈리포트 예상 FCF 로 보이게
+  ["sum", "요약", ["cap", "|적정주가 (지금 주가 대비)", "fv_bear", "fv_base", "fv_bull", "|성장 대비 값 · 현금", "peg", "fcfT", "fcfY", "pf1",  // pf1 = 야후 FCF 가 비는 종목(삼성전자·현대차 등)도 와이즈리포트 예상 FCF 로 보이게
     "|앞으로 이익 증가율", "og1", "og2", "eg1", "eg2", "|값", "pbr2", "per12", "|체력 (올해 예상)", "opm1", "roe1", "debt1", "dy0", "|주가", "dd"]],
   ["grow", "성장", ["|매출", "salesC", "sg0", "sg1", "sg2", "|영업이익", "opC", "og0", "og1", "og2", "|EPS", "epsC", "eg0", "eg1", "eg2"]],
   ["qual", "수익성", ["|매출총이익률", "gpm0", "gpmE0", "gpmE1", "gpmE2", "|영업이익률", "opm0", "opm1", "opm2", "opm3", "|ROE (내 돈으로 번 비율)", "roe0", "roe1", "roe2", "roe3",
     "|ROA (빚까지 합친 자산으로 번 비율)", "roa0", "roa1", "roa2", "roa3", "lev", "|ROIC (사업에 넣은 돈으로 번 비율)", "roic", "roicT", "roicE0", "roicE1", "roicE2"]],
-  ["val", "밸류", ["|한눈에", "per12", "peg", "|PER (이익의 몇 배)", "per0", "per1", "per2", "per3", "|PBR (순자산의 몇 배)", "pbr0", "pbr1", "pbr2", "pbr3", "|PSR (매출의 몇 배)", "psr0", "psr1", "psr2", "|P/FCF (남는 현금의 몇 배)", "pf0", "pf1", "pf2", "pf3"]],
+  ["val", "밸류", ["|적정주가 (지금 주가 대비)", "fv_bear", "fv_base", "fv_bull", "|한눈에", "per12", "peg", "|PER (이익의 몇 배)", "per0", "per1", "per2", "per3", "|PBR (순자산의 몇 배)", "pbr0", "pbr1", "pbr2", "pbr3", "|PSR (매출의 몇 배)", "psr0", "psr1", "psr2", "|P/FCF (남는 현금의 몇 배)", "pf0", "pf1", "pf2", "pf3"]],
   ["fin", "재무·배당", ["|순현금", "nc", "ncp", "ncx", "|FCF (남는 현금)", "fcfT", "fcfY", "fcf2", "fcf1", "fcf0", "fcfE0", "fcfE1", "fcfE2", "|부채비율", "debt0", "debt1", "debt2", "debt3", "|배당률", "dyL", "dy0", "dy1", "dy2"]],
   ["som", "소몽", ["smS", "sm_wallet", "sm_oligopoly", "sm_anyone_wins", "sm_good_boss", "sm_giant", "ath", "nev"]],
   ["all", "전체", null],
@@ -1109,10 +1113,10 @@ const CMP_GROUPS = [
 // 미국은 무료로 받을 수 있는 숫자가 달라서 (추정은 EPS·매출 위주, 나머지는 최근 실적) 칸 구성을 따로
 const CMP_GROUPS_US = [
   ["scr", "스크리닝", ["grp", "cap", "gap", "|싼가", "per1", "per2", "per12", "peg", "|매출 늘어나나", "sg0", "sg1", "|EPS 늘어나나", "eg0", "eg1", "eg2", "epsC"]],  // 미국은 영업이익 예상이 없어 매출·EPS
-  ["sum", "요약", ["cap", "|성장 대비 값 · 현금", "peg", "pegF", "pegM", "fcfT", "fcfY", "|앞으로 증가율", "eg1", "eg2", "sg0", "sg1", "|값", "pbr0", "per12", "|체력", "gpm0", "opm0", "roic", "roicE1", "ncx", "dy0", "|주가", "dd"]],
+  ["sum", "요약", ["cap", "|적정주가 (지금 주가 대비)", "fv_bear", "fv_base", "fv_bull", "|성장 대비 값 · 현금", "peg", "pegF", "pegM", "fcfT", "fcfY", "|앞으로 증가율", "eg1", "eg2", "sg0", "sg1", "|값", "pbr0", "per12", "|체력", "gpm0", "opm0", "roic", "roicE1", "ncx", "dy0", "|주가", "dd"]],
   ["grow", "성장", ["|매출", "sg0", "sg1", "|EPS", "epsC", "eg0", "eg1", "eg2"]],
   ["qual", "수익성", ["|매출총이익률", "gpm2", "gpm1", "gpm0", "|이익률 · 자본 수익", "opm0", "roe0", "roa0", "lev", "|ROIC (사업에 넣은 돈으로 번 비율)", "roic", "roicT", "roicE0", "roicE1", "roicE2"]],
-  ["val", "밸류", ["|한눈에", "per12", "peg", "pegF", "pegM", "|PER (이익의 몇 배)", "per0", "per1", "per2", "per3", "|PBR · PSR", "pbr0", "psr0", "psr1"]],
+  ["val", "밸류", ["|적정주가 (지금 주가 대비)", "fv_bear", "fv_base", "fv_bull", "|한눈에", "per12", "peg", "pegF", "pegM", "|PER (이익의 몇 배)", "per0", "per1", "per2", "per3", "|PBR · PSR", "pbr0", "psr0", "psr1"]],
   ["fin", "재무·배당", ["|순현금", "nc", "ncp", "ncx", "ncxp", "|FCF (남는 현금)", "fcfT", "fcfY", "fcf0", "fcf1", "fcf2", "|빚 · 배당", "debt0", "dy0"]],
   ["som", "소몽", ["smS", "sm_wallet", "sm_oligopoly", "sm_anyone_wins", "sm_good_boss", "sm_giant", "ath", "nev"]],
   ["all", "전체", null],
@@ -1168,6 +1172,7 @@ function renderCmp(T = CMP_T.main) {
     <tbody>${rows.map((s) => `<tr data-code="${esc(s.code)}"><td class="nm" title="${ALL ? "상세 화면" : `아래 ${esc(s.name)} 칸으로 이동`}">${esc(s.name)}${ALL ? "" : " ↓"}</td><td class="ind">${esc(s.industry || "")}</td>
       ${keys.map((k, i) => `<td${sepAt.has(i) ? ' class="sep"' : ""}>${cols[k].f(cols[k].v(s), s)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
   $(T.el.note).innerHTML = `${ALL ? `<b>구분</b> 💼 보유 · ⭐ 관심 · 🤝 공동 · <b>적정가 대비</b> = 지금 주가 ÷ 우리 적정주가(Base) − 1 — 마이너스(초록) = 적정가보다 쌈, +30% 넘으면 빨강, '-' = 적자·자료 부족으로 적정가 없음 · 줄을 누르면 상세 화면 · ` : ""}머리글을 누르면 정렬 (한 번 더 누르면 반대로) · ${ALL ? "" : "<b>종목 이름(↓)을 누르면 아래 그 종목 칸으로</b>, 숫자 칸을 누르면 상세 화면 · "}
+    <b>적정주가 Bear·Base·Bull</b> = 종목 상세 '① 앞으로 실적으로 본 적정주가'와 같은 값 (지금 시장 기준 · 강세장 값은 상세에서) · 아래 % = 지금 주가 대비 (초록 = 위로 남은 폭, 빨강 = 이미 그 값 위) · 머리글을 누르면 % 순서 · '-' = 적자·자료 부족 ·
     <b>요약 맨 앞 칸</b> = PEG · FCF(최근 4분기, 시총 대비) · ${MK === "US" ? "EPS" : "영업이익·EPS"} 증가율 ${ys[1]}→${ys[2]}·${ys[2]}→${ys[3]} (증권사 예상 평균, 적자인 해가 끼면 비움) · ${MK === "US" ? "지금 PBR (미국은 영업이익 예상·내년 예상 PBR 을 무료로 받을 곳이 없어 비움)" : `PBR ${ys[2]} = 지금 주가 ÷ 내년 예상 주당순자산`} · 3년 연평균 = 25년 실적 → 28년 추정 ·
     ${mine.some((s) => s.tbl?.peg_how) ? (MK === "US" ? "PEG = 내년 예상 PER ÷ 3~5년 EPS 성장률 — 시킹알파 값 먼저, 없으면 Finviz → Zacks → 나스닥 · 옆 칸은 Finviz·내가 정한 성장률로 계산한 값"
       : "PEG = 내년 예상 PER ÷ 앞으로 연평균 성장률 — 영업이익·EPS 중 낮은 쪽 · 25→28E 3년, 첫해가 +50% 넘게 뛰거나 작년이 적자면 26E→28E 2년") + " · ⚠ = 지표·출처끼리 차이가 크거나 성장률 50% 넘음 (아래 종목 칸 📐 줄에 이유)"

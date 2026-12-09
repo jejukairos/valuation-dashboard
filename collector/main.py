@@ -266,15 +266,15 @@ def stock_detail(h, rates_now, fx):
             if "업종" in hi[1] and (SECTORS.get(h.get("sector")) or {}).get("easy"):
                 pg["easy"] = SECTORS[h["sector"]]["easy"]  # 🐂 강세장 칸 업종 배수 (sectors.yaml easy)
         # 고정 배수 (사용자 11/6): 종목 fixed_per (한화에어로스페이스) 또는 업종 fixed (화장품) — 지금 tight, 🐂 강세장 easy 그대로
-        fx = h.get("fixed_per") or (s0 if s0.get("fixed") else {})
-        if fx.get("tight"):
-            t, ez, mine_ = fx["tight"], fx.get("easy"), bool(h.get("fixed_per"))
+        fxp = h.get("fixed_per") or (s0 if s0.get("fixed") else {})  # fx(환율, 아래 순현금 원화 환산)와 이름이 겹치면 미국 종목이 깨짐 (12/10 엔비디아)
+        if fxp.get("tight"):
+            t, ez, mine_ = fxp["tight"], fxp.get("easy"), bool(h.get("fixed_per"))
             pg["raw"] = pg.get("raw") or dict(pg["mult"])
             pg["mult"] = dict(zip(("bear", "base", "bull"), t))
             pg["part_src"] = "내가 정한 PER" if mine_ else f"{h['sector']} 업종 PER"
             pg["how"] = (("내가 정한 PER " if mine_ else f"{h['sector']} 업종 고정 배수 ") + " · ".join(f"{x:g}" for x in t)
                          + (f" (🐂 강세장 {' · '.join(f'{x:g}' for x in ez)})" if ez else "")
-                         + (f" — {fx['why']}" if fx.get("why") else " — 사용자 11/6 (업종 PER 대신)" if mine_ else " — 화장품은 모두 같은 기준 (사용자 11/6)"))
+                         + (f" — {fxp['why']}" if fxp.get("why") else " — 사용자 11/6 (업종 PER 대신)" if mine_ else " — 화장품은 모두 같은 기준 (사용자 11/6)"))
             if ez:
                 pg["easy"] = ez
     scen = C.scenarios(price, hist, bands, [k for k in ("PER", "PBR") if k in fm and k in bands], sec, per_growth=pg, keep=bool(h.get("keep_mult") or s0.get("fixed") or h.get("fixed_per")), hot=h.get("per_free") or hot_sector(str(h["code"])))
