@@ -8912,8 +8912,8 @@ function repMerge(code, r) {
   for (const g of DG?.stocks?.[code]?.reps || []) {
     const same = g.idx && rows.find((z) => z.u?.endsWith("=" + g.idx)), y = same || find(g.d, g.firm, g.tp);
     if (same && g.tp) { y.tp = g.tp; y.tp_prev = g.tp_prev ?? y.tp_prev; }  // 같은 PDF 면 본문에서 읽은 목표가가 맞음 (한경 목록 숫자가 틀린 때: 기아 유안타 29,000 → 129,000)
-    if (y) { y.dg = g; y.tp ??= g.tp; y.tp_prev ??= g.tp_prev; y.who ||= g.who; y.tp_dir ||= g.dir; y.tu ||= g.u; }
-    else rows.push({ d: g.d, firm: g.firm, who: g.who, t: g.t, tp: g.tp, tp_prev: g.tp_prev, tp_dir: g.dir, rating: g.rating, dg: g, tu: g.u, links: [] });
+    if (y) { y.dg = g; y.tp ??= g.tp; y.tp_prev ??= g.tp_prev; y.who ||= g.who; y.tp_dir ||= g.dir; y.tu ||= g.u; y.rating ||= g.rating; y.rating_prev ||= g.rating_prev; }  // 요약에서 읽은 의견·의견 변경도 (미국 텔레그램 글은 의견 칸이 비어 옴, 12/9)
+    else rows.push({ d: g.d, firm: g.firm, who: g.who, t: g.t, tp: g.tp, tp_prev: g.tp_prev, tp_dir: g.dir, rating: g.rating, rating_prev: g.rating_prev, dg: g, tu: g.u, links: [] });
   }
   const last = {};  // 이전 목표가가 빈 줄(한경 목록에 많음)은 같은 증권사 바로 전 리포트 목표가로 채움
   [...rows].sort((a, b) => a.d.localeCompare(b.d)).forEach((x) => { const k = fKey(x.firm); if (x.tp && !x.tp_prev && !x.tp_dir && last[k]) x.tp_prev = last[k]; if (x.tp) last[k] = x.tp; });
@@ -9208,8 +9208,9 @@ function tgDayHTML(code) {
   const mkt = mktOf(code), r = REPS?.stocks?.find((s) => s.code === code);  // 사용자 12/5 "1주일 추적 · 상세에선 1년치" → 12/9 카드 = 최근 30일
   // 사용자 11/6: 기업 리포트만 — 시황·전략·산업분석 글, 업종 리포트(📑 리포트 탭 🏭 산업 칩에 있음), 인터넷 글 대체 목록은 뺌
   // 사용자 12/9 "1주 1개는 의미 없음 — 여러 개, 목표가 변동·의견 바뀐 것 먼저" → 최근 30일 · 바뀐 것(상향·하향·신규·의견 변경) 먼저, 같은 묶음 안은 최신 먼저
-  const chgd = (x) => +(/상향|하향|신규/.test(x.dir || "") || !!x.rating_prev);
-  const co = repMerge(code, r).filter((x) => x.d >= kstDay(29) && !REP_MACRO.test(x.t || "")).sort((a, b) => chgd(b) - chgd(a)), nch = co.filter(chgd).length;
+  //   12/9 "미국도 국내처럼": 실적 날 미국 목표가 수십 개가 한꺼번에 바뀌면 그것만 8칸을 채워 최근 요약이 묻혀서 → 요약(✍️)이 있는 최근 2주 리포트도 앞 묶음에
+  const chgd = (x) => +(/상향|하향|신규/.test(x.dir || "") || !!x.rating_prev), pri = (x) => +(!!chgd(x) || (!!x.dg && x.d >= kstDay(13)));
+  const co = repMerge(code, r).filter((x) => x.d >= kstDay(29) && (x.dg || !REP_MACRO.test(x.t || ""))).sort((a, b) => pri(b) - pri(a)), nch = co.filter(chgd).length;
   const at = [REPS?.updated_at, TGR?.updated_at, TGR?.api_at, DG?.updated_at].filter(Boolean).map((s) => s.slice(5)).join(" · ");
   // 🧾 텔레그램 AI 채널 '증권사 리포트 종합' (최근 10일) ↔ 우리 한경 목록 같은 기간 (사용자 2026-11-03 크로스체크)
   const sm = tgSort((TGR?.stocks?.[code] || []).filter((x) => x.sum && x.d >= kstDay(9)))[0];
@@ -9222,10 +9223,10 @@ function tgDayHTML(code) {
       <span class="src">↔ 우리 한경 목록 ${mdDay(from)}~${mdDay(sm.d)} ${ours.length}곳 · 상향 ${up} · 하향 ${dn}</span> · <a href="${esc(sm.u)}" target="_blank" rel="noopener">종합 글</a></div>`;
   }
   const n_ = Math.min(8, co.length);
-  return (n_ ? `<div class="chart-title" style="margin-top:12px"><b>📄 최근 한 달 기업 리포트 ${co.length}개</b> <span class="src">목표가·의견 바뀐 것 ${nch}개 먼저 · 그다음 유지 · 묶음 안은 최신 먼저${co.length > n_ ? ` · ${n_}개만 (나머지는 상세 1년치)` : ""} · 🧭 = 그 증권사 6개월 흐름 · 확인 ${esc(at)}</span></div>${co.slice(0, n_).map((x) => repRow(x, mkt)).join("")}`
-    : (() => { const lst = repMerge(code, r).filter((x) => !REP_MACRO.test(x.t || ""))[0]; return `<div class="src" style="margin-top:10px">📄 최근 한 달 새 기업 리포트 없음${lst ? ` · 마지막 리포트 ${esc(lst.d.slice(2).replaceAll("-", "/"))} (${Math.round((Date.parse(kstToday()) - Date.parse(lst.d)) / 864e5)}일 전)` : " · 최근 7개월에도 없음"} · 상세 화면에 1년치 · 확인 ${esc(at)}</div>`; })()) + sumLine + revHTML(code);
+  return (n_ ? `<div class="chart-title" style="margin-top:12px"><b>📄 최근 한 달 기업 리포트 ${co.length}개</b> <span class="src">목표가·의견 바뀐 것 ${nch}개 + 요약된 최근 2주 리포트 먼저 · 그다음 나머지 · 묶음 안은 최신 먼저${co.length > n_ ? ` · ${n_}개만 (나머지는 상세 1년치)` : ""} · 🧭 = 그 증권사 6개월 흐름 · 확인 ${esc(at)}</span></div>${co.slice(0, n_).map((x) => repRow(x, mkt)).join("")}`
+    : (() => { const lst = repMerge(code, r).filter((x) => x.dg || !REP_MACRO.test(x.t || ""))[0]; return `<div class="src" style="margin-top:10px">📄 최근 한 달 새 기업 리포트 없음${lst ? ` · 마지막 리포트 ${esc(lst.d.slice(2).replaceAll("-", "/"))} (${Math.round((Date.parse(kstToday()) - Date.parse(lst.d)) / 864e5)}일 전)` : " · 최근 7개월에도 없음"} · 상세 화면에 1년치 · 확인 ${esc(at)}</div>`; })()) + sumLine + revHTML(code);
 }
-const REP_MACRO = /시황|전략|산업\s*분석|Daily|데일리|모닝|마감|매크로|경제|채권|이슈\s*점검/i;  // 기업 리포트만 (시황·업종 글 빼기)
+const REP_MACRO = /시황|전략|산업\s*분석|Daily|데일리|모닝|마감|매크로|경제|채권|이슈\s*점검/i;  // 기업 리포트만 (시황·업종 글 빼기) · 요약(dg)이 있으면 기업 리포트로 보고 안 뺌 (12/9 'JP모건) 알파벳 … AI 전략 진전' 이 '전략'에 걸려 빠졌음)
 // 📌 리포트 탭 맨 위 (사용자 11/9): 보유 → 관심 → 공동 묶음마다 최근 7일 기업 리포트를 ▲상향 → 🆕신규(이닛) → ▼하향 → ➖유지 순, 같은 칸 안은 최신이 위
 //   줄마다 📥 PDF = 원문 주소로 바로 받기 (한경 PDF·텔레그램 PDF 글) — 사이트에 파일을 두지 않아 무겁지 않음 · 한국·미국 같은 기준
 const TOP_DIR = [["상향", "▲ 목표가 상향", "--good-ink"], ["신규", "🆕 신규 (이닛)", "--s1"], ["하향", "▼ 목표가 하향", "--bad-ink"], ["유지", "➖ 유지", "--ink-2"], ["", "· 방향 모름 (이전 목표가 없음)", "--ink-2"]];
@@ -9233,7 +9234,7 @@ function repTopHTML(mkt, sel) {
   const d7 = kstDay(6);
   return ["보유", "관심", "공동"].filter((g) => sel === "전체" || sel === g).map((g) => {
     const S = DASH.stocks.filter((c) => mktOf(c.code) === mkt && [grp(c), ...(c.also || [])].includes(g) && !/우$/.test(c.name));
-    const rows = S.flatMap((c) => repMerge(c.code, REPS?.stocks?.find((r) => r.code === c.code)).filter((x) => x.d >= d7 && !REP_MACRO.test(x.t || "")).map((x) => ({ ...x, code: c.code, name: c.name })))
+    const rows = S.flatMap((c) => repMerge(c.code, REPS?.stocks?.find((r) => r.code === c.code)).filter((x) => x.d >= d7 && (x.dg || !REP_MACRO.test(x.t || ""))).map((x) => ({ ...x, code: c.code, name: c.name })))
       .sort((a, b) => b.d.localeCompare(a.d) || (b.hm || "").localeCompare(a.hm || ""));
     const row = (x) => {
       const pdf = x.u || (x.links || []).find((y) => y.pdf)?.u, alt = !pdf && (x.tu || x.links?.[0]?.u);

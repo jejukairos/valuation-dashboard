@@ -117,7 +117,9 @@ def todo(days=3, mx=10):
     have = {str(r.get("idx")) for v in D.values() for r in (v.get("reps") or []) if r.get("idx")}
     have_u = {r.get("u") for v in D.values() for r in (v.get("reps") or []) if r.get("u")}
     cut = (datetime.now(KST) - timedelta(days=days)).strftime("%Y-%m-%d")
-    S = {s["code"]: s for s in R["stocks"] if s["market"] == "KR"}
+    # 사용자 12/9 "미국 리포트도 국내 보유종목처럼" → 텔레그램 해외 증권사 요약 글(②)은 미국 종목도 · 한경 PDF(①)·DOC_POOL(③)은 한국만
+    SA = {s["code"]: s for s in R["stocks"]}
+    S = {c: s for c, s in SA.items() if s["market"] == "KR"}
     rows = [(s, x) for s in S.values() for x in s.get("list") or [] if x["d"] >= cut and x.get("u") and x["u"].rsplit("=", 1)[-1] not in have]
     hk = {(s["code"], x["d"], fk(x["firm"])) for s in S.values() for x in s.get("list") or []}
     prev = lambda d: (datetime.strptime(d, "%Y-%m-%d") - timedelta(days=1)).strftime("%Y-%m-%d")  # noqa: E731 - 요약 글은 다음 날 아침에 오기도
@@ -126,11 +128,13 @@ def todo(days=3, mx=10):
     except Exception:  # noqa: BLE001
         T = {}
     for code, L in (T.get("stocks") or {}).items():
-        for x in L if code in S else []:
-            # 제목에 우리 종목 이름이 있을 때만 (계열사·동종 회사 리포트 '한화시스템 … 한화오션 지분' 같은 건 우리 종목 리포트가 아님 — 11/6 11개 섞였음)
-            ok = S[code]["name"] in x.get("t", "") and ((x["ch"] == "ked_epic_ai" and "리서치 요약" in x.get("t", "")) or (x["ch"] in ("bumgore", "aethersemiconductor") and x.get("ib")))  # 에테르 새 채널 (사용자 11/6: 미국·외국계 리포트)
+        for x in L if code in SA else []:
+            # 제목에 우리 종목 이름(미국은 티커도)이 있을 때만 (계열사·동종 회사 리포트 '한화시스템 … 한화오션 지분' 같은 건 우리 종목 리포트가 아님 — 11/6 11개 섞였음)
+            us, t = SA[code]["market"] != "KR", x.get("t", "")
+            named = SA[code]["name"] in t or (us and re.search(rf"(?<![A-Z]){re.escape(code)}(?![A-Z])", t))
+            ok = named and ((not us and x["ch"] == "ked_epic_ai" and "리서치 요약" in t) or (x["ch"] in ("bumgore", "aethersemiconductor") and x.get("ib")))  # 에테르 새 채널 (사용자 11/6: 미국·외국계 리포트)
             if ok and x["d"] >= cut and x["u"] not in have_u and not any((code, d, fk(x.get("firm"))) in hk for d in (x["d"], prev(x["d"]))):
-                rows.append((S[code], {**x, "tg": True}))
+                rows.append((SA[code], {**x, "tg": True}))
     # ③ 텔레그램 API 채널(DOC_POOL)의 '요약 + 원문 PDF' 글 — 한경에도 에픽 요약에도 없는 증권사 리포트 (사용자 11/28: 근거가 '아직 요약 전'이면 안 됨)
     #    글 본문은 tools/tg_api_reports.py 가 이미 써 둔 파일만 (미리보기가 꺼진 채널이라 여기서는 못 받음) · 같은 종목·날·증권사는 하나만
     try:
@@ -179,8 +183,8 @@ def todo(days=3, mx=10):
         out.append(f"transcripts/reports/{k}.txt")
     # 흐름(flow)을 이어 쓰라고: 그 종목의 지금 flow + 한경 최근 목표가 12개 → transcripts/reports/_ctx.yaml
     tp = lambda v: f"{int(v):,}" if v else "-"  # noqa: E731
-    ctx = {c: {"name": S[c]["name"], "flow": (D.get(c) or {}).get("flow", ""),
-               "recent": [f"{x['d'][5:]} {x['firm']} {tp(x.get('tp'))}{' (직전 ' + tp(x['tp_prev']) + ')' if x.get('tp_prev') else ''}" for x in (S[c].get("list") or [])[:12]]}
+    ctx = {c: {"name": SA[c]["name"], "flow": (D.get(c) or {}).get("flow", ""),
+               "recent": [f"{x['d'][5:]} {x['firm']} {tp(x.get('tp'))}{' (직전 ' + tp(x['tp_prev']) + ')' if x.get('tp_prev') else ''}" for x in (SA[c].get("list") or [])[:12]]}
            for c in {s["code"] for s, _ in rows[:mx]}}
     (TXT / "_ctx.yaml").write_text(yaml.safe_dump(ctx, allow_unicode=True, sort_keys=False, width=1000), encoding="utf-8")
     print("\n".join(out))
