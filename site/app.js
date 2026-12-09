@@ -2572,12 +2572,38 @@ let CMPD = null, CMP_SPAN = 40;
 async function renderCompare() {
   if (!CMPD) { try { CMPD = (await (await fetch("data/compare.json?t=" + Date.now(), { cache: "no-store" })).json()) || {}; } catch (_) { CMPD = {}; } }
   if (!CAPEX) { try { CAPEX = await (await fetch("data/capex.json?t=" + Date.now(), { cache: "no-store" })).json(); } catch (_) { CAPEX = {}; } }
+  if (!PEERS) { try { PEERS = await (await fetch("data/peers.json?t=" + encodeURIComponent(DASH.updated_at))).json(); } catch (_) { /* 🏷 업종표만 빠짐 */ } }
   $("#compareBody").innerHTML = compareHTML(CMP_SPAN);
 }
 document.addEventListener("click", (e) => {
   const b = e.target.closest("#compareBody .cseg button"); if (!b) return;
   CMP_SPAN = +b.dataset.cs;
   $("#compareBody").innerHTML = compareHTML(CMP_SPAN);
+});
+// 🏷 업종별 주요 지표 (사용자 12/9 DS증권 '국내외 방산 기업 주요 지표' 표 모양) — peers.json 묶음마다 수익률 1D·1M·YTD · 시총 · PER 작년 확정 + 3년 · 매출·영업이익 증가율 · ROE 옆에 PBR
+let SEC_G = 0;
+function secTblHTML() {
+  const G = PEERS?.groups || [];
+  if (!G.length) return "";
+  const g = G[SEC_G] || G[0], Y = +String(PEERS.updated_at).slice(0, 4), ys = [Y - 1, Y, Y + 1, Y + 2], gy = [Y, Y + 1], yy = (y) => `${String(y).slice(2)}${y < Y ? "A" : "E"}`;
+  const mine = new Set((DASH?.stocks || []).map((s) => s.code));
+  const cap = (v) => (v == null ? "-" : v >= 1e12 ? `${n(v / 1e12, 1)}조` : `${n(v / 1e8, 0)}억`);  // 1조 넘으면 조, 아래는 억 (사용자 12/9)
+  const heat = (v, s) => (v == null ? "<td>-</td>" : `<td style="background:color-mix(in srgb, var(--${v >= 0 ? "bad" : "s1"}) ${Math.round(Math.min(1, Math.abs(v) / s) * 38)}%, transparent)">${n(v, 1)}</td>`);  // 빨강 = 오름·늘음, 파랑 = 내림·줄음
+  const th = (t, k) => `<th colspan="${k}" style="text-align:center">${t}</th>`;
+  const rows = g.rows.map((r) => `<tr${mine.has(r.code) ? ' class="me"' : ""}><td style="text-align:left;white-space:nowrap">${FLAG[r.market] || ""} ${mine.has(r.code) ? `<b>${esc(r.name)}</b>` : esc(r.name)}</td><td>${cap(r.cap_krw)}</td>
+    ${heat(r.ret?.d1, 5)}${heat(r.ret?.m1, 20)}${heat(r.ret?.ytd, 50)}${ys.map((y) => `<td>${r.per_y?.[y] != null ? n(r.per_y[y], 1) : "-"}</td>`).join("")}
+    ${gy.map((y) => heat(r.sg?.[y], 40)).join("")}${gy.map((y) => heat(r.og?.[y], 60).replace(/(<\/td>)$/, r.og_eps && r.og?.[y] != null ? "*$1" : "$1")).join("")}
+    <td>${r.roe == null ? "-" : n(r.roe, 1)}</td><td>${r.pbr == null ? "-" : n(r.pbr, 2)}</td></tr>`).join("");
+  return `<div id="secBox"><h3>🏷 업종별 주요 지표 <span class="src">DS증권 표 모양 · 업종을 고르면 그 업종 국내외 회사 (보유·관심·공동 = 굵게)</span></h3><div class="card">
+    <div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:8px">${G.map((x, i) => `<span class="chip${i === SEC_G ? " on" : ""}" data-sg="${i}" role="button">${esc(x.name.replace(/\s*[(—].*$/, ""))}</span>`).join("")}</div>
+    <div class="tbl-wrap"><table class="compact" style="text-align:right"><thead><tr><th rowspan="2">회사</th><th rowspan="2">시총</th>${th("수익률 (%)", 3)}${th("PER (배)", 4)}${th("매출 증가율 (%)", 2)}${th("영업이익 증가율 (%)", 2)}<th rowspan="2">ROE<br>(%)</th><th rowspan="2">PBR<br>(배)</th></tr>
+      <tr><th>1D</th><th>1M</th><th>YTD</th>${ys.map((y) => `<th>${yy(y)}</th>`).join("")}${gy.map((y) => `<th>${yy(y)}</th>`).join("")}${gy.map((y) => `<th>${yy(y)}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="note src">${esc(g.name)} · 시가총액 큰 순 · 시총 = 원화 (1조 넘으면 조, 아래는 억) · 수익률 = 마지막 종가 기준 (1M = 30일 전, YTD = 작년 마지막 종가 대비) · 🇰🇷 PER·증가율 = 와이즈리포트 연도별 컨센서스 (${yy(Y - 1)} = 확정) · 해외 = 야후 애널리스트 평균, 그 회사 회계연도 기준 (끝나는 해 이름 · ${yy(Y + 2)} 없음) · * = 해외는 영업이익 예상이 무료로 없어 EPS 증가율 · ROE = 🇰🇷 최근 확정 연도 · 해외 최근 12개월 · ${esc(PEERS.updated_at)}</div></div></div>`;
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("#secBox [data-sg]"); if (!b) return;
+  SEC_G = +b.dataset.sg;
+  $("#secBox").outerHTML = secTblHTML();
 });
 const CMP_COL = { "000660": "var(--warn)", SK하이닉스: "var(--warn)", "005930": "var(--s1)", 삼성전자: "var(--s1)", "삼성전자 DS": "var(--s1)", MU: "var(--good)", 마이크론: "var(--good)", 샌디스크: "var(--good)",
   MSFT: "var(--s1)", GOOG: "var(--bad)", META: "var(--s3)", AMZN: "var(--warn)", ORCL: "var(--s4)" };
@@ -2716,7 +2742,7 @@ function compareHTML(span) {
   const box = (t, sub, body, note = "") => `<h3>${t} <span class="src">${sub}</span></h3><div class="card"><div class="qgrid">${body}</div>${note}</div>`;
   const wait = (what) => `<div class="note src">⏳ ${what} 자료를 모으는 중이에요 — 채워지면 그림이 나와요.</div>`;
   const opmOf = (rev, op) => rev.map((r, i) => (r && op[i] != null ? (op[i] / r) * 100 : null));
-  const out = [cashHTML(), `<div class="seg cseg" style="margin:14px 0 10px">${LONG_TABS.map(([m, l]) => `<button data-cs="${m}" class="${m === span ? "on" : ""}">${l}</button>`).join("")}</div>`,
+  const out = [secTblHTML(), cashHTML(), `<div class="seg cseg" style="margin:14px 0 10px">${LONG_TABS.map(([m, l]) => `<button data-cs="${m}" class="${m === span ? "on" : ""}">${l}</button>`).join("")}</div>`,
     peerHTML(span), CAPEX?.cos?.length ? `<div class="note" style="margin:10px 0">🏗 <a href="#industry">빅테크 CapEx(데이터센터 투자) 그림은 🏭 산업 탭 → 🤖 AI·빅테크 칸에 있어요</a> <span class="src">두 탭에 똑같이 있어서 한 곳으로 모음 (11/29)</span></div>` : ""];
   // 1) 메모리 3사 — 분기, 달러 (억원 ÷ (그 분기 평균 환율 × 10) = 십억 달러)
   const hy = lq("000660"), mu = lq("MU"), ds = cfg.samsung_ds || {}, kU = (v, k) => (v == null || !fx(k) ? null : v / (fx(k) * 10));
