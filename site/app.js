@@ -2021,8 +2021,6 @@ function dotMap(o) {  // o = {id, t, pts: [{x, y, n, own}], fx, fy, xt, yt}
   }
   if (xl < 0) g += `<line x1="${X(0)}" x2="${X(0)}" y1="${top}" y2="${bot}" stroke="var(--axis)"/>`;
   g += `<line x1="${X(xl)}" x2="${X(xh)}" y1="${Y(fit(xl))}" y2="${Y(fit(xh))}" stroke="var(--muted)" stroke-dasharray="4 3" clip-path="url(#${o.id}c)"/>`;
-  if (o.ref) { let xe = xh; while (xe > xl && o.ref.f(xe) > 0.9 * yh) xe -= (xh - xl) / 80;  // 기준선 (ROE÷10% 같은 어림셈 선) — 이름표는 선이 그림 위쪽에 닿는 자리 옆
-    const lx = X(xe), lf = lx < (x0 + x1) / 2; g += `<line x1="${X(xl)}" x2="${X(xh)}" y1="${Y(o.ref.f(xl))}" y2="${Y(o.ref.f(xh))}" stroke="var(--s2)" stroke-width="1.8" clip-path="url(#${o.id}c)"/><text x="${lf ? lx + 5 : lx - 5}" y="${Y(o.ref.f(xe)) + 10}" text-anchor="${lf ? "start" : "end"}" class="qx" style="fill:var(--s2);font-weight:700">${esc(o.ref.t)}</text>`; }
   g += `<text x="${x1}" y="${bot + 24}" text-anchor="end" class="qx">${esc(o.xt)} →</text><text x="4" y="10" class="qx">↑ ${esc(o.yt)}</text>`;
   // 이름표: 점·다른 이름표와 안 겹치는 자리(오른쪽 → 왼쪽 → 위 → 아래)를 차례로 찾음
   const boxes = inn.map((p) => [X(p.x) - 3.5, Y(p.y) - 3.5, X(p.x) + 3.5, Y(p.y) + 3.5]);
@@ -2062,30 +2060,28 @@ function dotMapHTML(list, g, mk) {  // 사용자 11/6: 탭마다 그 탭 종목�
     }
     if (kinds(c).includes("PBR") && B["12MF"] > 0 && P["12MF"] > 0) pbr.push({ x: (B["12MF"] / P["12MF"]) * 100, y: B["12MF"], n: nm(c), own: own(c) });
   });
-  const card =(m, t, unit, kid, src, extra = "") => {
+  const card =(m, t, unit, src, extra = "") => {  // 사용자 12/9 "아는 설명이라 의미 없음" → 교과서 🐣 설명은 빼고, 점선이 거꾸로일 때만 한 줄
     if (!m) return "";
     const top = (arr) => arr.map((p) => `${esc(p.n)} <span class="src">${pct(m.gap(p), 0, true)}</span>`).join(" · ");
     return `<div class="qp"><div class="qt"><b>${esc(t)}</b></div>
       <div class="src" style="margin:2px 0 4px">선보다 아래 (같은 ${unit}에 비해 배수 낮음): ${top(m.rk.slice(0, 3))}<br>선보다 위 (배수 높음): ${top(m.rk.slice(-3).reverse())}</div>
       ${m.svg}<div class="src">${g === "전체" ? "● 보유 · ○ 관심·공동" : `● ${g === "공동" ? "공동자산" : g} 종목`} · 점선 = 이 종목들 평균 관계 · 이름 옆 % = 점선에서 위아래로 떨어진 정도 · 점을 누르면 숫자${m.out.length ? ` · 그림 밖: ${m.out.map((p) => `${esc(p.n)} (${n(p.x, 0)}%, ${n(p.y, 1)}배)`).join(", ")}` : ""}</div>
-      <div class="kidbox" style="margin-top:6px">🐣 ${kid}${m.b < 0 ? ` <b>지금 이 종목들은 점선이 거꾸로(오른쪽 아래로) 기울어 있어요</b> — ${unit}이 높은 종목이 오히려 배수가 낮게 거래되는 중이에요.` : ""}</div>${extra}<div class="note src">${src}</div></div>`;
+      ${m.b < 0 ? `<div class="kidbox" style="margin-top:6px">🐣 <b>지금 이 종목들은 점선이 거꾸로(오른쪽 아래로) 기울어 있어요</b> — ${unit}이 높은 종목이 오히려 배수가 낮게 거래되는 중이에요.</div>` : ""}${extra}<div class="note src">${src}</div></div>`;
   };
   const m1 = per.length >= 3 && dotMap({ id: `dmper${key}`, t: "", pts: per, fx: (v) => `${n(v, 0)}%`, fy: (v) => `${n(v, 0)}배`, xt: "다음 1년 EPS 증가율", yt: "12개월 선행 PER" });
-  const m2 = pbr.length >= 3 && dotMap({ id: `dmpbr${key}`, t: "", pts: pbr, cap: 3, yd: 2, fx: (v) => `${n(v, 0)}%`, fy: (v) => `${n(v, 1)}배`, xt: "ROE (12MF)", yt: "PBR (12MF)", ref: { f: (x) => x / 10, t: "적정선 PBR = ROE ÷ 10%" } });
+  const m2 = pbr.length >= 3 && dotMap({ id: `dmpbr${key}`, t: "", pts: pbr, cap: 3, yd: 2, fx: (v) => `${n(v, 0)}%`, fy: (v) => `${n(v, 1)}배`, xt: "ROE (12MF)", yt: "PBR (12MF)" });  // 사용자 12/9 "선 의미 없는 듯" → ROE÷10% 주황 선 지움
   // 사용자 12/5 "ROE·PBR 관계에 더 들어가고 싶다 — PBR 1배면 ROE 10% 적당 · PBR 2배인데 ROE 30%면 저평가 · PBR 2배 = ROE 20%를 10년 이어 간다는 값, 21·22·25%로 오르면 저평가 — 언급·강조" → 어림셈 선 + 종목마다 적정 PBR
   const roeT = pbr.length >= 3 ? `<div style="margin-top:8px;padding:8px 10px;border:2px solid var(--s2);border-radius:10px"><b>📏 ROE로 보는 PBR 어림셈</b> <span class="src">시장에서 흔히 쓰는 말 — 정답 규칙은 아니에요</span>
-    <ul class="irl" style="margin:4px 0"><li><b>PBR 1배 ↔ ROE 10% = 적당</b> — 주주가 바라는 1년 수익률이 10% 안팎이라서, <b>적정 PBR ≈ ROE ÷ 10%</b> (그림의 주황 실선)</li><li><b>PBR 2배인데 ROE 30% = 저평가</b> 쪽 — ROE로 본 적정 PBR 은 3배라서</li><li><b>PBR 2배 = "ROE 20%를 10년쯤 이어 간다"는 값</b> — 그 뒤 ROE 가 21·22·25%로 오르면 저평가, 18%로 내려가면 고평가 쪽</li>
+    <ul class="irl" style="margin:4px 0"><li><b>PBR 1배 ↔ ROE 10% = 적당</b> — 주주가 바라는 1년 수익률이 10% 안팎이라서, <b>적정 PBR ≈ ROE ÷ 10%</b></li><li><b>PBR 2배인데 ROE 30% = 저평가</b> 쪽 — ROE로 본 적정 PBR 은 3배라서</li><li><b>PBR 2배 = "ROE 20%를 10년쯤 이어 간다"는 값</b> — 그 뒤 ROE 가 21·22·25%로 오르면 저평가, 18%로 내려가면 고평가 쪽</li>
       <li>⚠ <b>그 ROE 가 오래 이어질 때만</b> 맞는 셈이에요. 반도체처럼 호황 때 ROE 가 잠깐 높아지는 업종은 ROE 가 내려가면 적정선도 같이 내려가요.</li></ul>
     <div class="tbl-wrap"><table class="compact" style="width:100%"><thead><tr><th style="text-align:left">종목</th><th>ROE<br><span class="src">12MF</span></th><th>지금 PBR</th><th>적정 PBR<br><span class="src">ROE÷10%</span></th><th>지금 ÷ 적정</th></tr></thead><tbody>${[...pbr].sort((a, b) => a.y / (a.x / 10) - b.y / (b.x / 10)).map((p) => { const f = p.x / 10, r = p.y / f; return `<tr${r < 0.8 ? ' style="background:rgba(27,175,122,.10)"' : r > 1.25 ? ' style="background:rgba(214,59,59,.08)"' : ""}><td style="text-align:left">${esc(p.n)}</td><td>${n(p.x, 1)}%</td><td>${n(p.y, 2)}배</td><td>${n(f, 2)}배</td><td><b>${n(r * 100, 0)}%</b> <span class="src">${r < 0.8 ? "ROE에 비해 낮음" : r > 1.25 ? "ROE에 비해 높음" : "비슷"}</span></td></tr>`; }).join("")}</tbody></table></div>
     <div class="src">지금 ÷ 적정 = 100% 면 어림셈과 같은 값 · 80% 아래 초록 칸 = ROE에 비해 PBR 이 낮음 · 125% 위 빨강 칸 = 높음 · ROE ≈ 12MF PBR ÷ 12MF PER · 살펴볼 거리이지 사고팔 판단이 아니에요</div></div>` : "";
   if (!m1 && !m2) return "";
   return `<details class="card" open style="margin-bottom:12px"><summary class="chart-title"><b>📍 ${g === "공동" ? "공동자산" : g} 종목 지도</b> <span class="src">${{ KR: "🇰🇷 ", US: "🇺🇸 " }[mk] || ""}이익 증가율 대비 PER · ROE 대비 PBR · 참고용 (매수·매도 추천 아님)</span></summary>
     <div class="qgrid">${card(m1, "다음 1년 EPS 증가율 × 12개월 선행 PER", "EPS 증가율",
-      "오른쪽으로 갈수록 이익이 빨리 늘 거라는 예상, 위로 갈수록 주가가 이익에 비해 비싸요. 보통은 빨리 크는 회사일수록 PER 이 높아서 점들이 점선 근처에 모여요. 점선보다 한참 아래면 '성장에 비해 덜 쳐준다', 한참 위면 '성장보다 더 쳐준다'는 뜻이에요 (예상이 틀리면 달라져요).",
       "PER 로 적정가를 매기는 종목만 · 12개월 선행 PER = 지금 주가 ÷ 앞으로 12개월 EPS (증권사 컨센서스) · EPS 증가율 = 앞으로 12개월 EPS → 그다음 12개월 EPS · PBR 로 매기는 종목(삼성전자·SK하이닉스 등)은 ROE × PBR 그림")}
     ${card(m2, "ROE × PBR (12개월 선행)", "ROE",
-      "ROE 는 '내 돈(자본) 100원으로 1년에 얼마 버나', PBR 은 '자본의 몇 배에 사고파나'예요. 돈을 잘 버는(ROE 높은) 회사일수록 PBR 이 높은 게 보통이라 점선 근처에 모여요. 점선보다 아래면 버는 힘에 비해 싸게, 위면 비싸게 거래되는 쪽이에요.",
-      "적정가를 BPS × PBR 로 매기는 종목 (현대차·기아처럼 PER·PBR 둘 다 쓰면 양쪽 그림에 다 나옴) · ROE ≈ 12MF PBR ÷ 12MF PER · 주황 실선 = 적정선 PBR = ROE ÷ 10%", roeT)}</div></details>`;
+      "적정가를 BPS × PBR 로 매기는 종목 (현대차·기아처럼 PER·PBR 둘 다 쓰면 양쪽 그림에 다 나옴) · ROE ≈ 12MF PBR ÷ 12MF PER", roeT)}</div></details>`;
 }
 // 🚀 이익 증가율이 1년 전보다 높아지나 (사용자 2026-11-04, 하나증권: 코스피는 이익 '증가율 변화'에 민감 — 2011·2016년 순이익은 2년 연속 사상 최대였지만
 //    증가율은 꺾였고, 그때 증가율이 전년보다 높아진 업종이 주도) — EPS 증가율(scen.growth: 마지막 실적 연도 + E 두 해), 없으면 영업이익(tbl.op_g, E 두 해만)
