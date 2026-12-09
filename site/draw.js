@@ -348,13 +348,18 @@ const dwFind = (x, y) => { for (let k = DW.dr.length - 1; k >= 0; k--) if (dwHit
 function dwAdd(d) { DW.dr.push(d); DW.sel = -1; DW.tool = ""; DW.pend = null; dwSave(); dwUi(); dwPickDraw(); }  // 긋고 나면 색 막대는 안 뜸 — 선을 눌러야 나옴 (사용자 11/25)
 const DW_FS = ['<path d="M4 10V4h6M18 4h6v6M24 18v6h-6M10 24H4v-6"/>', '<path d="M10 4v6H4M24 10h-6V4M18 24v-6h6M4 18h6v6"/>'];  // 전체 화면 켜기 · 끄기
 // 전체 화면: 차트 칸을 화면 안에 꽉 채우기만 함. 브라우저의 진짜 전체 화면(주소 줄 숨김)은 "종료하려면 드래그…" 안내가 떠서 뺌 (사용자 11/25)
-function dwBackTo(b) {  // 상세는 다시 그리는 데 1~2초 걸려서, 그 높이가 될 때까지 0.1초마다 (최대 3초) 보던 자리로
-  let k = 0;
+function dwBackTo(b) {  // 보던 자리로 — 상세는 다시 그리는 데 1~2초(폰은 더) 걸리고, 폰 브라우저가 늦게 맨 위로 되돌리기도 해서 (사용자 12/9)
+  //   최대 6초 동안 0.1초마다 맞추고, 자리가 0.4초 그대로면 끝 · 손으로 스크롤하면 바로 멈춤 (싸우지 않게)
+  let k = 0, ok = 0;
+  const ac = new AbortController(), end = () => ac.abort();
+  for (const t of ["touchstart", "wheel", "keydown"]) addEventListener(t, end, { signal: ac.signal, passive: true });
   const go = () => {
+    if (ac.signal.aborted) return;
     const sh = document.getElementById("sheet"), inSheet = b.s != null && sh?.classList.contains("open");
-    const el = inSheet ? sh : document.documentElement, want = inSheet ? b.s : b.y;
-    if (el.scrollHeight - el.clientHeight >= want - 2 || ++k > 30) { if (inSheet) sh.scrollTop = want; else scrollTo(0, want); if (k <= 30) return; }
-    if (k <= 30) setTimeout(go, 100);
+    const el = inSheet ? sh : document.documentElement, want = inSheet ? b.s : b.y, cur = inSheet ? sh.scrollTop : scrollY;
+    const to = () => (inSheet ? (sh.scrollTop = want) : scrollTo(0, want));
+    if (el.scrollHeight - el.clientHeight >= want - 2) { if (Math.abs(cur - want) > 4) { ok = 0; to(); } else if (++ok >= 4) return end(); }
+    if (++k < 60) setTimeout(go, 100); else { to(); end(); }
   };
   setTimeout(go, 60);
 }
@@ -673,10 +678,15 @@ function dwInit() {
   $("#dwInfo").addEventListener("click", (e) => { if (e.target.closest("[data-x]")) { dwInfo(null); dwAsk(); } });
   $("#dwFs").addEventListener("click", () => dwFull(!box.classList.contains("full")));
   window.addEventListener("popstate", () => {  // 폰 뒤로 가기 (전체 화면 끄기 단추도 이리로 옴)
-    const b = DW.back; DW.back = null;
+    // 사용자 12/9 "전체 화면에서 뒤로 가기 하면 맨 위로 감": 아직 내 차트(#draw…)면 한 칸 더 뒤로 가는 중일 수 있어 보던 자리(DW.back)를 남겨 둠
+    //   (예전엔 먼저 지워서, 전체 화면을 껐다 켠 뒤 뒤로 가면 내 차트 탭에 멈추고 자리도 잊었음) → 카드·상세 화면에 닿은 popstate 에서 씀
+    const b = DW.back;
     if (box.classList.contains("full")) dwFull(false);
-    if (b != null && !/^#draw/.test(location.hash)) dwBackTo(b);  // 카드 화면·상세가 다시 그려진 뒤, 보던 카드 자리로
+    if (/^#draw/.test(location.hash)) return;
+    DW.back = null;
+    if (b != null) dwBackTo(b);  // 카드 화면·상세가 다시 그려진 뒤, 보던 카드 자리로
   });
+  window.addEventListener("hashchange", () => { if (!/^#draw/.test(location.hash)) DW.back = null; });  // 뒤로 가기가 아니라 탭을 눌러 나가면 남은 자리 잊기 (popstate 가 먼저 와서 뒤로 가기엔 영향 없음)
   $("#dwPick").addEventListener("input", (e) => { if (e.target.id !== "dwQ") return; clearTimeout(dwQT); const q = e.target.value; dwQT = setTimeout(() => dwSearch(q), 300); });
   document.addEventListener("keydown", (e) => {
     if ($("#drawView").hidden || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
