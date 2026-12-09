@@ -3333,6 +3333,7 @@ function detailHTML(d) {
   let h = `<div class="card" style="margin-top:12px"><div class="light">${lamp(c.verdict)}<div>
       <div class="verdict ${c.verdict}">${L.stock} <span class="sub">${esc(c.why)}</span></div>
       <div class="big">${money(d.price, d.currency)}</div><div class="sub">${esc(d.price_date)} 종가 · 시가총액 ${capTxt(d)} <span class="src">${esc(d.sources.price)}</span></div></div></div>
+    <div class="dchart" style="min-height:120px;max-width:640px;margin:8px 0"></div>
     <div class="kv"><div class="k">적정주가 <b>Base</b> <span class="src">${esc(c.fair_basis)}</span></div><div class="v">${money(c.fair, c.currency)} (${c.gap == null ? "N/A" : pct(c.gap * 100, 0, true)})</div>
     <div class="k">12개월 선행 PER</div><div class="v">${times(c.fwd_per, 2)}</div>
     </div>${scenHTML(c)}`;
@@ -5680,6 +5681,7 @@ async function openStock(code) {
     const memHtml = await memHTML(d);  // 🧭 메모리 공부 순서 (삼성전자·SK하이닉스·마이크론만)
     $("#sheetBody").innerHTML = headHtml + (upBox ? `<div class="card" style="margin-top:8px">${upBox}</div>` : "") + chips + fin4HTML(d) + memHtml + topHtml + liHtml + (PREF_COMMON[code] ? `<div class="card">${prefBox({ code })}</div>` : "") + kqHTML(d) + (!d.kq && (IRB[code] || IRB[PREF_COMMON[code]]) ? `<h3>📋 IR 요약 · IR 분석 <span class="src">회사 발표 → 해석 · 숫자·그래프는 바로 위, 심층 요약은 아래</span></h3>${irBriefHTML(code, d.card?.name)}` : "") + ddHTML(code) + tlHTML(code) + growHtml + G.map(grp).join("");
     drawDetailCharts(d);
+    dchartFill(code);
     prefFill();
     wireBandCharts(d, "");
     drawProfile(code);
@@ -6697,7 +6699,7 @@ const TRK_CH = [], TRK_LG = `<div class="src" style="margin:2px 0 4px">그림: <
 const trkBox = (o) => `<div class="trkc" data-i="${TRK_CH.push(o) - 1}" style="min-height:110px;max-width:520px;margin-top:4px"></div>`;
 const trkSMA = (c, n) => { let s = 0; return c.map((v, i) => { s += v - (i >= n ? c[i - n] : 0); return i >= n - 1 ? s / n : null; }); };
 function trkSVG(o, s, id) {
-  const e0 = o.ev.find((e) => e.pts) || o.ev[0], tf = e0?.tf || "d", b = s?.[tf], N = b?.c?.length;
+  const e0 = o.ev.find((e) => e.pts) || o.ev[0], tf = o.tf || e0?.tf || "d", b = s?.[tf], N = b?.c?.length;  // o.tf·o.bars = 상세 화면 차트 (봉·기간을 정해 줌)
   if (!N) return "";
   const md = (o.d || "").slice(2) || b.t[N - 1], T = b.t.map(dwDay), T1 = T[N - 1], Tm = dwDay(md), dec = o.cur === "USD" ? 2 : 0;
   let ib = N - 1; while (ib > 0 && b.t[ib] > md) ib--;  // 신호를 계산한 날의 봉 (fv.js 와 같은 규칙)
@@ -6706,7 +6708,7 @@ function trkSVG(o, s, id) {
   const PT = o.ev.map((e) => cv(e.pts)).filter((p) => p.length > 1), LS = o.ev.map((e) => cv(e.ln)).filter((p) => p.length > 1);
   const WL = o.L.map(({ d }) => [[d.a[0], d.a[1]], [T1, trkAt(d, T1)]]).filter((p) => p[1][1] != null);
   // 그림 첫날 = 선의 첫 점 조금 앞 (적어도 일봉 120 · 주봉 104 · 월봉 72 봉)
-  const dflt = T[Math.max(0, N - { d: 120, w: 104, m: 72 }[tf])], first = Math.min(dflt, ...[...PT, ...LS, ...WL].map((p) => p[0][0]));
+  const dflt = T[Math.max(0, N - (o.bars || { d: 120, w: 104, m: 72 }[tf]))], first = o.bars ? dflt : Math.min(dflt, ...[...PT, ...LS, ...WL].map((p) => p[0][0]));
   const T0 = Math.max(T[0], first - (T1 - first) * 0.05), i0 = T.findIndex((t) => t >= T0);
   const clip = (p) => p.flatMap(([t, v], j) => (t >= T0 ? [[t, v]] : p[j + 1] && p[j + 1][0] > T0 ? [[T0, v + ((p[j + 1][1] - v) * (T0 - t)) / (p[j + 1][0] - t)]] : []));  // 그림 첫날보다 옛날 점 = 그 선이 첫날을 지나는 값
   const MA = tf === "m" ? [] : [...(tf === "d" ? [[trkSMA(b.c, 50), "#e85aad", ""]] : []), [trkSMA(b.c, 200), "var(--ink)", "4 3"]];
@@ -6741,6 +6743,23 @@ function trkCharts() {
   document.querySelectorAll("#trkBody .trkc").forEach((el) => TRK_IO.observe(el));
 }
 let TRK_D = null;
+// 사용자 12/10 "종목들 구체적으로 들어가도 차트 볼 수 있으면" → 상세 맨 위 (신호등·가격 바로 아래) 차트: 트래킹 탭 그림 부품(trkSVG) + 일봉·주봉·월봉 단추 · 📶 차트 신호 선 + 지켜보는 선(track.yaml · ✏️ 내 차트에 그은 가로선·추세선)
+async function dchartFill(code) {
+  const el = document.querySelector("#sheetBody .dchart"); if (!el) return;
+  if (!TRK_D) TRK_D = await Promise.all(["ma_signals", "track"].map((f) => fetch(`data/${f}.json?t=${Date.now()}`, { cache: "no-store" }).then((r) => r.json()).catch(() => ({}))));
+  try { OHLC[code] = OHLC[code] || await (await fetch(`data/ohlc/${code}.json?v=${encodeURIComponent(DASH.updated_at)}`)).json(); } catch (_) { OHLC[code] = null; }
+  const s = OHLC[code], r = (TRK_D[0].rows || []).find((x) => x.code === code), c = DASH.stocks.find((x) => x.code === code);
+  if (!s?.d?.c?.length) { el.remove(); return; }
+  let dr = []; try { dr = JSON.parse(localStorage.getItem("draw:" + code) || "[]") || []; } catch (_) { /* 못 읽으면 없음 */ }
+  const px = s.d.c.at(-1), td = trkDay(kstDay()), near = (d) => { const v = trkAt(d, td); return v > px * 0.6 && v < px * 1.6; };  // 지금 가격에서 먼 선은 그림을 납작하게 만들어서 뺌
+  const L = [...dr.filter((d) => d.k === "h" || d.k === "t"), ...((TRK_D[1].lines || []).find((x) => x.code === code)?.lines || []).map((l) => ({ k: l.b ? "t" : "h", a: [trkDay(l.a[0]), l.a[1]], b: l.b && [trkDay(l.b[0]), l.b[1]] }))].filter(near).map((d) => ({ d }));
+  const ev = r?.ev || [], bt = (k, t, on) => `<button data-tf="${k}" style="border:1px solid var(--border);border-radius:8px;padding:3px 10px;font-size:13px;background:${on ? "var(--ink)" : "var(--surface)"};color:${on ? "var(--surface)" : "var(--ink)"}">${t}</button>`;
+  const draw = (tf) => { el.innerHTML = `<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><b>📈 차트</b>${[["d", "일봉 1년"], ["w", "주봉 3년"], ["m", "월봉 10년"]].map(([k, t]) => bt(k, t, k === tf)).join("")} <a href="#draw/${esc(code)}/full" style="font-size:13px">✏️ 크게 보기·선 긋기</a></div>`
+    + trkSVG({ code, name: c?.name || "", cur: c?.currency, ev, d: r?.d, L, tf, bars: { d: 250, w: 156, m: 120 }[tf] }, s, "dchcl")
+    + (ev.length ? `<div style="margin-top:2px">${ev.map((e) => maPill(e)).join(" ")}</div>` : "") + `<details class="fvt"><summary class="src" style="cursor:pointer">선 색 읽는 법</summary>${TRK_LG}</details>`; };
+  el.onclick = (e) => { const b = e.target.closest("[data-tf]"); if (b) draw(b.dataset.tf); };
+  draw("d"); el.style.minHeight = "";
+}
 async function renderTrack() {
   if (!DASH) return;
   if (!TRK_D) TRK_D = await Promise.all(["ma_signals", "track"].map((f) => fetch(`data/${f}.json?t=${Date.now()}`, { cache: "no-store" }).then((r) => r.json()).catch(() => ({}))));
