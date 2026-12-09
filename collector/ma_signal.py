@@ -12,7 +12,7 @@ import requests
 from common import DATA, load_yaml, now_kst, read_json, write_json
 from compute import weekly_close
 from bigtech import rsi_s
-from patterns import _cup, _dtl, _ihs, _prior_sig, _round, _rsidiv
+from patterns import _cup, _dtl, _ihs, _prior_sig, _round, _rsidiv, _wbot
 
 MAS = (5, 20, 50, 100, 200)
 OTHER_MIN = 92  # 우리 종목이 아닌 업종 시총판 종목은 이 점수 이상만 (정배열·역배열 막 완성 · 200일선 돌파·이탈 1일 안 · 50/200 교차) — 84 로는 하루 54곳이라 너무 많았음
@@ -28,12 +28,19 @@ RULE = {"align": (100, 4, 5), "rev": (100, 4, 5), "p200": (96, 4, 5), "x50_200":
         "wdtl": (88, 0.6, 6), "wutl": (88, 0.6, 6), "mdtl": (90, 0.5, 2), "mutl": (90, 0.5, 2), "wdtlf": (57, 0, 0), "wutlf": (57, 0, 0), "mdtlf": (59, 0, 0), "mutlf": (59, 0, 0),
         "w200": (90, 1, 3), "w200t": (74, 0, 0), "wrsi": (74, 1, 3), "pbrk": (88, 1, 0), "ptest": (60, 0, 0), "plost": (78, 0, 0), "rnd": (88, 1, 0), "rndf": (58, 0, 0),
         # 🌕 올타임하이 (사용자 12/5 지니언스 월봉 글: "월봉 저항선 미리 체크 제일 중요 · 뚫기 전에 · 미리 신호") — 바로 아래 = 86 − 남은 % (15% 안) · 막 넘음 = 20거래일 안 · 업종 종목도 띄움 (SHAPE 처럼)
-        "athf": (86, 0, 0), "ath": (90, 1, 20)}
+        "athf": (86, 0, 0), "ath": (90, 1, 20),
+        # 사용자 12/10 🐒 그림 4장 (로블록스 주봉 W · 유니티 월봉 둥근 바닥 + 가로 저항선 · 디즈니 월봉 수렴 + 가로선 · 에어비앤비 3년 컵 + 손잡이) "우리 차트 신호에서도 추세선·W·컵위드핸들·저항선 표시":
+        #   W 바닥(쌍바닥·세 번 다진 바닥) 목선 돌파 (주봉 3주 안) · 월봉 컵앤핸들 (2달 안 · 주봉 컵이 못 잡는 몇 년짜리) · 최근 4년 월봉 저항선 (올타임하이가 아닌 가로선 · 7% 안 아래 / 넘은 지 20거래일 안)
+        "wbot": (88, 0.6, 3), "wbotf": (57, 0, 0), "mcup": (88, 0.5, 2), "mcupf": (57, 0, 0), "mresf": (80, 0, 0), "mres": (88, 1, 20)}
+# 차트만 보는 종목 (보유·관심·공동이 아니라 실적·적정주가 카드는 없고 📶 차트 신호 탭에만) — 그림을 또 받으면 여기에 한 줄 추가 (티커, 이름, 시장, 전달받은 글·그림 메모)
+EXTRA = [("RBLX", "로블록스", "US", "12/10 전달 그림 (주봉): 바닥을 세 번 찍고(W) 200주선 위로 올라선 자리에 동그라미 — '10대 대표 게임 · AI로 비용 절감 + 광고'"),
+         ("U", "유니티", "US", "12/10 전달 그림 (월봉): 4년 둥근 바닥 뒤 가로 저항선(약 51.7) 위로 올라선 자리에 동그라미 — '게임엔진 + 광고 · AI발 비용 절감'"),
+         ("ABNB", "에어비앤비", "US", "12/10 전달 그림 (주봉): 3년짜리 컵 + 손잡이 — '여행·숙박 대표 · 여행주 중 실적 1위'")]
 SHAPE = ("ihs", "hs", "cup")
 ATH = ("ath", "athf")
 
 
-def _ath(mb, c, look=RULE["ath"][2]):
+def _ath(mb, c, look=RULE["ath"][2], near=0.15):
     """🌕 월봉 저항선 = 월봉 고가로 가장 높았던 자리 (최근 3달 빼고 · 6달 넘게 지남 · 그 뒤 20% 넘게 빠진 적 있음 = '의미 있는' 고점, 계속 오르는 중인 종목은 빼려고).
     mb = 월봉 DataFrame {h 고가, l 저가} (마지막 = 이번 달) · c = 일봉 종가 → (kind 'f' 15% 안 아래 / 'brk' 종가가 막 넘음, R, R 의 달, 막 넘은 지 며칠, 그 뒤 최저) 또는 None."""
     h, lo = mb["h"].values.astype(float), mb["l"].values.astype(float)
@@ -48,7 +55,7 @@ def _ath(mb, c, look=RULE["ath"][2]):
     if v[-1] > R:
         k = next((i for i in range(1, min(look + 1, len(v))) if v[-1 - i] <= R), None)  # 오늘부터 거슬러 처음으로 저항선 아래였던 날 = 그 다음 날 넘음
         return ("brk", R, mb.index[j], k - 1, low) if k else None
-    return ("f", R, mb.index[j], 0, low) if R / v[-1] - 1 <= 0.15 else None  # 15% 안 = 미리 알림 (사용자 "뚫기 전에 미리 신호") — 지니언스는 11/초 약 11% 아래였음
+    return ("f", R, mb.index[j], 0, low) if R / v[-1] - 1 <= near else None  # 15% 안 = 미리 알림 (사용자 "뚫기 전에 미리 신호") — 지니언스는 11/초 약 11% 아래였음
 
 
 def _when(d):
@@ -272,6 +279,36 @@ def signals(close, us=False, mb=None):
              else f"올타임하이 돌파 ({_when(d)}) — {base} 위로 종가가 올라섬 → 이제 추세 구간 (돌파 뒤 다시 밀리는 경우도 많아요)")
         s0 = min(int(c.index.searchsorted(mR)), T)  # 저항선이 일봉 자료보다 옛날이면 첫 봉부터 가로선
         add("athf" if kind == "f" else "ath", d, True, t, bonus=-round((R / v[T] - 1) * 100) if kind == "f" else 0, tf="m", on=D(T - d), pts=[dp(s0, R), dp(T, R)], ln=[])
+    # ⑥ W 바닥 (주봉 · 컵앤핸들·둥근 바닥이 잡았으면 그쪽만) · 월봉 컵앤핸들 (주봉 컵이 못 잡는 몇 년짜리) · 최근 4년 월봉 저항선 — 사용자 12/10 그림 4장
+    wb = _wbot(w, Tw, RULE["wbot"][2]) if Tw >= 45 and not cup and not rb else None
+    if wb:
+        L, N, e = wb["lows"], wb["N"], day(Tw - wb["ago"])
+        nm = "쌍바닥(W)" if len(L) == 2 else f"{len(L)}번 다진 바닥(W)"
+        sh = "저점 " + " · ".join(f"{ym(day(i))} {f(w[i])}" for i in L) + f" → 사이 가장 높았던 종가(목선) {f(N)}"
+        t = f"{nm} 목선 돌파 (주봉 · {ago(wb['ago'], '주')}) — {sh} 위로 주봉 종가가 올라섬" if wb["out"] else f"{nm} 만드는 중 (주봉) — {sh} 까지 {(N / w[Tw] - 1) * 100:.1f}% (넘는지 볼 자리)"
+        zig = [L[0]] + [j for a, b_ in zip(L, L[1:]) for j in (a + int(w[a:b_ + 1].argmax()), b_)]  # 저점 → 사이 고점 → 저점 …
+        add("wbot" if wb["out"] else "wbotf", T - e if wb["out"] else 0, True, t, tf="w", on=D(e), pts=[dp(day(i), w[i]) for i in zig] + [dp(T, v[T])], ln=[dp(day(L[0]), N), dp(T, N)])
+    x, Tx = v[pm], len(pm) - 1
+    mc = _cup(x, Tx, lip=1.15) if Tx >= 24 and not cup else None
+    if mc:
+        a, b_, cc, R = mc["a"], mc["b"], mc["c"], float(mc["R"])
+        e = int(pm[Tx - mc["ago"]])
+        hi = float(mb["h"].values[-(Tx - cc + 1):].max()) if mb is not None and len(mb) > Tx - cc else None  # 오른쪽 입술 뒤 장중 최고 (종가는 넘었어도 꼬리는 아직일 수 있음)
+        sh = f"{ym(pm[a])} 고점 {f(x[a])} → {(1 - x[b_] / x[a]) * 100:.0f}% 눌린 컵 {cc - a}달 → 오른쪽 입술 {ym(pm[cc])} {f(R)} → 손잡이 {(1 - x[cc + 1:Tx + 1].min() / R) * 100:.0f}% 눌림"
+        tail = f" · 손잡이 구간 장중 고가 {f(hi)} 까지는 {(hi / v[T] - 1) * 100:.1f}% 남음" if hi and v[T] < hi else ""
+        t = (f"컵앤핸들 돌파 (월봉 · {ago(mc['ago'], '달')}) — {sh} → 월봉 종가가 오른쪽 입술 위로 올라섬{tail}") if mc["out"] \
+            else f"컵앤핸들 만드는 중 (월봉) — {sh} · 오른쪽 입술까지 {(R / v[T] - 1) * 100:.1f}%"
+        add("mcup" if mc["out"] else "mcupf", T - e if mc["out"] else 0, True, t, tf="m", on=D(e), pts=[dp(pm[i], x[i]) for i in (a, b_, cc)] + [dp(T, v[T])], ln=[dp(pm[cc], R), dp(T, R)])
+    mr = _ath(mb.iloc[-48:], c, RULE["mres"][2], 0.07) if mb is not None and len(mb) > 48 else None
+    if mr and not (at and at[1] == mr[1]) and not (ps and ps[0] == "brk" and abs(ps[3] / mr[1] - 1) < 0.06):  # 올타임하이·주봉 전고점 돌파와 같은 자리면 그쪽만
+        kind, R, mR, d, low = mr
+        h4 = mb["h"].values[-48:-3]
+        hit = [i for i in range(len(h4)) if h4[i] >= 0.94 * R]
+        nt = sum(1 for i, j in zip(hit, [-9] + hit) if i - j >= 4)  # 6% 안까지 왔던 달 묶음 수 (넉 달 넘게 떨어져 있으면 따로)
+        base = f"최근 4년 월봉 저항선 {f(R)} ({mR:%y년 %m월} 고가{f' · {nt}번 막혔던 자리' if nt >= 2 else ''} · 그 뒤 {(1 - low / R) * 100:.0f}% 빠졌다 다시 옴)"
+        t = f"월봉 저항선 바로 아래 — {base} 까지 {(R / v[T] - 1) * 100:.1f}% (넘는지 볼 자리)" if kind == "f" else f"월봉 저항선 돌파 ({_when(d)}) — {base} 위로 종가가 올라섬 (돌파 뒤 다시 밀리는 경우도 많아요)"
+        s0 = min(int(c.index.searchsorted(mR)), T)
+        add("mresf" if kind == "f" else "mres", d, True, t, bonus=-round((R / v[T] - 1) * 100) if kind == "f" else 0, tf="m", on=D(T - d), pts=[dp(s0, R), dp(T, R)], ln=[])
     ev.sort(key=lambda e: -e["s"])
     return {"st": st, "ev": ev}
 
@@ -293,6 +330,8 @@ def universe():
             if h.get("data_code") or c in out:  # 우선주(보통주 코드로 실적을 받는 종목)는 보통주와 같은 그림
                 continue
             out[c] = {"code": c, "name": h["name"], "g": g, "mkt": str(h.get("market", "KR")).upper()}
+    for c, n, m, memo in EXTRA:
+        out.setdefault(c, {"code": c, "name": n, "g": "차트", "mkt": m, "memo": memo})
     for s in (read_json(DATA / "sector_rank.json", {}) or {}).get("sec") or []:
         for r in s["rows"][:15]:
             out.setdefault(r["code"], {"code": r["code"], "name": r["name"], "g": "업종", "mkt": "KR", "sec": s["n"]})
@@ -414,6 +453,18 @@ def _test():
     e = next(x for x in signals(pd.Series(seg(70, 99, 119) + [101.0], index=di), mb=mbx)["ev"] if x["k"] == "ath")
     assert e["d"] == 0 and e["s"] == 90 and "돌파 (오늘)" in e["t"], e
     assert _ath(mbx, pd.Series([101.0] * 30)) is None and _ath(pd.DataFrame({"h": [100.0] * 36, "l": [90.0] * 36}, index=mi), pd.Series([95.0] * 30)) is None  # 20일 넘게 위 · 20% 안 빠짐 = 의미 있는 고점 아님
+    # W 바닥 (12/10 로블록스): 150 에서 내려와 저점 60 · 55 · 62 를 세 번 찍고 (사이 고점 75) 77 로 올라섬 = 목선 돌파 · 목선 아래 2% = 만드는 중
+    wv = [150.0] * 10 + seg(150, 60, 20) + seg(60, 75, 6) + seg(75, 55, 6) + seg(55, 74, 6) + seg(74, 62, 6) + seg(62, 73, 5)
+    g = _wbot(np.array(wv + [77.0]), len(wv))
+    assert g and g["out"] and len(g["lows"]) == 3 and g["N"] == 75.0 and g["ago"] == 0, g
+    g = _wbot(np.array(wv + [73.5]), len(wv))
+    assert g and not g["out"], g
+    assert _wbot(np.array(wv + [77.0] * 6), len(wv) + 5) is None  # 넘은 지 3주 넘음 = 지난 신호
+    # 최근 4년 월봉 저항선 (12/10 유니티): 올타임하이 200 은 5년 전 · 최근 4년 고가 52 를 두 번 못 넘다가 54 로 넘음
+    mi = pd.date_range("2021-01-31", periods=72, freq="ME")
+    hh = [200.0] * 6 + [60.0] * 18 + [30.0] * 12 + [50.0, 30, 30, 30, 30, 30] + [20.0] * 12 + [52.0, 30, 20, 25, 30, 35] + [40.0] * 12
+    e = next(x for x in signals(pd.Series(seg(40, 51, 119) + [54.0], index=pd.bdate_range("2026-06-25", periods=120)), mb=pd.DataFrame({"h": hh, "l": [x * 0.9 for x in hh]}, index=mi))["ev"] if x["k"] == "mres")
+    assert e["d"] == 0 and e["tf"] == "m" and "저항선 52 (" in e["t"] and "2번 막혔던" in e["t"] and e["pts"][1][1] == 52.0, e
     print("ok", fr["st"], [e["t"] for e in fr["ev"]][:4])
 
 

@@ -63,6 +63,8 @@ def one(df, us):
 def collect(codes=None):
     sy = load_yaml("stocks.yaml")
     hs = [h for k in ("holdings", "watchlist", "joint") for h in (sy.get(k) or []) if not h.get("data_code")]
+    from ma_signal import EXTRA  # 🖼 차트만 보는 종목도 캔들 파일을 만듦 (📶 차트 신호 큰 차트가 서버 시세를 못 받을 때 쓰는 파일)
+    hs += [{"code": c, "name": n, "market": m} for c, n, m, _ in EXTRA]
     hs = [h for i, h in enumerate(hs) if str(h["code"]) not in {str(x["code"]) for x in hs[:i]} and (not codes or str(h["code"]) in codes)]
     OUT.mkdir(parents=True, exist_ok=True)
     us = [str(h["code"]) for h in hs if h.get("market", "KR").upper() == "US"]

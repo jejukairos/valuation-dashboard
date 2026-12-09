@@ -73,7 +73,7 @@ def _line(w, T, hi):
     return None
 
 
-def _cup(w, T):
+def _cup(w, T, lip=1.05):
     """오닐 컵위드핸들: 25% 넘게 오른 뒤 왼쪽 입술 → 12~40% 내려간 둥근 바닥 → 왼쪽 입술 90~105% 까지 회복(오른쪽 입술, 7~65주)
     → 3~15% 짧게 눌림(손잡이 1~10주, 컵 위쪽 절반) → 손잡이 고점 위로 종가가 올라서면 '돌파'."""
     for t in (T, T - 1, T - 2):  # 돌파는 2주 전까지 '돌파'로 보여 줌
@@ -86,7 +86,7 @@ def _cup(w, T):
                 continue
             c = b + 1 + int(w[b + 1:t].argmax())
             R = w[c]
-            if not (0.90 * H <= R <= 1.05 * H and 7 <= c - a <= 65) or w[a + 1:c].max() > max(H, R):
+            if not (0.90 * H <= R <= lip * H and 7 <= c - a <= 65) or w[a + 1:c].max() > max(H, R):  # lip = 오른쪽 입술이 왼쪽보다 얼마까지 높아도 되나 (월봉 컵은 1.15 — 에어비앤비 12/10)
                 continue
             out = w[t] > R
             h = w[c + 1:t] if out else w[c + 1:t + 1]
@@ -96,6 +96,35 @@ def _cup(w, T):
                 continue
             return {"a": a, "b": b, "c": c, "R": R, "out": bool(out), "ago": T - t}
     return None
+
+
+def _wbot(w, T, look=3):
+    """W 바닥 — 쌍바닥·세 번 다진 바닥 (주봉 종가 · 📶 차트 신호, 사용자 12/10 로블록스 주봉 그림: 바닥을 세 번 찍고 올라섬).
+    최근 45주 안 저점들(좌우 3주 최저) 중 가장 낮은 저점의 25% 안에 있는 것만 · 6주 안에 붙은 저점은 한 번으로 (더 낮은 쪽) → 2번 이상 · 첫 저점~끝 저점 8주+ ·
+    목선 N = 그 사이 가장 높은 종가 (두 끝 저점보다 15%+ 위) · 첫 저점 앞 40주 안에 N 의 1.3배 넘는 값 (크게 내려와서 생긴 바닥) ·
+    끝 저점 뒤 종가가 N 위로 올라서서 계속 위 (look 주 안) = out · 아직 아래인데 5% 안 = 만드는 중. → {lows, N, out, ago} | None"""
+    lows = [i for i in _piv(w[:T + 1], 3, False) if i >= T - 45]
+    if len(lows) < 2:
+        return None
+    B = min(w[i] for i in lows)
+    grp = []
+    for i in (i for i in lows if w[i] <= B * 1.25):
+        if grp and i - grp[-1] < 6:
+            grp[-1] = min(grp[-1], i, key=lambda j: w[j])
+        else:
+            grp.append(i)
+    if len(grp) < 2 or grp[-1] - grp[0] < 8:
+        return None
+    F, Z = grp[0], grp[-1]
+    N = w[F:Z + 1].max()
+    if N < 1.15 * max(w[F], w[Z]) or w[max(0, F - 40):F + 1].max() < 1.3 * N:
+        return None
+    under = np.nonzero(w[Z:T + 1] <= N)[0]  # 목선 아래(위)에 있던 마지막 주 — 그 뒤로 계속 위면 돌파
+    last = Z + int(under[-1])
+    out = bool(last < T)
+    if (out and T - last - 1 > look) or (not out and w[T] < 0.95 * N):
+        return None
+    return {"lows": grp, "N": float(N), "out": out, "ago": T - last - 1 if out else 0}
 
 
 def _ihs(c, T, look=5):
