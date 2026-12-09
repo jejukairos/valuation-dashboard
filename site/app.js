@@ -6687,12 +6687,61 @@ function renderCheck() {
 const TRK_SOON = ["dtlf", "wdtlf", "mdtlf", "cupf", "ihsf", "athf", "rndf", "near"], TRK_BRK = ["dtl", "wdtl", "mdtl", "cup", "ihs", "ath", "rnd", "pbrk", "p200", "w200"];  // 막 돌파 = 모양·추세선·큰 지지선만 (정배열·골든크로스는 📶 차트 신호 탭에)
 const trkDay = (s) => Date.parse(s) / 864e5;  // 'YYYY-MM-DD' → 날 수 (draw.js 점 [날 수, 가격] 과 같은 잣대)
 const trkAt = (d, day) => (d.k === "h" ? d.a[1] : d.k === "t" && d.b && d.b[0] !== d.a[0] ? d.a[1] + ((d.b[1] - d.a[1]) * (day - d.a[0])) / (d.b[0] - d.a[0]) : null);  // 오늘 자리 선 가격 (추세선은 오른쪽으로 늘림)
+// 사용자 12/9 "차트 관련은 저기서 바로 보여 줘 — 종목 눌러서 들어가야 볼 수 있는 게 아니라" → ✍️·🔜·🆕 줄마다 바로 아래 작은 그림 (화면 가까이 오면 data/ohlc/{코드}.json 을 불러 그림)
+const TRK_CH = [], TRK_LG = `<div class="src" style="margin:2px 0 4px">그림: <b style="color:var(--ink)">검정 = 종가</b> · <span style="color:#e85aad">분홍 = 50일선</span> · 검정 점선 = 200일선 (주봉 그림은 200주선) · <b style="color:${FV_MK}">파란 굵은 선 = 차트 모양</b> (추세선·어깨·머리·컵·전고점) · <span style="color:${FV_MK}">파란 점선 = 목선·손잡이·쐐기 아랫선</span> · <b style="color:${FV_TR}">보라 = 지켜보는 선</b> · 파란 세로 점선 = 신호 난 날 · 오른쪽 숫자 = 지금 가격과 그 선의 오늘 값</div>`;
+const trkBox = (o) => `<div class="trkc" data-i="${TRK_CH.push(o) - 1}" style="min-height:110px;max-width:520px;margin-top:4px"></div>`;
+const trkSMA = (c, n) => { let s = 0; return c.map((v, i) => { s += v - (i >= n ? c[i - n] : 0); return i >= n - 1 ? s / n : null; }); };
+function trkSVG(o, s, id) {
+  const e0 = o.ev.find((e) => e.pts) || o.ev[0], tf = e0?.tf || "d", b = s?.[tf], N = b?.c?.length;
+  if (!N) return "";
+  const md = (o.d || "").slice(2) || b.t[N - 1], T = b.t.map(dwDay), T1 = T[N - 1], Tm = dwDay(md), dec = o.cur === "USD" ? 2 : 0;
+  let ib = N - 1; while (ib > 0 && b.t[ib] > md) ib--;  // 신호를 계산한 날의 봉 (fv.js 와 같은 규칙)
+  const day = (d) => (typeof d === "string" ? dwDay(d) : tf === "d" && ib - d >= 0 ? T[ib - d] : null);  // 점 = [날짜 'YY-MM-DD' 또는 일봉 며칠 전, 값]
+  const cv = (p) => (p || []).map(([d, v]) => [day(d), v]).filter(([t]) => t != null);
+  const PT = o.ev.map((e) => cv(e.pts)).filter((p) => p.length > 1), LS = o.ev.map((e) => cv(e.ln)).filter((p) => p.length > 1);
+  const WL = o.L.map(({ d }) => [[d.a[0], d.a[1]], [T1, trkAt(d, T1)]]).filter((p) => p[1][1] != null);
+  // 그림 첫날 = 선의 첫 점 조금 앞 (적어도 일봉 120 · 주봉 104 · 월봉 72 봉)
+  const dflt = T[Math.max(0, N - { d: 120, w: 104, m: 72 }[tf])], first = Math.min(dflt, ...[...PT, ...LS, ...WL].map((p) => p[0][0]));
+  const T0 = Math.max(T[0], first - (T1 - first) * 0.05), i0 = T.findIndex((t) => t >= T0);
+  const clip = (p) => p.flatMap(([t, v], j) => (t >= T0 ? [[t, v]] : p[j + 1] && p[j + 1][0] > T0 ? [[T0, v + ((p[j + 1][1] - v) * (T0 - t)) / (p[j + 1][0] - t)]] : []));  // 그림 첫날보다 옛날 점 = 그 선이 첫날을 지나는 값
+  const MA = tf === "m" ? [] : [...(tf === "d" ? [[trkSMA(b.c, 50), "#e85aad", ""]] : []), [trkSMA(b.c, 200), "var(--ink)", "4 3"]];
+  const shp = [...PT, ...LS, ...WL].map(clip), vs = [...b.c.slice(i0), ...MA.flatMap(([m]) => m.slice(i0)).filter((v) => v != null), ...shp.flat().map(([, v]) => v)];
+  let lo = Math.min(...vs), hi = Math.max(...vs); const pad = (hi - lo) * 0.06 || hi * 0.03; lo -= pad; hi += pad;
+  const W = 340, H = 128, x0 = 4, x1 = W - 50, top = 6, bot = H - 16;
+  const X = (t) => (x0 + ((t - T0) / (T1 - T0 || 1)) * (x1 - x0)).toFixed(1), Y = (v) => (bot - ((v - lo) / (hi - lo || 1)) * (bot - top)).toFixed(1);
+  const pl = (p) => p.map(([t, v], j) => `${j ? "L" : "M"}${X(t)} ${Y(v)}`).join("");
+  const ser = (a) => { let d = "", on = false; for (let i = i0; i < N; i++) { if (a[i] == null) { on = false; continue; } d += `${on ? "L" : "M"}${X(T[i])} ${Y(a[i])}`; on = true; } return d; };
+  let g = `<text x="${x0}" y="${H - 4}" class="qx">${FV_TF[tf][0]} · '${b.t[i0].slice(0, 5).replace("-", ".")}부터</text>`;
+  for (let i = i0 + 1; i < N; i++) if (b.t[i].slice(0, 2) !== b.t[i - 1].slice(0, 2)) g += `<line x1="${X(T[i])}" x2="${X(T[i])}" y1="${top}" y2="${bot}" stroke="var(--grid)"/>${+X(T[i]) > x0 + 90 ? `<text x="${+X(T[i]) + 2}" y="${H - 4}" class="qx">'${b.t[i].slice(0, 2)}</text>` : ""}`;
+  const mk = o.ev.map((e) => { const i = !e.tf && tf === "d" ? ib - e.d : e.on ? b.t.findIndex((t) => t >= e.on) : -1;
+    return i >= i0 && i < N ? `<line x1="${X(T[i])}" x2="${X(T[i])}" y1="${top}" y2="${bot}" stroke="${FV_MK}" stroke-dasharray="2 3" opacity=".7"/><circle cx="${X(T[i])}" cy="${Y(b.c[i])}" r="3.5" fill="none" stroke="${FV_MK}" stroke-width="1.6"/>` : ""; }).join("");
+  const used = [], lab = [[b.c[N - 1], "var(--ink)", 1], ...shp.map((p, k) => [p.at(-1), k < PT.length + LS.length ? FV_MK : FV_TR]).filter(([e]) => e && e[0] >= Tm - 3).map(([e, col]) => [e[1], col])];
+  const tx = lab.map(([v, col, bold]) => { const y = +Y(v); if (used.some((u) => Math.abs(u - y) < 11)) return ""; used.push(y);
+    return `<text x="${x1 + 3}" y="${Math.min(bot, Math.max(top + 8, y + 3.5))}" class="qv${bold ? " b" : ""}" style="font-size:10px;fill:${col}">${n(v, dec)}</text>`; }).join("");
+  const sh = (A, f) => A.map(clip).map((p) => `<path d="${pl(p)}" ${f}/>`).join("");
+  return `<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block" role="img" aria-label="${esc(o.name)} ${FV_TF[tf][0]} 종가와 신호 선"><defs><clipPath id="${id}"><rect x="${x0}" y="${top}" width="${x1 - x0}" height="${bot - top}"/></clipPath></defs>${g}
+    ${MA.map(([m, col, da]) => `<path d="${ser(m)}" fill="none" stroke="${col}" stroke-width="1.1"${da ? ` stroke-dasharray="${da}"` : ""}/>`).join("")}<path d="${ser(b.c)}" fill="none" stroke="var(--ink)" stroke-width="1.5" stroke-linejoin="round"/>
+    <g clip-path="url(#${id})" fill="none" stroke-linejoin="round">${sh(PT, `stroke="${FV_MK}" stroke-width="2.4" opacity=".85"`)}${sh(LS, `stroke="${FV_MK}" stroke-width="1.5" stroke-dasharray="6 4"`)}${sh(WL, `stroke="${FV_TR}" stroke-width="1.8" stroke-dasharray="7 3"`)}</g>
+    ${mk}<circle cx="${X(T1)}" cy="${Y(b.c[N - 1])}" r="3" fill="var(--ink)"/>${tx}</svg>`;
+}
+let TRK_IO = null;
+function trkCharts() {
+  TRK_IO?.disconnect();
+  TRK_IO = new IntersectionObserver((es) => es.forEach(async (en) => {
+    if (!en.isIntersecting) return;
+    const el = en.target, i = +el.dataset.i, o = TRK_CH[i]; TRK_IO.unobserve(el);
+    try { OHLC[o.code] = OHLC[o.code] || await (await fetch(`data/ohlc/${o.code}.json?v=${encodeURIComponent(DASH.updated_at)}`)).json(); } catch (_) { OHLC[o.code] = null; }
+    el.innerHTML = trkSVG(o, OHLC[o.code], "trkcl" + i) || '<div class="src">그림 자료가 아직 없어요</div>'; el.style.minHeight = "";
+  }), { rootMargin: "400px" });  // 접힌 '더 보기' 안 그림은 열 때 그림
+  document.querySelectorAll("#trkBody .trkc").forEach((el) => TRK_IO.observe(el));
+}
 let TRK_D = null;
 async function renderTrack() {
   if (!DASH) return;
   if (!TRK_D) TRK_D = await Promise.all(["ma_signals", "track"].map((f) => fetch(`data/${f}.json?t=${Date.now()}`, { cache: "no-store" }).then((r) => r.json()).catch(() => ({}))));
   if (!TL) { try { TL = await (await fetch(`data/timeline.json?t=${Date.now()}`, { cache: "no-store" })).json(); } catch (_) { TL = {}; } }
   const [MA, TR] = TRK_D, P = { 보유: 0, 관심: 1, 공동: 2 }, td = kstDay(), d30 = kstDay(-30), today = trkDay(td);
+  TRK_CH.length = 0;
   const S = Object.fromEntries(DASH.stocks.filter((c) => c.group in P).map((c) => [c.code, c])), gp = (c) => P[S[c].group];
   const nm = (c) => `${{ 보유: "💼", 관심: "⭐", 공동: "🤝" }[S[c].group]} <a href="#stock/${esc(c)}"><b>${esc(S[c].name)}</b></a>`;
   const px = (c, v = S[c].price) => money(v, S[c].currency), hit = {}, mark = (c, k) => (hit[c] ||= new Set()).add(k);
@@ -6707,13 +6756,13 @@ async function renderTrack() {
   const lc = [...new Set(LN.map((l) => l.code))].sort((a, b) => gp(a) - gp(b) || Math.min(...LN.filter((l) => l.code === a && l.gap > 0).map((l) => l.gap)) - Math.min(...LN.filter((l) => l.code === b && l.gap > 0).map((l) => l.gap)));
   const lineH = lc.map((c) => { const my = LN.filter((l) => l.code === c).sort((a, b) => a.gap - b.gap), why = my.find((l) => l.why)?.why;
     if (my.some((l) => l.gap >= 0 && l.gap <= 5)) mark(c, "선");
-    return `<li style="margin:8px 0">${nm(c)} <span class="src">지금 ${px(c)}</span>${my.map((l) => `<div>${l.gap < 0 ? "✅ 뚫음" : l.gap <= 3 ? "🔥 코앞" : "⬆"} ${esc(l.t)} <b>${px(c, Math.round(l.v * 100) / 100)}</b> — ${l.gap < 0 ? `선보다 ${n(-l.gap, 1)}% 위 (다시 내려와도 버티는지)` : `<b>${n(l.gap, 1)}% 남음</b>`}</div>`).join("")}${why ? `<div class="src">${esc(why)}</div>` : ""}</li>`; }).join("");
+    return `<li style="margin:8px 0">${nm(c)} <span class="src">지금 ${px(c)}</span>${my.map((l) => `<div>${l.gap < 0 ? "✅ 뚫음" : l.gap <= 3 ? "🔥 코앞" : "⬆"} ${esc(l.t)} <b>${px(c, Math.round(l.v * 100) / 100)}</b> — ${l.gap < 0 ? `선보다 ${n(-l.gap, 1)}% 위 (다시 내려와도 버티는지)` : `<b>${n(l.gap, 1)}% 남음</b>`}</div>`).join("")}${trkBox({ code: c, name: S[c].name, cur: S[c].currency, ev: [], L: my })}${why ? `<div class="src">${esc(why)}</div>` : ""}</li>`; }).join("");
   // 🔜 곧 차트 신호 · 🆕 막 돌파 (5거래일 안) — 📶 차트 신호 탭 계산 그대로
   const MR = (MA.rows || []).filter((r) => S[r.code]), top = (x) => Math.max(...x.e.map((e) => e.s));
   const pick = (keys, f) => MR.map((r) => ({ r, e: r.ev.filter((e) => keys.includes(e.k) && f(e)) })).filter((x) => x.e.length).sort((a, b) => gp(a.r.code) - gp(b.r.code) || top(b) - top(a));
   const soon = pick(TRK_SOON, () => true), brk = pick(TRK_BRK, (e) => e.up && e.d <= 5);
   const evRow = (x) => { const w = x.r.ev.filter((e) => !e.up && e.d <= 5);
-    return `<li style="margin:8px 0">${nm(x.r.code)} <span class="src">${px(x.r.code)}</span>${x.e.map((e) => `<div>▲ ${esc(e.t)}</div>`).join("")}${w.length ? `<div class="src" style="color:#c0392b">⚠ 같이 뜬 내리는 신호: ${w.map((e) => esc(e.t.split(" — ")[0])).join(" · ")}</div>` : ""}</li>`; };
+    return `<li style="margin:8px 0">${nm(x.r.code)} <span class="src">${px(x.r.code)}</span>${x.e.map((e) => `<div>▲ ${esc(e.t)}</div>`).join("")}${w.length ? `<div class="src" style="color:#c0392b">⚠ 같이 뜬 내리는 신호: ${w.map((e) => esc(e.t.split(" — ")[0])).join(" · ")}</div>` : ""}${trkBox({ code: x.r.code, name: S[x.r.code].name, cur: S[x.r.code].currency, ev: x.e, d: x.r.d, L: LN.filter((l) => l.code === x.r.code) })}</li>`; };
   soon.forEach((x) => mark(x.r.code, "차트")); brk.forEach((x) => mark(x.r.code, "차트"));
   // ⏰ 한 달 안 일정 (손으로 적은 일정 + 🔎 뉴스에서 찾은 일정)
   const C = [...(TL.cal || []), ...(TL.ncal || [])].filter((a) => S[a.code] && a.d >= td && a.d <= d30).sort((a, b) => a.d.localeCompare(b.d) || calStar(b) - calStar(a));
@@ -6729,12 +6778,13 @@ async function renderTrack() {
   // 🎯 두 칸 넘게 겹친 종목 → 맨 위
   const both = Object.keys(hit).filter((c) => hit[c].size >= 3).sort((a, b) => hit[b].size - hit[a].size || gp(a) - gp(b));  // 두 칸 겹침은 12/8 기준 22곳이라 너무 많음 → 세 칸 넘게
   $("#trkBody").innerHTML = (both.length ? card("🎯 세 칸 넘게 겹친 종목", `${both.length}곳 · 아래 칸 세 곳 넘게에 함께 나옴`, `<ul class="irl">${both.map((c) => `<li style="margin:4px 0">${nm(c)} <span class="src">${[...hit[c]].join(" + ")}</span></li>`).join("")}</ul>`) : "")
-    + card("✍️ 지켜보는 선", `${lc.length}곳 · 가까운 선부터 · 🔥 = 3% 안`, lineH && `<ul class="irl">${lineH}</ul>`, "뚫으면 크게 움직일 것 같은 선이에요. ✏️ 내 차트에서 가로선·추세선을 그으면 여기에 자동으로 떠요 (그은 기기에서만, 지금 가격 −5%~+20% 자리) · 말로 알려 주시면 손으로 적어 둘게요.")
-    + card("🔜 곧 차트 신호", `${soon.length}곳 · 돌파 직전 자리 (쐐기 윗선·추세선에 닿음 · 컵앤핸들·역헤드앤숄더 만드는 중 · 올타임하이 바로 아래 · 곧 정배열)`, ul(soon, evRow))
-    + card("🆕 막 돌파한 신호", `${brk.length}곳 · 5거래일 안 · 쐐기·추세선·모양 돌파와 200일선·200주선 회복 · 돌파 뒤 다시 눌려도 버티는지 볼 때`, ul(brk, evRow))
+    + card("✍️ 지켜보는 선", `${lc.length}곳 · 가까운 선부터 · 🔥 = 3% 안`, lineH && `${TRK_LG}<ul class="irl">${lineH}</ul>`, "뚫으면 크게 움직일 것 같은 선이에요. ✏️ 내 차트에서 가로선·추세선을 그으면 여기에 자동으로 떠요 (그은 기기에서만, 지금 가격 −5%~+20% 자리) · 말로 알려 주시면 손으로 적어 둘게요.")
+    + card("🔜 곧 차트 신호", `${soon.length}곳 · 돌파 직전 자리 (쐐기 윗선·추세선에 닿음 · 컵앤핸들·역헤드앤숄더 만드는 중 · 올타임하이 바로 아래 · 곧 정배열)`, soon.length && TRK_LG + ul(soon, evRow))
+    + card("🆕 막 돌파한 신호", `${brk.length}곳 · 5거래일 안 · 쐐기·추세선·모양 돌파와 200일선·200주선 회복 · 돌파 뒤 다시 눌려도 버티는지 볼 때`, brk.length && TRK_LG + ul(brk, evRow))
     + card("⏰ 한 달 안 일정", `${C.length}개 · ★★ 넘는 것 ${hiC.length}개 · 가까운 날짜부터`, `${ul(hiC, calRow, 8)}${loC.length ? `<details class="fvt"><summary class="src" style="cursor:pointer">★ 하나 — 보통 일정 (실적 발표일 등) ${loC.length}개 더</summary><ul class="irl">${loC.map(calRow).join("")}</ul></details>` : ""}`)
     + card("⚖️ 위는 넓고 아래는 좁은 종목", `${RR.length}곳 · 위 +20% 넘고 아래 15% 안 · 위:아래 큰 순서`, ul(RR, rrRow), "위 = 이 사이트 적정가까지 오를 수 있는 폭 · 아래 = 바로 밑 큰 지지선(200일선·200주선·1년 최저 종가 중 가장 가까운 것)까지. 지지선이 깨지면 더 빠질 수 있어서 '바닥'은 아니에요.")
     + `<div class="src">📶 차트 신호 ${esc(MA.updated_at || "")} 계산 · 일정 ${esc(TL.updated_at || "")} · 참고용 (매수·매도 추천 아님)</div>`;
+  trkCharts();
 }
 // 📶 차트 신호 (사용자 12/2 "보유 종목이 가장 우선 · 골든크로스·정배열·200일선·20주선… 큰손이 보는 중요한 순서대로 먼저 · 데드크로스·역배열도 · 나머지는 업종 시총판 종목 중 큰 신호만")
 //   ← data/ma_signals.json (collector/ma_signal.py, scan.yml 평일 아침·장 마감 뒤) · 점수 = 중요도 − 지난 날 수 · 초록 ▲ = 오르는 쪽 신호 · 빨강 ▼ = 내리는 쪽 신호
