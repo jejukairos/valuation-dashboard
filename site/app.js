@@ -670,7 +670,7 @@ function xcheckHTML(c) {
   if (c.naver_per > 0) it.push(`네이버 추정 PER (올해 ${String(new Date().getFullYear()).slice(2)}E) ${n(c.naver_per, 2)}배`);
   if (c.stale) bad.push("이번 갱신에서 이 종목만 실패 — 직전 숫자");
   if (age > 7) bad.unshift("7일 넘게 다시 계산 못 함");
-  if (!it.length && !bad.length) return "";
+  if (!bad.length) return "";  // 사용자 12/9 "크로스체크 내용을 카드에 넣는 게 별로 — 빼 줘" → 맞을 땐 안 보임, 틀리거나 7일 넘게 못 바꿨을 때만 빨간 한 줄
   return `<span class="src"${bad.length ? ' style="color:var(--bad-ink);font-weight:600"' : ""}>🔁 크로스체크 ${esc(up.slice(5, 16).replace("-", "/"))} ${bad.length ? `⚠ ${bad.join(" · ")}` : "✅"}${it.length ? ` · ${it.join(" · ")}` : ""} <span style="opacity:.75">(평일 07:30·18:30 마다)</span></span>`;
 }function upHTML(code, max = 99) {
   const U = (TL?.stocks?.[code] || []).filter((r) => r.up);
