@@ -235,7 +235,16 @@ DRAW = [("WMT", "월마트", "d", "11/3 전달 그림: 6~10월에 컵 모양을 
         # w200 = 200주선 (약 4년 평균, 전체 기간으로 계산) — '대형 우량주 방어선 · 침체 방어선'
         ("NVDA", "엔비디아", "w", "11/22 전달 글: 고점 대비 −48% 에서 대형 우량주 방어선이라 불리는 200주선(침체 방어선)에 닿음 — "
                                 "보통 여기서 단기 반등이 나오지만 추세 상승까지는 시간이 걸릴 것이라는 개인 의견. "
-                                "2018년에도 크게 빠지며 200주선 부근까지 내려간 그림을 같이 보냄", {"w200": True})]
+                                "2018년에도 크게 빠지며 200주선 부근까지 내려간 그림을 같이 보냄. "
+                                "12/9 전달 그림 (주봉): 25년 4월 바닥부터 오르던 보라 선을 11월에 깨고 내려와 다시 200주선 바로 위 — "
+                                "24년 5월 '새 AI 칩을 2년마다가 아니라 해마다 내놓겠다' 선언 자리에 동그라미 (그 뒤 크게 오름)", {"w200": True}),
+        # dn = 내려오는 채널 (고점을 이은 윗선 · 돌파) · tri = 삼각형 (내려오는 윗선 + 오르는 아랫선만, 평행선은 안 그림)
+        ("META", "메타", "w", "12/9 전달 글·그림 (주봉): 거의 2년째 큰 박스권(삼각형) — 고점을 이은 내려오는 선을 1~4번 못 넘고 5번째(10월)는 넘었다가 다시 내려옴, "
+                            "지금 6번째 시도. 그림에 9월 AI 에이전트 '뮤즈' 호평 · 12월 뮤즈 전용 기기 '뮤즈 참(Charm)' 출시 표시. "
+                            "빅테크 대부분 투자 사이클이라 박스권에 갇힌 '노잼' 상태, 크게 보면 27년 하반기~28년부터 투자한 돈을 거둬들이는 구간에 들어가며 "
+                            "다시 오를 가능성이 높다는 개인 의견", {"dn": True, "tri": True}),
+        ("CSCO", "시스코 (네트워크·보안 장비)", "d", "12/9 전달 그림 (일봉): 6월 고점부터 내려오던 채널의 윗선을 12/8 (+5.8%) 뚫는 자리에 동그라미 — "
+                                              "'보안 장비 교체 수요 기대' (12/2 NSA 양자내성 암호 권고 뒤 보안·네트워크주가 같이 오름)", {"dn": True})]
 
 
 def cup_shape(c, k):
@@ -278,27 +287,37 @@ def cup_shape(c, k):
 
 
 def channel(h, l, c, k, span):
-    """오르는 채널 (로그 가격): 최근 span 봉에서 13주 넘게 지난 가장 낮은 저가 A → 그 뒤(2주 전까지) 저가들 중 기울기가 가장 낮은 B
-    = 한 번도 깨지지 않은 지지선 A-B. 저항선 = 같은 기울기로 A~B 사이 고가가 가장 높이 닿은 선. 지금 종가가 어디인지 (아래 = 이탈)."""
+    """오르는 채널 (로그 가격): 최근 span 봉에서 13주 넘게 지난 가장 낮은 저가 A → A 뒤 가장 높은 고점까지(2주 전까지)의 저가 중 기울기가 가장 낮은 B
+    = 오르는 동안 깨지지 않은 지지선 A-B (꼬리 1% 는 봐줌). 13주 넘게 계속 그 선 아래면 오래전에 깨진 선 → 2주 전까지 모든 저가로 다시.
+    저항선 = 같은 기울기로 A~B 사이 고가가 가장 높이 닿은 선. 지금 종가가 어디인지 (아래 = 이탈). 가격을 뒤집어 넣으면 내려오는 채널."""
     T = len(c) - 1
     lo0, end = max(0, T + 1 - span), T - 13 * k
     if end <= lo0 + 4 * k:
         return None
     A = lo0 + int(l[lo0:end + 1].argmin())
-    js = np.arange(A + 4 * k, T - 2 * k + 1)
-    if not len(js):
+    L, Hh, lc = np.log(l), np.log(h), np.log(c)
+
+    def fit(e):  # A 와 이을 B = A+4주 ~ e 저점 중 기울기가 가장 낮은 것 (+0.01 = 손으로 긋듯 꼬리 1% 는 선을 살짝 뚫어도 됨, 사용자 12/9 메타 그림)
+        js = np.arange(A + 4 * k, e + 1)
+        if not len(js):
+            return None
+        sl = (L[js] - L[A] + 0.01) / (js - A)
+        return int(js[sl.argmin()]), float(sl.min())
+    P = A + int(h[A:T + 1].argmax())  # A 뒤 가장 높은 고점 — 오르는 동안의 저점으로만 선을 그어야 깬 게 보임 (사용자 12/9 엔비디아 그림: 25/4 바닥부터 오르던 선을 11월에 깸)
+    f = fit(min(P, T - 2 * k))
+    if f and len(c) - P > 13 * k + 1 and (lc[T - 13 * k:] < L[A] + f[1] * (np.arange(T - 13 * k, T + 1) - A)).all():
+        f = None  # 13주 넘게 계속 선 아래 = 오래전에 깨진 선 → 그 뒤 새로 생긴 받침선으로 (메타 주봉 삼각형 아랫선)
+    f = f or fit(T - 2 * k)
+    if not f:
         return None
-    L, Hh = np.log(l), np.log(h)
-    sl = (L[js] - L[A]) / (js - A)
-    B, s = int(js[sl.argmin()]), float(sl.min())
+    B, s = f
     if s <= 0:
         return None  # 오르는 채널만 (내려가는 선은 📐 주봉 차트 모양에서)
     base = L[A] + s * (np.arange(T + 1) - A)
     off = float((Hh[A:B + 1] - base[A:B + 1]).max())
     if off <= 0:
         return None
-    lc = np.log(c)
-    st = "below" if lc[T] < base[T] else "above" if lc[T] > base[T] + off else "in"
+    st ="below" if lc[T] < base[T] else "above" if lc[T] > base[T] + off else "in"
     run = 0  # 지금 상태(아래·안·위)가 몇 봉째인지
     for i in range(T, B, -1):
         if ("below" if lc[i] < base[i] else "above" if lc[i] > base[i] + off else "in") != st:
@@ -389,7 +408,12 @@ def draw():
             cup = None
         if chn:
             chn = {**chn, "a": rel(chn["a"]), "b": rel(chn["b"]), "lo": r_(chn["lo"], 2), "up": r_(chn["up"], 2)}
-        x = {"sym": sym, "name": name, "tf": tf, "memo": memo, "ch": ch, "cup": cup, "chn": chn,
+        dn = channel(1 / Lo, 1 / Hi, 1 / C, k, n) if o.get("dn") else None  # 내려오는 채널 = 가격을 뒤집어 같은 계산 → st below = 윗선 위로 돌파 · above = 아랫선 아래
+        if dn and not o.get("tri"):
+            chn = None  # 내려오는 채널만 그린 그림 (시스코) — 오르는 선까지 겹치면 헷갈림
+        if dn:  # 뒤집은 값이라 윗선(top) = 1/lo · 아랫선(bot) = 1/up · 선 = exp(−(la + s·(i−a) [+ off]))
+            dn = {**{kk: dn[kk] for kk in ("la", "s", "off", "st", "run")}, "a": rel(dn["a"]), "b": rel(dn["b"]), "top": r_(1 / dn["lo"], 2), "bot": r_(1 / dn["up"], 2)}
+        x = {"sym": sym, "name": name, "tf": tf, "memo": memo, "ch": ch, "cup": cup, "chn": chn, "dn": dn, "tri": bool(o.get("tri")),
              "ma200": {k_: m2[k_] for k_ in ("s", "days", "gap", "chg_d")} | {"v": m2["ma"][-1]} if m2 else None,
              "last": r_(c.iloc[-1], 2), "date": c.index[-1].strftime("%Y-%m-%d")}
         if o.get("ma"):  # 한국식 이평선 카드: 배열 · 거래량 지지대 · 최근 10봉 안 갭 상승 (오늘 저가 > 어제 고가)
@@ -883,6 +907,19 @@ if __name__ == "__main__":
         ch_ = channel(cc * 1.01, cc * 0.99, cc, 1, 120)
         assert ch_ and ch_["a"] == 0 and ch_["st"] == "below" and abs(ch_["s"] - 0.01) < 0.002, ch_
         assert channel(cc[:-1] * 1.01, cc[:-1] * 0.99, cc[:-1], 1, 120)["st"] == "in"
+        # 오르다 고점 뒤 10주 동안 40% 급락 (12/9 엔비디아) → 오르는 동안 그은 선 아래 '이탈' (예전 계산은 급락 저점으로 선을 다시 그어 '채널 안')
+        cr = np.concatenate([np.exp(lv), np.exp(lv[-1]) * np.linspace(0.96, 0.6, 10)])
+        ch_ = channel(cr * 1.01, cr * 0.99, cr, 1, 130)
+        assert ch_ and ch_["st"] == "below" and ch_["b"] < 120, ch_
+        # 30봉 급등 뒤 70봉 옆걸음 (메타 주봉 아랫선) → 급등 선은 오래전에 깨짐 → 옆걸음 저점으로 다시 그은 선 '채널 안'
+        mt = np.exp(np.concatenate([np.log(100) + 0.02 * np.arange(30) + 0.05 * np.abs(np.sin(np.arange(30) / 3)),
+                                    np.log(120) + 0.002 * np.arange(70) + 0.1 * np.abs(np.sin(np.arange(70) / 4))]))
+        ch_ = channel(mt * 1.01, mt * 0.99, mt, 1, 100)
+        assert ch_ and ch_["st"] == "in" and ch_["b"] >= 30, ch_
+        # 내려오는 채널 (뒤집어 계산) → 마지막에 윗선 위로 돌파 = st below
+        dc = np.exp(-lv); dc[-1] = dc[-2] * 1.25
+        dn_ = channel(1 / (dc * 0.99), 1 / (dc * 1.01), 1 / dc, 1, 120)
+        assert dn_ and dn_["st"] == "below" and abs(dn_["s"] - 0.01) < 0.002, dn_
         # M자: 100 → 200(첫 봉우리) → 150(골) → 180(두 번째) → 140 이면 목선 아래 · 160 까지만이면 내려오는 중 · 210 이면 아님
         mv = list(np.linspace(100, 200, 10)) + list(np.linspace(195, 150, 6)) + list(np.linspace(155, 180, 6)) + [175, 170, 165, 160]
         mm = m_shape(np.array(mv + [140.0]), 1, 52)

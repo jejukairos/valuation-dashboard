@@ -7104,8 +7104,11 @@ function drawHTML(list, at) {
     if (w2) lines.push(`🛡 200주선 (침체 방어선) ${fmt(w2.v)} 대비 <b style="color:${w2.gap >= 0 ? "inherit" : "var(--warn-ink)"}">${sg(w2.gap, 1)}</b>${Math.abs(w2.gap) <= 5 ? " · <b>200주선 시험 중</b> (±5% 안)" : w2.gap < 0 ? " · <b>200주선 아래</b>" : ""} · 2년 고점 대비 <b>${sg(w2.dd, 0)}</b>`);
     if (p) lines.push(`☕ 컵위드핸들: <b>${ST[p.st]}</b> — ${t[p.a]} 고점 ${fmt(p.H)} → ${p.depth}% 눌린 바닥(${t[p.b]}) → 지금 왼쪽 고점의 ${Math.round((x.last / p.H) * 100)}%`
       + `<div class="src">오닐 조건: 앞선 상승 +${p.pre}% ${ok(p.pre >= 25)} · 깊이 ${p.depth}% ${ok(p.depth <= 33)}(12~33%) · 기간 ${p.wk}주 ${ok(p.wk >= 7)}(7주+) · 손잡이 ${p.st === "handle" || p.st === "out" ? `${n(p.dip, 1)}% 눌림 ✅` : "⬜ 아직"}</div>`);
-    if (q) lines.push(`📏 채널: <b style="color:${q.st === "below" ? "var(--warn-ink)" : "inherit"}">${q.st === "below" ? "지지선 아래로 이탈" : q.st === "above" ? "저항선 위" : "채널 안"}</b> ${q.run}${u === "주" ? "주" : "일"}째 — 지지선 ${fmt(q.lo)} (${sg((x.last / q.lo - 1) * 100, 1)}) · 저항선 ${fmt(q.up)} (${sg((x.last / q.up - 1) * 100, 1)})`
-      + `<div class="src">${q.a >= 0 ? t[q.a] : ""} 저점과 ${t[q.b]} 저점을 이은 지지선 (그 사이 한 번도 안 깨짐) · 저항선은 같은 기울기${q.was_above && q.st !== "above" ? " · 한때 저항선 위로 올라갔다가 다시 내려옴" : ""}</div>`);
+    const D = x.dn, tri = x.tri;  // 내려오는 채널 · 🔺 삼각형 (사용자 12/9 메타·시스코 그림) — board.py 가 가격을 뒤집어 계산: st below = 윗선 위로 돌파
+    if (q) lines.push(`${tri ? "🔺 삼각형 아랫선" : "📏 채널"}: <b style="color:${q.st === "below" ? "var(--warn-ink)" : "inherit"}">${q.st === "below" ? "지지선 아래로 이탈" : q.st === "above" && !tri ? "저항선 위" : tri ? "아랫선 위" : "채널 안"}</b> ${q.run}${u}째 — 지지선 ${fmt(q.lo)} (${sg((x.last / q.lo - 1) * 100, 1)})${tri ? "" : ` · 저항선 ${fmt(q.up)} (${sg((x.last / q.up - 1) * 100, 1)})`}`
+      + `<div class="src">${q.a >= 0 ? t[q.a] : ""} 저점과 ${t[q.b]} 저점을 이은 지지선 (오르는 동안 안 깨짐 · 꼬리 1% 는 봐줌)${tri ? "" : " · 저항선은 같은 기울기"}${q.was_above && q.st !== "above" && !tri ? " · 한때 저항선 위로 올라갔다가 다시 내려옴" : ""}</div>`);
+    if (D) lines.push(`${tri ? "🔺 삼각형 윗선" : "📏 내려오는 채널"}: <b style="color:${D.st === "below" ? "var(--good)" : D.st === "above" ? "var(--warn-ink)" : "inherit"}">${D.st === "below" ? "윗선 위로 돌파" : D.st === "above" && !tri ? "아랫선 아래로 이탈" : tri ? "윗선 아래" : "채널 안"}</b> ${D.run}${u}째 — 윗선 ${fmt(D.top)} (${sg((x.last / D.top - 1) * 100, 1)})${tri ? "" : ` · 아랫선 ${fmt(D.bot)} (${sg((x.last / D.bot - 1) * 100, 1)})`}`
+      + `<div class="src">${D.a >= 0 ? t[D.a] : ""} 고점과 ${t[D.b]} 고점을 이은 내려오는 윗선 (내려오는 동안 안 뚫림 · 꼬리 1% 는 봐줌)${tri ? " · 윗선은 내려오고 아랫선은 올라와 모이는 모양" : " · 아랫선은 같은 기울기"} · 돌파 뒤 다시 선 아래로 돌아오면 '가짜 돌파'</div>`);
     const M = x.mm;  // Ⓜ M자 (쌍봉): 고점과 고점·저점과 저점이 낮아짐 (사용자 11/6 EWY 주봉 그림)
     if (M) lines.push(`Ⓜ M자(쌍봉): <b style="color:${M.st === "form" ? "inherit" : "var(--warn-ink)"}">${{ below: "고점도 저점도 낮아짐 — 가운데 골(목선) 아래", dipped: "목선 아래로 갔다가 다시 위", form: "두 번째 고점이 더 낮음 · 목선은 아직 위" }[M.st]}</b>`
       + `<div class="src">고점 ${t[M.a]} ${fmt(M.A)} → ${t[M.c]} ${fmt(M.C)} (<b>${sg(M.lh, 1)}</b>) · 저점 ${t[M.b]} ${fmt(M.B)} → ${t[M.d]} ${fmt(M.D)} (<b>${sg(M.ll, 1)}</b>) · 목선 = 두 고점 사이 가장 낮은 종가 ${fmt(M.B)}, 지금 ${sg((x.last / M.B - 1) * 100, 1)}</div>`);
@@ -7118,8 +7121,14 @@ function drawHTML(list, at) {
       if (p) g += `<path d="${path(p.path.map((v, j) => [p.a + j, v]))}" transform="translate(0,7)" fill="none" stroke="var(--good)" stroke-width="9" stroke-opacity=".3" stroke-linecap="round" stroke-linejoin="round"/>`;
       if (q) {
         const i0 = Math.max(0, q.a), ln = (k) => path(Array.from({ length: N - i0 }, (_, j) => [i0 + j, Math.exp(q.la + q.s * (i0 + j - q.a) + k)]));
-        g += `<path d="${ln(0)}" fill="none" stroke="var(--s7)" stroke-width="2.5" opacity=".8"/><path d="${ln(q.off)}" fill="none" stroke="var(--s7)" stroke-width="2.5" opacity=".8"/>`
+        g += `<path d="${ln(0)}" fill="none" stroke="var(--s7)" stroke-width="2.5" opacity=".8"/>${tri ? "" : `<path d="${ln(q.off)}" fill="none" stroke="var(--s7)" stroke-width="2.5" opacity=".8"/>`}`
           + [q.a, q.b].filter((i) => i >= 0).map((i) => `<circle cx="${X(i)}" cy="${Y(Math.exp(q.la + q.s * (i - q.a)))}" r="4" fill="var(--s7)"/>`).join("");
+      }
+      if (D) {  // 뒤집은 값: 진짜 가격 = exp(−(la + s·(i−a) [+ off]))
+        const i0 = Math.max(0, D.a), v = (i, k) => Math.exp(-(D.la + D.s * (i - D.a) + k)), ln = (k) => path(Array.from({ length: N - i0 }, (_, j) => [i0 + j, v(i0 + j, k)]));
+        g += `<path d="${ln(0)}" fill="none" stroke="var(--s7)" stroke-width="2.5" opacity=".8"/>${tri ? "" : `<path d="${ln(D.off)}" fill="none" stroke="var(--s7)" stroke-width="2.5" opacity=".8"/>`}`
+          + [D.a, D.b].filter((i) => i >= 0).map((i) => `<circle cx="${X(i)}" cy="${Y(v(i, 0))}" r="4" fill="var(--s7)"/>`).join("")
+          + (D.st === "below" ? `<circle cx="${X(N - 1)}" cy="${Y(x.last)}" r="14" fill="none" stroke="var(--s7)" stroke-width="3"/>` : "");
       }
       if (w2 && Math.abs(w2.gap) <= 5) g += `<circle cx="${X(N - 1)}" cy="${Y(w2.v)}" r="14" fill="none" stroke="#2f6db5" stroke-width="3"/>`;
       if (m && !wk && Math.abs(m.gap) <= 3) g += `<circle cx="${X(N - 1)}" cy="${Y(m.v)}" r="14" fill="none" stroke="var(--good)" stroke-width="3"/>`;
@@ -7129,7 +7138,7 @@ function drawHTML(list, at) {
     const ref = p ? (p.st === "handle" || p.st === "out" ? { v: p.R, t: "손잡이 고점" } : { v: p.H, t: "컵 왼쪽 고점" }) : null;
     // 📅 일봉·주봉·월봉·연봉 (사용자 11/4) — 기본 봉엔 계산한 선까지, 다른 봉은 캔들 + 이평선만 (board.py draw tfs)
     const TFN = { d: "일봉", w: "주봉", m: "월봉", y: "연봉" };
-    const cap = (tf) => (tf === x.tf ? `${wk ? `주봉 2년 · 로그 눈금 · 초록 20주선 · 회색 50주선(≈1년 평균)${w2 ? " · 파랑 200주선(≈4년 평균)" : ""}` : al ? "일봉 약 10개월 · 파랑 5일 · 초록 20일 · 주황 60일 · 빨강 120일선" : "일봉 약 10개월 · 초록 20일선 · 회색 50일선 · 주황 200일선"}${vs ? " · 빨간 띠 = 거래량 지지대" : ""}${q ? " · 보라 = 지지선·저항선" : ""}${p ? " · 연두 띠 = 컵 모양" : ""}${M ? " · 주황 굵은 선 = M자 · 점선 = 목선" : ""}`
+    const cap = (tf) => (tf === x.tf ? `${wk ? `주봉 2년 · 로그 눈금 · 초록 20주선 · 회색 50주선(≈1년 평균)${w2 ? " · 파랑 200주선(≈4년 평균)" : ""}` : al ? "일봉 약 10개월 · 파랑 5일 · 초록 20일 · 주황 60일 · 빨강 120일선" : "일봉 약 10개월 · 초록 20일선 · 회색 50일선 · 주황 200일선"}${vs ? " · 빨간 띠 = 거래량 지지대" : ""}${q || D ? ` · 보라 = ${tri ? "삼각형 윗선·아랫선" : "추세선 (채널)"}` : ""}${p ? " · 연두 띠 = 컵 모양" : ""}${M ? " · 주황 굵은 선 = M자 · 점선 = 목선" : ""}`
       : `${{ d: "일봉 약 10개월", w: "주봉 2년 · 로그 눈금", m: "월봉 10년 · 로그 눈금", y: "연봉 (올해 봉은 진행 중) · 로그 눈금" }[tf]} · 이평선 ${Object.keys(x.tfs[tf]?.ma || {}).join("·")}${{ d: "일", w: "주", m: "개월", y: "년" }[tf]}${tf === "w" ? " (30주선 = 와인스타인 기준선)" : ""} · 계산한 선은 ${TFN[x.tf]}에서만`);
     DRAWBOX[i] = (tf) => (tf === x.tf || x.tfs?.[tf] ? `${tf === x.tf ? candleSVG(x.ch, x.tf, fmt, ref, over) : candleSVG(x.tfs[tf], tf, fmt)}<div class="src">${cap(tf)} · ${esc(x.date)} 종가</div>` : "");
     const tfBtn = `<div class="seg dtfseg" data-di="${i}" style="margin-top:6px">${["d", "w", "m", "y"].filter((k) => k === x.tf || x.tfs?.[k]).map((k) => `<button data-dtf="${k}" class="${k === x.tf ? "on" : ""}">${TFN[k]}</button>`).join("")}</div>`;
