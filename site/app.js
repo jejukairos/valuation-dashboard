@@ -601,9 +601,10 @@ function stockCard(c) {
   }
   // 현재가에 적용된 12개월 선행 EPS·PER (PBR 종목은 BPS·PBR 도): 주가 = EPS × PER
   const pe = [];
-  if (c.fwd_per > 0) pe.push(`12MF EPS ${money(c.price / c.fwd_per, c.currency)} × PER <b>${n(c.fwd_per, 1)}배</b>`);
-  const pbr = (c.fwd_mult?.PBR || {})["12MF"];
-  if (pbr > 0 && (c.methods || []).includes("PBR")) pe.push(`12MF BPS ${money(c.price / pbr, c.currency)} × 12MF PBR <b>${n(pbr, 2)}배</b>`);
+  //   사용자 12/9 "12MF BPS 면 12MF PBR, 12MF EPS 는 그냥 PER?" → 둘 다 12MF 라고 이름 붙임 · BPS 는 반올림한 배수로 거꾸로 나누지 않고 아래 ① 적정주가 칸과 같은 값
+  if (c.fwd_per > 0) pe.push(`12MF EPS ${money(c.price / c.fwd_per, c.currency)} × 12MF PER <b>${n(c.fwd_per, 1)}배</b>`);
+  const pbr = (c.fwd_mult?.PBR || {})["12MF"], b12 = (c.scen?.parts || []).find((p) => p.kind === "PBR" && !p.lab)?.base_val;
+  if (pbr > 0 && (c.methods || []).includes("PBR")) pe.push(`12MF BPS ${money(b12 > 0 ? b12 : c.price / pbr, c.currency)} × 12MF PBR <b>${n(b12 > 0 ? c.price / b12 : pbr, 2)}배</b>`);
   // 📐 PEG (사용자 11/11): 12MF PER ÷ ② 보정값 성장률(시킹알파 3~5년) + 사람들이 많이 보는 값 (Finviz 자동 · 시킹알파 화면은 somong.yaml my.sa_peg 에 적은 값)
   //    미국은 모든 종목 (사용자 11/11): 보정값이 없으면 Finviz 5년 성장률로, 12MF EPS 적자면 '-' + 이유
   const gB = (c.scen?.ways || []).find((w) => w.name === "보정값")?.g, fv5 = c.us_tpl?.finviz_5y, fvp = c.us_tpl?.finviz_peg, sp = smData(c)?.my?.sa_peg;
@@ -780,21 +781,25 @@ function pbrFloors(m, W = 26) {  // 좌우 26주(반년) 안에서 가장 낮고
 function pbrFloorHTML(d, c) {
   const b = d.bands?.PBR;
   if (!b?.mult?.length) return `<div class="src">PBR 밴드 자료가 없어요</div>`;
-  const m = b.mult, p = b.price, ds = b.dates, L = m.length - 1, fl = pbrFloors(m);
+  // 사용자 12/9 "바닥 기록을 FY PBR 로 보는 게 정확해?" → 12MF PBR 로 바꿈: FY 는 1월엔 '1년 뒤 BPS', 12월엔 '지금 BPS' 로 나눠 시점마다 잣대가 달라짐
+  //   (BPS 가 해마다 두 배로 느는 하이닉스는 차이가 큼) · 12MF 는 언제나 '12개월 뒤 BPS' 라 바닥끼리 비교가 됨 + 들은 기준(1.0·1.2배)·카드 숫자와 같은 잣대 · 자료가 모자라면 FY 그대로
+  const S = per12mfSeries(d, "all", "bps")?.pts.filter((x) => x[1] != null), f12s = S?.length >= 60, KN = f12s ? "12MF PBR" : "FY PBR";
+  const m = f12s ? S.map((x) => x[1] / x[2]) : b.mult, p = f12s ? S.map((x) => x[1]) : b.price, ds = f12s ? S.map((x) => x[0]) : b.dates, L = m.length - 1, fl = pbrFloors(m);
   if (!fl.length) return `<div class="src">뚜렷한 바닥을 못 찾았어요</div>`;
   const chg = (i, w) => (p[Math.min(L, i + w)] && i + w <= L ? pct((p[i + w] / p[i] - 1) * 100, 0, true) : "-");
   const vals = fl.map((i) => m[i]).sort((a, z) => a - z), mid = vals[vals.length >> 1], f12 = (c.fwd_mult?.PBR || {})["12MF"];
-  const rows = fl.map((i) => `<tr><td style="text-align:left">${esc(ds[i].slice(0, 7))}</td><td><b>${n(m[i], 2)}배</b></td><td>${n(p[i])}</td><td>${chg(i, 26)}</td><td>${chg(i, 52)}</td></tr>`).join("");
+  // TTM 칸 = 그때 순자산(확정 연말 BPS 사이를 이음)으로 나눈 값 — 12MF 의 지난 값은 '나중에 확정된 BPS' 라 그 뒤 BPS 가 급증한 해(25년)는 그때 본 값보다 낮게 나옴 → 둘을 나란히
+  const G = f12s ? gapSeries(d, "all", "bps")?.pts : null, tr = (i) => (G?.length === m.length && G[i][1] > 0 ? G[i][1] : null);
+  const rows = fl.map((i) => `<tr><td style="text-align:left">${esc(ds[i].slice(0, 7))}</td><td><b>${n(m[i], 2)}배</b></td>${G ? `<td>${tr(i) ? n(tr(i), 2) + "배" : "-"}</td>` : ""}<td>${n(p[i])}</td><td>${chg(i, 26)}</td><td>${chg(i, 52)}</td></tr>`).join("");
   const mk = (PBR?.items || []).find((x) => x.code === d.code)?.marks || [];
   const heard = mk.filter((x) => /바닥/.test(x[1])).map((x) => `${n(x[0], 1)}배 ${esc(x[1])}`).join(" · ");
-  // 사용자 12/9 "FY PBR 이 Fwd PBR 이야?" — FY = 회계연도(그해 1~12월), 앞 12개월(12MF)과 다름을 숫자 옆에 바로
   const fwd = b.basis === "forward", yy = ds[L].slice(2, 4);
-  const basis = fwd ? "주가 ÷ 그해 연말 BPS (FY = 회계연도 · 지난해들은 실제 BPS, 올해는 연말 추정치 · 1월 1일에 다음 해 BPS 로 넘어감)" : "주가 ÷ 그때 이미 발표된 BPS";
-  return `<div class="note" style="margin-top:4px">지금 FY PBR <b>${n(m[L], 2)}배</b>${fwd ? ` <span class="src">(주가 ÷ ${yy}년 말 예상 BPS ${n(p[L] / m[L])}원)</span>` : ""} · 지난 바닥들 가운데 값 <b>${n(mid, 2)}배</b> (지금보다 ${pct((mid / m[L] - 1) * 100, 0, true)}) · 바닥 범위 ${n(vals[0], 2)} ~ ${n(vals.at(-1), 2)}배</div>
-    ${heard ? `<div class="note">🗣 들은 기준 (12MF): ${heard} · 지금 12MF PBR <b>${f12 ? n(f12, 2) + "배" : "-"}</b>${f12 ? mk.filter((x) => /바닥/.test(x[1])).map((x) => ` · ${n(x[0], 1)}배까지 ${pct((x[0] / f12 - 1) * 100, 0, true)}`).join("") : ""} <span class="src">(🧮 PBR 탭 기준선)</span></div>` : ""}
-    <div class="tbl-wrap"><table class="compact" style="width:100%;margin-top:4px"><thead><tr><th style="text-align:left">바닥</th><th>FY PBR</th><th>그때 주가</th><th>6개월 뒤</th><th>1년 뒤</th></tr></thead><tbody>${rows}</tbody></table></div>
-    <div class="kidbox" style="margin-top:6px">🐣 PBR 은 '회사 순자산의 몇 배에 거래되나'예요. 과거에 비슷한 PBR 에서 여러 번 하락이 멈추고 다시 올랐다면, 그 근처를 '바닥권'으로 봐요. 다만 이익이 크게 줄거나(적자) 업황이 나빠지면 바닥이 더 내려가기도 해요.</div>
-    <div class="note src">FY PBR = ${basis} · 주간 · ${esc(ds[0].slice(0, 4))}년~ · 바닥 = 앞뒤 반년 중 가장 낮고, 그 뒤 반년 안에 PBR 이 15% 넘게 다시 오른 주 · 12MF PBR(카드 위 숫자)과는 기준이 달라 숫자가 달라요 · 참고용 (매수·매도 추천 아님)</div>`;
+  const basis = f12s ? "주가 ÷ 그때부터 12개월 뒤 BPS (올해 말·내년 말 BPS 를 남은 달 수만큼 섞음 · 지난해들은 실제 BPS, 올해·내년은 추정치 · 카드 맨 위 12MF PBR 과 같은 잣대)"
+    : fwd ? "주가 ÷ 그해 연말 BPS (FY = 회계연도 · 지난해들은 실제 BPS, 올해는 연말 추정치 · 1월 1일에 다음 해 BPS 로 넘어감)" : "주가 ÷ 그때 이미 발표된 BPS";
+  return `<div class="note" style="margin-top:4px">지금 ${KN} <b>${n(m[L], 2)}배</b> <span class="src">(주가 ÷ ${f12s ? "앞 12개월" : `${yy}년 말 예상`} BPS ${n(p[L] / m[L])}원)</span>${tr(L) ? ` · 지금 TTM PBR <b>${n(tr(L), 2)}배</b> <span class="src">(÷ 지금 순자산)</span>` : ""} · 지난 바닥들 가운데 값 <b>${n(mid, 2)}배</b> (지금보다 ${pct((mid / m[L] - 1) * 100, 0, true)}) · 바닥 범위 ${n(vals[0], 2)} ~ ${n(vals.at(-1), 2)}배</div>
+    ${heard ? `<div class="note">🗣 들은 기준 (12MF): ${heard}${f12 ? mk.filter((x) => /바닥/.test(x[1])).map((x) => ` · ${n(x[0], 1)}배까지 ${pct((x[0] / f12 - 1) * 100, 0, true)}`).join("") : ""} <span class="src">(🧮 PBR 탭 기준선)</span></div>` : ""}
+    <div class="tbl-wrap"><table class="compact" style="width:100%;margin-top:4px"><thead><tr><th style="text-align:left">바닥</th><th>${KN}</th>${G ? '<th>TTM PBR<br><span class="src">그때 순자산</span></th>' : ""}<th>그때 주가</th><th>6개월 뒤</th><th>1년 뒤</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="note src">${KN} = ${basis} · 주간 · ${esc(ds[0].slice(0, 4))}년~ · 바닥 = 앞뒤 반년 중 가장 낮고, 그 뒤 반년 안에 PBR 이 15% 넘게 다시 오른 주${G ? " · ⚠ 12MF 의 지난 값은 <b>나중에 확정된 BPS</b> 로 계산해요 — 그 뒤 BPS 가 급증한 해(25년)는 그때 사람들이 본 값보다 낮게 나와요. TTM 칸(그때 순자산 기준)은 그런 뒤늦은 정보가 없어요" : ""} · 이익이 크게 줄면 바닥이 더 내려가기도 해요 · 참고용 (매수·매도 추천 아님)</div>`;
 }
 // ② 지난 10년 밴드 위치 (사용자 11/6: 주가 그림 아래로 · 무슨 PER 인지 눌러서 근거) — collector main.py band_info
 const BAND_NM = { PER: "PER", PBR: "FY PBR", DIV: "배당수익률" };  // FY PBR = 그해 연말 BPS 기준 (KLAB 과 같은 이름)
@@ -1995,6 +2000,7 @@ const mktOf = (code) => (/^\d/.test(String(code || "")) ? "KR" : "US");
 function renderTop() {
   $("#estAlert").innerHTML = saAlertHTML() + estAlertHTML();
   $("#patAlert").innerHTML = patAlertHTML();
+  maLearnFill();  // 자료가 오면 📐 칸을 배운 신호 전부로 바꿈
   const own = (DASH?.stocks || []).filter((c) => grp(c) === "보유" && (c.market === "US" ? "US" : "KR") === MKT);
   // 🇺🇸 보유 (사용자 11/11): 📍 지도·비교표·카드를 위로, 🚀 이익 증가율 · 빅테크 현금흐름·캐펙스는 카드 아래로
   const acc = accelHTML(own), map = dotMapHTML(own, "보유", MKT), us = MKT === "US";
@@ -6818,19 +6824,33 @@ document.addEventListener("click", (e) => {  // 업종 줄을 누르면 표 아�
     <div style="margin-top:4px;line-height:1.7"><span class="src">시총 큰 순 (1주 변화):</span> ${L.map((r) => `<span style="white-space:nowrap">${r.r0}. ${nm(r)}${r.p5 == null ? "" : ` <span class="${kcol(r.p5)}">${sg(r.p5, 0)}</span>`}</span>`).join(" · ")}</div></div>`;
   det.scrollIntoView({ block: "nearest", behavior: "smooth" });
 });
+// 신호 꼬리표·상태 칩 — 📶 차트 신호 탭과 💼 보유 탭 📐 칸(maLearnFill)이 같이 씀
+const maPill = (e, big) => `<span class="pill ${e.up ? "green" : "red"}" style="font-size:${big ? 13 : 11.5}px;white-space:nowrap">${e.up ? "▲" : "▼"} ${esc(MA_K[e.k] || e.k)}</span>`;
+const maChips = (s) => [s.align ? `<span class="qtag" style="${s.align === "정배열" ? "background:var(--good-bg);color:var(--good-ink)" : s.align === "역배열" ? "background:var(--bad-bg);color:var(--bad-ink)" : ""}">${s.align}${s.ad ? ` ${s.ad}일째` : ""}</span>` : "",
+  ...[[100, "100일선(≈20주선)"], [200, "200일선"]].map(([n, t]) => (s[`a${n}`] == null ? "" : `<span class="qtag">${t} ${s[`a${n}`] ? "위" : "아래"} ${s[`d${n}`]}일</span>`)),
+  s.w200 == null ? "" : `<span class="qtag">200주선보다 ${s.w200 >= 0 ? "+" : ""}${s.w200}%</span>`,  // 12/5: 200주선(침체 방어선)까지 거리 · 주봉 RSI 는 30 아래·70 위일 때만
+  s.wrsi <= 30 || s.wrsi >= 70 ? `<span class="qtag" style="${s.wrsi <= 30 ? "background:var(--good-bg);color:var(--good-ink)" : "background:var(--bad-bg);color:var(--bad-ink)"}">주봉 RSI ${s.wrsi}</span>` : "",
+  s.ath == null ? "" : `<span class="qtag">🌕 올타임하이보다 ${s.ath >= 0 ? "+" : ""}${s.ath}%</span>`].join(" ");
+// 사용자 12/9 "차트는 우리가 학습한 것들을 보여 줘" → 💼 보유 탭 📐 칸을 그동안 배운 신호 전부로 (이평 배열·200일선·크로스·역헤드앤숄더·컵앤핸들·쐐기·RSI 다이버전스·200주선·전고점·올타임하이 = 📶 차트 신호 탭과 같은 자료)
+//   보유 종목마다 큰 신호 먼저 · 신호 없는 종목은 상태 칩만 · 줄을 누르면 주봉 차트 (patrow)
+async function maLearnFill(list = (DASH?.stocks || []).filter((c) => mktOf(c.code) === MKT && c.group === "보유")) {
+  const mk = MKT, el = $("#patAlert");
+  if (!MAS_D) MAS_D = await fetch("data/ma_signals.json?t=" + Date.now(), { cache: "no-store" }).then((r) => r.json()).catch(() => ({}));
+  const by = new Map((MAS_D.rows || []).map((r) => [r.code, r])), L = list.map((c) => by.get(c.code)).filter(Boolean).sort((a, b) => b.score - a.score);
+  if (!L.length || mk !== MKT || !el) return;  // 자료가 없으면 예전 '주봉 차트 모양' 칸 그대로
+  const E = L.flatMap((r) => r.ev), row = (r) => `<li style="margin-top:6px"><details class="patrow" data-code="${esc(r.code)}"><summary><a href="#stock/${esc(r.code)}"><b>${esc(r.name)}</b></a> ${r.ev.map((e) => maPill(e)).join(" ") || '<span class="src">새 신호 없음</span>'} <span class="src">▾ 차트</span>
+    ${r.ev.map((e, i) => `<div class="${i ? "src" : ""}" style="margin:2px 0 0 4px${i ? "" : ";font-size:14px"}">${e.up ? "▲" : "▼"} ${esc(e.t)}</div>`).join("")}<div style="margin:3px 0 0 4px">${maChips(r.st)}</div></summary><div class="cbox"></div></details></li>`;
+  el.innerHTML = `<details class="card" style="margin-bottom:12px" open><summary><b>📐 차트 신호 — 배운 것들로 본 보유 종목</b> <span class="src">신호 ${L.filter((r) => r.ev.length).length}곳 / ${L.length}곳 · <b style="color:var(--good-ink)">▲ 오르는 쪽 ${E.filter((e) => e.up).length}</b> · <b style="color:var(--bad-ink)">▼ 내리는 쪽 ${E.filter((e) => !e.up).length}</b> · 큰 신호 먼저 · ${esc((MAS_D.date?.[mk] || "").slice(5))} 종가 · 줄을 누르면 주봉 차트 · 자세히는 <a href="#masig">📶 차트 신호 탭</a> · 참고용</span></summary>
+    <ul class="irl" style="list-style:none;padding-left:2px">${L.map(row).join("")}</ul></details>`;
+}
 async function renderMaSig() {
   const box = $("#masigBody"), host = $("#masigCh");
   $("#masigView").append(host); host.hidden = true;  // 큰 차트 칸이 줄 사이에 가 있으면 먼저 꺼냄 (아래에서 줄을 새로 그려도 차트 묶음이 안 지워지게)
   if (!MAS_D) MAS_D = await fetch("data/ma_signals.json?t=" + Date.now(), { cache: "no-store" }).then((r) => r.json()).catch(() => ({}));
   const R = MAS_D.rows || [], PH = phHTML(await srGet());  // 🧭 섹터 단계판 (🔥 먼저 볼 것 바로 아래)
   if (!R.length) { box.innerHTML = `<div class="empty">아직 신호 자료가 없어요 (평일 아침·장 마감 뒤에 만들어져요).</div>`; return; }
-  const pill = (e, big) => `<span class="pill ${e.up ? "green" : "red"}" style="font-size:${big ? 13 : 11.5}px;white-space:nowrap">${e.up ? "▲" : "▼"} ${esc(MA_K[e.k] || e.k)}</span>`;
+  const pill = maPill, chips = maChips;
   const nm = (r) => `${r.g !== "업종" && r.g !== "지수" ? `<a href="#stock/${esc(r.code)}"><b style="font-size:16px">${esc(r.name)}</b></a>` : `<b style="font-size:16px">${esc(r.name)}</b>`} <span class="src">${r.mkt === "US" ? "🇺🇸" : "🇰🇷"}${r.sec ? ` ${esc(r.sec)}` : ""}</span>`;
-  const chips = (s) => [s.align ? `<span class="qtag" style="${s.align === "정배열" ? "background:var(--good-bg);color:var(--good-ink)" : s.align === "역배열" ? "background:var(--bad-bg);color:var(--bad-ink)" : ""}">${s.align}${s.ad ? ` ${s.ad}일째` : ""}</span>` : "",
-    ...[[100, "100일선(≈20주선)"], [200, "200일선"]].map(([n, t]) => (s[`a${n}`] == null ? "" : `<span class="qtag">${t} ${s[`a${n}`] ? "위" : "아래"} ${s[`d${n}`]}일</span>`)),
-    s.w200 == null ? "" : `<span class="qtag">200주선보다 ${s.w200 >= 0 ? "+" : ""}${s.w200}%</span>`,  // 12/5: 200주선(침체 방어선)까지 거리 · 주봉 RSI 는 30 아래·70 위일 때만
-    s.wrsi <= 30 || s.wrsi >= 70 ? `<span class="qtag" style="${s.wrsi <= 30 ? "background:var(--good-bg);color:var(--good-ink)" : "background:var(--bad-bg);color:var(--bad-ink)"}">주봉 RSI ${s.wrsi}</span>` : "",
-    s.ath == null ? "" : `<span class="qtag">🌕 올타임하이보다 ${s.ath >= 0 ? "+" : ""}${s.ath}%</span>`].join(" ");
   const card = (r) => `<div class="msrow"><div><div>${nm(r)} ${pill(r.ev[0], true)}</div>
     <div style="margin-top:3px;font-size:14.5px"><b>${esc(r.ev[0].t)}</b></div>
     ${r.ev.slice(1).map((e) => `<div class="src" style="margin-top:2px">${pill(e)} ${esc(e.t)}</div>`).join("")}
@@ -8313,9 +8333,13 @@ function estAlertHTML(list = (DASH?.stocks || []).filter((c) => mktOf(c.code) ==
   const L = list.filter((c) => c.est?.sig);
   if (!L.length) return "";
   const cnt = (s) => L.filter((c) => c.est.sig === s).length, turn = L.filter((c) => /전환|꺾임/.test(c.est.sig));
-  return `<div class="card" style="margin-bottom:12px"><b>📈 이익 추정치 방향</b> <span class="src">증권사 예상 이익이 올라가면 기대감·수급이 따라올 수 있어요 · 매일 갱신 · 참고용</span>
-    <div style="margin-top:4px">${Object.keys(EST_ORD).filter(cnt).map((s) => `<div style="margin-top:4px">${s} <b>${cnt(s)}</b>: ${L.filter((c) => c.est.sig === s).sort((a, b) => (b.est["1개월"] ?? 0) - (a.est["1개월"] ?? 0)).map((c) => `<span style="white-space:nowrap"><a href="#stock/${esc(c.code)}">${esc(c.name)}</a> ${estP(c.est["1개월"])}</span>`).join(" · ")}</div>`).join("")}
-      <div class="src" style="margin-top:3px">${Object.keys(EST_ORD).filter((s) => !cnt(s)).map((s) => `${s} 0`).join(" · ")}${Object.keys(EST_ORD).some((s) => !cnt(s)) ? " · " : ""}숫자 = 1개월 동안 예상 이익이 바뀐 폭 (한국 = 영업이익 · 미국 = EPS, 종목 카드 📈 칸과 같음)</div></div>  <!-- 사용자 12/5 "방향이 달라진 게 무엇인지 보여 줘야" → 개수만 말고 종목 이름 -->
+  // 사용자 12/9 "이익 추정치가 어떻게 바뀐 건지 구체적으로" → 종목마다 한 줄: 몇 년 무슨 이익이 한 달 전 얼마 → 지금 얼마 · 3개월 폭 · 마지막으로 바뀐 날
+  const ev = (v, un) => (un === "$" ? `$${n(v, 2)}` : v >= 1e4 ? `${n(v / 1e4, 2)}조` : `${n(v, 0)}억`);
+  const one = (c) => { const e = c.est, now = e.yrs?.[e.y]?.[1] ?? e.v?.[1], p = e["1개월"], ago = now > 0 && p != null ? now / (1 + p / 100) : null;
+    return `<li><a href="#stock/${esc(c.code)}"><b>${esc(c.name)}</b></a> ${esc(e.y)}E ${esc(e.what)} ${ago ? `<span class="src">${ev(ago, e.un)} →</span> ` : ""}${now > 0 ? `<b>${ev(now, e.un)}</b> ` : ""}${estP(p)} <span class="src">(1개월${e["1주"] != null ? ` · 1주 ${estP(e["1주"])}` : ""}${e["3개월"] != null ? ` · 3개월 ${estP(e["3개월"])}` : ""}${e.cd ? ` · 마지막으로 바뀐 날 ${esc(e.cd.slice(5).replace("-", "/"))}` : ""})</span></li>`; };
+  return `<div class="card" style="margin-bottom:12px"><b>📈 이익 추정치 방향</b> <span class="src">증권사 예상 이익 평균(컨센서스)이 얼마에서 얼마로 바뀌었나 · 한국 = 영업이익 · 미국 = EPS · 매일 갱신 · 참고용</span>
+    <div style="margin-top:4px">${Object.keys(EST_ORD).filter(cnt).map((s) => `<div style="margin-top:6px">${s} <b>${cnt(s)}</b></div><ul class="irl" style="margin:2px 0">${L.filter((c) => c.est.sig === s).sort((a, b) => (b.est["1개월"] ?? 0) - (a.est["1개월"] ?? 0)).map(one).join("")}</ul>`).join("")}
+      <div class="src" style="margin-top:3px">${Object.keys(EST_ORD).filter((s) => !cnt(s)).map((s) => `${s} 0`).join(" · ")}${Object.keys(EST_ORD).some((s) => !cnt(s)) ? " · " : ""}굵은 % = 1개월 동안 바뀐 폭 (종목 카드 📈 칸과 같음) · 어느 증권사가 바꿨는지는 종목 카드 📄 리포트의 '이익 추정' 줄</div></div>
     ${turn.length ? `<ul class="irl">${turn.map((c) => `<li><a href="#stock/${esc(c.code)}">${esc(c.name)}</a> <b>${esc(c.est.sig)}</b> — ${esc(c.est.y)}년 ${esc(c.est.what)} 예상 1주 ${estP(c.est["1주"])} · 1개월 ${estP(c.est["1개월"])}</li>`).join("")}</ul>` : ""}</div>`;
 }
 /* ---------- 📐 주봉 차트 모양 (collector/patterns.py → stocks/{코드}.json pattern · 카드 pat) — 조건에 맞는 모양만 알려 줌, 매수·매도 판단 아님 ---------- */
@@ -8873,6 +8897,7 @@ let DG = null;
 const dgGet = async () => { if (!DG) { try { DG = await (await fetch("data/rep_digest.json?t=" + Date.now(), { cache: "no-store" })).json(); } catch (_) { DG = { stocks: {} }; } } return DG; };
 const GRP_ORD = { 보유: 0, 공동: 1, 관심: 2 }, DIR_ORD = { 상향: 0, 신규: 1, 유지: 2, 하향: 4 };
 const cleanT = (t) => (t || "").replace(/^[^)]*\([0-9A-Z]{6}\)\s*/, "");
+const rateK = (s) => { s = (s || "").toLowerCase().replace(/\s/g, ""); return /strong|적극/.test(s) ? "sb" : /buy|매수|outperform|overweight|비중확대/.test(s) ? "b" : /hold|중립|보유|neutral|marketperform/.test(s) ? "h" : /sell|매도|underperform|비중축소/.test(s) ? "s" : ""; };  // 'Buy'='매수' 처럼 말만 다른 건 같은 의견
 const rateH = (x) => (x.rating_prev ? `<span class="src">${esc(x.rating_prev)} →</span> <b style="color:var(--warn-ink)">${esc(x.rating)}</b>` : esc(x.act ? `${x.act} · ${x.rating || ""}` : x.rating || ""));
 function repMerge(code, r) {
   const rows = [], gap = (a, b) => Math.abs(new Date(a) - new Date(b)) / 864e5;
@@ -8897,14 +8922,25 @@ function repMerge(code, r) {
   // 방향: 목표가 비교 → 채널이 적은 방향 → 미국 의견 변경(신규 = 커버리지 시작, 상향·하향 = 의견 올림·내림) → 제목에 '커버리지 개시'
   rows.forEach((x) => { x.dir = x.tp && x.tp_prev ? (x.tp > x.tp_prev ? "상향" : x.tp < x.tp_prev ? "하향" : "유지") : x.tp_dir || { 신규: "신규", 상향: "상향", 하향: "하향", 유지: "유지", 재확인: "유지" }[x.act] || (/커버리지\s*개시|신규\s*커버|Initiat/i.test(x.t || "") ? "신규" : ""); });
   rows.sort((a, b) => b.d.localeCompare(a.d) || (DIR_ORD[a.dir] ?? 3) - (DIR_ORD[b.dir] ?? 3) || (b.hm || "").localeCompare(a.hm || ""));
-  rows.forEach((x, i) => { x.prev = rows.slice(i + 1).filter((y) => fKey(y.firm) === fKey(x.firm) && y.d < x.d).slice(0, 3); });  // 같은 증권사 지난 리포트 (최신이 앞) — 사용자 11/28 "그 증권사·위원의 리포트 추이"
+  // 같은 증권사 지난 리포트 (최신이 앞) — 사용자 11/28 "그 증권사·위원의 리포트 추이" · 12/9 "6개월간 목표가·의견 바꾼 것 다" → 6개월 안 전부
+  rows.forEach((x, i) => { const d6 = new Date(Date.parse(x.d) - 183 * 864e5).toISOString().slice(0, 10); x.prev = rows.slice(i + 1).filter((y) => fKey(y.firm) === fKey(x.firm) && y.d < x.d && y.d >= d6); });
   return rows;
 }
 // 🧭 같은 증권사 지난 리포트 → 이번: 목표가 길 + 근거·어조·쓴 사람이 바뀌었나 (요약이 있는 리포트끼리만 비교)
 function repHist(x, mkt) {
   const P = x.prev || [], g = x.dg || {};
-  if (!P.length) return `<div class="rpt src">🧭 이 증권사의 지난 리포트는 자료(최근 1년)에 없어요</div>`;
-  const path = [...P].reverse().map((y) => `${mdDay(y.d)} ${y.tp ? tpTxt(y.tp, mkt) : "목표가 없음"}`).join(" → ") + ` → <b>이번 ${x.tp ? tpTxt(x.tp, mkt) : "목표가 없음"}</b>`;
+  if (!P.length) return `<div class="rpt src">🧭 이 증권사의 지난 6개월 리포트는 자료에 없어요 (한경 목록은 종목당 최근 30개 · 텔레그램·요약 글 포함)</div>`;
+  // 6개월 흐름: 목표가·투자의견이 바뀐 리포트만 잇고, 같은 값 그대로인 리포트는 '유지 N번'으로 셈
+  const S = [...P].reverse().concat([x]), st = [];
+  let keep = 0;
+  S.forEach((y, i) => {
+    const p = S[i - 1], rc = p && rateK(y.rating) && rateK(p.rating) && rateK(y.rating) !== rateK(p.rating);
+    if (p && y !== x && y.tp === p.tp && !rc) { keep++; return; }
+    const ar = p?.tp && y.tp && y.tp !== p.tp ? (y.tp > p.tp ? '<b style="color:var(--good-ink)">▲</b>' : '<b style="color:var(--bad-ink)">▼</b>') : p && y.tp && y.tp === p.tp ? "＝" : "";
+    const t = `${mdDay(y.d)} ${ar}${y.tp ? tpTxt(y.tp, mkt) : "목표가 없음"}${rc ? ` <b style="color:var(--warn-ink)">(${esc(p.rating)} → ${esc(y.rating)})</b>` : !p && y.rating ? ` ${esc(y.rating)}` : ""}`;
+    st.push(y === x ? `<b>이번 ${t}</b>` : t);
+  });
+  const path = `<b>6개월 ${S.length}번</b> ${st.join(" → ")}${keep ? ` <span style="opacity:.8">· 그사이 같은 목표가 ${keep}번</span>` : ""}`;
   const p = P.find((y) => y.dg), pg = p?.dg || {}, w0 = P[0].who || P[0].dg?.who, w1 = x.who || g.who;
   const wk = (s) => s.replace(/\s*(수석|책임|선임)?\s*(팀장|연구원|위원|애널리스트|센터장|부장|이사|실장|팀)/g, "").split(/[,·\s]+/).filter(Boolean).sort().join();  // '임은영, 문다빈' = '임은영 팀장, 문다빈' (직함만 다른 건 같은 사람 — 사용자 12/5 "중복은 빼 줘")
   const chg = [g.val_chg ? `근거 바뀜: ${esc(g.val_chg)}` : g.val && pg.val && g.val !== pg.val ? `근거: 전(${mdDay(p.d)}) “${esc(pg.val)}” → 이번 “${esc(g.val)}”` : g.val && pg.val ? "근거 계산식은 전과 같음" : "",
@@ -9171,9 +9207,11 @@ const fKey = (f) => (f || "").replace(/^한투/, "한국").replace(/\s/g, "").sl
 const mdDay = (d) => d.slice(5).replace("-", "/");
 function tgDayHTML(code) {
   if (!TGR && !REPS) return "";
-  const d1 = kstDay(6), mkt = mktOf(code), r = REPS?.stocks?.find((s) => s.code === code);  // 사용자 12/5 "어제·오늘 말고 1주일을 추적 · 상세에선 1년치" → 카드 = 최근 7일
+  const mkt = mktOf(code), r = REPS?.stocks?.find((s) => s.code === code);  // 사용자 12/5 "1주일 추적 · 상세에선 1년치" → 12/9 카드 = 최근 30일
   // 사용자 11/6: 기업 리포트만 — 시황·전략·산업분석 글, 업종 리포트(📑 리포트 탭 🏭 산업 칩에 있음), 인터넷 글 대체 목록은 뺌
-  const co = repMerge(code, r).filter((x) => x.d >= d1 && !REP_MACRO.test(x.t || ""));  // 최신 날짜 먼저 · 같은 날이면 상향이 위
+  // 사용자 12/9 "1주 1개는 의미 없음 — 여러 개, 목표가 변동·의견 바뀐 것 먼저" → 최근 30일 · 바뀐 것(상향·하향·신규·의견 변경) 먼저, 같은 묶음 안은 최신 먼저
+  const chgd = (x) => +(/상향|하향|신규/.test(x.dir || "") || !!x.rating_prev);
+  const co = repMerge(code, r).filter((x) => x.d >= kstDay(29) && !REP_MACRO.test(x.t || "")).sort((a, b) => chgd(b) - chgd(a)), nch = co.filter(chgd).length;
   const at = [REPS?.updated_at, TGR?.updated_at, TGR?.api_at, DG?.updated_at].filter(Boolean).map((s) => s.slice(5)).join(" · ");
   // 🧾 텔레그램 AI 채널 '증권사 리포트 종합' (최근 10일) ↔ 우리 한경 목록 같은 기간 (사용자 2026-11-03 크로스체크)
   const sm = tgSort((TGR?.stocks?.[code] || []).filter((x) => x.sum && x.d >= kstDay(9)))[0];
@@ -9185,9 +9223,9 @@ function tgDayHTML(code) {
     sumLine = `<div class="note" style="margin-top:6px">🧾 <b>증권사 리포트 종합</b> <span class="src">${mdDay(sm.d)} 텔레그램 AI 기업분석 채널</span> — ${s.n ? `${s.n}곳` : ""}${tp ? ` · 목표가 ${tp}` : ""}
       <span class="src">↔ 우리 한경 목록 ${mdDay(from)}~${mdDay(sm.d)} ${ours.length}곳 · 상향 ${up} · 하향 ${dn}</span> · <a href="${esc(sm.u)}" target="_blank" rel="noopener">종합 글</a></div>`;
   }
-  const n_ = Math.min(10, co.length);
-  return (n_ ? `<div class="chart-title" style="margin-top:12px"><b>📄 최근 1주 기업 리포트 ${n_}개</b> <span class="src">목표가 먼저 · 같은 날이면 상향이 위 · 눌러서 근거·이익 추정·일정 · 확인 ${esc(at)}</span></div>${co.slice(0, 10).map((x) => repRow(x, mkt)).join("")}`
-    : (() => { const lst = repMerge(code, r).filter((x) => !REP_MACRO.test(x.t || ""))[0]; return `<div class="src" style="margin-top:10px">📄 최근 1주 새 기업 리포트 없음${lst ? ` · 마지막 리포트 ${esc(lst.d.slice(2).replaceAll("-", "/"))} (${Math.round((Date.parse(kstToday()) - Date.parse(lst.d)) / 864e5)}일 전)` : " · 최근 7개월에도 없음"} · 상세 화면에 1년치 · 확인 ${esc(at)}</div>`; })()) + sumLine + revHTML(code);
+  const n_ = Math.min(8, co.length);
+  return (n_ ? `<div class="chart-title" style="margin-top:12px"><b>📄 최근 한 달 기업 리포트 ${co.length}개</b> <span class="src">목표가·의견 바뀐 것 ${nch}개 먼저 · 그다음 유지 · 묶음 안은 최신 먼저${co.length > n_ ? ` · ${n_}개만 (나머지는 상세 1년치)` : ""} · 🧭 = 그 증권사 6개월 흐름 · 확인 ${esc(at)}</span></div>${co.slice(0, n_).map((x) => repRow(x, mkt)).join("")}`
+    : (() => { const lst = repMerge(code, r).filter((x) => !REP_MACRO.test(x.t || ""))[0]; return `<div class="src" style="margin-top:10px">📄 최근 한 달 새 기업 리포트 없음${lst ? ` · 마지막 리포트 ${esc(lst.d.slice(2).replaceAll("-", "/"))} (${Math.round((Date.parse(kstToday()) - Date.parse(lst.d)) / 864e5)}일 전)` : " · 최근 7개월에도 없음"} · 상세 화면에 1년치 · 확인 ${esc(at)}</div>`; })()) + sumLine + revHTML(code);
 }
 const REP_MACRO = /시황|전략|산업\s*분석|Daily|데일리|모닝|마감|매크로|경제|채권|이슈\s*점검/i;  // 기업 리포트만 (시황·업종 글 빼기)
 // 📌 리포트 탭 맨 위 (사용자 11/9): 보유 → 관심 → 공동 묶음마다 최근 7일 기업 리포트를 ▲상향 → 🆕신규(이닛) → ▼하향 → ➖유지 순, 같은 칸 안은 최신이 위
