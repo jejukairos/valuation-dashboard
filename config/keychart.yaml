@@ -2564,6 +2564,51 @@ industry:
           - {t: "올해 채권 발행 1위 아마존 (서울경제)", u: "https://www.sedaily.com/article/20107820"}
           - {t: "오픈AI 조달 목표 100억$ 축소 (로이터·FT, 비즈니스 레코더)", u: "https://www.brecorder.com/news/40446794/openai-slashes-funding-target-by-10-billion-amid-tech-rout-reports"}
           - {t: "오픈AI 기업가치 1.25조$ 로 낮춤 (10/22)", u: "https://thenextweb.com/news/openai-funding-round-1-25tn-uae-coatue"}
+bb:  # 📶 BB 비율 (사용자 12/10 "BB 레이시오를 기판 MLCC 업체뿐 아니라 다른 업체·산업도 트래킹할 수 있는 건 트래킹") → app.js bbHTML: 업종 칸마다 + 📡 신호 탭 추세판 · 국내 전공정 장비 8곳은 fe_backlog.py 가 DART 로 자동 · 해외는 실적 발표 때 손으로 한 칸
+  note: "분기 = 달력 분기 (3Q26 = 26년 7~9월) · 일본·대만 회사 회계 분기를 달력으로 바꿈 · 회사가 밝힌 값이거나 새 주문 ÷ 매출로 우리가 나눈 값 · 무라타·타이요유덴은 콘덴서(MLCC) 부문 BB (메리츠 표와 같은 기준) · 어드반테스트는 분기 주문을 안 밝힘, 레이저텍은 1년치만 (25년 7월~26년 6월 1.03) · 4Q26 숫자는 27년 1~2월 발표"
+  items:
+    murata:
+      n: 무라타
+      g: 기판
+      who: "MLCC 세계 1위 · 콘덴서 부문 (회사 전체 3Q26 1.28)"
+      v: [[2Q25, 1.03], [3Q25, 1.02], [4Q25, 1.12], [1Q26, 1.36], [2Q26, 1.47], [3Q26, 1.39]]
+      src: "결산단신 수주 표 (백만 엔) ÷ 매출로 계산 · 1Q26 = 1년치 − 9개월치"
+      u: "https://www.murata.com/-/media/corporate/about/newsroom/news/irnews/irnews/2026/1030/26q2-e-fls.ashx"
+    taiyo:
+      n: 타이요유덴
+      g: 기판
+      who: "MLCC 일본 2위 · 콘덴서 부문 (회사 전체 3Q26 1.70)"
+      v: [[2Q25, 0.95], [3Q25, 0.88], [4Q25, 1.08], [1Q26, 1.31], [2Q26, 1.72], [3Q26, 1.83]]
+      src: "결산설명회 자료 BB 쪽 (회사 값, 26/11/5)"
+      u: "https://pdf.irpocket.com/C6976/xoA3/DnNg/lBxc/nsxt.pdf"
+    yageo:
+      n: 야교
+      g: 기판
+      who: "MLCC 대만 1위 · 경영진이 설명회에서 말한 어림값 (1Q26 은 1.3 이라는 보도도)"
+      v: [[1Q26, 1.5], [2Q26, 2.2], [3Q26, 2.0]]
+      src: "실적 설명회 경영진 발언 (3Q26 = '2에 가까움') · 디지타임스 5/28"
+      u: "https://uanalyze.com.tw/articles/8967257977"
+    amphenol:
+      n: 암페놀
+      g: 기판
+      who: "AI 서버 커넥터·케이블 1위 (미국)"
+      v: [[2Q25, 0.98], [3Q25, 0.99], [4Q25, 1.31], [1Q26, 1.24], [2Q26, 1.23], [3Q26, 1.19]]
+      src: "회사 실적 발표 BB (3Q26 수주 122억$ ÷ 매출 102억$)"
+      u: "https://www.sec.gov/Archives/edgar/data/0000820313/000110465926087904/aph-20260729xex99d1.htm"
+    asml:
+      n: ASML
+      g: 반도체
+      who: "노광 장비 (네덜란드) · 26년부터 분기 주문을 안 밝혀 4Q25 가 마지막"
+      v: [[2Q25, 0.72], [3Q25, 0.72], [4Q25, 1.35]]
+      src: "순수주 ÷ 순매출 (백만 유로)로 계산"
+      u: "https://www.sec.gov/Archives/edgar/data/937966/000162828026003701/pressreleasefinancialresul.htm"
+    vertiv:
+      n: 버티브
+      g: 전력기기
+      who: "데이터센터 전력·냉각 (미국, 삼성 모덱서스와 같은 일) · 어림값 · 4Q25 뒤 분기 주문 안 밝힘 (3Q26 '주문 +100% 넘음'만)"
+      v: [[2Q25, 1.2], [3Q25, 1.4], [4Q25, 2.9]]
+      src: "회사 실적 발표 (BB 약 ○배)"
+      u: "https://investors.vertiv.com/news/news-details/2026/Vertiv-Reports-Strong-Fourth-Quarter-with-Organic-Orders-Growth-of-252-and-Diluted-EPS-Growth-of-200-Adjusted-Diluted-EPS-37/"
 stock:
   "005930":  # 삼성전자 상세 '🔑 키팩터' 묶음 (사용자 12/10 '모덱서스 인수 이슈 정리')
     key: "메모리 값·HBM 이 주인공 — 12/8 데이터센터 냉각 회사 인수(약 19조 원)로 'AI 인프라' 두 번째 다리를 놓는 중"
