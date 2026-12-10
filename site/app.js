@@ -6602,8 +6602,9 @@ const CHK_Q = [
 const chkLoad = (code) => { try { return JSON.parse(localStorage.getItem("chk:" + code) || "{}"); } catch (_) { return {}; } };
 const chkCnt = (a) => CHK_Q.filter(([k]) => String(a[k] || "").trim()).length;
 // 🧮 캔슬림 점수표 (사용자 12/9 '반장의투자공부' CAN SLIM 글 → "점수표·체크리스트로 보유·관심·공동 종목마다") — data/canslim.json ← collector/canslim.py · 오닐 7가지를 몇 개 갖췄는지 (추천 아님)
-const CSL_K = [["C", "최근 분기 EPS", "1년 전 같은 분기보다 +25% 이상 (흑자 전환 포함)"], ["A", "연간 EPS", "최근 3년 해마다 늘고 연평균 +25% 이상 (확정 실적)"], ["N", "신고가 근처", "52주 최고가의 -15% 안 (신제품·새 경영진은 직접 판단)"],
-  ["S", "거래량", "최근 50거래일 오른 날 거래량 ÷ 내린 날 거래량 > 1"], ["L", "주도주", "6개월 수익률이 시장 지수보다 높음 (한국 코스피 · 미국 S&P500, 칸 숫자 = 차이 %p)"], ["I", "기관·외국인", "한국만: 최근 20거래일 기관+외국인 순매수 > 0 (억원)"], ["M", "시장 방향", "지수가 10주선·40주선(≈50일·200일선) 위 = 상승장"]];
+// 4번째 = ✅ 가 되는 조건 짧게 (사용자 12/10 "조건 하나하나 어떤 조건을 성립해야 하는지도 적어줘" → 머리글에 바로 보이게, 휴대폰은 마우스 올리기가 안 돼서)
+const CSL_K = [["C", "최근 분기 EPS", "1년 전 같은 분기보다 +25% 이상 (흑자 전환 포함)", "1년 전 분기보다 +25% 이상"], ["A", "연간 EPS", "최근 3년 해마다 늘고 연평균 +25% 이상 (확정 실적)", "3년 해마다 늘고 연 +25% 이상"], ["N", "신고가 근처", "52주 최고가의 -15% 안 (신제품·새 경영진은 직접 판단)", "52주 최고가의 -15% 안"],
+  ["S", "거래량", "최근 50거래일 오른 날 거래량 ÷ 내린 날 거래량 > 1", "50일간 오른 날 거래량 ÷ 내린 날 > 1배"], ["L", "주도주", "6개월 수익률이 시장 지수보다 높음 (한국 코스피 · 미국 S&P500, 칸 숫자 = 차이 %p)", "6개월 수익률 > 지수 (+%p)"], ["I", "기관·외국인", "한국만: 최근 20거래일 기관+외국인 순매수 > 0 (억원)", "20일 기관+외국인 순매수 > 0"], ["M", "시장 방향", "지수가 10주선·40주선(≈50일·200일선) 위 = 상승장", "지수가 10주선·40주선 위"]];
 async function cslHTML() {
   const D = await fetch(`data/canslim.json?t=${Date.now()}`, { cache: "no-store" }).then((r) => r.json()).catch(() => null);
   if (!D?.rows) return "";
@@ -6621,12 +6622,12 @@ async function cslHTML() {
       return `<tr><td style="text-align:left"><a href="#stock/${esc(c.code)}"><b>${esc(c.name)}</b></a>${memo}</td><td style="text-align:center${r.sc >= 5 ? ";background:var(--good-bg)" : ""}"><b>${r.sc}</b><span class="src">/7</span></td>${CSL_K.map(([k]) => cell(k, r.k[k])).join("")}</tr>`;
     }).join("");
     const top = L.filter((c) => D.rows[c.code].sc >= 5).length;
-    const t = `<div class="tbl-wrap"><table class="compact"><thead><tr><th>종목</th><th>점수</th>${CSL_K.map(([k, nm]) => `<th title="${esc(nm)}">${k}<br><span class="src" style="font-weight:400">${esc(nm)}</span></th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div>`;
+    const t = `<div class="tbl-wrap"><table class="compact"><thead><tr><th>종목</th><th>점수</th>${CSL_K.map(([k, nm, , ok]) => `<th title="${esc(nm)}" style="vertical-align:top">${k}<br><span class="src" style="font-weight:400">${esc(nm)}</span><div style="font-weight:400;font-size:10.5px;line-height:1.3;color:var(--good, #1a7f37);min-width:64px;white-space:normal">✅ ${esc(ok)}</div></th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div>`;
     const h = `${{ 보유: "💼 보유", 관심: "⭐ 관심", 공동: "🤝 공동자산" }[g]} ${L.length}곳${top ? ` · 5개 이상 ${top}곳` : ""}`;
     return g === "보유" ? `<div class="chart-title" style="margin-top:8px"><b>${h}</b></div>${t}` : `<details class="fvt" style="margin-top:8px"><summary class="chart-title"><b>${h}</b> <span class="src">눌러서 열기</span></summary>${t}</details>`;
   };
   return `<div class="card" style="margin-bottom:12px"><div class="chart-title"><b>🧮 캔슬림(CAN SLIM) 점수표</b> <span class="src">윌리엄 오닐 7가지 · 점수 높은 순 · ${esc(D.updated_at)}</span></div>
-    <div class="kidbox" style="margin:4px 0;font-size:13px">🐣 오닐이 크게 오른 주식 수백 개를 거꾸로 보고 찾은 '오르기 직전 공통점' 7가지예요. 점수는 그중 몇 개를 갖췄는지예요. CAN = 좋은 회사인가 (실적), SLIM = 지금 돈이 몰리나 (거래량·주도주·기관·시장). 오닐은 M(시장)이 ❌이면 나머지가 다 ✅여도 같이 빠질 수 있다고 봤어요. 사라·팔라는 신호가 아니에요.</div>
+    <div class="kidbox" style="margin:4px 0;font-size:13px">🐣 오닐이 크게 오른 주식 수백 개를 거꾸로 보고 찾은 '오르기 직전 공통점' 7가지예요. 점수는 그중 몇 개를 갖췄는지예요. CAN = 좋은 회사인가 (실적), SLIM = 지금 돈이 몰리나 (거래량·주도주·기관·시장). 오닐은 M(시장)이 ❌이면 나머지가 다 ✅여도 같이 빠질 수 있다고 봤어요. <b>머리글의 초록 ✅ 글 = 그 칸이 ✅ 가 되는 조건</b>, 칸 아래 숫자 = 그 종목의 지금 값이에요. 사라·팔라는 신호가 아니에요.</div>
     <div class="note" style="margin:6px 0">M 시장 방향: ${mk}</div>
     ${["보유", "관심", "공동"].map(tbl).join("")}
     <details class="fvt" style="margin-top:6px"><summary class="src" style="cursor:pointer">7가지를 우리 자료로 어떻게 쟀나 (우리 규칙)</summary><ul class="irl">${CSL_K.map(([k, nm, why]) => `<li><b>${k} ${esc(nm)}</b> — ${esc(why)}</li>`).join("")}
