@@ -62,6 +62,17 @@ def qrange(a, b):
     return [f"{i % 4 + 1}Q{i // 4:02d}" for i in range(k(a), k(b) + 1)]
 
 
+def bb(q, sales):
+    """📶 BB(수주÷매출) — 이번 분기 새 주문 = 이번 분기 말 잔고 − 지난 분기 말 잔고 + 이번 분기 매출 (사용자 12/10 'BB 레이시오 트래킹').
+    q = [[분기, 잔고(억원)]] 이어진 분기 · sales = {분기: 매출(억원)} → [[분기, BB]] (두 번째 분기부터 · 계산이 안 되거나 새 주문이 0 아래면 None)
+    shortcut: 잔고는 회사 표 기준(별도일 수 있음)·매출은 연결 — 기준이 다르면 BB 가 조금 틀어짐, 회사가 연결 잔고를 내면 그대로."""
+    out = []
+    for (_, pv), (cq, cv) in zip(q, q[1:]):
+        s = sales.get(cq)
+        out.append([cq, round((cv - pv + s) / s, 2) if None not in (pv, cv) and s and s > 0 and cv - pv + s >= 0 else None])
+    return out
+
+
 def collect():
     """새 분기보고서가 나온 회사만 원문을 받아 한 칸 붙임 → site/data/fe_backlog.json"""
     from orders import _last_periodic, doc_text
@@ -86,6 +97,12 @@ def collect():
             last = max(h, key=qkey)
             out["stocks"][code] = {"name": name, "q": [[q, h[q]["v"] if q in h else None] for q in qrange(SINCE, last)],  # 빠진 분기는 빈칸 (막대가 붙어 보이지 않게)
                                    "url": f"https://dart.fss.or.kr/dsaf001/main.do?rcpNo={h[last]['rcept']}"}
+            try:  # 📶 BB = 분기 매출(DART 재무제표, 캐시) 로 새 주문을 거꾸로 계산
+                from kr_stock import dart_quarters
+                sales = {qlabel(f"{k[:4]}.{k[4:6]}"): v["sales"] / 1e8 for k, v in dart_quarters(code).items() if v.get("sales")}
+                out["stocks"][code]["bb"] = bb(out["stocks"][code]["q"], sales)
+            except Exception as e:  # noqa: BLE001 - BB 가 안 돼도 잔고 그림은 그대로
+                REPORT.block("📶 전공정 BB", f"{name}: {str(e)[:60]}")
     write_json(DATA / "fe_backlog.json", out)
     return out
 
@@ -102,6 +119,9 @@ def _test():
     assert got == [6301, 2049, 183, 6301, 1027, 1306, 488], got
     assert qlabel("2026.09") == "3Q26" and qlabel("2024.12") == "4Q24" and qkey("4Q24") < qkey("1Q25")
     assert qrange("3Q25", "2Q26") == ["3Q25", "4Q25", "1Q26", "2Q26"] and len(qrange("1Q23", "3Q26")) == 15
+    # BB: 잔고 100 → 150 (매출 50 → 새 주문 100 → 2.0) → 120 (매출 60 → 새 주문 30 → 0.5) · 빈 분기·매출 없음 = None
+    assert bb([["1Q26", 100], ["2Q26", 150], ["3Q26", 120], ["4Q26", None]], {"2Q26": 50, "3Q26": 60, "4Q26": 40}) == [["2Q26", 2.0], ["3Q26", 0.5], ["4Q26", None]]
+    assert bb([["1Q26", 500], ["2Q26", 100]], {"2Q26": 50}) == [["2Q26", None]]  # 잔고가 매출보다 더 줄면 (표 기준 바뀜) 계산 안 함
     print("ok")
 
 
