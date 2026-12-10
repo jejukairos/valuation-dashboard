@@ -64,7 +64,7 @@ jobs:
         run: |
           git config user.name "valuation-bot"
           git config user.email "valuation-bot@users.noreply.github.com"
-          git add site/data/global_pe.json site/data/employees.json 2>/dev/null || true
+          git add site/data/global_pe.json site/data/employees.json cache/gpe_track.json 2>/dev/null || true
           git add cache/demp_*.json 2>/dev/null || true
           git add cache/segq.json 2>/dev/null || true
           git add site/data/lithium.json site/data/cons_ind.json cache/cons_hist.json 2>/dev/null || true

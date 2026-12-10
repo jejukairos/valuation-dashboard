@@ -4269,9 +4269,10 @@ function globalPeHTML(d) {
     if (k) e = Math.min(Math.max(e, 0.6 * k), 1.6 * k);
     if (e > 0 && b.price[i]) mine[monOf(ds)] = b.price[i] / e;
   });
-  const ds = Object.keys(G.avg).filter((x) => mine[x] != null && mine[x] <= 100).sort();
+  const AV = G.hist?.length ? idxSeries(G, Object.keys(mine)) : G.avg, avn = G.hist?.length ? G.avg_name : "글로벌 동종 가운데 값";  // 반도체 = 필라델피아 반도체지수 (사용자 12/11)
+  const ds = Object.keys(AV).filter((x) => mine[x] != null && mine[x] <= 100).sort();
   if (ds.length < 12) return "";
-  const sv = ds.map((x) => mine[x]), av = ds.map((x) => G.avg[x]), pr = ds.map((x, i) => (sv[i] / av[i] - 1) * 100);
+  const sv = ds.map((x) => mine[x]), av = ds.map((x) => AV[x]), pr = ds.map((x, i) => (sv[i] / av[i] - 1) * 100);
   const L = ds.length - 1, imin = pr.indexOf(Math.min(...pr)), imax = pr.indexOf(Math.max(...pr));
   const notes = (G.notes?.[d.code] || []).map((x) => ({ i: ds.findIndex((y) => y.slice(0, 7) >= x.d), t: x.t })).filter((m) => m.i >= 0);
   const near = (i) => notes.some((m) => Math.abs(m.i - i) <= 8);
@@ -4279,17 +4280,63 @@ function globalPeHTML(d) {
   const marks = [...notes.map((m) => ({ i: m.i, t: wrap(`${ym(ds[m.i])} ${m.t}`), up: pr[m.i] > (pr[imin] + pr[imax]) / 2 })),
     ...(near(imin) ? [] : [{ i: imin, t: `${ym(ds[imin])} 할인 최대\n${pct(pr[imin], 0, true)}`, up: false }]),
     ...(near(imax) || pr[imax] <= 0 ? [] : [{ i: imax, t: `${ym(ds[imax])} 프리미엄 최대\n${pct(pr[imax], 0, true)}`, up: true }]),
-    ...(near(L) ? [] : [{ i: L, t: `지금 ${pct(pr[L], 0, true)}`, up: pr[L] > 0 }])];
+    ...(near(L) || L - imin <= 8 ? [] : [{ i: L, t: `지금 ${pct(pr[L], 0, true)}`, up: pr[L] > 0 }])];  // 할인 최대가 바로 앞이면 겹쳐서 '지금'은 위 글로만
   const rank = pr.filter((v) => v < pr[L]).length / pr.length, where = rank <= 0.1 ? "비교 기간 중 가장 싼 쪽" : rank >= 0.9 ? "비교 기간 중 가장 비싼 쪽" : `비교 기간 중 아래에서 ${Math.round(rank * 100)}% 자리`;
-  const peers = G.peers.map((p) => `${esc(p.n)} ${p.now == null ? "-" : n(p.now, 1) + "배"}`).join(" · ");
+  const peers = (G.index ? [...G.peers].sort((a, b) => (b.cap || 0) - (a.cap || 0)).slice(0, 5) : G.peers).map((p, _, __, v = G.index ? p.pe_now : p.now) => `${esc(p.n)} ${v == null ? "-" : n(v, 1) + "배"}`).join(" · ") + (G.index ? ` 등 ${G.peers.length}곳 (시총 큰 5곳 · 전체는 산업 탭 💾 반도체)` : "");
   const pbrOnly = (d.card?.scen?.parts || []).length && d.card.scen.parts.every((p) => p.kind === "PBR");  // 롯데쇼핑처럼 이익이 들쭉날쭉해 PBR 로 매기는 종목
   return `<h3>🌍 글로벌 동종 대비 12MF PER <span class="src">${esc(G.title)} · ${esc(ym(ds[0]))}~${esc(ym(ds[L]))} 주간 · ${esc(GPE.updated_at || "")}</span></h3><div class="card">
-    <div class="note" style="margin-top:0">지금 ${esc(d.name)} <b>${n(sv[L], 1)}배</b> · 글로벌 동종 가운데 값 <b>${n(av[L], 1)}배</b> → <b style="color:${pr[L] < 0 ? "var(--s1)" : "var(--bad-ink)"}">${pr[L] < 0 ? "할인" : "프리미엄"} ${pct(pr[L], 0, true)}</b> (${where})
+    <div class="note" style="margin-top:0">지금 ${esc(d.name)} <b>${n(sv[L], 1)}배</b> · ${esc(avn)} <b>${n(av[L], 1)}배</b> → <b style="color:${pr[L] < 0 ? "var(--s1)" : "var(--bad-ink)"}">${pr[L] < 0 ? "할인" : "프리미엄"} ${pct(pr[L], 0, true)}</b> (${where})
       <br><span class="src">할인이 가장 컸던 때 ${ym(ds[imin])} ${pct(pr[imin], 0, true)}${pr[imax] > 0 ? ` · 프리미엄이 가장 컸던 때 ${ym(ds[imax])} ${pct(pr[imax], 0, true)}` : ` · 비교 기간 내내 할인 (가장 작을 때 ${ym(ds[imax])} ${pct(pr[imax], 0, true)})`} · 동종 지금: ${peers}</span></div>
-    ${gpeChart(ds, [{ n: d.name, v: sv, col: "var(--ink)", w: 2.4 }, { n: "글로벌 동종 가운데 값", v: av, col: "var(--s1)", w: 2.4 }], { prem: pr, marks, hline: { v: sv[L], t: `지금 ${n(sv[L], 1)}배` } })}
+    ${gpeChart(ds, [{ n: d.name, v: sv, col: "var(--ink)", w: 2.4 }, { n: avn, v: av, col: "var(--s1)", w: 2.4 }], { prem: pr, marks, hline: { v: sv[L], t: `지금 ${n(sv[L], 1)}배` } })}
     ${pbrOnly ? `<div class="warnbox" style="margin-top:6px">⚠ 이 종목은 순이익이 해마다 들쭉날쭉해서(일회성 이익·손실) 적정주가를 PBR 로 매겨요 — 이 PER 비교, 특히 과거 칸은 참고로만 보세요</div>` : ""}
     <div class="kidbox" style="margin-top:6px">🐣 회사가 1년에 버는 돈 1원에 주식시장이 얼마를 쳐주는지(PER)를 세계 대표 회사들과 나란히 본 그림이에요. 검은 선이 파란 선보다 아래면 '할인', 위면 '프리미엄'(빨간 상자)이에요. 파란 면이 내려갈수록 할인이 커진 거예요 — 지금은 ${pct(pr[L], 0, true)}로 ${where}예요. 할인이 크다고 꼭 싼 건 아니고, 왜 할인받는지(환율·성장 둔화·신뢰) 이유를 같이 봐야 해요.</div>
     <div class="note src">${esc(GPE.how || "")} · 우리 종목: 이번·다음 해 EPS 를 섞되, 3개월 넘은 과거 칸은 그때까지 발표된 분기 영업이익으로 어림한 이익의 0.6~1.6배 안으로 묶음 · ⚠ 과거 칸은 '그때 증권사 예상'이 아니라 어림이라 리포트 그림과 다를 수 있어요 (지금 칸은 컨센서스 그대로) · 작은 글씨 = config/global_peers.yaml notes (+ 할인·프리미엄이 가장 컸던 때·지금은 자동)</div></div>`;
+}
+// 지수 묶음(hist 있음, SOX·장비 Top-5): 주마다 값 = 리포트 그림 달 값 사이를 이어 읽음 → 그림이 끝난 뒤는 매일 쌓은 우리 계산 (없으면 지금 값)
+// (과거 칸 자체 계산은 '1.6배 묶기' 어림 때문에 빨리 큰 회사가 많은 반도체에선 부풀어서 그림 값을 씀)
+function idxSeries(G, keys) {
+  const H = G.hist.map(([m, v]) => [Date.parse(m + "-01"), v]), T = Object.entries(G.track || {}).sort(), out = {};
+  const now = G.avg[Object.keys(G.avg).sort().at(-1)];
+  keys.forEach((k) => {
+    const t = Date.parse(k);
+    if (t < H[0][0]) return;
+    if (t <= H.at(-1)[0]) { const i = H.findIndex((h) => h[0] >= t), a = H[Math.max(0, i - 1)], b = H[i]; out[k] = b[0] === a[0] ? b[1] : a[1] + ((b[1] - a[1]) * (t - a[0])) / (b[0] - a[0]); return; }
+    out[k] = T.filter(([d]) => d <= k).at(-1)?.[1] ?? now;
+  });
+  return out;
+}
+// 💾 필라델피아 반도체·장비 Top-5 12MF PER 추적 (사용자 12/11 "반도체 관련 주식들은 필라델피아 반도체 12Fwd PER 과 비교 · 트래킹도")
+// 파란 선 = 리포트 그림(FactSet)에서 달마다 읽은 값 · 검은 선 = 우리가 매일 계산해 쌓는 값 · 점선 = 그림의 평균·±1·2 표준편차
+function idxPeCard(k) {
+  const g = GPE?.groups?.[k];
+  if (!g?.hist?.length) return "";
+  const H = g.hist.map(([m, v]) => [Date.parse(m + "-01"), v, m]), T = Object.entries(g.track || {}).sort().map(([d, v]) => [Date.parse(d), v, d]);
+  const now = g.avg[Object.keys(g.avg).sort().at(-1)], mu = g.hstat?.mean, sd = g.hstat?.sd, tN = Math.max(H.at(-1)[0], T.at(-1)?.[0] || 0, Date.now());
+  const W = 380, Ht = 236, x0 = 30, x1 = W - 58, top = 14, bot = Ht - 22, t0 = H[0][0];
+  const vs = [...H.map((h) => h[1]), ...T.map((h) => h[1]), now].concat(mu != null ? [mu + 2 * sd, mu - 2 * sd] : []).filter((v) => v != null);
+  const hi = Math.ceil((Math.max(...vs) * 1.06) / 5) * 5, lo = Math.max(0, Math.floor((Math.min(...vs) * 0.9) / 5) * 5);
+  const X = (t) => x0 + ((x1 - x0) * (t - t0)) / (tN - t0), Y = (v) => bot - ((v - lo) / (hi - lo)) * (bot - top);
+  const path = (a) => a.map((p, i) => `${i ? "L" : "M"}${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join("");
+  let s = [lo, (lo + hi) / 2, hi].map((v) => `<line x1="${x0}" x2="${x1}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--grid)"/><text x="${x0 - 3}" y="${Y(v) + 3}" text-anchor="end" class="qx">${n(v, 0)}</text>`).join("");
+  for (let y = new Date(t0).getUTCFullYear() + 1; Date.UTC(y, 0, 1) <= tN; y++) s += `<text x="${X(Date.UTC(y, 0, 1))}" y="${bot + 14}" text-anchor="middle" class="qx">${String(y).slice(2)}년</text>`;
+  if (mu != null) [[2, "+2SD"], [1, "+1SD"], [0, "평균"], [-1, "−1SD"], [-2, "−2SD"]].forEach(([z, l]) => { s += `<line x1="${x0}" x2="${x1}" y1="${Y(mu + z * sd)}" y2="${Y(mu + z * sd)}" stroke="var(--ink-2)" stroke-opacity=".55"${z ? ' stroke-dasharray="3 3"' : ""}/><text x="${x1 + 3}" y="${Y(mu + z * sd) + 3}" class="qx">${l} ${n(mu + z * sd, 1)}</text>`; });
+  s += `<path d="${path(H)}" fill="none" stroke="var(--s1)" stroke-width="2" stroke-linejoin="round"/>` + H.map((h) => `<circle cx="${X(h[0])}" cy="${Y(h[1])}" r="5" fill="transparent"><title>${h[2]} 약 ${h[1]}배 (그림에서 읽음)</title></circle>`).join("");
+  if (T.length > 1) s += `<path d="${path(T)}" fill="none" stroke="var(--ink)" stroke-width="2.4"/>`;
+  s += T.map((h) => `<circle cx="${X(h[0])}" cy="${Y(h[1])}" r="2.5" fill="var(--ink)"><title>${h[2]} ${n(h[1], 1)}배 (우리 계산)</title></circle>`).join("")
+    + `<circle cx="${X(tN)}" cy="${Y(now)}" r="4" fill="var(--ink)"/><text x="${X(tN) - 6}" y="${Y(now) + 14}" text-anchor="end" class="qx" style="fill:var(--ink)">지금 ${n(now, 1)}배</text>`;
+  const z = mu != null ? (now - mu) / sd : null, zt = z == null ? "" : ` · 그림 평균 ${n(mu, 1)}배보다 <b>${z < 0 ? "−" : "+"}${n(Math.abs(z), 1)} 표준편차</b>${z <= -2 ? " (−2SD 아래 = 22년 바닥보다도 낮은 자리)" : z <= -1 ? " (−1SD 아래)" : ""}`;
+  const ps = [...g.peers].filter((p) => p.pe_now != null).sort((a, b) => (b.cap || 0) - (a.cap || 0)).slice(0, g.index ? 10 : 9);
+  const tbl = `<table class="compact" style="margin:6px 0"><tr><th>회사</th>${g.index ? "<th>비중 (시총)</th>" : ""}<th>12MF PER</th></tr>${ps.map((p) => `<tr><td>${esc(p.n)}</td>${g.index ? `<td>${p.w == null ? "-" : p.w + "%"}</td>` : ""}<td><b>${n(p.pe_now, 1)}배</b></td></tr>`).join("")}</table>`;
+  const nm = (c) => DASH.stocks.find((x) => x.code === c)?.name || c;
+  return `<h3>💾 ${esc(g.title)} — 12MF PER 추적 <span class="src">${esc(GPE.updated_at || "")}</span></h3><div class="card">
+    <div class="note" style="margin-top:0">지금 <b>${n(now, 1)}배</b> (우리 계산 · 매일 쌓음)${zt}</div>
+    <div class="src" style="padding:0 4px"><span style="color:var(--s1)">━</span> 리포트 그림 (FactSet, 달마다 눈으로 읽음) · <span style="color:var(--ink)">━</span> 우리 계산 (12/11 부터 매일) · ┄ 그림의 평균·±1·2 표준편차</div>
+    <svg viewBox="0 0 ${W} ${Ht}" role="img" aria-label="${esc(g.title)} 12MF PER">${s}</svg>
+    <div class="kidbox" style="margin-top:6px">🐣 반도체 회사들이 앞으로 1년 벌 돈의 몇 배에 팔리는지예요. 점선 '평균' 아래로 많이 내려갈수록 지난 5년 중 싼 쪽이에요. 다만 값이 싸진 이유가 '이익이 줄 거라서'인지 '겁이 나서'인지는 따로 봐야 해요 (이익 추정치 칸).</div>
+    ${tbl}<div class="src">${g.index ? "비중 = 지금 시가총액 비율 (지수 PER = 전체 시총 ÷ 전체 12MF 이익 — 이익이 큰 엔비디아·마이크론 PER 이 낮아 지수 PER 을 끌어내려요)" : "평균 = 다섯 곳 12MF PER 단순 평균 (그림과 같은 방식)"}</div>
+    ${g.codes.length ? `<div class="src">우리 종목과 비교 (프리미엄·할인): ${g.codes.map((c) => `<a href="#stock/${esc(c)}">${esc(nm(c))}</a>`).join(" · ")} — 종목 상세 맨 위 '🌍 글로벌 동종 대비'</div>` : ""}
+    <details><summary class="src">그림에서 달마다 읽은 값 (±1배쯤 틀릴 수 있음)</summary><div class="src">${g.hist.map(([m, v]) => `${m.slice(2).replace("-", ".")} ${v}`).join(" · ")}</div></details>
+    <div class="note src">${esc(g.ref || "")} · 우리 계산: 야후 컨센서스 이번·다음 회계연도 EPS 를 남은 기간 비율로 섞은 12MF EPS${g.index ? " · 구성 종목 27곳 어림 (실제 30곳과 조금 다를 수 있음) · 적자 회사는 뺌" : ""}</div></div>`;
 }
 // 🏭 산업 탭: 업종마다 글로벌 대표 3~6곳 12MF PER + 가운데 값
 // 🏭 산업 탭 업종 칸 하나: 🌍 글로벌 대표 기업 12MF PER (config/global_peers.yaml 그룹)
@@ -7581,7 +7628,7 @@ async function loadIndustry() {
   const xpL = (k, t) => `<div class="note" style="margin-top:8px"><a href="#exports" data-kc="xp-${k}">📦 ${t} (1~10일 잠정 · 월별 · 나라별, 1개월~전체) → 수출입 탭</a></div>`;  // 11/11 수출입 탭으로 옮김
   const secs = [["📈 업종 컨센서스 한눈에", consIndHTML], ["🔗 밸류체인·티어 모음", vcIndex], ["💄 화장품", () => key("화장품") + consSec(["화장품"]) + xpL("cosmetics", "화장품 수출") + gpeCard("화장품") + amzHTML()],
     ["🍜 라면·음식료", () => key("음식료") + consSec(["음식료"]) + xpL("ramen", "라면 수출") + expHTML("food")],
-    ["💾 반도체", () => memIndHTML() + `<div class="note" style="margin-top:8px">💾 D램 칩·모듈 현물 가격은 <a href="#signal">📡 신호 탭</a>에서 매일 추적해요 (사용자 11/30).</div>` + `<div class="card" style="margin-top:8px">${cycHTML("005930")}${cycHTML("000660")}</div>` + consSec(["반도체"]) + expHTML("tech") + key("반도체")], ["🔧 전공정", () => febHTML() + key("전공정")], ["⚡ 전력기기", () => consSec(["전력기기"]) + expHTML("power") + bbHTML("전력기기")], ["🔋 2차전지·ESS", () => essHTML() + liHTML() + consSec(["2차전지", "ESS"]) + key("2차전지")], ["🧱 기판·CCL", () => cmp3HTML() + consSec(["기판"]) + key("기판") + gpeCard("CCL·기판")],
+    ["💾 반도체", () => memIndHTML() + `<div class="note" style="margin-top:8px">💾 D램 칩·모듈 현물 가격은 <a href="#signal">📡 신호 탭</a>에서 매일 추적해요 (사용자 11/30).</div>` + `<div class="card" style="margin-top:8px">${cycHTML("005930")}${cycHTML("000660")}</div>` + idxPeCard("SOX") + consSec(["반도체"]) + expHTML("tech") + key("반도체")], ["🔧 전공정", () => idxPeCard("반도체장비") + febHTML() + key("전공정")], ["⚡ 전력기기", () => consSec(["전력기기"]) + expHTML("power") + bbHTML("전력기기")], ["🔋 2차전지·ESS", () => essHTML() + liHTML() + consSec(["2차전지", "ESS"]) + key("2차전지")], ["🧱 기판·CCL", () => cmp3HTML() + consSec(["기판"]) + key("기판") + gpeCard("CCL·기판")],
     ["🛡 방산", () => consSec(["방산"]) + key("방산") + gpeCard("방산") + defenseHTML()], ["🤖 AI·빅테크", () => gpeCard("M7") + key("AI 자금줄") + capexHTML()],
     ["🏬 백화점", () => key("백화점") + consSec(["유통"]) + gpeCard("백화점")], ["🎤 엔터", () => key("엔터")], ["🚗 자동차", () => autosalesHTML() + consSec(["자동차"]) + key("자동차") + expHTML("car") + gpeCard("자동차")], ["🦾 로봇", () => key("로봇") + gpeCard("로봇")]]
     .map(([t, f]) => [t, (SR.sec || []).filter((s) => s.ind && t.includes(s.ind)).map((s) => srCard(s, false)).join("") + f()]);  // 🏁 시총 순위 = 업종 칸 맨 위 (sector_rank.yaml ind)
