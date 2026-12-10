@@ -76,6 +76,41 @@ def base_day(d, dl=""):
     return f"20{m[1]}-{mm:02d}-01"
 
 
+REBAL = "🇰🇷 코스피200·코스닥150 정기변경"
+
+
+def second_thu(y, m):
+    """그 달 두 번째 목요일 = 선물옵션 만기일 (6·12월 이날 장 마감 동시호가에 지수 정기변경 · 다음 날부터 새 구성)."""
+    d = date(y, m, 1)
+    return d + timedelta(days=(3 - d.weekday()) % 7 + 7)
+
+
+def rebal_rows(today=None, n=2):
+    """해마다 6월·12월 지수 정기변경 일정 자동 (사용자 12/10 "코스닥150 편입은 6개월마다 거의 공식 — 일정에 꼭, 까먹지 말고 언급"): 앞으로 n번 × 3줄
+    (후보 미리 보기 = 심사 기준일 달 첫날 · 결과 발표 ≈ 3주 전 (예상) · 만기일 동시호가). shortcut: 발표일은 '약 3주 전' 어림 — 거래소가 날짜를 알리면 timeline.yaml 에 손으로."""
+    today = today or now_kst().date()
+    out = []
+    for y, m in sorted((y, m) for y in (today.year, today.year + 1, today.year + 2) for m in (6, 12)):
+        ex = second_thu(y, m)
+        if ex < today or len(out) >= 3 * n:
+            continue
+        yy, pm, src = f"{y % 100:02d}", m - 2, "한국거래소 정기변경 규칙 (6·12월 선물옵션 만기일 다음 거래일부터 새 구성) · 사용자 12/10 전달 글"
+        out += [{"d": f"{y}-{pm:02d}-01", "dl": f"{yy}년 {pm}월 (심사 기준일 {pm}월 말 · 후보 미리 보기)", "k": "⭐ 재료", "imp": 2, "src": src,
+                 "t": f"{m}월 코스피200·코스닥150 정기변경 후보 미리 보기 — 심사 기준일({pm}월 마지막 거래일) 전후로 증권사 '편입 예상' 글이 나옴 · 사용자 원칙: 편입 기대가 아직 주가에 안 들어갔고 실적이 받쳐 주는 종목을 봄 (12/10 코스닥150 편입 16곳은 마감 동시호가에 대부분 +3~17%)"},
+                {"d": (ex - timedelta(days=21)).isoformat(), "dl": f"{yy}년 {m - 1 if m == 6 else 11}월 말 (예상 · 거래소 발표)", "k": "🗓 일정", "imp": 2, "src": src,
+                 "t": f"{m}월 정기변경 결과 발표 (예상) — 편입·편출 종목 확정 → 발표 뒤 만기일까지 지수 펀드 매수 기대가 미리 반영되기 쉬움"},
+                {"d": ex.isoformat(), "k": "🗓 일정", "imp": 3, "src": src,
+                 "t": f"{m}월 선물옵션 만기일 — 장 마감 동시호가에 코스피200·코스닥150 정기변경 (지수 펀드가 편입 종목을 사고 편출 종목을 팖) · 다음 날({(ex + timedelta(days=1)).month}/{(ex + timedelta(days=1)).day})부터 새 구성"}]
+    return out
+
+
+def tl_yaml(today=None):
+    """config/timeline.yaml + 해마다 반복되는 일정 (지수 정기변경) — 알림·타임라인이 같이 씀."""
+    T = load_yaml("timeline.yaml") or {}
+    T.setdefault(REBAL, []).extend(rebal_rows(today))
+    return T
+
+
 def months_before(d, k=ALARM_MO):
     y, m, dd = int(d[:4]), int(d[5:7]) - k, int(d[8:10])
     if m <= 0:
@@ -89,7 +124,7 @@ def alarms(today=None):
     s 가 6일 전 이후인 줄만 (지금 떠 있는 것 + 앞으로 뜰 것). 종목 코드가 우리 목록에 없으면 열쇠 글자를 이름으로 (예: "LG전자")."""
     today = today or now_kst().date()
     td, cut, S, out = today.isoformat(), (today - timedelta(days=DAYS - 1)).isoformat(), stocks(), []
-    for code, rows in (load_yaml("timeline.yaml") or {}).items():
+    for code, rows in tl_yaml(today).items():
         code = str(code)
         for r in rows or []:
             d, dl = str(r["d"]), r.get("dl") or ""
@@ -343,7 +378,7 @@ def timeline(today=None):
                     if code in S:
                         put(code, {"d": m[0], "k": "📦 수출", "t": f"{e['p']} {nm}{' ' + it if it else ''} 수출 {v[1]:+.0f}% (1년 전보다 · {e.get('who', '')})", "u": e.get("u")})
     # ✍️ 손으로 넣은 줄 (사용자 전달 그림·글의 타임라인) — config/timeline.yaml
-    for code, rows in (load_yaml("timeline.yaml") or {}).items():
+    for code, rows in tl_yaml(today).items():
         for r in rows or []:
             put(str(code), {"d": str(r["d"]), "k": r.get("k", "🗞 주요 일"), "t": r["t"], "u": r.get("u"), "dl": r.get("dl"), "src": r.get("src"),
                             "bad": int(bool(r.get("bad"))), "good": int(bool(r.get("good"))), "up": int(str(r["d"]) >= td), "add": r.get("add"), "chk": r.get("chk")})  # chk = 뉴스 확인 (정정·거짓뉴스) → 일정 칸 맨 위
@@ -510,6 +545,10 @@ if __name__ == "__main__":
         assert big_moves(t, c, "2026-01-01") == [("2026-01-%02d" % (299 % 28 + 1), (120 / 100 - 1) * 100)], "큰 등락 = 마지막 +20% 하루만"
         a = archive(f["items"])["items"]
         assert not any(x["k"].startswith(("🛠", "🤖")) for x in a) and all(x["d"] >= y["d"] for x, y in zip(a, a[1:])), "지난 소식 = 커밋 줄 없이 최신 먼저"
+        assert second_thu(2026, 12) == date(2026, 12, 10) and second_thu(2027, 6) == date(2027, 6, 10) and second_thu(2027, 12) == date(2027, 12, 9), "만기일 = 둘째 목요일"
+        rr = rebal_rows(date(2026, 12, 11))  # 12/10 (만기일 당일)엔 이번 회차도 보임
+        assert [r["d"] for r in rr] == ["2027-04-01", "2027-05-20", "2027-06-10", "2027-10-01", "2027-11-18", "2027-12-09"] and base_day(rr[0]["d"], rr[0]["dl"]) == "2027-04-01", rr
+        assert rebal_rows(date(2026, 12, 11))[2]["d"] == "2027-06-10" and rebal_rows(date(2026, 12, 9))[2]["d"] == "2026-12-10", "만기일 지나면 다음 번으로"
         tl = timeline()
         assert all(r["d"] <= s[i + 1]["d"] or r.get("up") or s[i + 1].get("up") for s in tl["stocks"].values() for i, r in enumerate(s[:-1])), "타임라인 날짜순"
         assert tl["cal"] and all(a["d"] <= b["d"] for a, b in zip(tl["cal"], tl["cal"][1:])) and all(a["name"] and a["g"] in PRI or a["g"] == "공통" for a in tl["cal"]), "1년 일정 모음"
