@@ -6220,7 +6220,7 @@ document.addEventListener("click", (e) => {
 document.addEventListener("click", (e) => {
   const b = e.target.closest(".sigtop button"); if (!b) return;
   document.querySelectorAll(".sigtop button").forEach((x) => x.classList.toggle("on", x === b));
-  const st = b.dataset.st; $("#sigMain").hidden = st !== "sig"; $("#sigEtfP").hidden = st !== "etf";  // 📐 지표(ISM) 단추는 12/10 사용자 "지표 탭 없애 줘"로 지움
+  const st = b.dataset.st; $("#sigMain").hidden = st !== "sig"; $("#sigEtfP").hidden = st !== "etf"; $("#sigMasP").hidden = st !== "mas"; if (st === "mas") renderMaSig();  // 📐 지표(ISM) 단추는 12/10 사용자 "지표 탭 없애 줘"로 지움
 });
 
 // ⭐ 관심 밖 종목 (사용자 11/17, 리처드 번스타인 『소음과 투자』 "모두가 떠들 때가 아니라 아무 말도 없을 때가 기회") → 📡 신호 탭 맨 위 · 보유 → 관심 → 공동
@@ -6880,12 +6880,12 @@ async function maLearnFill(list = (DASH?.stocks || []).filter((c) => inMkt(c) &&
   if (!L.length || mk !== MKT || !el) return;  // 자료가 없으면 예전 '주봉 차트 모양' 칸 그대로
   const E = L.flatMap((r) => r.ev), row = (r) => `<li style="margin-top:6px"><details class="patrow" data-code="${esc(r.code)}"><summary><a href="#stock/${esc(r.code)}"><b>${esc(r.name)}</b></a> ${r.ev.map((e) => maPill(e)).join(" ") || '<span class="src">새 신호 없음</span>'} <span class="src">▾ 차트</span>
     ${r.ev.map((e, i) => `<div class="${i ? "src" : ""}" style="margin:2px 0 0 4px${i ? "" : ";font-size:14px"}">${e.up ? "▲" : "▼"} ${esc(e.t)}</div>`).join("")}<div style="margin:3px 0 0 4px">${maChips(r.st)}</div></summary><div class="cbox"></div></details></li>`;
-  el.innerHTML = `<details class="card" style="margin-bottom:12px" open><summary><b>📐 차트 신호 — 배운 것들로 본 보유 종목</b> <span class="src">신호 ${L.filter((r) => r.ev.length).length}곳 / ${L.length}곳 · <b style="color:var(--good-ink)">▲ 오르는 쪽 ${E.filter((e) => e.up).length}</b> · <b style="color:var(--bad-ink)">▼ 내리는 쪽 ${E.filter((e) => !e.up).length}</b> · 큰 신호 먼저 · ${esc((MAS_D.date?.[mk] || "").slice(5))} 종가 · 줄을 누르면 주봉 차트 · 자세히는 <a href="#masig">📶 차트 신호 탭</a> · 참고용</span></summary>
+  el.innerHTML = `<details class="card" style="margin-bottom:12px" open><summary><b>📐 차트 신호 — 배운 것들로 본 보유 종목</b> <span class="src">신호 ${L.filter((r) => r.ev.length).length}곳 / ${L.length}곳 · <b style="color:var(--good-ink)">▲ 오르는 쪽 ${E.filter((e) => e.up).length}</b> · <b style="color:var(--bad-ink)">▼ 내리는 쪽 ${E.filter((e) => !e.up).length}</b> · 큰 신호 먼저 · ${esc((MAS_D.date?.[mk] || "").slice(5))} 종가 · 줄을 누르면 주봉 차트 · 자세히는 <a href="#masig">📡 신호 탭 📶 차트 신호</a> · 참고용</span></summary>
     <ul class="irl" style="list-style:none;padding-left:2px">${L.map(row).join("")}</ul></details>`;
 }
 async function renderMaSig() {
   const box = $("#masigBody"), host = $("#masigCh");
-  $("#masigView").append(host); host.hidden = true;  // 큰 차트 칸이 줄 사이에 가 있으면 먼저 꺼냄 (아래에서 줄을 새로 그려도 차트 묶음이 안 지워지게)
+  $("#sigMasP").append(host); host.hidden = true;  // 큰 차트 칸이 줄 사이에 가 있으면 먼저 꺼냄 (아래에서 줄을 새로 그려도 차트 묶음이 안 지워지게)
   if (!MAS_D) MAS_D = await fetch("data/ma_signals.json?t=" + Date.now(), { cache: "no-store" }).then((r) => r.json()).catch(() => ({}));
   const R = MAS_D.rows || [], PH = phHTML(await srGet());  // 🧭 섹터 단계판 (🔥 먼저 볼 것 바로 아래)
   if (!R.length) { box.innerHTML = `<div class="empty">아직 신호 자료가 없어요 (평일 아침·장 마감 뒤에 만들어져요).</div>`; return; }
@@ -6944,7 +6944,7 @@ function showView() {
   NEWS_CODE = nc ? nc[1] : "";
   REP_CODE = rc ? rc[1] : "";
   // 처음 열면 🧾 실적 보유 탭 (사용자 11/5) — 🇰🇷 보유는 #kr · 🧾 실적 관심은 #earnw (11/8, 같은 화면을 관심 종목으로)
-  const view = { "": "feed", "#": "feed", "#scenario": "scenario", "#kr": "main", "#pbr": "pbr", "#signal": "pbr", "#watch": "watch", "#uswatch": "uswatch", "#joint": "joint", "#market": "market", "#us": "us", "#krus": "krus", "#earn": "earn", "#earnw": "earnw", "#earnj": "earnj", "#score": "score", "#news": "news", "#reports": "reports", "#industry": "industry", "#chart": "chart", "#compare": "compare", "#policy": "policy", "#pattern": "pattern", "#check": "check", "#track": "track", "#exports": "exports", "#feed": "feed", "#all": "all", "#draw": "draw", "#fv": "fv", "#masig": "masig" }[nc ? "#news" : rc ? "#reports" : dc ? "#draw" : location.hash] || "main";
+  const view = { "": "feed", "#": "feed", "#scenario": "scenario", "#kr": "main", "#pbr": "pbr", "#signal": "pbr", "#watch": "watch", "#uswatch": "uswatch", "#joint": "joint", "#market": "market", "#us": "us", "#krus": "krus", "#earn": "earn", "#earnw": "earnw", "#earnj": "earnj", "#score": "score", "#news": "news", "#reports": "reports", "#industry": "industry", "#chart": "chart", "#compare": "compare", "#policy": "policy", "#pattern": "pattern", "#check": "check", "#track": "track", "#exports": "exports", "#feed": "feed", "#all": "all", "#draw": "draw", "#fv": "fv", "#masig": "pbr" }[nc ? "#news" : rc ? "#reports" : dc ? "#draw" : location.hash] || "main";
   $("#drawView").hidden = view !== "draw";
   if (view === "draw") dwOpen(dc[1], !!dc[2]);
   $("#fvView").hidden = view !== "fv";  // 📊 핀비즈식 차트 (fv.js, 내 차트와 따로)
@@ -6954,8 +6954,6 @@ function showView() {
   if (eg) { EARN_GRP = eg; renderEarn(); }  // 보유·관심·공동을 바꿔도 전체/한국/미국 고른 건 그대로
   $("#chartView").hidden = view !== "chart";
   if (view === "chart") loadAlign();
-  $("#masigView").hidden = view !== "masig";
-  if (view === "masig") renderMaSig();
   $("#patternView").hidden = view !== "pattern";
   if (view === "pattern") loadPattern();
   $("#scenarioView").hidden = view !== "scenario";
@@ -7000,6 +6998,7 @@ function showView() {
   $("#jointView").hidden = view !== "joint";
   if (view === "market") drawMarketCharts(); // 숨겨진 상태에서 그린 차트는 크기가 0이라 보일 때 다시 그림
   if (view === "pbr") loadPBR();
+  if (location.hash === "#masig") document.querySelector('.sigtop [data-st="mas"]')?.click();  // 📶 차트 신호는 12/10 부터 📡 신호 탭 단추 (옛 주소·새 소식 링크도 그대로)
   if (view === "watch" || view === "uswatch") renderWatchTab(view === "uswatch" ? "US" : "KR");
   if (view === "joint") { renderGroup("공동", "#jointCards"); renderCmp(CMP_T.joint); }
 }
@@ -7499,7 +7498,7 @@ function leadSecHTML(s2) {
       <div class="card" style="margin-top:8px"><b>📍 지금 이 사이트에서 ② + ③ 이 겹친 종목</b> <span class="src">보유·관심·공동 · ① 스토리는 숫자로 못 재서 직접 보기</span><ul class="irl">
         <li>🚀 내년 이익 증가율이 올해보다 높아짐 + 주봉 전고점 돌파: ${both}</li>
         <li>🪜 주도 업종 후보 (와인스타인 2단계 업종): ${s2}</li></ul>
-        <div class="src">⚠ 여기 '전고점 돌파'는 13주 넘게 못 넘던 큰 고점이라 역사적 신고가와 다를 수 있어요 · 업종 흐름은 📶 차트 신호 탭 🧭 섹터 단계판(주도주 업종)도 같이 보기</div></div>
+        <div class="src">⚠ 여기 '전고점 돌파'는 13주 넘게 못 넘던 큰 고점이라 역사적 신고가와 다를 수 있어요 · 업종 흐름은 📡 신호 탭 📶 차트 신호 🧭 섹터 단계판(주도주 업종)도 같이 보기</div></div>
       <div class="note src">공부용 요약이에요 · 매수·매도 추천이 아니에요</div></div>`;
 }
 // 차트 탭 맨 위 바로가기 (사용자 11/4: 키워드를 누르면 그 칸으로) — 칸 제목의 data-jump 를 모음

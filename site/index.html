@@ -38,7 +38,6 @@
     <a href="#exports" data-view="exports" data-g="d">📦 수출입</a>
     <a href="#draw" data-view="draw" data-g="c">✏️ 내 차트</a>
     <a href="#chart" data-view="chart" data-g="c">📈 차트</a>
-    <a href="#masig" data-view="masig" data-g="c">📶 차트 신호</a>
     <a href="#compare" data-view="compare" data-g="c">⚖️ 비교</a>
     <a href="#fv" data-view="fv" data-g="c">📊 핀비즈식</a>
     <a href="#market" data-view="market" data-g="k">🚦 시장</a>
@@ -160,13 +159,6 @@
   <div id="chartJump"></div>
   <div id="chartBody"><div class="empty">불러오는 중…</div></div>
 </main>
-<main class="wrap" id="masigView" hidden>
-  <h2>📶 차트 신호</h2>
-  <p class="sub">이동평균선 신호를 중요한 순서로 — 🔥 먼저 볼 것 → 📈 시장 지수 (코스피·코스닥 · 하락 추세선·RSI 다이버전스) · 주봉·월봉 긴 흐름 (몇 년짜리 추세선·200주선·주봉 RSI·전고점·둥근 바닥) →🧭 섹터 단계판 (주도주·2등주·조정·턴어라운드·하락·횡보) → 💼 보유 → ⭐ 관심·🤝 공동 → 🏁 업종 시총판 종목은 가장 큰 신호만 · 평일 아침·장 마감 뒤 · 참고용 (매수·매도 추천 아님)</p>
-  <div id="masigBody"><div class="empty">불러오는 중…</div></div>
-  <div id="masigCh" class="card" style="margin:8px 0;scroll-margin-top:110px" hidden><div class="src" id="masigLk" style="margin-top:6px"></div></div><!-- 작은 차트를 누르면 그 줄 바로 아래로 옮겨 와 큰 차트 (fv.js #fvWrap 을 빌려 씀, 사용자 12/3) -->
-
-</main>
 <main class="wrap" id="trackView" hidden>
   <h2>🎯 트래킹</h2>
   <p class="sub">곧 무언가 일어날 것 같은 내 종목만 모았어요 — ✍️ 지켜보는 선 · 🔜 곧 차트 신호 · ⏰ 한 달 안 일정 · ⚖️ 위는 넓고 아래는 좁은 종목 · 보유 → 관심 → 공동 · 매수·매도 추천 아님</p>
@@ -247,10 +239,15 @@
 </main>
 <main class="wrap" id="pbrView" hidden>
   <h2>📡 신호 — 지금 어디쯤?</h2>
-  <div class="seg sigtop" style="margin-bottom:8px"><button data-st="sig" class="on">📡 신호</button><button data-st="etf">📊 ETF</button></div>
+  <div class="seg sigtop" style="margin-bottom:8px"><button data-st="sig" class="on">📡 신호</button><button data-st="etf">📊 ETF</button><button data-st="mas">📶 차트 신호</button></div>
   <div id="sigEtfP" hidden><!-- 📊 ETF 단추 (사용자 12/3 "ETF 탭 하나") — 표 + 줄을 누르면 아래 차트 -->
   <div id="sigEtf"><div class="empty">불러오는 중…</div></div>
   <div id="sigEtfCh" class="card" style="margin-bottom:12px;scroll-margin-top:110px" hidden></div>
+  </div>
+  <div id="sigMasP" hidden><!-- 📶 차트 신호 (사용자 12/10 "차트 신호 탭을 신호 탭에 넣는 게 낫지 않아?" → 차트 묶음에서 이리로, #masig 주소는 이 단추로) -->
+  <p class="sub">이동평균선 신호를 중요한 순서로 — 🔥 먼저 볼 것 → 📈 시장 지수 (코스피·코스닥 · 하락 추세선·RSI 다이버전스) · 주봉·월봉 긴 흐름 (몇 년짜리 추세선·200주선·주봉 RSI·전고점·둥근 바닥) →🧭 섹터 단계판 (주도주·2등주·조정·턴어라운드·하락·횡보) → 💼 보유 → ⭐ 관심·🤝 공동 → 🏁 업종 시총판 종목은 가장 큰 신호만 · 평일 아침·장 마감 뒤 · 참고용 (매수·매도 추천 아님)</p>
+  <div id="masigBody"><div class="empty">불러오는 중…</div></div>
+  <div id="masigCh" class="card" style="margin:8px 0;scroll-margin-top:110px" hidden><div class="src" id="masigLk" style="margin-top:6px"></div></div><!-- 작은 차트를 누르면 그 줄 바로 아래로 옮겨 와 큰 차트 (fv.js #fvWrap 을 빌려 씀, 사용자 12/3) -->
   </div>
   <div id="sigMain">
   <!-- 순서 (사용자 12/3 "업종 시총판 · 일정표 · 이익 추정치 바뀐 것이 가장 위로"): ⏰ 일정 → 📊 시총판 → 📈 이익 추정치 (내 종목 → 주간) → ⛰·🏁 → 추세판 → D램 → … -->
