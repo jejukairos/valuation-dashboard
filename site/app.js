@@ -8430,7 +8430,8 @@ function estAlertHTML(list = (DASH?.stocks || []).filter((c) => inMkt(c) && c.gr
     return `<li><a href="#stock/${esc(c.code)}"><b>${esc(c.name)}</b></a> ${esc(e.y)}E ${esc(e.what)} ${ago ? `<span class="src">${ev(ago, e.un)} →</span> ` : ""}${now > 0 ? `<b>${ev(now, e.un)}</b> ` : ""}${estP(p)} <span class="src">(1개월${e["1주"] != null ? ` · 1주 ${estP(e["1주"])}` : ""}${e["3개월"] != null ? ` · 3개월 ${estP(e["3개월"])}` : ""}${e.cd ? ` · 마지막으로 바뀐 날 ${esc(e.cd.slice(5).replace("-", "/"))}` : ""})</span></li>`; };
   return `<div class="card" style="margin-bottom:12px"><b>📈 이익 추정치 방향</b> <span class="src">증권사 예상 이익 평균(컨센서스)이 얼마에서 얼마로 바뀌었나 · 한국 = 영업이익 · 미국 = EPS · 매일 갱신 · 참고용</span>
     <div style="margin-top:4px">${Object.keys(EST_ORD).filter(cnt).map((s) => `<div style="margin-top:6px">${s} <b>${cnt(s)}</b></div><ul class="irl" style="margin:2px 0">${L.filter((c) => c.est.sig === s).sort((a, b) => (b.est["1개월"] ?? 0) - (a.est["1개월"] ?? 0)).map(one).join("")}</ul>`).join("")}
-      <div class="src" style="margin-top:3px">${Object.keys(EST_ORD).filter((s) => !cnt(s)).map((s) => `${s} 0`).join(" · ")}${Object.keys(EST_ORD).some((s) => !cnt(s)) ? " · " : ""}굵은 % = 1개월 동안 바뀐 폭 (종목 카드 📈 칸과 같음) · 어느 증권사가 바꿨는지는 종목 카드 📄 리포트의 '이익 추정' 줄</div></div>
+      <div class="src" style="margin-top:3px">${Object.keys(EST_ORD).filter((s) => !cnt(s)).map((s) => `${s} 0`).join(" · ")}${Object.keys(EST_ORD).some((s) => !cnt(s)) ? " · " : ""}굵은 % = 1개월 동안 바뀐 폭 (종목 카드 📈 칸과 같음) · 어느 증권사가 바꿨는지는 종목 카드 📄 리포트의 '이익 추정' 줄</div>
+      <details class="fvt estln" data-codes="${esc([...L].sort((a, b) => EST_ORD[a.est.sig] - EST_ORD[b.est.sig] || (b.est["1개월"] ?? 0) - (a.est["1개월"] ?? 0)).map((c) => c.code).join(","))}"><summary class="src" style="cursor:pointer;margin-top:6px">📉 <b>선 그래프로 보기</b> — 종목마다 연도별 예상 이익이 날마다 어떻게 움직였나 (사용자 "선 그래프로도")</summary><div class="qgrid" style="margin-top:6px"><div class="src">불러오는 중…</div></div></details></div>
     ${turn.length ? `<ul class="irl">${turn.map((c) => `<li><a href="#stock/${esc(c.code)}">${esc(c.name)}</a> <b>${esc(c.est.sig)}</b> — ${esc(c.est.y)}년 ${esc(c.est.what)} 예상 1주 ${estP(c.est["1주"])} · 1개월 ${estP(c.est["1개월"])}</li>`).join("")}</ul>` : ""}</div>`;
 }
 /* ---------- 📐 주봉 차트 모양 (collector/patterns.py → stocks/{코드}.json pattern · 카드 pat) — 조건에 맞는 모양만 알려 줌, 매수·매도 판단 아님 ---------- */
@@ -8956,6 +8957,18 @@ function patHTML(d) {  // 종목 상세: 차트 + 조건 설명
     </ul></div>
     <div class="note src">주봉 종가로만 계산해요 (장중 꼬리는 안 봄) · 모양이 맞아도 실패가 많아요 · 매수·매도 추천이 아니에요</div></div></details>`;
 }
+function estLine(e, t) {  // 연도별 이익 추정치 흐름 선 그림 (stocks/{코드}.json est.pts) — 상세 📈 칸 + 보유 탭 📈 칸 '선 그래프로 보기' 같이 씀
+  const ys = Object.keys(e?.chg || {}).sort(), us = e?.unit === "$", ds = [...new Set(ys.flatMap((y) => (e.pts?.[y] || []).map((p) => p[0])))].sort();
+  if (ds.length < 3) return "";
+  const at = Object.fromEntries(ys.map((y) => [y, Object.fromEntries(e.pts[y] || [])]));
+  return lineChart({ t, labels: ds, s: ys.map((y, i) => ({ n: `${y}E`, v: ds.map((x) => at[y][x] ?? null), col: KPI_COL[i % 4] })), fl: (v) => (us ? `$${n(v, 2)}` : kpiF(Math.round(v), "억원")), tick: (i) => (i === 0 || i === ds.length - 1 ? ds[i].slice(ds[0].slice(0, 4) === ds.at(-1).slice(0, 4) ? 5 : 2) : "") });
+}
+document.addEventListener("toggle", async (e) => {  // 보유 탭 📈 칸: 열 때만 종목 상세 파일을 받아 선 그림 (종목당 약 90KB라 처음부터 받지 않음)
+  const el = e.target; if (!el.matches?.(".estln") || !el.open || el.dataset.done) return;
+  el.dataset.done = 1; const box = el.querySelector(".qgrid");
+  const H = await Promise.all(el.dataset.codes.split(",").map((c) => fetch(`data/stocks/${c}.json?v=${encodeURIComponent(DASH.updated_at)}`).then((r) => r.json()).then((d) => estLine(d.est, `${DASH.stocks.find((x) => x.code === c)?.name || c} · ${d.est?.what || ""} 예상`)).catch(() => "")));
+  box.innerHTML = H.join("") || '<div class="src">선 그림 자료가 아직 없어요</div>';
+}, true);
 function estHTML(d) {  // 종목 상세: 연도별 추정치 지금 vs 1일·1주·1개월·3개월·6개월·1년 전 + 흐름 그림 + 다른 출처(블룸버그 등)
   const e = d.est, sd = e?.seed, tw = (TGR?.stocks?.[d.code] || []).filter((x) => x.est_w != null).slice(0, 8);
   const rv = revHTML(d.code);
@@ -8965,11 +8978,8 @@ function estHTML(d) {  // 종목 상세: 연도별 추정치 지금 vs 1일·1�
   let h = b?.sig ? `<div class="note" style="margin-top:0"><b>${esc(b.sig)}</b> — ${esc(b.y)}년 ${esc(b.what)} 예상 1주 ${estP(b["1주"])} · 1개월 ${estP(b["1개월"])} · 3개월 ${estP(b["3개월"])}${tu || td ? ` · 목표가 최근 30일 <b style="color:var(--good-ink)">올림 ${tu}</b> · <b style="color:var(--bad-ink)">내림 ${td}</b>` : ""}</div>` : "";
   if (ys.length) h += `<div class="tbl-wrap"><table class="compact"><thead><tr><th style="text-align:left">${esc(e.what)} 예상</th><th>지금</th>${SP.map((s) => `<th>${s} 전</th>`).join("")}</tr></thead><tbody>
     ${ys.map((y) => `<tr><td style="text-align:left">${esc(y)}E</td><td><b>${F(e.chg[y].now)}</b></td>${SP.map((s) => { const a = e.chg[y].ago[s]; return `<td title="${a ? esc(F(a[0])) : ""}">${a ? estP(a[1]) : '<span class="src">-</span>'}</td>`; }).join("")}</tr>`).join("")}</tbody></table></div>`;
-  const ds = [...new Set(ys.flatMap((y) => (e.pts[y] || []).map((p) => p[0])))].sort();
-  if (ds.length >= 3) {
-    const at = Object.fromEntries(ys.map((y) => [y, Object.fromEntries(e.pts[y])]));
-    h += `<div class="qgrid" style="margin-top:8px">${lineChart({ t: `${e.what} 예상 흐름 (${e.since}부터${e.daily > e.since ? ` · ${e.daily} 전은 달마다, 그 뒤 매일` : " 매일"})`, labels: ds, s: ys.map((y, i) => ({ n: `${y}E`, v: ds.map((x) => at[y][x] ?? null), col: KPI_COL[i % 4] })), fl: (v) => (us ? `$${n(v, 2)}` : kpiF(Math.round(v), "억원")), tick: (i) => (i === 0 || i === ds.length - 1 ? ds[i].slice(ds[0].slice(0, 4) === ds.at(-1).slice(0, 4) ? 5 : 2) : "") })}</div>`;
-  }
+  const ln = estLine(e, `${e?.what} 예상 흐름 (${e?.since}부터${e?.daily > e?.since ? ` · ${e?.daily} 전은 달마다, 그 뒤 매일` : " 매일"})`);
+  if (ln) h += `<div class="qgrid" style="margin-top:8px">${ln}</div>`;
   h += rv;
   if (tw.length) h += `<div class="note">📨 <b>텔레그램 ked_epic_ai 퀀트 시그널</b> — 12M Fwd 영업이익 추정치 <b>1주 변화</b> (시장 전체 상·하위 10위에 들 때만 나와요): ${tw.map((x) => `<a href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.d.slice(5).replace("-", "/"))}</a> ${estP(x.est_w)}`).join(" · ")}</div>`;
   if (sd) {  // 사용자가 보낸 다른 출처 (config/est_seed.yaml)
