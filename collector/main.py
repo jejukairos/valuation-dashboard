@@ -1222,7 +1222,7 @@ def main():
     except Exception as e:  # noqa: BLE001
         REPORT.block("📉 고점 대비 낙폭 사이클", str(e)[:80])
 
-    print("■ 🔧 전공정 장비 8곳 수주잔고 (새 분기보고서 있을 때만)")
+    print("■ 🔧 수주잔고·BB — 전공정 장비 8곳 + 방산·조선 7곳 (새 분기보고서 있을 때만)")
     try:
         import fe_backlog
         fe_backlog.collect()

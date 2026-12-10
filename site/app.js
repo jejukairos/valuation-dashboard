@@ -7970,18 +7970,25 @@ function bbSig(v) {  // → [글, 색] · 1 을 넘나들면 가장 먼저 · �
 }
 function bbHTML(name) {
   const R = Object.values(KEYC?.bb?.items || {}).filter((x) => (!name || x.g === name) && x.v?.length).map((x) => ({ ...x }));
-  if (!name) Object.values(FEB?.stocks || {}).forEach((s) => { const v = (s.bb || []).filter((x) => x[1] != null); if (v.length > 1) R.push({ n: s.name, g: "반도체", who: "국내 전공정 장비 · DART 잔고·매출로 계산", v }); });  // 업종 묶음 안에선 🔧 전공정 표의 BB 칸으로 (겹치지 않게)
+  // 국내 = fe_backlog.json (전공정 8곳 + 12/10 방산·조선 7곳, s.g) · 업종 묶음 안의 반도체는 🔧 전공정 표의 BB 칸으로 (겹치지 않게)
+  Object.values(FEB?.stocks || {}).forEach((s) => { const v = (s.bb || []).filter((x) => x[1] != null), g = s.g || "반도체";
+    if (v.length > 1 && (!name || (s.g && g === name))) R.push({ n: s.name, g, who: s.who || "국내 전공정 장비 · DART 잔고·매출로 계산", v, yr: s.yr, kr: 1 }); });
   if (!R.length) return "";
   const Q = [...new Set(R.flatMap((r) => r.v.map((x) => x[0])))].sort((a, b) => bbQk(a) - bbQk(b)).slice(-6);
   const gs = [...BB_G, ...R.map((r) => r.g)].filter((g, i, a) => a.indexOf(g) === i && R.some((r) => r.g === g));
   const cell = (v) => (v == null ? `<span class="src">-</span>` : `<b class="${v >= 1 ? "kup" : "kdn"}">${n(v, 2)}</b>`);
+  // 📅 연간 BB (사용자 12/10 "BB 는 연간으로도 — 25년 26년E"): 그해 새 주문 합 ÷ 그해 매출 합 · 26년은 나온 분기까지 누적 (칸 아래 '1~3Q')
+  const YR = ["2025", "2026"], hasY = R.some((r) => r.yr?.length), sep = "border-left:2px solid var(--line, #ddd)";
+  const ycell = (r, y, i) => { const x = (r.yr || []).find((p) => String(p[0]).startsWith(y)), lb = x && String(x[0]).slice(5);
+    return `<td style="${i ? "" : sep}">${x ? cell(x[1]) + (lb ? `<br><span class="src">${esc(lb)}</span>` : "") : `<span class="src">-</span>`}</td>`; };
   const row = (r) => { const m = Object.fromEntries(r.v.map((x) => [x[0], x[1]])), [s, c] = bbSig(r.v);
-    return `<tr><td style="text-align:left"><b>${esc(r.n)}</b>${r.who ? `<br><span class="src">${esc(r.who)}</span>` : ""}</td>${Q.map((q) => `<td>${cell(m[q])}</td>`).join("")}<td style="white-space:nowrap">${s ? `<b class="${c}">${s}</b>` : ""}</td></tr>`; };
-  const body = gs.map((g) => (name ? "" : `<tr><td colspan="${Q.length + 2}" style="text-align:left"><b>${esc(g)}</b></td></tr>`) + R.filter((r) => r.g === g).map(row).join("")).join("");
+    return `<tr><td style="text-align:left"><b>${esc(r.n)}</b>${r.kr ? " 🇰🇷" : ""}${r.who ? `<br><span class="src">${esc(r.who)}</span>` : ""}</td>${Q.map((q) => `<td>${cell(m[q])}</td>`).join("")}${hasY ? YR.map((y, i) => ycell(r, y, i)).join("") : ""}<td style="white-space:nowrap">${s ? `<b class="${c}">${s}</b>` : ""}</td></tr>`; };
+  const nc = Q.length + 2 + (hasY ? YR.length : 0);  // 사용자 12/10 "기판 방산 간격 띄워줘" → 업종 머리 줄 위에 빈칸 + 굵은 선
+  const body = gs.map((g, i) => (name ? "" : `${i ? `<tr><td colspan="${nc}" style="height:14px;border:0;padding:0"></td></tr>` : ""}<tr><td colspan="${nc}" style="text-align:left;padding-top:8px;border-top:2px solid var(--line, #ddd);background:rgba(127,127,127,.07)"><b>${esc(g)}</b></td></tr>`) + R.filter((r) => r.g === g).map(row).join("")).join("");
   const up = R.filter((r) => (r.v.at(-1)?.[1] ?? 0) >= 1).length, warn = R.filter((r) => bbSig(r.v)[0].startsWith("⚠")).map((r) => r.n);
-  return `<details class="fvt"${name ? "" : " open"} style="margin-top:8px"><summary class="chart-title"><b>📶 BB 비율 (새 주문 ÷ 판 금액)${name ? "" : " — 업종별"}</b> <span class="src">분기 · 1 넘으면 호황 · ${R.length}곳 중 ${up}곳이 1 위${warn.length ? ` · ⚠ 1 아래로: ${warn.map(esc).join(", ")}` : ""}</span></summary>
-    <div class="kidbox" style="margin-top:4px">🐣 BB = 그 분기에 새로 받은 주문 ÷ 그 분기에 판 금액이에요. 1보다 크면 파는 것보다 주문이 더 빨리 쌓여요 (공장이 바빠지고 값 올리기 쉬움). 1 아래면 쌓아 둔 일감이 줄어드는 중이에요. <b>1 밑으로 내려가거나 여러 분기째 내리면 업황이 꺾이는 신호</b>일 수 있어요.</div>
-    <div style="overflow-x:auto"><table class="compact" style="width:100%"><tr><th style="text-align:left">회사</th>${Q.map((q) => `<th>${esc(q)}</th>`).join("")}<th>신호</th></tr>${body}</table></div>
+  return `<details class="fvt"${name ? "" : " open"} style="margin-top:8px"><summary class="chart-title"><b>📶 BB 비율 (새 주문 ÷ 판 금액)${name ? "" : " — 업종별"}</b> <span class="src">분기${hasY ? "·연간" : ""} · 1 넘으면 호황 · ${R.length}곳 중 ${up}곳이 1 위${warn.length ? ` · ⚠ 1 아래로: ${warn.map(esc).join(", ")}` : ""}</span></summary>
+    <div class="kidbox" style="margin-top:4px">🐣 BB = 그 분기에 새로 받은 주문 ÷ 그 분기에 판 금액이에요. 1보다 크면 파는 것보다 주문이 더 빨리 쌓여요 (공장이 바빠지고 값 올리기 쉬움). 1 아래면 쌓아 둔 일감이 줄어드는 중이에요. <b>1 밑으로 내려가거나 여러 분기째 내리면 업황이 꺾이는 신호</b>일 수 있어요.${hasY ? `<br>📅 <b>연간</b> = 그해 받은 주문 합 ÷ 그해 판 금액 합. 방산·조선처럼 큰 계약 한 건에 분기가 출렁이는 업종은 연간이 더 믿을 만해요. 26년은 아직 안 끝나서 나온 분기까지 누적 (칸 아래 '1~3Q'), 회사 26년 전망이 아니에요.` : ""}</div>
+    <div style="overflow-x:auto"><table class="compact" style="width:100%"><tr><th style="text-align:left">회사</th>${Q.map((q) => `<th>${esc(q)}</th>`).join("")}${hasY ? `<th style="${sep}">25년<br><span class="src">연간</span></th><th>26년<br><span class="src">나온 분기까지</span></th>` : ""}<th>신호</th></tr>${body}</table></div>
     <div class="note src">${esc(KEYC?.bb?.note || "")}</div>
     <details style="margin-top:4px"><summary class="src">출처 보기</summary><ul class="irl">${R.filter((r) => r.src).map((r) => `<li class="src">${esc(r.n)}: ${esc(r.src)}${r.u ? ` · <a href="${esc(r.u)}" target="_blank" rel="noopener">원문</a>` : ""}</li>`).join("")}</ul></details></details>`;
 }
