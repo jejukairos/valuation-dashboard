@@ -9188,7 +9188,7 @@ const calStar = (a) => a.imp || (/^[⭐⚠]/.test(a.k || "") ? (CAL_IMPW.test(a.
 async function cat6HTML() {
   if (!TL) { try { TL = await (await fetch(`data/timeline.json?t=${Date.now()}`, { cache: "no-store" })).json(); } catch (_) { TL = {}; } }
   const A = TL.alarm || [], C = TL.cal || [], N = TL.ncal || [], td = kstDay(), w0 = kstDay(6);
-  if (!A.length && !C.length && !N.length) return "";
+  if (!A.length && !C.length && !N.length && !(TL.done || []).length) return "";
   // 사용자 12/10 "보유 종목 → 보유 종목 산업 → 관심 종목 → 관심 종목 산업 → 공동자산 → 그 외로 우선순위를 나눠야" + "일정이 너무 많아 추릴 필요"
   //   → 묶음 순서로 나누고, 묶음마다 중요한 것(보유 ★★ 넘게 · 나머지 ★★★)만 가까운 날짜부터 6개 먼저 · 나머지는 접음 · 산업 = 종목 없는 '○○ 업종' 줄의 이름에 내 종목 업종 말이 든 것
   const IND = (g) => [...new Set(DASH.stocks.filter((c) => c.group === g || (c.also || []).includes(g)).flatMap((c) => (c.industry || "").split(/[·\s]+/)).filter((w) => w.length >= 2))], iH = IND("보유"), iW = IND("관심");
@@ -9218,9 +9218,13 @@ async function cat6HTML() {
   const calH = HZ.map(([h, lo, hi, open], i) => { const L = C.filter((a) => dd(a) >= lo && dd(a) <= hi).sort(byDay);
     return L.length ? `<details class="fvt"${open ? " open" : ""} style="margin-top:8px${i === 2 ? ";border:2px solid #e0a800;border-radius:10px;padding:2px 8px 6px" : ""}"><summary class="chart-title"><b>${h}</b> <span class="src">${L.length}개 · ${cnt(L)} · 🤫 ${L.filter((a) => a.code && Math.abs(mv(a.code) ?? 99) < 5).length}${L.some(isNew) ? ` · 🆕 ${L.filter(isNew).length}` : ""}</span></summary>${list(L, crow)}</details>` : ""; }).join("");
   const days = [...new Set(nx.map((a) => a.s))];
-  return `<div class="card" style="margin-bottom:10px${on.length ? ";border:2px solid #e0a800" : ""}"><div class="chart-title"><b>⏰ 일정 — 이번 주 알림 · 앞으로 1년</b> <span class="src">💼 보유 → 🏭 보유 산업 → ⭐ 관심 → 🏭 관심 산업 → 🤝 공동 → 🌐 그 외 순서 · 묶음마다 중요한 것(보유 ★★ 넘게 · 나머지 ★★★) 6개 먼저, 나머지는 접음 · 묶음 안은 가까운 날짜부터 · ${on.length ? `이번 주 알림 ${on.length}개` : "이번 주 새 알림 없음"}${nx.length ? ` · 다음 알림 = ${ymd(nx[0].s)}` : ""}</span></div>
+  // ✅ 막 끝난 일정 14일 (사용자 12/10 "일정이 끝나면 끝났다고 음영 처리해 주고 알림·언급") ← timeline.json done (feed.py done_rows) · 결과 = PC 매일 점검이 timeline.yaml res 에 적은 한 줄
+  const D = (TL.done || []).filter((a) => a.d < td).sort((a, b) => tier(a) - tier(b) || b.d.localeCompare(a.d));
+  const doneH = D.length ? `<details class="fvt" open style="margin-top:8px;padding:2px 10px 4px;border-radius:10px;background:color-mix(in srgb, var(--border) 40%, transparent)"><summary class="chart-title"><b>✅ 막 끝난 일정 ${D.length}개</b> <span class="src">지난 14일 · 회색 = 끝남 · 결과는 PC 매일 점검(17시)이 기사·공시로 찾아 적어요</span></summary><ul class="irl">${D.map((a) => `<li style="margin:6px 0"><span style="opacity:.6">✅ <b>끝남 · ${Math.round((Date.parse(td) - Date.parse(a.d)) / 864e5)}일 전</b> ${gp(a)} ${nm(a)} ${esc(a.dl || ymd(a.d))} ${esc(a.t)}</span><div style="margin-left:1.4em">${a.res ? `→ 결과: <b>${esc(a.res)}</b>` : `<span class="src">결과 확인 중</span>`}${a.u ? ` · <a class="src" href="${esc(a.u)}" target="_blank" rel="noopener">원문</a>` : ""}</div></li>`).join("")}</ul></details>` : "";
+  return `<div class="card" style="margin-bottom:10px${on.length ? ";border:2px solid #e0a800" : ""}"><div class="chart-title"><b>⏰ 일정 — 이번 주 알림 · 앞으로 1년</b> <span class="src">💼 보유 → 🏭 보유 산업 → ⭐ 관심 → 🏭 관심 산업 → 🤝 공동 → 🌐 그 외 순서 · 묶음마다 중요한 것(보유 ★★ 넘게 · 나머지 ★★★) 6개 먼저, 나머지는 접음 · 묶음 안은 가까운 날짜부터 · ${on.length ? `이번 주 알림 ${on.length}개` : "이번 주 새 알림 없음"}${nx.length ? ` · 다음 알림 = ${ymd(nx[0].s)}` : ""}${D.length ? ` · ✅ 막 끝남 ${D.length}개` : ""}</span></div>
     <div class="kidbox" style="margin:4px 0;font-size:13px">🐣 찾는 것 = <b>다가오는데 사람들이 관심이 없어 주가가 조용한 일정</b>. 주가는 일정보다 <b>6개월쯤 먼저</b> 움직인다고 보고, 일정 6개월 전에 '이번 주 알림'으로 띄워요. 그래서 <b>🎯 6개월~1년</b> 칸이 아직 덜 알려진 일정을 찾기 좋은 곳이에요.<br>
       <b style="color:#d03b3b">★★★</b> 중요도 (3개가 최고) · <b>🤫 3개월 주가 ±5% 안</b> = 그동안 주가가 조용했다는 뜻 (일정이 좋다는 뜻은 아니에요) · 📌 날짜 확정 · ⏳ 예상(쯤)</div>
+    ${doneH}
     ${N.length ? `<div style="margin-top:8px;padding:6px 10px 2px;border:2px dashed #e0a800;border-radius:10px"><b style="font-size:16px">🔎 뉴스에서 찾은 일정 ${N.length}개</b> <span class="src">내 종목 기사 속 앞으로의 일정 가운데 손으로 적은 일정(아래 목록)에 없던 것 · 기사에 적힌 날짜 그대로라 확인 전 · 맞으면 타임라인에 옮겨 적어요</span>${list(N.filter((a) => a.d >= td).sort(byDay), crow)}</div>` : ""}
     ${on.length ? `<div style="margin-top:6px"><b>📣 이번 주 알림</b> <span class="src">6개월 앞으로 다가온 일정 · 7일 동안 떠 있어요</span>${list(on, (a) => row(a, true))}</div>` : ""}
     ${nx.length ? `<details class="fvt"><summary class="chart-title">다음에 뜰 알림 ${nx.length}개 — 눌러서 보기</summary>${days.map((d) => `<div style="margin-top:8px"><b>${ymd(d)}에 뜸</b> <span class="src">${nx.filter((a) => a.s === d).length}개</span><ul class="irl">${nx.filter((a) => a.s === d).sort(byDay).map((a) => row(a)).join("")}</ul></div>`).join("")}</details>` : ""}

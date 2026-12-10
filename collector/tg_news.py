@@ -20,7 +20,10 @@ from news import norm, same
 # 사용자가 12/7 붙여 넣은 데일리 뉴스 채널 (모두 공개 미리보기 됨 확인) — 늘리면 한 줄
 CH = {"auto_revolution": "다올 자동차·2차전지 유지웅", "kmj_retailcosmetics": "한투 유통·화장품 김명주", "skitteam": "SK증권 IT",
       "shinhanconsumer": "신한 화장품·의복", "hanwha_yujunghan": "한화 음식료·화장품 한유정", "alexppark": "다올 의료기기·화장품 박종현",
-      "cosmeticsS2DS": "대신 화장품 김다혜", "HJS_YSK": "유안타 유틸리티·전력기기·음식료 손현정"}
+      "cosmeticsS2DS": "대신 화장품 김다혜", "HJS_YSK": "유안타 유틸리티·전력기기·음식료 손현정",
+      # 12/10 사용자 "내가 보는 텔레그램 중 관심 섹터" 12곳 (위 8곳 + 아래 4곳, 모두 공개 미리보기 됨)
+      "cjdbj": "미래에셋 배터리·디스플레이 김철중", "joonsungkim": "메리츠 자동차 김준성", "merITz_tech": "메리츠 테크 김선우·양승수·김동관",
+      "kyobofnbcosmetic": "교보 음식료·화장품 권우정"}
 KEEP, SHOW = 14, 3  # 14일 쌓고 화면엔 3일
 PRI = {"보유": 0, "관심": 1, "공동": 2}
 JUNK = re.compile(r"^\(\d\d\.\d\d\.\d\d\.?[^)]*\)$|기사 ?링크|텔레그램|채널|구독|대시보드|컴플라이언스|Compliance|^\(?Daily|데일리\s*NEWS|업데이트 드리|감사합니다|도움이 되시길|참조|^\*|^※|^link:?$", re.I)

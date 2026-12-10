@@ -308,6 +308,18 @@ def build(today=None, days=DAYS, git=True):
         if cut <= a["s"] <= today.isoformat():
             add(a["s"], a.get("code", ""), "⏰ 6개월 앞 일정", ("" if a.get("code") else a["name"] + " ") + f"{a.get('dl') or '%s년 %d/%d' % (a['d'][2:4], int(a['d'][5:7]), int(a['d'][8:10]))} — {a['t']}"
                 + (f" (늦게 넣은 일정 · 원래 알림일 {a['al']})" if a.get("late") else ""), u=a.get("u", ""), go="#signal", g=a["g"])
+    # ✅ 일정 끝남 (사용자 12/10 "일정이 끝나면 끝났다고 음영 처리 + 알림·언급") — 지난 timeline.json 의 done (어제까지 '앞으로 1년' 이던 줄)
+    #   결과(res)는 PC 매일 점검(tools/catalyst_task.md)이 timeline.yaml 그 줄에 한 줄로 적음
+    for a in _j("timeline").get("done") or []:
+        if cut <= a["d"] <= today.isoformat():
+            add(a["d"], a.get("code", ""), "✅ 일정 끝남", ("" if a.get("code") else a["name"] + " ") + f"{a.get('dl') or a['d'][2:].replace('-', '/')} — {a['t']}"
+                + (f" → 결과: {a['res']}" if a.get("res") else " · 결과는 확인 중"), u=a.get("u", ""), go="#signal", g=a["g"])
+    # 📌 꼭 알 소식 (사용자 12/10 "내가 꼭 알아야 되는 뉴스 · 채널끼리 중복되는 내용도 있어서") — 텔레그램 채널 기사 가운데 PC Claude 가
+    #   원문을 읽고 ★★★(imp 3: 실적·수주·증설·규제·소송·대주주·가격 인상)로 매긴 내 종목 것만 · 여러 채널이 같은 기사면 tg_news 가 이미 한 줄로 합침
+    for a in _j("tg_news").get("items") or []:
+        if a.get("imp") == 3 and cut <= (a.get("d") or "")[:10] <= today.isoformat():
+            for c in [c for c in a.get("codes") or [] if c in S][:2]:
+                add(a["d"][:10], c, "📌 꼭 알 소식", a["t"] + (f" (채널 {len(a['src'])}곳)" if len(a.get("src") or []) > 1 else ""), u=a.get("u", ""), x=(a.get("x") or [])[:2], hm=a.get("hm", ""))
     # 📌 큰 사건 (events.json) · 📈 이익 추정치 1주 변화 (3% 넘게)
     for ev in _j("events") if isinstance(_j("events"), list) else []:
         if (ev.get("date") or "") >= cut and str(ev.get("code")) in S:
@@ -353,7 +365,7 @@ def timeline(today=None):
     put = lambda code, row: tl.setdefault(code, []).append({k: v for k, v in row.items() if v})  # noqa: E731
     for it in build(today, TL_DAYS, git=False)["items"]:
         k, t = it["k"], it["t"]
-        if k in ("🌏 증권사 요약", "📈 추정치", "📦 수출", "⏰ 6개월 앞 일정") or k.startswith("📢") or (k == "📑 리포트" and not re.search("상향|하향", t)):
+        if k in ("🌏 증권사 요약", "📈 추정치", "📦 수출", "⏰ 6개월 앞 일정", "✅ 일정 끝남", "📌 꼭 알 소식") or k.startswith("📢") or (k == "📑 리포트" and not re.search("상향|하향", t)):
             continue  # 공시·수출은 아래에서 따로 묶음 · 목표가 그대로인 리포트는 뺌
         head, _, who = t.partition(" — ")
         if k == "📑 리포트":  # '리포트 3개 · 목표가 상향 2 · 하향 1' → '목표가 상향 2 · 하향 1 (리포트 3개)'
@@ -448,8 +460,25 @@ def timeline(today=None):
                 ncal.append({"code": c, "name": S[c][0], "g": S[c][1], "d": d, "dl": f"{w} ({'회사·정부 발표' if s.get('kind') == '확정' else '기사 속 예상'})", "k": "⭐ 뉴스", "imp": a.get("imp"),  # imp = PC Claude 가 원문을 읽고 매긴 중요도 1~3 (없으면 화면 규칙)
                              "t": s["what"], "u": a.get("u"), "src": f"{a.get('d', '')[5:].replace('-', '/')} 기사 '{a['t'][:50]}' — {' · '.join((a.get('src') or [])[:2])}"})
     ncal.sort(key=lambda a: (a["d"], PRI.get(a["g"], 3)))
-    return {"updated_at": now_kst().strftime("%Y-%m-%d %H:%M"), "days": TL_DAYS, "stocks": out, "alarm": alarms(today), "cal": cal, "ncal": ncal}
+    return {"updated_at": now_kst().strftime("%Y-%m-%d %H:%M"), "days": TL_DAYS, "stocks": out, "alarm": alarms(today), "cal": cal, "ncal": ncal, "done": done_rows(today, S, cal)}
 
+
+def done_rows(today, S, cal, prev=None):
+    """✅ 막 끝난 일정 14일 (사용자 12/10) — 지난 timeline.json 의 '앞으로 1년'(cal)·done 에 있던 줄이 날짜를 지나면 + 미리 넣어 둔(add < 날짜) 손 일정.
+    결과 res = timeline.yaml 그 줄의 res · 같은 글이 아직 앞으로 목록에 있으면(날짜만 미뤄짐) 뺌."""
+    td, d14, P = today.isoformat(), (today - timedelta(days=14)).isoformat(), _j("timeline") if prev is None else prev
+    kk = lambda a: (a.get("code") or a["name"], a["t"])  # noqa: E731
+    Y = [(str(c), r) for c, rows in tl_yaml(today).items() for r in rows or []]
+    res = {(c, r["t"]): r["res"] for c, r in Y if r.get("res")}
+    boot = [{k: v for k, v in {"code": c if c in S else "", "name": S[c][0] if c in S else c, "g": S[c][1] if c in S else "공통", "d": str(r["d"]), "dl": r.get("dl"),
+                               "k": r.get("k", "🗞 주요 일"), "t": r["t"], "u": r.get("u"), "src": r.get("src"), "imp": r.get("imp")}.items() if v}
+            for c, r in Y if r.get("add") and str(r["add"]) < str(r["d"]) and d14 <= str(r["d"]) < td]
+    later, out, seen = {kk(a) for a in cal}, [], set()
+    for a in (P.get("done") or []) + (P.get("cal") or []) + boot:
+        if d14 <= a["d"] < td and kk(a) not in later and (kk(a), a["d"]) not in seen:
+            seen.add((kk(a), a["d"]))
+            out.append({**a, **({"res": res[kk(a)]} if kk(a) in res else {})})
+    return sorted(out, key=lambda a: a["d"], reverse=True)
 
 def when_date(w, base):
     """기사 속 '언제' 말 → 그 기간 마지막 날 'YYYY-MM-DD' ('2027년 1월 말' → 1/31 · '내년 2월 18일' · '2027년 상반기' → 6/30 · '연내' → 12/31). 못 읽으면 None.
@@ -552,6 +581,12 @@ if __name__ == "__main__":
         tl = timeline()
         assert all(r["d"] <= s[i + 1]["d"] or r.get("up") or s[i + 1].get("up") for s in tl["stocks"].values() for i, r in enumerate(s[:-1])), "타임라인 날짜순"
         assert tl["cal"] and all(a["d"] <= b["d"] for a, b in zip(tl["cal"], tl["cal"][1:])) and all(a["name"] and a["g"] in PRI or a["g"] == "공통" for a in tl["cal"]), "1년 일정 모음"
+        S0, cal0 = stocks(), tl["cal"]
+        P0 = {"cal": [{"code": "", "name": "가짜 업종", "g": "공통", "d": "2026-12-09", "t": "끝난 일"}, {"code": "", "name": "가짜 업종", "g": "공통", "d": "2026-12-09", "t": cal0[0]["t"]},
+                      {"code": "", "name": "가짜 업종", "g": "공통", "d": "2026-11-01", "t": "너무 옛날"}],
+              "done": [{"code": "", "name": "가짜 업종", "g": "공통", "d": "2026-12-09", "t": "끝난 일"}]}
+        dn = done_rows(date(2026, 12, 11), S0, [{**cal0[0], "name": "가짜 업종", "code": ""}], P0)
+        assert [a["t"] for a in dn if a["name"] == "가짜 업종"] == ["끝난 일"], ("끝난 일정 = 14일 안 · 한 번만 · 미뤄진 건 뺌", dn)
         sc = load_yaml("scenario.yaml") or {}
         assert all(c["kind"] in ("dd", "ev", "yr") for x in sc.get("items") or [] for c in x.get("charts") or []) and all(x.get("t") and x.get("d") for x in sc.get("items") or []), "시나리오 카드"
         print("ok", len(f["items"]), "· 타임라인", len(tl["stocks"]), "종목")
