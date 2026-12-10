@@ -1030,7 +1030,9 @@ function cmpCols(mk = MKT) {
     ncx: usd ? { h: "순현금 ($B)<br>리스 제외", v: (s) => ncUsd(s, true), f: Bn }
       : { h: "순현금 (조원)<br>리스 제외", v: (s) => (s.tbl?.net_cash_xl != null ? s.tbl.net_cash_xl / 1e12 : null), f: Bn },
     ncxp: { h: "순현금 리스 제외<br>÷ 시총", v: t("net_cash_xl_pct"), f: R(0) },
-    fcfY: { h: "FCF ÷ 시총<br>최근 4분기", v: t("fcf_ttm_yield"), f: R(1) },
+    // 사용자 12/10 "FCF 를 왜 시총이랑 나누는지·퍼센트인 것도 이해 안 돼" → PER 처럼 '시총 ÷ 최근 4분기 FCF = 몇 배' 로 뒤집음 (키는 그대로 = 저장된 정렬 유지)
+    fcfY: { h: "P/FCF<br>최근 4분기", v: (s) => (s.tbl?.fcf_ttm_yield > 0 ? 100 / s.tbl.fcf_ttm_yield : null),
+      f: (v, s) => (v == null ? (s.tbl?.fcf_ttm_yield < 0 ? '<span class="src">FCF 적자</span>' : "-") : n(v, 1)) },
     // 🌐 전체 탭 (사용자 11/20): 어느 묶음 종목인지 · 우리 적정주가(Base) 대비 지금 주가 (마이너스 = 적정가보다 쌈 → 초록)
     grp: { h: "구분", v: (s) => ({ 보유: 0, 관심: 1, 공동: 2 })[grp(s)] ?? 3, f: (v, s) => [grp(s), ...(s.also || [])].map((g) => GTAG[g] || "").join("") },
     gap: { h: "적정가<br>대비", v: (s) => (s.gap == null ? null : s.gap * 100), f: (v) => (v == null ? "-" : `<b class="${v <= 0 ? "ok" : v >= 30 ? "neg" : ""}">${pct(v, 0, true)}</b>`) },
@@ -1101,7 +1103,7 @@ const CMP_GROUPS = [
   ["scr", "스크리닝", ["grp", "cap", "gap", "|싼가", "per1", "per2", "per12", "peg", "|영업이익 늘어나나", "og0", "og1", "og2", "opC", "|EPS 늘어나나", "eg0", "eg1", "eg2", "epsC"]],
   // 맨 앞 = 해외 증권사가 중요하게 보는 칸 (사용자 11/18): PEG · FCF · 영업이익·EPS 다음 해·그다음 해 증가율 · 내년 예상 PBR — 순서 그대로
   ["sum", "요약", ["cap", "|적정주가 (지금 주가 대비)", "fv_bear", "fv_base", "fv_bull", "|성장 대비 값 · 현금", "peg", "fcfT", "fcfY", "pf1",  // pf1 = 야후 FCF 가 비는 종목(삼성전자·현대차 등)도 와이즈리포트 예상 FCF 로 보이게
-    "|앞으로 이익 증가율", "og1", "og2", "eg1", "eg2", "|값", "pbr2", "per12", "|체력 (올해 예상)", "opm1", "roe1", "debt1", "dy0", "|주가", "dd"]],
+    "|앞으로 이익 증가율", "og1", "og2", "eg1", "eg2", "|PBR", "pbr0", "pbr1", "pbr2", "|PER", "per0", "per1", "per2", "|체력 (올해 예상)", "opm1", "roe1", "debt1", "dy0", "|주가", "dd"]],
   ["grow", "성장", ["|매출", "salesC", "sg0", "sg1", "sg2", "|영업이익", "opC", "og0", "og1", "og2", "|EPS", "epsC", "eg0", "eg1", "eg2"]],
   ["qual", "수익성", ["|매출총이익률", "gpm0", "gpmE0", "gpmE1", "gpmE2", "|영업이익률", "opm0", "opm1", "opm2", "opm3", "|ROE (내 돈으로 번 비율)", "roe0", "roe1", "roe2", "roe3",
     "|ROA (빚까지 합친 자산으로 번 비율)", "roa0", "roa1", "roa2", "roa3", "lev", "|ROIC (사업에 넣은 돈으로 번 비율)", "roic", "roicT", "roicE0", "roicE1", "roicE2"]],
@@ -1113,7 +1115,7 @@ const CMP_GROUPS = [
 // 미국은 무료로 받을 수 있는 숫자가 달라서 (추정은 EPS·매출 위주, 나머지는 최근 실적) 칸 구성을 따로
 const CMP_GROUPS_US = [
   ["scr", "스크리닝", ["grp", "cap", "gap", "|싼가", "per1", "per2", "per12", "peg", "|매출 늘어나나", "sg0", "sg1", "|EPS 늘어나나", "eg0", "eg1", "eg2", "epsC"]],  // 미국은 영업이익 예상이 없어 매출·EPS
-  ["sum", "요약", ["cap", "|적정주가 (지금 주가 대비)", "fv_bear", "fv_base", "fv_bull", "|성장 대비 값 · 현금", "peg", "pegF", "pegM", "fcfT", "fcfY", "|앞으로 증가율", "eg1", "eg2", "sg0", "sg1", "|값", "pbr0", "per12", "|체력", "gpm0", "opm0", "roic", "roicE1", "ncx", "dy0", "|주가", "dd"]],
+  ["sum", "요약", ["cap", "|적정주가 (지금 주가 대비)", "fv_bear", "fv_base", "fv_bull", "|성장 대비 값 · 현금", "peg", "pegF", "pegM", "fcfT", "fcfY", "|앞으로 증가율", "eg1", "eg2", "sg0", "sg1", "|PBR", "pbr0", "|PER", "per0", "per1", "per2", "|체력", "gpm0", "opm0", "roic", "roicE1", "ncx", "dy0", "|주가", "dd"]],
   ["grow", "성장", ["|매출", "sg0", "sg1", "|EPS", "epsC", "eg0", "eg1", "eg2"]],
   ["qual", "수익성", ["|매출총이익률", "gpm2", "gpm1", "gpm0", "|이익률 · 자본 수익", "opm0", "roe0", "roa0", "lev", "|ROIC (사업에 넣은 돈으로 번 비율)", "roic", "roicT", "roicE0", "roicE1", "roicE2"]],
   ["val", "밸류", ["|적정주가 (지금 주가 대비)", "fv_bear", "fv_base", "fv_bull", "|한눈에", "per12", "peg", "pegF", "pegM", "|PER (이익의 몇 배)", "per0", "per1", "per2", "per3", "|PBR · PSR", "pbr0", "psr0", "psr1"]],
