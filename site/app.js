@@ -1765,10 +1765,12 @@ function kqTable(k) {
 // 주가: 기간 탭 (1개월~1년 = 일봉 종가, 3년~10년 = 상세 데이터의 주봉 종가) — 부드러운 선 + 색 채움 + 오른쪽 눈금 + 마지막 가격
 const PX_TABS = [[1, "1개월"], [3, "3개월"], [6, "6개월"], [12, "1년"], [36, "3년"], [60, "5년"], [120, "10년"], [999, "MAX"]];  // MAX = 받아 둔 주봉 전부
 const PX_LONG = {};  // 코드 → 주봉 종가 (밴드 계산에 쓰는 가격)
+// ✏️ 내 차트 작은 캔들 칸 (일·주·월 · 내가 그은 선 · ⤢ 전체 화면) — draw.js 가 화면에 보이면 그림 (dwmDraw)
+const dwmBox = (code, tf = "d", tag = "button") => `<div class="dwm" data-code="${esc(code)}" data-tf="${tf}"><div class="seg pseg" style="margin-top:8px">${[["d", "일"], ["w", "주"], ["m", "월"]].map(([k, l]) => `<${tag} data-m="${k}" class="${k === tf ? "on" : ""}">${l}</${tag}>`).join("")}<${tag} data-m="fs" style="color:var(--s1);font-weight:700;margin-left:auto" title="✏️ 내 차트 전체 화면: 선 긋기">⤢ 전체 화면·선 긋기</${tag}></div><div class="dwmc"><canvas></canvas></div></div>`;
 function priceBox(c, m = 6, tag = "button") {  // 종목 카드는 카드 자체가 <button> 이라 탭을 span 으로 (button 안 button 은 HTML 이 깨짐)
   if (!c.chart?.dates?.length) return "";
   // 기본 = ✏️ 내 차트와 같은 캔들 (일·주·월 · 내가 그은 선 · ⤢ 전체 화면, draw.js dwmDraw) — 예전 선 그림은 지우지 않고 닫아 둠 (사용자 11/25, 스탁이지 요약 차트 모양)
-  return `<div class="dwm" data-code="${esc(c.code)}" data-tf="d"><div class="seg pseg" style="margin-top:8px">${[["d", "일"], ["w", "주"], ["m", "월"]].map(([k, l]) => `<${tag} data-m="${k}" class="${k === "d" ? "on" : ""}">${l}</${tag}>`).join("")}<${tag} data-m="fs" style="color:var(--s1);font-weight:700;margin-left:auto" title="✏️ 내 차트 전체 화면: 선 긋기">⤢ 전체 화면·선 긋기</${tag}></div><div class="dwmc"><canvas></canvas></div></div>
+  return `${dwmBox(c.code, "d", tag)}
     <details class="pold"><summary class="chart-title" style="margin-top:8px">📈 예전 주가 선 그림 <span class="src">200일선 · 1개월~MAX · 눌러서 열기</span></summary>
     <div class="pbox" data-code="${esc(c.code)}"${tag === "span" ? ' data-btn="1"' : ""}><div class="seg pseg" style="margin-top:8px">${PX_TABS.map(([mm, l]) => `<${tag} data-m="${mm}" class="${mm === m ? "on" : ""}">${l}</${tag}>`).join("")}</div>
     <div class="pbox-in">${priceSpark(c, m, tag === "span")}</div></div></details>`;
@@ -6880,9 +6882,9 @@ async function maLearnFill(list = (DASH?.stocks || []).filter((c) => inMkt(c) &&
   if (!MAS_D) MAS_D = await fetch("data/ma_signals.json?t=" + Date.now(), { cache: "no-store" }).then((r) => r.json()).catch(() => ({}));
   const by = new Map((MAS_D.rows || []).map((r) => [r.code, r])), L = list.map((c) => by.get(c.code)).filter(Boolean).sort((a, b) => b.score - a.score);
   if (!L.length || mk !== MKT || !el) return;  // 자료가 없으면 예전 '주봉 차트 모양' 칸 그대로
-  const E = L.flatMap((r) => r.ev), row = (r) => `<li style="margin-top:6px"><details class="patrow" data-code="${esc(r.code)}"><summary><a href="#stock/${esc(r.code)}"><b>${esc(r.name)}</b></a> ${r.ev.map((e) => maPill(e)).join(" ") || '<span class="src">새 신호 없음</span>'} <span class="src">▾ 차트</span>
-    ${r.ev.map((e, i) => `<div class="${i ? "src" : ""}" style="margin:2px 0 0 4px${i ? "" : ";font-size:14px"}">${e.up ? "▲" : "▼"} ${esc(e.t)}</div>`).join("")}<div style="margin:3px 0 0 4px">${maChips(r.st)}</div></summary><div class="cbox"></div></details></li>`;
-  el.innerHTML = `<details class="card" style="margin-bottom:12px" open><summary><b>📐 차트 신호 — 배운 것들로 본 보유 종목</b> <span class="src">신호 ${L.filter((r) => r.ev.length).length}곳 / ${L.length}곳 · <b style="color:var(--good-ink)">▲ 오르는 쪽 ${E.filter((e) => e.up).length}</b> · <b style="color:var(--bad-ink)">▼ 내리는 쪽 ${E.filter((e) => !e.up).length}</b> · 큰 신호 먼저 · ${esc((MAS_D.date?.[mk] || "").slice(5))} 종가 · 줄을 누르면 주봉 차트 · 자세히는 <a href="#masig">📡 신호 탭 📶 차트 신호</a> · 참고용</span></summary>
+  const E = L.flatMap((r) => r.ev), row = (r) => `<li style="margin-top:6px"><details data-code="${esc(r.code)}"><summary><a href="#stock/${esc(r.code)}"><b>${esc(r.name)}</b></a> ${r.ev.map((e) => maPill(e)).join(" ") || '<span class="src">새 신호 없음</span>'} <span class="src">▾ 차트</span>
+    ${r.ev.map((e, i) => `<div class="${i ? "src" : ""}" style="margin:2px 0 0 4px${i ? "" : ";font-size:14px"}">${e.up ? "▲" : "▼"} ${esc(e.t)}</div>`).join("")}<div style="margin:3px 0 0 4px">${maChips(r.st)}</div></summary>${dwmBox(r.code, r.ev[0]?.tf || "d")}</details></li>`;  // 사용자 "차트를 내 차트에 있는 그걸로" → 줄을 열면 ✏️ 내 차트 캔들 (가장 큰 신호의 봉 종류로)
+  el.innerHTML = `<details class="card" style="margin-bottom:12px" open><summary><b>📐 차트 신호 — 배운 것들로 본 보유 종목</b> <span class="src">신호 ${L.filter((r) => r.ev.length).length}곳 / ${L.length}곳 · <b style="color:var(--good-ink)">▲ 오르는 쪽 ${E.filter((e) => e.up).length}</b> · <b style="color:var(--bad-ink)">▼ 내리는 쪽 ${E.filter((e) => !e.up).length}</b> · 큰 신호 먼저 · ${esc((MAS_D.date?.[mk] || "").slice(5))} 종가 · 줄을 누르면 ✏️ 내 차트 캔들 (내가 그은 선 · ⤢ 전체 화면) · 자세히는 <a href="#masig">📡 신호 탭 📶 차트 신호</a> · 참고용</span></summary>
     <ul class="irl" style="list-style:none;padding-left:2px">${L.map(row).join("")}</ul></details>`;
 }
 async function renderMaSig() {
