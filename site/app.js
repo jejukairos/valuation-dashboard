@@ -957,7 +957,7 @@ document.addEventListener("toggle", (e) => {
 }, true);
 const grp = (c) => c.group || "보유";
 function renderCards() {
-  const list = DASH.stocks.filter((c) => grp(c) === "보유" && (c.market === "US" ? "US" : "KR") === MKT);
+  const list = DASH.stocks.filter((c) => grp(c) === "보유" && inMkt(c));
   // 한국 → 미국, 각각 가장 매력적인(저평가) 순: 🟢 → 🟡 → 🔴 → N/A, 같은 판정 안에서는 적정가 대비 더 싼 순
   const rank = { green: 0, yellow: 1, red: 2, na: 3 };
   const mk = (c) => (c.market === "US" ? 1 : 0);
@@ -1141,7 +1141,8 @@ const CMP_T = {
 };
 const inGrp = (s, g) => grp(s) === g || (s.also || []).includes(g);
 function renderCmp(T = CMP_T.main) {
-  const MK = T.mkt(), S = T.st, cols = cmpCols(MK);
+  // 🌐 전체 (사용자 12/10 "한국 미국 탭 옆에 전체 탭"): 한국 칸 구성 그대로 미국 종목도 같이 — 시총·순현금은 원화, 미국에 없는 칸(영업이익 예상·PBR 예상)은 '-'
+  const MK = T.mkt(), S = T.st, ALLM = MK === "ALL", cols = cmpCols(ALLM ? "KR" : MK);
   if (!$(T.el.table)) return;
   const ys = (DASH.stocks.find((c) => c.tbl && c.tbl.years) || {}).tbl?.years || ["25", "26E", "27E", "28E"];  // 아래 설명 줄의 연도 이름
   const ALL = T.grp === "전체", GROUPS = (MK === "US" ? CMP_GROUPS_US : CMP_GROUPS).filter((x) => ALL || x[0] !== "scr");
@@ -1154,10 +1155,10 @@ function renderCmp(T = CMP_T.main) {
   }
   const blk = blocks.some((b) => b.l) ? `<tr class="blk"><th></th><th></th>${blocks.filter((b) => b.n).map((b, j) => `<th colspan="${b.n}"${j ? ' class="sep"' : ""}>${esc(b.l)}</th>`).join("")}</tr>` : "";
   if (!keys.includes(S.sort) && S.sort !== "name" && S.sort !== "ind") S.sort = keys[0];
-  const mine = DASH.stocks.filter((s) => (ALL || inGrp(s, T.grp)) && (s.market === "US" ? "US" : "KR") === MK);
+  const mine = DASH.stocks.filter((s) => (ALL || inGrp(s, T.grp)) && (ALLM || (s.market === "US" ? "US" : "KR") === MK));
   const inds = ["전체", ...new Set(mine.map((s) => s.industry).filter(Boolean))];
   if (!inds.includes(S.ind)) S.ind = "전체";
-  if (T.el.mkt) $(T.el.mkt).innerHTML = ["KR", "US"].map((m) => `<button data-m="${m}" class="${m === MK ? "on" : ""}">${m === "US" ? "🇺🇸 미국" : "🇰🇷 한국"} ${DASH.stocks.filter((s) => inGrp(s, T.grp) && (s.market === "US" ? "US" : "KR") === m).length}</button>`).join("");
+  if (T.el.mkt) $(T.el.mkt).innerHTML = ["KR", "US", "ALL"].map((m) => `<button data-m="${m}" class="${m === MK ? "on" : ""}">${{ US: "🇺🇸 미국", KR: "🇰🇷 한국", ALL: "🌐 전체" }[m]} ${DASH.stocks.filter((s) => inGrp(s, T.grp) && (m === "ALL" || (s.market === "US" ? "US" : "KR") === m)).length}</button>`).join("");
   $(T.el.group).innerHTML = GROUPS.map(([k, l]) => `<button data-g="${k}" class="${k === g[0] ? "on" : ""}">${l}</button>`).join("");
   $(T.el.ind).innerHTML = inds.map((x) => `<button data-i="${esc(x)}" class="chip ${x === S.ind ? "on" : ""}">${esc(x)}</button>`).join("");
   let rows = mine.filter((s) => S.ind === "전체" || s.industry === S.ind);
@@ -1171,9 +1172,9 @@ function renderCmp(T = CMP_T.main) {
   });
   const th = (k, h, i) => `<th data-k="${k}" class="${S.sort === k ? "on" : ""}${sepAt.has(i) ? " sep" : ""}">${h}${S.sort === k ? (S.dir > 0 ? " ▲" : " ▼") : ""}</th>`;
   $(T.el.table).innerHTML = `<table class="cmp"><thead>${blk}<tr>${th("name", "종목")}${th("ind", "산업")}${keys.map((k, i) => th(k, cols[k].h, i)).join("")}</tr></thead>
-    <tbody>${rows.map((s) => `<tr data-code="${esc(s.code)}"><td class="nm" title="${ALL ? "상세 화면" : `아래 ${esc(s.name)} 칸으로 이동`}">${esc(s.name)}${ALL ? "" : " ↓"}</td><td class="ind">${esc(s.industry || "")}</td>
+    <tbody>${rows.map((s) => `<tr data-code="${esc(s.code)}"><td class="nm" title="${ALL ? "상세 화면" : `아래 ${esc(s.name)} 칸으로 이동`}">${esc(s.name)}${ALLM && s.market === "US" ? " 🇺🇸" : ""}${ALL ? "" : " ↓"}</td><td class="ind">${esc(s.industry || "")}</td>
       ${keys.map((k, i) => `<td${sepAt.has(i) ? ' class="sep"' : ""}>${cols[k].f(cols[k].v(s), s)}</td>`).join("")}</tr>`).join("")}</tbody></table>`;
-  $(T.el.note).innerHTML = `${ALL ? `<b>구분</b> 💼 보유 · ⭐ 관심 · 🤝 공동 · <b>적정가 대비</b> = 지금 주가 ÷ 우리 적정주가(Base) − 1 — 마이너스(초록) = 적정가보다 쌈, +30% 넘으면 빨강, '-' = 적자·자료 부족으로 적정가 없음 · 줄을 누르면 상세 화면 · ` : ""}머리글을 누르면 정렬 (한 번 더 누르면 반대로) · ${ALL ? "" : "<b>종목 이름(↓)을 누르면 아래 그 종목 칸으로</b>, 숫자 칸을 누르면 상세 화면 · "}
+  $(T.el.note).innerHTML = `${ALLM ? "<b>🌐 전체</b> = 한국·미국 같이 (한국 표 칸 그대로) · 🇺🇸 = 미국 종목 · 시총은 원화로 바꿈 · 미국은 영업이익 예상·내년 PBR 을 무료로 받을 곳이 없어 '-' · " : ""}${ALL ? `<b>구분</b> 💼 보유 · ⭐ 관심 · 🤝 공동 · <b>적정가 대비</b> = 지금 주가 ÷ 우리 적정주가(Base) − 1 — 마이너스(초록) = 적정가보다 쌈, +30% 넘으면 빨강, '-' = 적자·자료 부족으로 적정가 없음 · 줄을 누르면 상세 화면 · ` : ""}머리글을 누르면 정렬 (한 번 더 누르면 반대로) · ${ALL ? "" : "<b>종목 이름(↓)을 누르면 아래 그 종목 칸으로</b>, 숫자 칸을 누르면 상세 화면 · "}
     <b>적정주가 Bear·Base·Bull</b> = 종목 상세 '① 앞으로 실적으로 본 적정주가'와 같은 값 (지금 시장 기준 · 강세장 값은 상세에서) · 아래 % = 지금 주가 대비 (초록 = 위로 남은 폭, 빨강 = 이미 그 값 위) · 머리글을 누르면 % 순서 · '-' = 적자·자료 부족 ·
     <b>요약 맨 앞 칸</b> = PEG · FCF(최근 4분기, 시총 대비) · ${MK === "US" ? "EPS" : "영업이익·EPS"} 증가율 ${ys[1]}→${ys[2]}·${ys[2]}→${ys[3]} (증권사 예상 평균, 적자인 해가 끼면 비움) · ${MK === "US" ? "지금 PBR (미국은 영업이익 예상·내년 예상 PBR 을 무료로 받을 곳이 없어 비움)" : `PBR ${ys[2]} = 지금 주가 ÷ 내년 예상 주당순자산`} · 3년 연평균 = 25년 실적 → 28년 추정 ·
     ${mine.some((s) => s.tbl?.peg_how) ? (MK === "US" ? "PEG = 내년 예상 PER ÷ 3~5년 EPS 성장률 — 시킹알파 값 먼저, 없으면 Finviz → Zacks → 나스닥 · 옆 칸은 Finviz·내가 정한 성장률로 계산한 값"
@@ -2002,11 +2003,12 @@ function ma200Line(c) {
 // 첫 화면: 최근 3일 안에 실적이 나온 보유·관심 종목 (예상 vs 실적 막대) + 잠정실적 공시는 났는데 숫자 반영을 기다리는 종목
 // 🇰🇷 보유 탭엔 한국 종목만, 🇺🇸 보유 탭엔 미국 종목만 (실적 발표·쉬운 요약·일정) — 한국 코드는 숫자 6자리
 const mktOf = (code) => (/^\d/.test(String(code || "")) ? "KR" : "US");
+const inMkt = (c) => MKT === "ALL" || mktOf(c.code) === MKT;  // 💼 보유 탭이 지금 보는 시장 (🌐 전체 = 둘 다)
 function renderTop() {
   $("#estAlert").innerHTML = saAlertHTML() + estAlertHTML();
   $("#patAlert").innerHTML = patAlertHTML();
   maLearnFill();  // 자료가 오면 📐 칸을 배운 신호 전부로 바꿈
-  const own = (DASH?.stocks || []).filter((c) => grp(c) === "보유" && (c.market === "US" ? "US" : "KR") === MKT);
+  const own = (DASH?.stocks || []).filter((c) => grp(c) === "보유" && inMkt(c));
   // 🇺🇸 보유 (사용자 11/11): 📍 지도·비교표·카드를 위로, 🚀 이익 증가율 · 빅테크 현금흐름·캐펙스는 카드 아래로
   const acc = accelHTML(own), map = dotMapHTML(own, "보유", MKT), us = MKT === "US";
   $("#bigTech").innerHTML = us ? map : acc + map;
@@ -6870,7 +6872,7 @@ const maChips = (s) => [s.align ? `<span class="qtag" style="${s.align === "정�
   s.ath == null ? "" : `<span class="qtag">🌕 올타임하이보다 ${s.ath >= 0 ? "+" : ""}${s.ath}%</span>`].join(" ");
 // 사용자 12/9 "차트는 우리가 학습한 것들을 보여 줘" → 💼 보유 탭 📐 칸을 그동안 배운 신호 전부로 (이평 배열·200일선·크로스·역헤드앤숄더·컵앤핸들·쐐기·RSI 다이버전스·200주선·전고점·올타임하이 = 📶 차트 신호 탭과 같은 자료)
 //   보유 종목마다 큰 신호 먼저 · 신호 없는 종목은 상태 칩만 · 줄을 누르면 주봉 차트 (patrow)
-async function maLearnFill(list = (DASH?.stocks || []).filter((c) => mktOf(c.code) === MKT && c.group === "보유")) {
+async function maLearnFill(list = (DASH?.stocks || []).filter((c) => inMkt(c) && c.group === "보유")) {
   const mk = MKT, el = $("#patAlert");
   if (!MAS_D) MAS_D = await fetch("data/ma_signals.json?t=" + Date.now(), { cache: "no-store" }).then((r) => r.json()).catch(() => ({}));
   const by = new Map((MAS_D.rows || []).map((r) => [r.code, r])), L = list.map((c) => by.get(c.code)).filter(Boolean).sort((a, b) => b.score - a.score);
@@ -6941,7 +6943,7 @@ function showView() {
   NEWS_CODE = nc ? nc[1] : "";
   REP_CODE = rc ? rc[1] : "";
   // 처음 열면 🧾 실적 보유 탭 (사용자 11/5) — 🇰🇷 보유는 #kr · 🧾 실적 관심은 #earnw (11/8, 같은 화면을 관심 종목으로)
-  const view = { "": "feed", "#": "feed", "#scenario": "scenario", "#kr": "main", "#pbr": "pbr", "#signal": "pbr", "#watch": "watch", "#uswatch": "uswatch", "#joint": "joint", "#market": "market", "#us": "us", "#earn": "earn", "#earnw": "earnw", "#earnj": "earnj", "#score": "score", "#news": "news", "#reports": "reports", "#industry": "industry", "#chart": "chart", "#compare": "compare", "#policy": "policy", "#pattern": "pattern", "#check": "check", "#track": "track", "#exports": "exports", "#feed": "feed", "#all": "all", "#draw": "draw", "#fv": "fv", "#masig": "masig" }[nc ? "#news" : rc ? "#reports" : dc ? "#draw" : location.hash] || "main";
+  const view = { "": "feed", "#": "feed", "#scenario": "scenario", "#kr": "main", "#pbr": "pbr", "#signal": "pbr", "#watch": "watch", "#uswatch": "uswatch", "#joint": "joint", "#market": "market", "#us": "us", "#krus": "krus", "#earn": "earn", "#earnw": "earnw", "#earnj": "earnj", "#score": "score", "#news": "news", "#reports": "reports", "#industry": "industry", "#chart": "chart", "#compare": "compare", "#policy": "policy", "#pattern": "pattern", "#check": "check", "#track": "track", "#exports": "exports", "#feed": "feed", "#all": "all", "#draw": "draw", "#fv": "fv", "#masig": "masig" }[nc ? "#news" : rc ? "#reports" : dc ? "#draw" : location.hash] || "main";
   $("#drawView").hidden = view !== "draw";
   if (view === "draw") dwOpen(dc[1], !!dc[2]);
   $("#fvView").hidden = view !== "fv";  // 📊 핀비즈식 차트 (fv.js, 내 차트와 따로)
@@ -6982,13 +6984,15 @@ function showView() {
   $("#scoreView").hidden = view !== "score";
   if (view === "score") renderScore();
   // 🇰🇷 보유 / 🇺🇸 보유 는 같은 화면을 시장만 바꿔서 보여준다
-  const mkt = view === "us" ? "US" : "KR";
-  if ((view === "main" || view === "us") && MKT !== mkt) { MKT = mkt; renderTop(); renderCmp(); renderCards(); }
-  $("#cmpTitle").textContent = MKT === "US" ? "미국 보유종목 비교표" : "한국 보유종목 비교표";
-  $("#cardTitle").textContent = MKT === "US" ? "미국 보유종목 신호등" : "한국 보유종목 신호등";
-  $("#mainView").hidden = !(view === "main" || view === "us");
+  // 🌐 전체 (#krus, 사용자 12/10 "한국 미국 탭 옆에 전체 — 다 같이 비교하려고"): MKT = "ALL" → 한국·미국 보유를 한 화면에 (미국만 있는 칸은 숨김)
+  const mkt = view === "us" ? "US" : view === "krus" ? "ALL" : "KR", mainV = view === "main" || view === "us" || view === "krus";
+  if (mainV && MKT !== mkt) { MKT = mkt; renderTop(); renderCmp(); renderCards(); }
+  const mkL = { US: "미국", ALL: "한국·미국" }[MKT] || "한국";
+  $("#cmpTitle").textContent = `${mkL} 보유종목 비교표`;
+  $("#cardTitle").textContent = `${mkL} 보유종목 신호등`;
+  $("#mainView").hidden = !mainV;
   // 💼 보유 · ⭐ 관심 탭 하나씩, 안에서 🇰🇷 한국 · 🇺🇸 미국 (사용자 11/10: 실적 탭처럼) — #kr·#us·#watch·#uswatch 주소는 그대로
-  document.querySelectorAll("#tabbar a").forEach((a) => a.classList.toggle("on", a.dataset.view === (eg ? "earn" : { us: "main", uswatch: "watch" }[view] || view)));
+  document.querySelectorAll("#tabbar a").forEach((a) => a.classList.toggle("on", a.dataset.view === (eg ? "earn" : { us: "main", krus: "main", uswatch: "watch" }[view] || view)));
   tabGrp(document.querySelector("#tabbar a.on")?.dataset.g);  // 종목 상세처럼 탭이 없는 화면은 마지막 묶음 그대로
   document.querySelectorAll(".mktseg a").forEach((a) => a.classList.toggle("on", a.dataset.v === view));
   $("#watchView").hidden = !(view === "watch" || view === "uswatch");
@@ -8412,7 +8416,7 @@ function tpCnt(code) {  // 최근 30일 목표가 올린 곳·내린 곳
   const cut = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10), X = ((REPS?.stocks || []).find((x) => x.code === code)?.list || []).filter((x) => x.d >= cut && x.tp);
   return [X.filter((x) => (x.tp_prev && x.tp > x.tp_prev) || x.tp_dir === "상향").length, X.filter((x) => (x.tp_prev && x.tp < x.tp_prev) || x.tp_dir === "하향").length];
 }
-function estAlertHTML(list = (DASH?.stocks || []).filter((c) => mktOf(c.code) === MKT && c.group === "보유")) {  // 첫 화면: 방향 개수 + 변곡점 종목만 · 보유 탭이라 보유 종목만 (사용자 11/11), 🌐 전체 탭은 모두
+function estAlertHTML(list = (DASH?.stocks || []).filter((c) => inMkt(c) && c.group === "보유")) {  // 첫 화면: 방향 개수 + 변곡점 종목만 · 보유 탭이라 보유 종목만 (사용자 11/11), 🌐 전체 탭은 모두
   const L = list.filter((c) => c.est?.sig);
   if (!L.length) return "";
   const cnt = (s) => L.filter((c) => c.est.sig === s).length, turn = L.filter((c) => /전환|꺾임/.test(c.est.sig));
@@ -8428,7 +8432,7 @@ function estAlertHTML(list = (DASH?.stocks || []).filter((c) => mktOf(c.code) ==
 /* ---------- 📐 주봉 차트 모양 (collector/patterns.py → stocks/{코드}.json pattern · 카드 pat) — 조건에 맞는 모양만 알려 줌, 매수·매도 판단 아님 ---------- */
 const PAT = { cup: ["☕", "컵위드핸들"], hi: ["📐", "하락 추세선 돌파"], lo: ["📉", "추세 아래선 이탈"], brk: ["🚀", "전고점 돌파"], test: ["🧪", "전고점 지지 시험"], lost: ["⚠", "전고점 아래로"] };
 const patLi = (s) => `${PAT[s.k]?.[0] || ""} <b>${esc(s.t)}</b> <span class="src">${esc(s.d)}</span>`;
-function patAlertHTML(list = (DASH?.stocks || []).filter((c) => mktOf(c.code) === MKT && c.group === "보유")) {  // 보유 탭: 그 시장 보유 종목만 (사용자 11/6) · 관심·공동 탭: 그 묶음 종목 (종류별 개수 + 목록)
+function patAlertHTML(list = (DASH?.stocks || []).filter((c) => inMkt(c) && c.group === "보유")) {  // 보유 탭: 그 시장 보유 종목만 (사용자 11/6) · 관심·공동 탭: 그 묶음 종목 (종류별 개수 + 목록)
   const ord = Object.keys(PAT), L = list.filter((c) => c.pat?.length)
     .sort((a, b) => Math.min(...a.pat.map((s) => ord.indexOf(s.k))) - Math.min(...b.pat.map((s) => ord.indexOf(s.k))));  // 컵·추세선 돌파가 위로
   if (!L.length) return "";
