@@ -7,10 +7,11 @@ COST:
   "26.4Q":   # 회계 27년 1분기 · 9~11월 (11/30 끝, 12주)
     src: "발표 전 기사 모음 (12/7 검색) — 팁랭크스 = https://www.tipranks.com/news/costco-heads-into-q1-2027-earnings-heres-why-bernstein-expects-an-uneventful-quarter · 마켓비트 = https://www.marketbeat.com/earnings/reports/2026-12-10-costco-wholesale-co-stock/"
     items:
-      - {n: 매출 (팁랭크스), est: 74.35}
-      - {n: 매출 (마켓비트), est: 74.42}
-      - {n: EPS (팁랭크스), est: 4.91, u: "$"}
-      - {n: EPS (마켓비트), est: 4.92, u: "$"}
+      - {n: 매출 (팁랭크스), est: 74.35, act: 74.36}
+      - {n: 매출 (마켓비트), est: 74.42, act: 74.36}
+      - {n: EPS 일회성 뺀 값 (팁랭크스), est: 4.91, act: 4.93, u: "$"}
+      - {n: EPS 일회성 뺀 값 (마켓비트), est: 4.92, act: 4.93, u: "$"}
+      - {n: EPS 발표 그대로, act: 5.66, u: "$"}
     memo: "12/10 장 마감 뒤 발표 (미국 동부 4:15pm, 콜 5pm = 한국 12/11 아침) · 예상이 기관마다 조금 다름: 매출 741억~748.5억$ (Zacks 가장 낮음·Futu 가장 높음), EPS 4.87~4.94$ · 1년 전 EPS 4.50$ (세금 혜택 빼면 4.34$, 기사 한 곳) · 기사: 12주 순매출 743.6억$(+12.7%)·기존점 +11.0% 로 이미 나와 매출은 거의 알려짐 — 볼 것은 이익률·회원비 · 번스타인 '조용한 분기', RBC 기존점 강하나 비싼 주가 우려"
 "035900":
   "26.3Q":
