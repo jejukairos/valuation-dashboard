@@ -27,6 +27,26 @@ def _j(name):
         return {}
 
 
+def co_rep(x, nm, code):
+    """그 회사 기업분석 리포트인가 — app.js coRep 과 같은 규칙 (사용자 12/10 "키워드가 들어간 리포트 말고 삼성전자면 삼성전자 기업분석 리포트")."""
+    nm, t = re.sub(r"\s", "", nm or ""), str(x.get("t") or "")
+    if not nm:
+        return True
+    sub = re.match(r"\s*\[([^\]/]+)/", t)
+    if sub:  # 첫 줄 '[회사 (코드) / 업종]' — 앞 칸이 이 회사일 때만
+        return re.sub(r"\s", "", re.sub(r"\(.*$", "", sub.group(1))) == nm
+    if re.search(r"Weekly|Daily|Hot\s*Stocks|Top\s*Picks|FICC|Macro|주간|모닝|데일리|시황|투자전략", t, re.I):
+        return False
+    if any(w and nm in re.sub(r"\s", "", w) for w in (x.get("who"), x.get("firm"))):  # 증권사 자기 리서치·회사 IR 자료
+        return False
+    has = lambda s: nm in re.sub(r"\s", "", s) or bool(re.search(rf"(^|[^A-Z0-9]){re.escape(code)}([^A-Z0-9]|$)", s.upper()))  # noqa: E731
+    if x.get("ch") == "ked_epic_ai":
+        return bool(x.get("tp")) and has(t)
+    if x.get("ib"):
+        return has(re.split(r"[;:—]", t)[0])
+    return bool(x.get("who") or x.get("firm")) if x.get("ch") == "DOC_POOL" else bool(x.get("tp") and x.get("firm") and has(t))
+
+
 def _eok(v):
     """억원 숫자 → '1,962억' · 1조 넘으면 '1.2조'."""
     return "-" if v is None else f"{v / 1e4:,.1f}조" if abs(v) >= 1e4 else f"{v:,.0f}억"
@@ -189,7 +209,7 @@ def build(today=None, days=DAYS, git=True):
     for nm in ("tg_api", "tg_reports"):
         for code, L in (_j(nm).get("stocks") or {}).items():
             for x in L:  # 증권사 이름이 있는 리포트 글만 (PDF 가 붙었거나 목표가가 있는 것) · 같은 날 같은 증권사는 하나
-                if x.get("firm") and (x.get("pdf") or x.get("tp")) and (x.get("d") or "") >= cut:
+                if x.get("firm") and (x.get("pdf") or x.get("tp")) and (x.get("d") or "") >= cut and co_rep(x, S.get(code, ("",))[0], code):
                     rs = BY.setdefault(code, {}).setdefault(x["d"], [])
                     if not any(fk(r.get("firm")) == fk(x["firm"]) for r in rs):
                         rs.append({"d": x["d"], "firm": x["firm"], "tp": x.get("tp"), "tp_prev": x.get("tp_prev")})
@@ -560,6 +580,9 @@ if __name__ == "__main__":
         assert [when_date(w, b) for w in ("2027년 1월 말", "내년 2월 18일", "2027년 상반기", "연내", "2027년 2~3월", "2027년 1분기", "12월 15일", "3월", "미정", "2026년 안", "내년")] == \
             ["2027-01-31", "2027-02-18", "2027-06-30", "2026-12-31", "2027-03-31", "2027-03-31", "2026-12-15", "2027-03-31", None, "2026-12-31", "2027-12-31"]
         assert body_lines("- 가 줄\n\n- 나 줄\nCo-Authored-By: x\nClaude-Session: y") == ["가 줄", "나 줄"]
+        assert [co_rep(x, n, c) for x, n, c in [({"ch": "DOC_POOL", "t": "[삼성생명 / 생명보험]", "pdf": True}, "삼성전자", "005930"), ({"ch": "DOC_POOL", "t": "[삼양식품 (003230) / 음식료]"}, "삼양식품", "003230"),
+                ({"ch": "ked_epic_ai", "t": "[✨ 리서치 요약] 에스피지 목표주가 상향", "tp": 1}, "삼성전자", "005930"), ({"ch": "DOC_POOL", "t": "KIWOOM WEEKLY", "firm": "키움증권"}, "키움증권", "039490"),
+                ({"ch": "DOC_POOL", "t": "탄탄해진 이익 구조", "who": "삼성증권", "tp": 360000}, "삼성전자", "005930")]] == [False, True, False, False, True], "기업 리포트만"
         bd = lambda dl: months_before(base_day("2099-12-31", dl))  # noqa: E731 - 사용자 11/30 예: 28년 → 27-07-01 · 27년 하반기 → 27-01-01 · 27년 4월 → 26-10-01
         assert [bd(x) for x in ("28년 (회사 계획)", "27년 하반기", "27년 4월", "27년 1분기", "27년 말 (목표)", "2027년 3Q", "27년 상반기 (FY27 하반기)")] == [
             "2027-07-01", "2027-01-01", "2026-10-01", "2026-07-01", "2027-06-01", "2027-01-01", "2026-07-01"], "기준일 − 6개월"

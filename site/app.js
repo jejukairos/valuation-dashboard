@@ -9132,12 +9132,27 @@ const tgGet = async () => {
   TGR = await (await fetch("data/tg_reports.json?t=" + Date.now(), { cache: "no-store" })).json();
   try {  // + 미리보기가 꺼진 채널 (data/tg_api.json ← 이 컴퓨터의 텔레그램 API, tools/tg_api_reports.py) — 같은 칸으로 합침
     const A = await (await fetch("data/tg_api.json?t=" + Date.now(), { cache: "no-store" })).json();
-    for (const [c, L] of Object.entries(A.stocks || {})) TGR.stocks[c] = tgSort([...(TGR.stocks[c] || []), ...L]).slice(0, 40);
+    for (const [c, L] of Object.entries(A.stocks || {})) TGR.stocks[c] = [...(TGR.stocks[c] || []), ...L];
     TGR.kr = [...(TGR.kr || []), ...(A.channels || [])];
     TGR.api_at = A.updated_at;
   } catch (_) { /* API 채널만 빠짐 */ }
+  for (const c in TGR.stocks) TGR.stocks[c] = tgSort(TGR.stocks[c].filter((x) => x.est_w != null || x.rev || x.sum || coRep(x, c))).slice(0, 40);  // 추정치 순위·주간 리비전·리포트 종합 글은 다른 칸이 씀
   return TGR;
 };
+// 📑 그 회사 기업분석 리포트인가 (사용자 12/10 "키워드가 들어간 리포트를 찾아 달라는 게 아니야 — 삼성전자면 삼성전자 기업분석 리포트 · 모든 종목 동일")
+//   시황·업종·ETF·전략 글과 남의 회사 리포트에 이름만 나온 글(삼성생명 리포트 속 '삼성전자 배당' 등)은 뺌 — 리포트 탭·종목 칸·새 소식이 모두 이 목록을 씀
+function coRep(x, code) {
+  const nm = (DASH?.stocks?.find((s) => s.code === code)?.name || "").replace(/\s/g, ""), t = String(x.t || "");
+  if (!nm) return true;
+  const sub = /^\s*\[([^\]/]+)\//.exec(t)?.[1];
+  if (sub) return sub.replace(/\(.*$/, "").replace(/\s/g, "") === nm;  // 첫 줄 '[회사 (코드) / 업종]' — 앞 칸이 이 회사일 때만 ('[파생상품 / ETP전략]' · '[삼성생명 / 생명보험]' 은 아님)
+  if (/Weekly|Daily|Hot\s*Stocks|Top\s*Picks|FICC|Macro|주간|모닝|데일리|시황|투자전략/i.test(t)) return false;
+  if ([x.who, x.firm].some((w) => w && w.replace(/\s/g, "").includes(nm))) return false;  // 쓴 곳이 그 회사 자신 = 증권사 자기 리서치(키움증권 모닝레터)·회사 IR 자료 (기업분석 리포트 아님)  // 여러 종목 모음·시황 (키움증권 = 증권사 이름이라 자기 시황 글에 걸림)
+  const has = (s) => s.replace(/\s/g, "").includes(nm) || new RegExp(`(^|[^A-Z0-9])${code}([^A-Z0-9]|$)`).test(s.toUpperCase());
+  if (x.ch === "ked_epic_ai") return !!x.tp && has(t);  // '[✨ 리서치 요약] 삼성전자 목표주가 하향 …' (남의 회사 요약·[시황] 은 목표가가 없거나 이름이 제목에 없음)
+  if (x.ib) return has(t.split(/[;:—]/)[0]);  // 해외 증권사 'BofA) 메타; …' — 제목 앞부분이 이 회사
+  return x.ch === "DOC_POOL" ? !!(x.who || x.firm) : !!(x.tp && x.firm && has(t));  // DOC_POOL = 첫 줄이 이 회사라 제목·작성자를 읽은 글 · 그 밖 채널 = 제목에 이 회사 + 목표가
+}
 const tgSort = (L) => [...L].sort((a, b) => (b.d + (b.hm || "")).localeCompare(a.d + (a.hm || "")));
 const kstDay = (k = 0) => new Date(Date.now() + 9 * 36e5 - k * 864e5).toISOString().slice(0, 10);
 const tgLab = (x) => (x.pdf ? "📥 원문 PDF 받기 (텔레그램)" : x.ch === "ked_epic_ai" ? "✨ 요약" : x.ib ? "🌏 해외 증권사 요약" : "🔗 원문");
@@ -9397,7 +9412,7 @@ async function loadReports() {
     <div class="chips repgrp" style="margin-bottom:10px">${grps.map((g) => `<button data-g="${esc(g)}" class="chip ${g === REP_GRP ? "on" : ""}">${g === "산업" ? "🏭 " : ""}${esc(g)}</button>`).join("")}</div>${REP_GRP === "산업" ? "" : repTopHTML(REP_MKT, REP_GRP) + tgWeekHTML(REP_MKT, REP_GRP)}`)
     + (REP_GRP === "산업" && !REP_CODE ? indRepHTML() : `<div class="grid g2">${list.map((r) => { const tg = tgHTML(r.code, 15); return `<div class="card" id="rep-${esc(r.code)}"><div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><a href="#stock/${esc(r.code)}" style="color:inherit;text-decoration:none" title="상세 화면으로"><b style="font-size:17px">${esc(r.name)}</b></a>
       <span class="src">${esc(r.group)} · <a href="#stock/${esc(r.code)}">상세 화면</a></span></div>${repSum(r)}${repFlowHTML(r.code)}${repRowsHTML(r.code, r, REP_CODE ? 8 : 3)}${repFirmHTML(r.code, r)}
-      ${tg ? `<details style="margin-top:6px"><summary class="src">📨 텔레그램 채널 글 전체 (시황·업종 글 포함)</summary>${tg}</details>` : ""}${ibHTML(r.code)}</div>`; }).join("") || `<div class="empty">리포트가 없어요.</div>`}</div>`);
+      ${tg ? `<details style="margin-top:6px"><summary class="src">📨 텔레그램 채널의 이 회사 리포트 글</summary>${tg}</details>` : ""}${ibHTML(r.code)}</div>`; }).join("") || `<div class="empty">리포트가 없어요.</div>`}</div>`);
 }
 // 🏭 산업 리포트 (reports.json industry ← 한경 컨센서스 산업 리포트 6개월, 제목 낱말로 우리 업종에 짝지음) — ⭐ 인뎁스(20쪽+) 먼저
 const indRow = (x) => `<li><span class="src">${mdDay(x.d)}</span> ${x.deep ? "⭐ <b>" : ""}<a href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.t)}</a>${x.deep ? "</b>" : ""} <span class="src">${esc(x.firm)}${x.p ? ` · ${x.p}쪽` : ""}${x.more ? ` · 같은 제목 ${x.more}번 더 (최신만)` : ""}</span></li>`;
@@ -9461,7 +9476,7 @@ async function repBlock(code) {
   const ib = ibHTML(code), tg = tgHTML(code, 5), has = repMerge(code, r).length;
   if (!has && !ib && !tg) return "";
   return `<h3>🎯 증권사 시각 <span class="src"><a href="#reports/${esc(code)}">리포트 탭에서 전체 보기 →</a></span></h3><div class="card">${has ? `${r ? repSum(r) : ""}${repFlowHTML(code)}${repRowsHTML(code, r, 4, true)}` : ""}
-    ${tg ? `<details style="margin-top:6px"><summary class="src">📨 텔레그램 채널 글</summary>${tg}</details>` : ""}${ib}
+    ${tg ? `<details style="margin-top:6px"><summary class="src">📨 텔레그램 채널의 이 회사 리포트 글</summary>${tg}</details>` : ""}${ib}
     <div class="note"><a href="#reports/${esc(code)}">📑 ${esc(r?.name || "")} 리포트 전체 (요약·목표가 변화) 보기 →</a></div></div>`;
 }
 // 🌍 해외 증권사(골드만·JP모건·모건스탠리 등)가 한국 종목에 낸 리포트 — 원문이 비공개라 그걸 다룬 기사 (news.json ib)
