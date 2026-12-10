@@ -20,6 +20,8 @@ H = (5, 20, 60)  # 거래일: 1주 · 1개월 · 3개월
 HN = {5: "1주", 20: "1개월", 60: "3개월"}
 FETCH_TOP = 30  # 묶음마다 지금 시총 상위 몇 개까지 일봉을 받나 (그 밑은 순위 변화 신호를 안 봄)
 LOG_DAYS = 60
+MKT = {}  # 코드 → '코스피'/'코스닥' (_grp 가 채움) — 사용자 12/10 "업종 안 말고 코스피·코스닥 전체 순위 변동도"
+NB = 25  # 전체 순위: 지금 순위 위아래 이만큼은 일봉을 받아 그때 시총을 다시 셈
 
 
 def _num(s):
@@ -38,6 +40,10 @@ def _grp(ses, url):
         if not j.get("stocks") or len(rows) >= j.get("totalCount", 0):
             break
         p += 1
+    for r in rows:
+        m = {"KOSPI": "코스피", "KOSDAQ": "코스닥"}.get((r.get("stockExchangeType") or {}).get("name"))
+        if m and r.get("itemCode"):
+            MKT[r["itemCode"]] = m
     return [(r["itemCode"], r["stockName"], _num(r.get("marketValue"))) for r in rows if r.get("itemCode")]
 
 
@@ -121,16 +127,40 @@ def events(rows, top):
     return out
 
 
+def mrank(allev, every, px, ses):
+    """업종 신호마다 코스피·코스닥 전체 시총 순위 그때 → 지금 (우선주·리츠 뺌) → e['mr'] = [시장, 그때, 지금].
+    shortcut: 지금 순위 위아래 NB 곳만 그때 시총을 다시 셈 (그 밖은 지금 시총 그대로) — 한 주에 수십 계단 뛰는 회사가 많아지면 NB 를 늘릴 것."""
+    U = {m: sorted((c for c in every if MKT.get(c) == m and not PREF.search(every[c][0])), key=lambda c: -every[c][1]) for m in set(MKT.values())}
+    need = set()
+    for _, e in allev:
+        L = U.get(MKT.get(e["code"]), [])
+        if e["code"] in L:
+            i = L.index(e["code"])
+            need |= {c for c in L[max(0, i - NB): i + NB + 1] if c not in px}
+    with ThreadPoolExecutor(8) as ex:
+        px.update(zip(need, ex.map(lambda c: _safe(closes, ses, c), need)))
+    for _, e in allev:
+        m, h = MKT.get(e["code"]), e["h"]
+        L = U.get(m, [])
+        if e["code"] not in L:
+            continue
+        then = lambda c: every[c][1] * px[c][-1 - h][1] / px[c][-1][1] if len(px.get(c) or []) > h else every[c][1]  # noqa: E731
+        x0 = then(e["code"])
+        e["mr"] = [m, 1 + sum(1 for c in L if c != e["code"] and then(c) > x0), L.index(e["code"]) + 1]
+
+
 def text(sec, e):
     """새 소식·신호 탭 한 줄."""
     hn, pas = HN[e["h"]], ", ".join(e.get("pass") or [])
     p = f" · 시총 {e['p']:+.0f}% (업종 가운데 {e['med']:+.0f}%)" if e.get("p") is not None else ""
+    mr = e.get("mr")
+    mr = (f" · {mr[0]} {mr[1]}위 → {mr[2]}위" if mr[1] != mr[2] else f" · {mr[0]} {mr[2]}위 그대로") if mr else ""
     if e["typ"] == "king":
-        return f"{sec} 1등 바뀜: {e['name']} — {pas}을(를) 제치고 1위 ({hn} 전 {e['rh']}위{p})"
+        return f"{sec} 1등 바뀜: {e['name']} — {pas}을(를) 제치고 1위{mr} ({hn} 전 {e['rh']}위{p})"
     if e["typ"] == "up":
-        return f"{sec}: {e['name']} {e['rh']}위 → {e['r0']}위 ({hn}{p})" + (f" — {pas} 추월" if pas else "")
+        return f"{sec}: {e['name']} {e['rh']}위 → {e['r0']}위{mr} ({hn}{p})" + (f" — {pas} 추월" if pas else "")
     rk = f"{e['rh']}위 → {e['r0']}위" if e["r0"] != e["rh"] else f"{e['r0']}위 그대로"
-    return f"{sec}: {e['name']} 업종보다 많이 빠짐 — {rk} ({hn}{p})" + (f" · {pas}에 밀림" if pas else "")
+    return f"{sec}: {e['name']} 업종보다 많이 빠짐 — {rk}{mr} ({hn}{p})" + (f" · {pas}에 밀림" if pas else "")
 
 
 def members(s, ind, every):
@@ -282,7 +312,7 @@ def build():
     need = sorted({c for _, mem in plan for c, _ in mem[:FETCH_TOP]} | {c for _, mem in plan for c, _ in mem if c in mine})
     with ThreadPoolExecutor(8) as ex:
         px = dict(zip(need, ex.map(lambda c: _safe(closes, ses, c), need)))
-    secs, log_new, today = [], [], now_kst().strftime("%Y-%m-%d")
+    secs, log_new, allev, today = [], [], [], now_kst().strftime("%Y-%m-%d")
     days_all = sorted({d for cl in px.values() for d, *_ in cl})
     wk = weeks(days_all)
     for s, mem in plan:
@@ -318,20 +348,23 @@ def build():
             del r["wc"]
         rows.sort(key=lambda r: r["r0"])
         ev = [] if s.get("quiet") else events(rows, top)  # quiet = 시총판에만 쓰는 묶음 (같은 회사가 다른 묶음에서 이미 신호를 냄)
-        for e in ev:
-            e["t"] = text(s["n"], e)
+        allev += [(s["n"], e) for e in ev]
         cut = max(top, 15)
         idx, used = sec_index([(c, v[1]) for c, v in mem[:FETCH_TOP]], px)  # 🧭 섹터 단계 = 시총 큰 30곳 지수의 10·20일선 자리
         ph = phase(idx)
         secs.append({"n": s["n"], "ind": s.get("ind", ""), "top": top, "n_all": len(rows), "rows": rows[:cut] + [r for r in rows[cut:] if r["code"] in mine], "ev": ev,
                      **({"quiet": 1} if s.get("quiet") else {}), **({"ph": {**ph, "n": used}} if ph else {})})
-        log_new += [{"d": today, "sec": s["n"], **{k: e[k] for k in ("typ", "h", "code", "name", "r0", "rh", "t")}, **({"p": e["p"]} if e.get("p") is not None else {})} for e in ev]
+    _safe(mrank, allev, every, px, ses)  # 코스피·코스닥 전체 순위 (실패해도 업종 순위 줄은 그대로)
+    for sn, e in allev:
+        e["t"] = text(sn, e)
+    log_new += [{"d": today, "sec": sn, **{k: e[k] for k in ("typ", "h", "code", "name", "r0", "rh", "t")}, **({"p": e["p"]} if e.get("p") is not None else {})} for sn, e in allev]
     # log = 처음 본 날만 (같은 묶음·회사·종류·지금 순위면 다시 안 적음) — 🔔 새 소식이 이걸 읽음
     prev = read_json(DATA / "sector_rank.json", {}) or {}
     wt = wt_now(cfg, ind, every, mn, prev.get("wt"))[0]
     log_new += wz_events(prev.get("wt"), wt, today)
-    old = prev.get("log") or []
     key = lambda e: (e["sec"], e["code"], e["typ"], e["r0"] if e["typ"] != "down" else int((e.get("p") or 0) // 10))  # noqa: E731 시총 빠짐은 10%p 구간마다 한 번
+    newt = {key(e): e["t"] for e in log_new if e.get("code")}
+    old = [{**e, "t": newt.get(key(e), e["t"])} if e["d"] == today and e.get("code") else e for e in prev.get("log") or []]  # 오늘 이미 적힌 줄도 새 글(전체 순위 포함)로
     have = {key(e) for e in old}
     cut = (now_kst() - timedelta(days=LOG_DAYS)).strftime("%Y-%m-%d")
     seed = not prev.get("sec")  # 처음 만든 날은 그동안 쌓인 1개월 변화가 한꺼번에 잡혀서 🔔 새 소식엔 안 올림 (신호 탭 카드엔 보임)
@@ -377,6 +410,11 @@ def _test():
     assert weeks(D[:4]) == [("20261120", "20261123", "20261127")] and weeks([]) == []  # 금요일로 끝난 주 = 이번 주 하나 (그 앞 기준일이 없음)
     assert weeks(["20261113", "20261130"]) == [("20261113", "20261130", "20261130")]  # 지난주가 통째로 쉼 → 뺌
     assert ranks({"x": 3, "y": 9, "z": 1}) == {"y": 1, "x": 2, "z": 3}
+    # 코스피 전체 순위: 다(150억)는 1주 새 주가 2배 → 그때 75억 = 3위 → 지금 1위 · 우선주는 셈에서 뺌
+    MKT.update({"a": "코스피", "b": "코스피", "c": "코스피", "bp": "코스피"})
+    ev2 = [("업", {"typ": "up", "h": 5, "code": "c", "name": "다", "r0": 1, "rh": 2, "pass": [], "p": 100.0, "med": 0.0})]
+    mrank(ev2, {"a": ("가", 100.0), "b": ("나", 90.0), "bp": ("나우", 95.0), "c": ("다", 150.0)}, {"a": [("1", 10.0)] * 6, "b": [("1", 10.0)] * 6, "c": [("1", 5.0)] * 5 + [("6", 10.0)]}, None)
+    assert ev2[0][1]["mr"] == ["코스피", 3, 1] and "다 2위 → 1위 · 코스피 3위 → 1위 (1주" in text("업", ev2[0][1]), ev2
     assert PREF.search("삼성전자우") and PREF.search("현대차2우B") and not PREF.search("우리금융지주") and PREF.search("SK리츠")
     # ⛰ 비중: 지금 60:40 → 그때 (가 값이 절반·다 는 상장 전) 30:(40) = 42.86%
     assert wt_calc({"x": ["a"], "y": ["b", "c"]}, {"a": 60, "b": 30, "c": 10}) == {"x": 60.0, "y": 40.0}
