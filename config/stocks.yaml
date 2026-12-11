@@ -148,6 +148,7 @@ holdings:
     industry: 의류
     methods: [PER, DIV]
     note: "의류 브랜드(스노우피크 어패럴) 회사 — PER + 배당 기준 적정가."
+    caution: "🌡 날씨 조심 — 따뜻한 겨울엔 패딩이 덜 팔려요"  # 사용자 12/11 "항상 조심하라고 강조 표시" → 카드 빨간 꼬리표 (누르면 상세 맨 위 keychart id: caution)
     avg_price:
     quantity:
 

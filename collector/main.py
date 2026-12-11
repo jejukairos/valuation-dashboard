@@ -610,7 +610,7 @@ def stock_detail(h, rates_now, fx):
                 p[lb] = {ls["name"]: rnd(r["rev"]), "DS 외 부문": rnd(rev - r["rev"])}
         det["segq"]["prod"] = dict(sorted(p.items()))
     det["card"] = {
-        "name": name, "code": code, "market": mkt, "price": price, "industry": h.get("industry"), "tag": h.get("tag"), "tbl": tbl, "dart_check": dart_check,
+        "name": name, "code": code, "market": mkt, "price": price, "industry": h.get("industry"), "tag": h.get("tag"), "caution": h.get("caution"), "tbl": tbl, "dart_check": dart_check,
         "score": checks_score, "us_tpl": us_tpl, "div_check": div_check, "mdd": mdd, "pre": pre,
         # 이익이 크게 출렁여 적정가를 PBR 로만 보는 종목 → 비교표에서 PER·PEG 주의 표시
         "cyclical": fm == ["PBR"] or bool(h.get("cyclical")),

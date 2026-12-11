@@ -567,6 +567,7 @@ function stockCard(c) {
   const gap = c.gap == null ? "N/A" : pct(c.gap * 100, 0, true);
   const pos = c.band_pos;
   const pills = [];
+  if (c.caution) pills.push(`<span class="pill red" data-go="kc-caution" style="font-weight:700">⚠ ${esc(c.caution)}</span>`);  // stocks.yaml caution (사용자 12/11 감성 날씨) → 상세 맨 위 빨간 칸
   if (bondAlert(c)) pills.push(`<span class="pill red" data-go="g-val">⚠ 금리 대비 비쌈: 선행 PER ${times(c.fwd_per)} > ${esc(c.bond_label)} 환산 PER ${times(c.bond_per, 1)}</span>`);
   if (c.div_signal) pills.push(`<span class="pill ${c.div_signal === "na" ? "" : c.div_signal}" data-go="g-biz">${LIGHT[c.div_signal]?.emoji || ""} 배당 ${pct(c.div_yield, 2)}</span>`);
   if (c.short_history) pills.push(`<span class="pill" data-go="g-val">📅 PER·PBR 밴드가 ${esc((c.band_start || "").slice(0, 4))}년부터뿐 — 10년이 안 돼 밴드 위치·적정가는 참고만 (누르면 밴드 차트)</span>`);  // 사용자 12/5 "어떤 데이터인지 모르겠다 · 누르면 넘어가게"
@@ -7989,7 +7990,7 @@ function kcTabs(ch) {
 }
 function keyCard(c, open) {
   const li = (x) => `<li>${esc(x)}</li>`;
-  return `<details class="card" style="margin-top:8px;background:var(--surface-2)"${c.id ? ` id="kc-${esc(c.id)}"` : ""}${open ? " open" : ""}><summary><b>📌 ${esc(c.t)}</b> <span class="src">${esc(c.d || "")}</span></summary>
+  return `<details class="card" style="margin-top:8px;background:var(--surface-2)${c.warn ? ";border:2px solid var(--bad)" : ""}"${c.id ? ` id="kc-${esc(c.id)}"` : ""}${open ? " open" : ""}><summary><b>📌 ${esc(c.t)}</b> <span class="src">${esc(c.d || "")}</span></summary>
     <div class="qgrid" style="margin-top:6px">${(c.charts || []).map((ch) => kcTabs(ch)).join("")}${(c.wf || []).map(keyWf).join("")}</div>
     ${(c.img || []).map((x) => `<figure style="margin:6px 0"><img src="${esc(x.src)}" alt="${esc(x.alt || c.t)}" loading="lazy" style="width:100%;height:auto;border-radius:8px;background:#fff"><figcaption class="src">${esc(x.cap || "")}</figcaption></figure>`).join("")}
     ${(c.lines || []).length ? `<ul class="irl">${c.lines.map(li).join("")}</ul>` : ""}${keyTrack(c.track)}
