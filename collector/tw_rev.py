@@ -15,7 +15,8 @@ TW = [("2408", "Nanya (난야)", "디램"), ("6672", "Ventec", "CCL"), ("2344", 
       ("3189", "Kinsus", "Substrate"), ("2317", "Hon Hai (폭스콘)", "아이폰 외주"), ("6548", "CWTC", "Lead Frame"), ("4919", "Nuvoton", "서버"),
       ("4958", "Zhen Ding", "FPCB"), ("2313", "Compeq", "애플향 HDI 기판 + 저궤도 위성향 PCB"), ("2303", "UMC", "8인치 파운드리"),
       ("1477", "Makalot", "대만 의류 ODM"), ("3008", "Largan", "아이폰 카메라 렌즈"), ("2354", "Foxconn Technology (鴻準)", "아이폰 외주"),
-      ("3211", "Dynapack", "EV 패키징"), ("6121", "Simplo", "EV 패키징")]
+      ("3211", "Dynapack", "EV 패키징"), ("6121", "Simplo", "EV 패키징"),
+      ("2330", "TSMC", "파운드리 (AI 칩)")]  # 사용자 12/11 TSMC 11월 매출 그림 "실적이야"
 r_ = lambda v, d=1: None if v is None or v != v else round(float(v), d)  # noqa: E731
 
 
@@ -90,7 +91,7 @@ if __name__ == "__main__":
         assert s["y3"] == round(((134 + 133 + 132) / (122 + 121 + 120) - 1) * 100, 1) and s["ytd"] == round((sum(range(124, 135)) / sum(range(112, 123)) - 1) * 100, 1), s
         m[(2026, 12)] = 50.0
         assert stats(m)["hi"] is False and stats({(2026, 1): 5.0})["yoy"] is None
-        assert len({c for c, _, _ in TW}) == len(TW) == 20
+        assert len({c for c, _, _ in TW}) == len(TW) == 21
         print("ok")
     else:
         collect()
