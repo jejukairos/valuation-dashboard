@@ -31,12 +31,15 @@ RULE = {"align": (100, 4, 5), "rev": (100, 4, 5), "p200": (96, 4, 5), "x50_200":
         "athf": (86, 0, 0), "ath": (90, 1, 20),
         # 사용자 12/10 🐒 그림 4장 (로블록스 주봉 W · 유니티 월봉 둥근 바닥 + 가로 저항선 · 디즈니 월봉 수렴 + 가로선 · 에어비앤비 3년 컵 + 손잡이) "우리 차트 신호에서도 추세선·W·컵위드핸들·저항선 표시":
         #   W 바닥(쌍바닥·세 번 다진 바닥) 목선 돌파 (주봉 3주 안) · 월봉 컵앤핸들 (2달 안 · 주봉 컵이 못 잡는 몇 년짜리) · 최근 4년 월봉 저항선 (올타임하이가 아닌 가로선 · 7% 안 아래 / 넘은 지 20거래일 안)
-        "wbot": (88, 0.6, 3), "wbotf": (57, 0, 0), "mcup": (88, 0.5, 2), "mcupf": (57, 0, 0), "mresf": (80, 0, 0), "mres": (88, 1, 20)}
+        "wbot": (88, 0.6, 3), "wbotf": (57, 0, 0), "mcup": (88, 0.5, 2), "mcupf": (57, 0, 0), "mresf": (80, 0, 0), "mres": (88, 1, 20),
+        # 사용자 12/11 캐터필러 주봉 그림 "헤드앤숄더도 중요! 꼭 체크" — 주봉 가로 목선 (8주 안 = 두 달) · 유니티 월봉 '상장 후 첫 흑자 (턴어라운드) 11/5' "흑자전환도 저렇게 표시" — 발표 뒤 65거래일 (다음 실적 전까지)
+        "whs": (90, 0.4, 8), "wihs": (90, 0.4, 8), "whsf": (58, 0, 0), "wihsf": (58, 0, 0), "turnp": (86, 0.25, 65)}
 # 차트만 보는 종목 (보유·관심·공동이 아니라 실적·적정주가 카드는 없고 📶 차트 신호 탭에만) — 그림을 또 받으면 여기에 한 줄 추가 (티커, 이름, 시장, 전달받은 글·그림 메모)
 EXTRA = [("RBLX", "로블록스", "US", "12/10 전달 그림 (주봉): 바닥을 세 번 찍고(W) 200주선 위로 올라선 자리에 동그라미 — '10대 대표 게임 · AI로 비용 절감 + 광고'"),
          ("U", "유니티", "US", "12/10 전달 그림 (월봉): 4년 둥근 바닥 뒤 가로 저항선(약 51.7) 위로 올라선 자리에 동그라미 — '게임엔진 + 광고 · AI발 비용 절감'"),
-         ("ABNB", "에어비앤비", "US", "12/10 전달 그림 (주봉): 3년짜리 컵 + 손잡이 — '여행·숙박 대표 · 여행주 중 실적 1위'")]
-SHAPE = ("ihs", "hs", "cup")
+         ("ABNB", "에어비앤비", "US", "12/10 전달 그림 (주봉): 3년짜리 컵 + 손잡이 — '여행·숙박 대표 · 여행주 중 실적 1위'"),
+         ("CAT", "캐터필러", "US", "12/11 전달 그림 (주봉): 헤드앤숄더 — 가로 목선(약 785) 아래로 내려온 뒤 27년까지 500~600 사이에서 옆으로 기는 흐름을 그려 둠 — '인프라 대장 · 데이터센터 + 전력 발전기'")]
+SHAPE = ("ihs", "hs", "cup", "wihs", "whs")
 ATH = ("ath", "athf")
 
 
@@ -309,8 +312,56 @@ def signals(close, us=False, mb=None):
         t = f"월봉 저항선 바로 아래 — {base} 까지 {(R / v[T] - 1) * 100:.1f}% (넘는지 볼 자리)" if kind == "f" else f"월봉 저항선 돌파 ({_when(d)}) — {base} 위로 종가가 올라섬 (돌파 뒤 다시 밀리는 경우도 많아요)"
         s0 = min(int(c.index.searchsorted(mR)), T)
         add("mresf" if kind == "f" else "mres", d, True, t, bonus=-round((R / v[T] - 1) * 100) if kind == "f" else 0, tf="m", on=D(T - d), pts=[dp(s0, R), dp(T, R)], ln=[])
+    # ⑦ 주봉 헤드앤숄더·역헤드앤숄더 (사용자 12/11 캐터필러 주봉 그림 "헤드앤숄더도 중요! 꼭 체크") — 가로 목선 = 머리와 오른쪽 어깨 사이 종가 · 일봉이 같은 쪽을 잡았으면 그쪽만
+    for inv in ((True, False) if Tw >= 60 else ()):
+        if any(x["k"] in (("ihs", "ihsf") if inv else ("hs", "hsf")) for x in ev):
+            continue
+        g = _ihs(w if inv else 1 / w, Tw, RULE["wihs"][2], flat=True)
+        if not g:
+            continue
+        N, nm, e = float(w[g["P2"]]), ("역헤드앤숄더" if inv else "헤드앤숄더"), (g["t"] if g["out"] else Tw)
+        sh = " · ".join(f"{a} {ym(day(g[k]))} {f(w[g[k]])}" for a, k in (("왼쪽 어깨", "L"), ("머리", "H"), ("오른쪽 어깨", "R")))
+        t = (f"{nm} 목선 {'돌파' if inv else '이탈'} (주봉 · {ago(g['ago'], '주')}) — {sh} → 가로 목선 {f(N)} {'위로 주봉 종가가 올라섬' if inv else '아래로 주봉 종가가 내려감 (급락 조심)'} · 지금 목선보다 {(v[T] / N - 1) * 100:+.1f}%") if g["out"] \
+            else f"{nm} 만드는 중 (주봉) — {sh} · 가로 목선 {f(N)} 까지 {abs(v[T] / N - 1) * 100:.1f}% ({'넘는지' if inv else '깨지는지'} 볼 자리)"
+        add(("wihs" if inv else "whs") + ("" if g["out"] else "f"), T - day(e) if g["out"] else 0, inv, t, tf="w", on=D(day(e)),
+            pts=[dp(day(g[k]), w[g[k]]) for k in ("L", "P1", "H", "P2", "R")] + [dp(day(e), w[e])], ln=[dp(day(g["L"]), N), dp(T, N)])
     ev.sort(key=lambda e: -e["s"])
     return {"st": st, "ev": ev}
+
+
+def _turnp(rows, date, c, us):
+    """🌱 흑자 전환 (사용자 12/11 유니티 월봉 그림 '상장 후 첫 흑자 기록 (턴어라운드) 11/5' — "흑자전환 하는 것도 중요해, 저렇게 표시"):
+    rows = [(분기, 영업이익, 순이익)] 오래된 → 최근 · date = 마지막 분기 발표일 · 마지막 영업이익 > 0 이고 바로 전 분기 ≤ 0 → 발표일 봉에 번호 (65거래일 안).
+    한국 = 억 원 · 미국 = 달러. → ev 한 개 | None"""
+    if len(rows) < 2 or not date or rows[-1][1] is None or rows[-2][1] is None or not rows[-1][1] > 0 >= rows[-2][1]:
+        return None
+    i = min(int(c.index.searchsorted(pd.Timestamp(date))), len(c) - 1)  # 발표일 (장 마감 뒤 발표·휴일이면 다음 거래일 봉)
+    d, (b, per, look) = len(c) - 1 - i, RULE["turnp"]
+    if d > look:
+        return None
+    n = next((k for k, r in enumerate(reversed(rows[:-1])) if r[1] is None or r[1] > 0), len(rows) - 1)  # 바로 앞까지 이어진 적자 분기 수
+    amt = (lambda x: f"{x / 1e8:,.2f}억 달러" if abs(x) >= 1e8 else f"{x / 1e4:,.0f}만 달러") if us else (lambda x: f"{x:,.0f}억 원")  # noqa: E731
+    q, op, ni = rows[-1]
+    run = f"적자 {n}개 분기 뒤 흑자" + (" (자료가 있는 분기 내내 적자였음 — 처음 흑자일 수 있어요)" if n == len(rows) - 1 else "")
+    nit = "" if ni is None or ni != ni else f" · 순이익도 흑자 ({amt(ni)})" if ni > 0 else f" · 순이익은 아직 적자 ({amt(ni)})"
+    t = f"흑자 전환 ({date[5:7]}/{date[8:10]} 실적 발표 · {q}) — 영업이익 {amt(rows[-2][1])} → {amt(op)} · {run}{nit}"
+    return {"k": "turnp", "d": d, "up": True, "s": round(b - per * d + min(n, 4), 1), "t": t, "on": f"{c.index[i]:%y-%m-%d}"}
+
+
+def _qrows(u):
+    """_turnp 재료: 우리 종목 = stocks/{코드}.json kq (잠정 실적 포함 · 발표일 kq.date) · 차트만 보는 종목 = 야후 분기 손익 (5개 분기) + 지난 실적 발표일."""
+    if u["g"] != "차트":
+        kq = (read_json(DATA / "stocks" / f"{u['code']}.json", {}) or {}).get("kq") or {}
+        return [(q.get("q"), q.get("op"), q.get("ni")) for q in kq.get("quarters") or []], kq.get("date")
+    import yfinance as yf
+    tk = yf.Ticker(u["code"])
+    q = tk.quarterly_income_stmt
+    ok = lambda x: None if x is None or x != x else float(x)  # noqa: E731 — NaN = 빈칸
+    rows = [(f"{c:%y}.{(c.month - 1) // 3 + 1}Q", ok(q.at["Operating Income", c]), ok(q.at["Net Income", c]) if "Net Income" in q.index else None)
+            for c in q.columns[::-1]] if "Operating Income" in q.index else []
+    ed = tk.get_earnings_dates(limit=8).index
+    past = ed[ed <= pd.Timestamp.now(tz=ed.tz)]
+    return [r for r in rows if r[1] is not None], (f"{past.max():%Y-%m-%d}" if len(past) else None)
 
 
 def spark(close, n=80):
@@ -372,8 +423,15 @@ def build():
         if s is None or len(s.dropna()) < 60:
             continue
         r = signals(s, us=u["mkt"] == "US", mb=mbs.get(u["code"]))
+        if u["g"] not in ("업종", "지수"):
+            try:
+                tp = _turnp(*_qrows(u), s.dropna(), u["mkt"] == "US")
+            except Exception:  # noqa: BLE001 — 실적 자료가 없으면 이 신호만 빠짐
+                tp = None
+            if tp:
+                r["ev"] = sorted(r["ev"] + [tp], key=lambda e: -e["s"])
         top = r["ev"][0]["s"] if r["ev"] else 0
-        if u["g"] == "업종" and top < OTHER_MIN and not any(e["k"] in SHAPE + ATH for e in r["ev"]):
+        if u["g"] == "업종" and top < OTHER_MIN and not any(e["k"] in SHAPE + ATH and not (e["k"] in ("wihs", "whs") and e["d"] > 15) for e in r["ev"]):  # 업종 종목 주봉 모양은 3주 안만 (12/11 10월 급락 뒤 8주 안이 11곳)
             continue
         d = s.dropna().index[-1].strftime("%Y-%m-%d")
         last[u["mkt"]] = max(last.get(u["mkt"], ""), d)
@@ -465,6 +523,21 @@ def _test():
     hh = [200.0] * 6 + [60.0] * 18 + [30.0] * 12 + [50.0, 30, 30, 30, 30, 30] + [20.0] * 12 + [52.0, 30, 20, 25, 30, 35] + [40.0] * 12
     e = next(x for x in signals(pd.Series(seg(40, 51, 119) + [54.0], index=pd.bdate_range("2026-06-25", periods=120)), mb=pd.DataFrame({"h": hh, "l": [x * 0.9 for x in hh]}, index=mi))["ev"] if x["k"] == "mres")
     assert e["d"] == 0 and e["tf"] == "m" and "저항선 52 (" in e["t"] and "2번 막혔던" in e["t"] and e["pts"][1][1] == 52.0, e
+    # 주봉 헤드앤숄더 (12/11 캐터필러 주봉 종가 그대로): 왼쪽 어깨 894 · 머리 993 · 오른쪽 어깨 843 · 가로 목선 798 → 729 로 내려감 (8주 전)
+    cat = list(np.linspace(300, 700, 60)) + [722, 769, 755, 738, 677, 690, 677, 691, 713, 786, 790, 827, 886, 894, 885, 876, 872, 900, 907, 982, 993, 959, 948, 877, 887,
+                                              813, 840, 855, 826, 798, 812, 817, 807, 820, 843, 799, 729, 685, 623, 559, 600, 510, 562, 586, 575]
+    ks = {x["k"]: x for x in signals(pd.Series(cat, index=pd.date_range("2025-01-03", periods=len(cat), freq="W-FRI")), us=True)["ev"]}
+    e = ks.get("whs")
+    assert e and not e["up"] and e["tf"] == "w" and "가로 목선 798.00 아래로" in e["t"] and "(주봉 · 8주 전)" in e["t"] and "머리" in e["t"] and e["ln"][0][1] == 798.0, list(ks)
+    spike = [x * 1.6 if 975 <= x <= 995 else x for x in cat]  # 머리만 1.6배로 튐 = 급등·급락 (헤드앤숄더 아님)
+    assert "whs" not in {x["k"] for x in signals(pd.Series(spike, index=pd.date_range("2025-01-03", periods=len(cat), freq="W-FRI")), us=True)["ev"]}
+    # 🌱 흑자 전환 (12/11 유니티: 26.3Q 영업이익 1.01억 달러 · 11/5 발표) · 대한항공처럼 한 분기 적자 뒤 · 65거래일 지나면 없음 · 전 분기도 흑자면 없음
+    ci = pd.Series(range(40), index=pd.bdate_range("2026-10-01", periods=40), dtype=float)
+    e = _turnp([("26.1Q", -3.51e8, -3.48e8), ("26.2Q", -3.2e7, -2.4e7), ("26.3Q", 1.01e8, 1.21e8)], "2026-11-05", ci, True)
+    assert e["on"] == "26-11-05" and e["d"] == 39 - list(ci.index).index(pd.Timestamp("2026-11-05")) and "-3,200만 달러 → 1.01억 달러" in e["t"] and "적자 2개 분기 뒤 흑자 (자료가" in e["t"] and "순이익도 흑자 (1.21억 달러)" in e["t"], e
+    e = _turnp([("25.4Q", 1549.0, 183.0), ("26.1Q", 5174.0, 337.0), ("26.2Q", -2071.0, -6001.0), ("26.3Q", 3492.0, -1.0)], "2026-11-24", ci, False)
+    assert "적자 1개 분기 뒤 흑자 ·" in e["t"] and "-2,071억 원 → 3,492억 원" in e["t"] and "순이익은 아직 적자" in e["t"], e
+    assert _turnp([("a", -1.0, None), ("b", 1.0, None)], "2026-06-01", pd.Series(range(100), index=pd.bdate_range("2026-06-01", periods=100), dtype=float), True) is None and _turnp([("a", 1.0, None), ("b", 2.0, None)], "2026-11-05", ci, True) is None
     print("ok", fr["st"], [e["t"] for e in fr["ev"]][:4])
 
 

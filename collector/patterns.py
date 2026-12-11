@@ -127,10 +127,11 @@ def _wbot(w, T, look=3):
     return {"lows": grp, "N": float(N), "out": out, "ago": T - last - 1 if out else 0}
 
 
-def _ihs(c, T, look=5):
+def _ihs(c, T, look=5, flat=False):
     """역헤드앤숄더 (일봉 종가 · 📶 차트 신호, 사용자 12/3): 내려오다 왼쪽 어깨 L → 더 깊은 머리 H → 오른쪽 어깨 R, 두 반등 고점 P1·P2 를 이은 선 = 목선.
-    머리가 두 어깨보다 3%+ 깊음 · 두 어깨 높이 차 12% 안 · 어깨는 반등 고점보다 4%+ 아래 · 목선~머리 8%+ · 좌우 폭 1/3~3배 · 전체 20~130일 · 어깨·머리 사이 다리마다 3일+ (하루 이틀 흔들린 건 어깨가 아님 — 파두 12/3: 급반등 중 하루 눌림이 어깨로 잡혔음) ·
-    L 앞 60일 안에 P1 보다 높은 값 (내려와서 생긴 바닥) → 종가가 목선 위로 올라서면 out (look 일 전까지), 아니면 목선 5% 안이면 '만드는 중'.
+    머리가 두 어깨보다 3%+ 깊음 · 두 어깨 높이 차 12% 안 · 어깨는 목선보다 4%+ 아래 · 목선~머리 8%+ · 좌우 폭 1/3~3배 · 전체 20~130일 · 어깨·머리 사이 다리마다 3일+ (하루 이틀 흔들린 건 어깨가 아님 — 파두 12/3: 급반등 중 하루 눌림이 어깨로 잡혔음) ·
+    L 앞 60일 안에 목선보다 높은 값 (내려와서 생긴 바닥) → 종가가 목선 위로 올라서면 out (look 일 전까지), 아니면 목선 5% 안이면 '만드는 중'.
+    flat = 목선을 P2 (머리와 오른쪽 어깨 사이) 높이의 가로선으로 — 주봉용 (사용자 12/11 캐터필러 주봉 그림: 가로 목선 · 주봉 종가로는 왼쪽 어깨~머리 사이 눌림이 2.5% 뿐이라 기울어진 목선으론 못 잡음).
     헤드앤숄더(천장)는 1/c 를 넣으면 같은 식. shortcut: 종가만 봄 (장중 꼬리는 못 봄), 꼬리까지 보려면 고가·저가도 받아서 어깨·머리를 저가로."""
     for t in range(T, T - look - 1, -1):
         for W in (40, 70, 110, 150):
@@ -150,11 +151,12 @@ def _ihs(c, T, look=5):
                 if c[L] != c[max(0, L - 3):L + 4].min() or not (1 / 3 <= (H - L) / (R - H) <= 3 and 20 <= R - L <= 130):
                     continue
                 P1 = L + 1 + int(c[L + 1:H].argmax())
-                if P1 - L < 3 or H - P1 < 3 or c[L] > c[L:P1 + 1].min() or c[H] > 0.97 * c[L] or abs(c[L] / c[R] - 1) > 0.12 or c[L] > 0.96 * c[P1] or abs(c[P1] / c[P2] - 1) > 0.10:
+                s = 0.0 if flat else (c[P2] - c[P1]) / (P2 - P1)
+                nk = c[P2] + s * (np.arange(T + 1) - P2)  # 기울어진 목선이면 nk[P1] = c[P1]
+                if P1 - L < 3 or H - P1 < 3 or c[L] > c[L:P1 + 1].min() or c[H] > 0.97 * c[L] or abs(c[L] / c[R] - 1) > 0.12 or c[L] > 0.96 * nk[P1] or abs(c[P1] / c[P2] - 1) > 0.10 \
+                        or (flat and max(c[L], c[R]) > 1.5 * c[H]):  # 주봉: 머리가 어깨보다 50% 넘게 튀면 급등·급락 (12/11 롯데쇼핑 머리 195,600 vs 어깨 113,300)
                     continue
-                s = (c[P2] - c[P1]) / (P2 - P1)
-                nk = c[P1] + s * (np.arange(T + 1) - P1)
-                if 1 - c[H] / nk[H] < 0.08 or c[max(0, L - 60):L].max() <= c[P1] or np.any(c[L:t] > nk[L:t] * 1.015):
+                if 1 - c[H] / nk[H] < 0.08 or c[max(0, L - 60):L].max() <= nk[P1] or np.any(c[L:t] > nk[L:t] * 1.015):
                     continue
                 out = bool(c[t] > nk[t])
                 if (out and not np.all(c[t:T + 1] > nk[t:T + 1])) or (not out and (t < T or c[T] < 0.95 * nk[T])):
