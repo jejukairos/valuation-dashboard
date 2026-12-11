@@ -4428,7 +4428,7 @@ function expHTML(kind) {
 //   카드 꼬리표 = 새 숫자를 받은 지 7일 안 (최신 표 src 의 날짜 · 관세청 확정치 seen · 입국자 seen) → 누르면 상세 '📦 수출·입국 데이터 추적' 칸으로 바로
 let TN = null, GOTO = null;  // TN = data/tour_nat.json (국적별 입국, collector/tour_stats.py) · GOTO = 상세를 열고 갈 칸
 const EXPW = { "003230": ["ramen"], "278470": ["cosmetics", "tour"], "483650": ["cosmetics", "tour"], "241710": ["cosmetics"], "251970": ["cosmetics"], "092730": ["cosmetics"],
-  "214450": ["med", "medx", "tour"], "214150": ["medx", "tour"], "005930": ["tech"], "005935": ["tech"], "000660": ["tech"], "009150": ["mlcc"],
+  "214450": ["med", "tour"], "214150": ["medx", "tour"], "005930": ["tech"], "005935": ["tech"], "000660": ["tech"], "009150": ["mlcc"],
   "005380": ["car"], "000270": ["car"], "012330": ["car"], "034020": ["power"], "023530": ["tour"], "004170": ["tour"], "069960": ["tour"], "003490": ["tour"] };
 // s = 월별 줄 묶음 · m = 큰 줄 · sub = 나눠 볼 줄 · L = 최신 표 (lk = 표 안 이름, timeline 표는 날짜만 씀) · dv·u·dg = 그림 단위 · seen = 확정치 받은 날 묶음
 const EXPW_K = {
@@ -4438,8 +4438,8 @@ const EXPW_K = {
   tech: { t: "💾 메모리 반도체 수출", s: () => EXP?.tech, m: "메모리", sub: ["D램", "MCP·HBM", "낸드"], L: () => EXP?.tech_latest, lk: "tech", dv: 100, u: "억$", dg: 0, seen: "tech", hs: "관세청 HS 8542.32 · HBM 은 MCP 칸 · 표 = 증권사 묶음" },
   mlcc: { t: "🔋 MLCC 수출", s: () => EXP?.tech, m: "MLCC", sub: [], dv: 100, u: "억$", dg: 1, seen: "tech", hs: "관세청 HS 8532.24" },
   car: { t: "🚗 자동차 수출", s: () => EXP?.car, m: "승용차 (HS 8703)", sub: ["자동차부품 (HS 8708)"], L: () => EXP?.car_latest, dv: 100, u: "억$", dg: 0, seen: "car", hs: "관세청 HS 8703·8708" },
-  medx: { t: "💉 미용 의료기기 수출", s: () => EXP?.medx, m: "톡신 (3002.49 후보)", sub: ["미용의료기기 (9018.90 후보)", "필러·기타 화장품 (3304.99.9000)"], lk: "medx", dv: 100, u: "억$", dg: 2, seen: "medx",
-    hs: "관세청 톡신 HS 3002.49 · 미용의료기기 9018.90 (다올 숫자보다 5~12% 커서 '후보' — 흐름 확인용) · 필러 = 기타 화장품 3304.99.9000 (다올과 같음 ✅) · 치과·임플란트는 뺌" },
+  medx: { t: "💉 미용 의료기기 수출", s: () => EXP?.medx, m: "미용의료기기 (9018.90 후보)", sub: [], lk: "medx", dv: 100, u: "억$", dg: 2, seen: "medx",  // 사용자 12/11 "미용의료기기만 관심있어" → 톡신·필러 줄은 안 보임 (관세청 숫자는 그대로 모음)
+    hs: "관세청 미용의료기기 HS 9018.90 (다올 숫자보다 5~12% 커서 '후보' — 흐름 확인용) · 톡신·필러·치과·임플란트는 뺌" },
   power: { t: "⚡ 변압기·GIS 수출", s: () => EXP?.power, m: "초고압변압기", sub: ["GIS·차단기 (72.5kV 이상)", "배전변압기 650~10,000kVA", "초고압케이블 (8544.60.3)", "배전반 (1kV 초과)"], lk: "power", dv: 100, u: "억$", dg: 2, seen: "power",
     hs: "관세청 초고압변압기 HS 8504.23 (10,000kVA 초과) · GIS·차단기 8535.29 (72.5kV 이상) · 배전변압기 8504.22 · 초고압케이블 8544.60.3 · 배전반 8537.20.3 · TRASS-BF '대형변압기' · 증권사 코멘트 = HJS_YSK" },
   med: { t: "💉 강릉 화장품·필러 수출 (리쥬란 신호)", s: () => EXP?.med, m: "강릉 3304.99 (리쥬란)", sub: [], dv: 0.01, u: "만$", dg: 0, seen: "med", hs: "관세청 시군구 · 강릉 HS 3304.99 (회사와 딱 맞진 않지만 흐름이 비슷하다고 보는 칸)" },
@@ -4595,7 +4595,7 @@ function xpTenOne(k, T, main) {  // 한 글(한 채널·한 기간)의 표 + 같
     rows: rows.filter((r) => r.u === "억$").map((r) => ({ ...r, now: r.now == null ? null : r.now / D.this, d: 3, yoy: dy(r.yoy, D.ly), qoq: dy(r.qoq, D.prev) })) }) : "";
   return `${main ? "" : `<div class="note" style="grid-column:1/-1;margin-top:8px"><b>🔁 같은 기간 다른 채널: ${esc(T.who)}</b></div>`}${three}
     ${chgChart({ t: `${T.p} ${run ? "(한 달로 늘린 값)" : ""}`, qh: run ? `${pm}월 한 달보다` : full ? "지난달보다" : "지난달 같은 기간보다", rows, note: `${how} · ${T.src}` })}${daily}
-    <div class="src" style="grid-column:1/-1"><a href="${esc(T.u)}" target="_blank" rel="noopener">원문 글 열기</a>${run ? " · ⚠ 다올 숫자는 한 달로 늘린 값이라 같은 기간끼리 비교한 교보·TRASS 숫자와 % 가 달라요" : ""}${k === "medx" && R["필러"] ? " · ⚠ 다올 '필러' 줄은 '기타 화장품'(3304.99.9000) 줄과 숫자가 똑같아요 — 필러만의 숫자가 아니라 기타 화장품 전체예요" : ""}</div>`;
+    <div class="src" style="grid-column:1/-1"><a href="${esc(T.u)}" target="_blank" rel="noopener">원문 글 열기</a>${run ? " · ⚠ 다올 숫자는 한 달로 늘린 값이라 같은 기간끼리 비교한 교보·TRASS 숫자와 % 가 달라요" : ""}</div>`;
 }
 function xpTen(k, flash = false) {  // flash = 📡 신호 탭 ⚡ 수출 속보: 🐣 → 지난 잠정 기록 선 → 이번 표 (다른 채널·증권사 글은 뺌)
   const K = EXPW_K[k], all = xTen().filter((t) => t[k]), T0 = all[0];
