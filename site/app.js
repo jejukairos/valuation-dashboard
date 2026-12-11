@@ -4596,7 +4596,7 @@ function xpTenOne(k, T, main) {  // 한 글(한 채널·한 기간)의 표 + 같
     ${chgChart({ t: `${T.p} ${run ? "(한 달로 늘린 값)" : ""}`, qh: run ? `${pm}월 한 달보다` : full ? "지난달보다" : "지난달 같은 기간보다", rows, note: `${how} · ${T.src}` })}${daily}
     <div class="src" style="grid-column:1/-1"><a href="${esc(T.u)}" target="_blank" rel="noopener">원문 글 열기</a>${run ? " · ⚠ 다올 숫자는 한 달로 늘린 값이라 같은 기간끼리 비교한 교보·TRASS 숫자와 % 가 달라요" : ""}${k === "medx" && R["필러"] ? " · ⚠ 다올 '필러' 줄은 '기타 화장품'(3304.99.9000) 줄과 숫자가 똑같아요 — 필러만의 숫자가 아니라 기타 화장품 전체예요" : ""}</div>`;
 }
-function xpTen(k) {
+function xpTen(k, flash = false) {  // flash = 📡 신호 탭 ⚡ 수출 속보: 🐣 → 지난 잠정 기록 선 → 이번 표 (다른 채널·증권사 글은 뺌)
   const K = EXPW_K[k], all = xTen().filter((t) => t[k]), T0 = all[0];
   if (!T0) return `<div class="note" style="grid-column:1/-1">아직 1~10일·1~20일 숫자가 없어요 — 11일·21일쯤 채널 글이 올라오면 자동으로 들어와요.</div>`;
   const cur = all.filter((t) => t.ym === T0.ym && t.upto === T0.upto).sort((a, b) => (Object.values(b[k]).some((r) => r[0] != null) - Object.values(a[k]).some((r) => r[0] != null)) || (a.how === "same" ? -1 : 1));
@@ -4615,14 +4615,17 @@ function xpTen(k) {
   const posts = P.length ? `<details class="fvt" style="grid-column:1/-1"><summary class="chart-title">📨 다른 증권사 채널 글 (크로스 체크) <span class="src">한투 김명주 · 한화 한유정 · HJS 전력기기·음식료 · ${P.length}개 · 한화는 원화 기준 · HJS 표는 그림이라 코멘트만</span></summary>
     ${P.map((p) => `<div class="note"><b>${esc(p.d.slice(5))} ${esc(p.t)}</b> <a href="${esc(p.u)}" target="_blank" rel="noopener">원문</a>${p.lines.length ? `<ul class="irl">${p.lines.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : ""}</div>`).join("")}</details>` : "";
   const more = cur.slice(1).filter((t) => Object.keys(t[k]).some((c) => c !== "전체"));  // '전체' 한 줄뿐인 채널은 위 🔁 줄로 충분
-  return `<div class="kidbox" style="grid-column:1/-1;margin:4px 0;font-size:13px">🐣 ${kid.map(esc).join("<br>")}</div>${xpTenOne(k, M, true)}${more.map((t) => xpTenOne(k, t, false)).join("")}${xpTenHist(k, all, M)}${posts}`;
+  const kb = `<div class="kidbox" style="grid-column:1/-1;margin:4px 0;font-size:13px">🐣 ${kid.map(esc).join("<br>")}</div>`;
+  if (flash) return `${kb}${xpTenHist(k, all, M)}${xpTenOne(k, M, true)}`;
+  return `${kb}${xpTenOne(k, M, true)}${more.map((t) => xpTenOne(k, t, false)).join("")}${xpTenHist(k, all, M)}${posts}`;
 }
-function xpTenHist(k, all, M) {  // 지난 10일·20일·한 달 잠정 기록 (같은 채널끼리) → 1년 전보다 % 선
-  const H = all.filter((t) => t.who === M.who).reverse(), tn = M[k]["전체"] ? ["전체"] : Object.keys(M[k]).filter((c) => !c.includes(" · ") && !c.includes("단가")).slice(0, 4);
+function xpTenHist(k, all, M) {  // 지난 10일·20일·한 달 잠정 기록 (같은 채널끼리) → 1년 전보다 % 선 · '전체'가 있으면 금액 큰 나라 2곳도 (사용자 12/11 "어떻게 바뀌었는지 그래프로")
+  const top2 = Object.entries(M[k]).filter(([c, r]) => c !== "전체" && !c.includes(" · ") && !c.includes("단가") && r[0] != null).sort((a, b) => b[1][0] - a[1][0]).slice(0, 2).map(([c]) => c);
+  const H = all.filter((t) => t.who === M.who).reverse(), tn = M[k]["전체"] ? ["전체", ...top2] : Object.keys(M[k]).filter((c) => !c.includes(" · ") && !c.includes("단가")).slice(0, 4);
   if (H.length < 3) return "";
   const lb = H.map((t) => `${+t.ym.slice(5)}.${/1~/.test(t.p) ? `1~${t.upto}` : "월"}`);
   return lineChart({ t: `지난 잠정 기록 — 1년 전보다 % (${M.who})`, why: `점 = 그달 1~10일 · 1~20일 · 한 달 · ${M.how === "run" ? "한 달로 늘린 값 기준" : "같은 기간끼리"}`, labels: lb, zero: true,
-    fl: (v) => `${n(v, 0)}%`, tick: (i) => (i === 0 || H[i].ym !== H[i - 1].ym ? `${+H[i].ym.slice(5)}월` : ""), s: tn.map((c, i) => ({ n: c, v: H.map((t) => t[k][c]?.[1] ?? null), col: i ? GPE_COL[(i - 1) % GPE_COL.length] : "#e8692f" })) });
+    fl: (v) => `${n(v, 0)}%`, tick: (i) => (i === 0 || H[i].ym !== H[i - 1].ym ? `${+H[i].ym.slice(5)}월` : ""), s: tn.map((c, i) => ({ n: c, v: H.map((t) => t[k][c]?.[1] ?? null), col: i ? ["var(--s1)", "var(--s3)", "var(--s4)", "var(--s7)"][(i - 1) % 4] : "#e8692f" })) });  // s2 는 주황이라 '전체'와 헷갈려서 뺌
 }
 function xpMonths(k, km, lbl) {  // 월별 (관세청 확정) — 막대 = 금액 · 선 = 1년 전보다 % · 이 기간 합계
   const K = EXPW_K[k], S = K.s() || {}, M = S[K.m];
@@ -6492,10 +6495,14 @@ function trendLong(r) {
     fl: (v) => n(v, r.d ?? trDec(r.s.v)), s: [{ n: r.t, v: ms.map((m) => r.M[m] ?? null), col: "var(--s1)" }] })}</div>`;
 }
 const trChg = (s) => (s.g3p != null && s.g3 != null ? s.g3 - s.g3p : 0);  // 사용자 12/5 "추세판은 데이터 변화가 가장 큰 것을 맨 위 + 음영으로 바로 보이게"
+function ySpark(ms, lab) {  // 오른쪽 작은 막대 12칸 (위 빨강 = 1년 전보다 늘음) — 추세판·⚡ 수출 속보 같이 씀 · 12개보다 적으면 왼쪽을 비움
+  ms = [...Array(Math.max(0, 12 - ms.length)).fill(null), ...ms.slice(-12)];
+  const mx = Math.max(10, ...ms.map((x) => Math.abs(x || 0)));
+  return `<svg viewBox="0 0 120 24" style="width:96px;height:20px;float:right" role="img" aria-label="${esc(lab)}"><line x1="0" x2="120" y1="12" y2="12" stroke="var(--axis)"/>${ms.map((x, i) => (x == null ? ""
+    : `<rect class="${kcol(x)}" fill="currentColor" x="${i * 10 + 1}" y="${x >= 0 ? 12 - (x / mx) * 11 : 12}" width="8" height="${Math.max(1, (Math.abs(x) / mx) * 11)}"><title>${esc(sg(x, 0))}</title></rect>`)).join("")}</svg>`;
+}
 function trendRow(r, isNew) {
-  const s = r.s, [ic, lab] = TR_L[s.k], ms = Array.from({ length: 12 }, (_, i) => s.yoys(ymAdd(s.L, i - 11))), mx = Math.max(10, ...ms.map((x) => Math.abs(x || 0)));
-  const spark = `<svg viewBox="0 0 120 24" style="width:96px;height:20px;float:right" role="img" aria-label="최근 12개월 전년 대비"><line x1="0" x2="120" y1="12" y2="12" stroke="var(--axis)"/>${ms.map((x, i) => (x == null ? ""
-    : `<rect class="${kcol(x)}" fill="currentColor" x="${i * 10 + 1}" y="${x >= 0 ? 12 - (x / mx) * 11 : 12}" width="8" height="${Math.max(1, (Math.abs(x) / mx) * 11)}"/>`)).join("")}</svg>`;
+  const s = r.s, [ic, lab] = TR_L[s.k], spark = ySpark(Array.from({ length: 12 }, (_, i) => s.yoys(ymAdd(s.L, i - 11))), "최근 12개월 전년 대비");
   const ch = trChg(s), big = Math.abs(ch) >= 10, chP = big ? ` <span class="pill ${ch > 0 ? "kup b5u" : "kdn b5d"}" style="font-weight:700">${ch > 0 ? "📈 빨라짐" : "📉 느려짐"} ${sg(ch, 0).replace("%", "%p")}</span>` : "";
   return `<details class="fvt" style="border-top:1px solid var(--border);padding:8px ${big ? "6px" : "0"}${big ? `;background:${ch > 0 ? "rgba(214,59,59,.08)" : "rgba(47,111,219,.09)"};border-left:4px solid ${ch > 0 ? "var(--bad-ink)" : "#2a5fb0"}` : ""}"><summary style="cursor:pointer">${spark}<b>${ic} ${esc(r.t)}</b>${chP}${r.g ? ` <span class="src">${FG[r.g]}</span>` : ""}${isNew ? ` <span class="pill red">🆕 ${+r.day.slice(5, 7)}/${+r.day.slice(8)} 나옴</span>` : r.day ? ` <span class="src">· ${+r.day.slice(5, 7)}/${+r.day.slice(8)} 나옴</span>` : ""}
     <div class="src" style="margin-top:2px">${s.L.slice(2, 4)}년 ${+s.L.slice(5)}월 <b>${n(s.v, r.d ?? trDec(s.v))}${esc(r.u)}</b> · 1년 전보다 <b class="${kcol(s.yoy)}">${sg(s.yoy)}</b> · 최근 3개월 <b class="${kcol(s.g3)}">${sg(s.g3)}</b>${s.g3p != null ? ` (그 앞 3개월 ${sg(s.g3p)})` : ""} → <b>${lab}</b></div></summary>
@@ -6518,6 +6525,41 @@ async function trendBoardHTML(onlyNew = false) {  // (trendHTML 은 종목 상�
     ${rows.map((r) => trendRow(r, isNew(r))).join("")}
     <div class="note src">신호 규칙: 최근 3개월을 더한 값이 1년 전 같은 3개월보다 얼마나 늘었는지(A)와, 그 앞 3개월은 얼마나 늘었었는지(B)를 봐요. A 가 0 아래 = 🔴 꺾임 · A 가 B 보다 눈에 띄게 낮아짐(5%p 넘게, 그리고 B 의 20% 넘게) = 🟡 완만해짐 · 그 밖 = 🟢 살아있음.
     순서: 흐름이 크게 바뀐 숫자가 위 (최근 3개월 증가율 − 그 앞 3개월, %p) → 같으면 최근에 나온 숫자 → 💼 보유 → ⭐ 관심 → 🤝 공동 관련 숫자 · 🪨 탄산리튬 = 매일 값의 달 평균 (이번 달은 지금까지) · 오른쪽 작은 막대 = 최근 12개월의 전년 대비 (위 = 늘어남) · 한 달 숫자는 들쭉날쭉해서 3개월로 봄 · 매수·매도 추천 아님</div></div>${leadHTML(null, true)}${bbHTML(null)}`;
+}
+// ⚡ 수출 속보 (사용자 12/11 "수출 데이터는 수출입 탭에 올리지만 신호 탭에도 올려서 어떻게 바뀌었는지 그래프로 — 네가 구상해서") ← exp_ten.json (10일·20일·한 달 잠정, 채널 글 자동)
+//   줄마다: 최신 잠정 + '1년 전보다 %'가 같은 채널 바로 전 발표보다 빨라졌나·느려졌나 (10%p 넘으면 색칠 = 추세판과 같은 기준) + 작은 막대 = 지난 발표 12번
+//   누르면 = 수출입 탭 1개월 칸 (지난 잠정 기록 선을 맨 위로) · 반도체는 SK증권 표도 · 순서 = 최근에 나온 것 → 💼 보유 → ⭐ 관심 → 🤝 공동
+const XF_KEY = { medx: "미용의료기기", tech: "디램", power: "대형변압기 (10,000kVA 이상)" };  // 줄 제목에 쓸 줄 (없으면 '전체')
+async function xpFlashHTML() {
+  if (!XT?.ten) { try { XT = await (await fetch("data/exp_ten.json?t=" + Date.now(), { cache: "no-store" })).json(); } catch (_) { XT = {}; } }
+  const GO = { 보유: 0, 관심: 1, 공동: 2, "": 3 }, day = (t) => t.src?.match(/\d{4}-\d{2}-\d{2}/)?.[0] || "";
+  const usd = (v) => (v >= 100 ? `${n(v / 100, v >= 1e4 ? 0 : 2)}억 달러` : `${n(v * 100, 0)}만 달러`);  // 백만$ → 글자 (wonize 가 원화 괄호)
+  const rows = XP_ITEMS.map((k) => {
+    const c = XF_KEY[k] || "전체", H = xTen().filter((t) => t[k]?.[c]?.[1] != null);  // 최신이 앞
+    if (!H.length) return null;
+    const M = H.find((t) => t.ym === H[0].ym && t.upto === H[0].upto && t.how === "same" && t[k][c][0] != null) || H[0], S = H.filter((t) => t.who === M.who), P = S[S.indexOf(M) + 1];
+    const [v, y, m] = M[k][c], D = M.days, ch = P ? y - P[k][c][1] : 0, d = [day(M), k === "tech" ? XT?.sk?.at(-1)?.d || "" : ""].sort().at(-1);
+    const g = ["보유", "관심", "공동"].find((gg) => DASH.stocks.some((s) => grp(s) === gg && (EXPW[s.code] || []).includes(k))) || "";
+    return { k, M, S, P, v, y, m, D, ch, d, g, c, isNew: !!d && kDays(d) >= -1 && kDays(d) <= 7 };
+  }).filter(Boolean).sort((a, b) => b.d.localeCompare(a.d) || GO[a.g] - GO[b.g]);
+  if (!rows.length) return "";
+  const row = (r) => {
+    const K = EXPW_K[r.k], run = r.M.how === "run", big = Math.abs(r.ch) >= 10, dy = (p, base) => ((1 + p / 100) * base / r.D.this - 1) * 100;
+    const flow = r.S.slice(0, 3).reverse().map((t) => `${esc(t.p.replace(" 한 달", ""))} ${sg(t[r.k][r.c][1], 0)}`).join(" → ");
+    const chP = big ? ` <span class="pill ${r.ch > 0 ? "kup b5u" : "kdn b5d"}" style="font-weight:700">${r.ch > 0 ? "📈 빨라짐" : "📉 느려짐"} ${sg(r.ch, 0).replace("%", "%p")}</span>` : "";
+    return `<details class="fvt" style="border-top:1px solid var(--border);padding:8px ${big ? "6px" : "0"}${big ? `;background:${r.ch > 0 ? "rgba(214,59,59,.08)" : "rgba(47,111,219,.09)"};border-left:4px solid ${r.ch > 0 ? "var(--bad-ink)" : "#2a5fb0"}` : ""}">
+      <summary style="cursor:pointer">${ySpark(r.S.slice(0, 12).reverse().map((t) => t[r.k][r.c][1]), "지난 잠정 발표들의 1년 전보다 %")}<b>${esc(K.t)}</b>${chP}${r.g ? ` <span class="src">${FG[r.g]}</span>` : ""}${r.isNew ? ` <span class="pill red">🆕 ${+r.d.slice(5, 7)}/${+r.d.slice(8)} 나옴</span>` : ` <span class="src">· ${+r.d.slice(5, 7)}/${+r.d.slice(8)} 나옴</span>`}
+      <div class="src" style="margin-top:2px">${esc(r.M.p)} ${r.c === "전체" ? "" : `${esc(r.c)} `}${r.v == null ? "" : `<b>${esc(wonize(usd(r.v)))}</b>${run ? " (한 달로 늘린 값)" : ""} · `}1년 전보다 <b class="${kcol(r.y)}">${sg(r.y, 0)}</b> · 지난달${/1~/.test(r.M.p) && !run ? " 같은 기간" : ""}보다 <b class="${kcol(r.m)}">${sg(r.m, 0)}</b>${r.D ? ` · 하루 평균으로 1년 전 <b class="${kcol(dy(r.y, r.D.ly))}">${sg(dy(r.y, r.D.ly), 0)}</b> · 지난달 <b class="${kcol(dy(r.m, r.D.prev))}">${sg(dy(r.m, r.D.prev), 0)}</b> (영업일 ${r.D.this}일)` : ""}</div>
+      ${r.P ? `<div class="src">흐름 (1년 전보다): ${flow}</div>` : ""}</summary>
+      <div class="qgrid">${r.k === "tech" ? `<div style="grid-column:1/-1">${skSemiHTML()}</div>` : ""}${xpTen(r.k, true)}</div>
+      <div class="note src">출처: ${esc(r.M.who)} 텔레그램 (자동) · <a href="#exports" data-kc="xp-${r.k}">📦 수출입 탭에서 3개월~전체 월별 그림 →</a></div></details>`;
+  };
+  const nw = rows.filter((r) => r.isNew);
+  return `<h3 style="margin-top:0">⚡ 수출 속보 <span class="src">10일·20일·한 달 잠정 ${rows.length}개 — 바로 전 발표보다 빨라졌나, 느려졌나</span></h3><div class="card" style="margin-bottom:14px">
+    <div class="kidbox" style="margin-top:0">🐣 관세청 잠정 수출은 매달 <b>11일(1~10일) · 21일(1~20일) · 1일(지난달 한 달)</b>에 나와요. 줄마다 '1년 전보다 몇 %'가 <b>같은 채널의 바로 전 발표보다</b> 10%p 넘게 오르면 <b class="kup b5u">📈 빨라짐</b>, 내리면 <b class="kdn b5d">📉 느려짐</b>으로 칠해요. ${nw.length ? `🆕 최근 7일 새 숫자: ${nw.map((r) => esc(EXPW_K[r.k].t.replace(/ 수출$/, ""))).join(" · ")}` : "최근 7일에 새로 나온 숫자는 없어요"}. 줄을 누르면 그림이 열려요.</div>
+    <div class="src" style="text-align:right;margin:4px 0">오른쪽 작은 막대 = <b>지난 잠정 발표 12번</b>의 1년 전보다 % (10일·20일·한 달 차례) · 맨 오른쪽이 이번</div>
+    ${rows.map(row).join("")}
+    <div class="note src">10일 숫자는 영업일이 하루만 달라도 크게 흔들려서, 영업일수가 적힌 글(교보)은 하루 평균으로도 맞춰 봐요 · 1~10일 → 1~20일 → 한 달은 기간이 달라 흐름만 봐요 · 다올 의료기기는 1~10일을 한 달로 늘린 값 · 한 달 확정치는 다음 달 중순 관세청 숫자로 바뀌어요 (📊 데이터 추세판) · 매수·매도 추천 아님</div></div>`;
 }
 // 🔋 글로벌 ESS 새 설치량 (하나증권 월간 — 지역별 표 + 달별 쌓은 막대) · 산업 탭 2차전지 칸 맨 위 (id kc-ess)
 function essHTML() {
@@ -6560,6 +6602,7 @@ document.addEventListener("click", (e) => { const b = e.target.closest("[data-sn
 async function loadPBR() {
   if ($("#sigMain") && !SIGOBS) { let tm = 0; SIGOBS = new MutationObserver((m) => { if (m.every((x) => $("#sigNav").contains(x.target))) return; clearTimeout(tm); tm = setTimeout(sigNavBuild, 400); }); SIGOBS.observe($("#sigMain"), { childList: true, subtree: true }); }
   trendBoardHTML().then((h) => { $("#sigTrend").innerHTML = h; }).catch(() => {});
+  xpFlashHTML().then((h) => { $("#sigXp").innerHTML = h; }).catch(() => {});  // ⚡ 수출 속보 (12/11)
   if (!PBR) {
     try { PBR = await (await fetch("data/pbr_watch.json?t=" + Date.now(), { cache: "no-store" })).json(); }
     catch (e) { $("#pbrCards").innerHTML = `<div class="empty">PBR 계산기 데이터를 불러오지 못했어요.</div>`; return; }
