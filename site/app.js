@@ -8450,7 +8450,7 @@ function amzStockHTML(code) {
     <div class="tbl-wrap"><table class="compact" style="${fx}">${cg}<thead><tr><th style="text-align:left">제품</th>${AMZ_C5.map(([c, f]) => `<th>${f} ${c}</th>`).join("")}</tr></thead><tbody>
     ${prods.slice(0, 10).map(prow).join("")}</tbody></table></div>
     ${prods.length > 10 ? `<details><summary class="src">나머지 ${prods.length - 10}개 제품 더 보기</summary><div class="tbl-wrap"><table class="compact" style="${fx}">${cg}<tbody>${prods.slice(10).map(prow).join("")}</tbody></table></div></details>` : ""}` : "";
-  const now = v(ds[L]), w0 = wk >= 0 && wk < L ? v(ds[wk]) : null;
+  const w0 = wk >= 0 && wk < L ? v(ds[wk]) : null;
   // 🌍 이탈리아까지 6개국 (사용자 12/1 브릴러 글): 교보 매일 6개국 합계 + 브릴러가 나라별로 센 날 (가끔) — 한투는 이탈리아가 없어서
   const KD = Object.keys(AMZ.days || {}).sort().filter((d) => AMZ.days[d]?.kyobo?.brands?.[b] != null), kyN = (d) => AMZ.days[d].kyobo.brands[b];
   const DD = Object.keys(AMZ.days || {}).sort().filter((d) => AMZ.days[d]?.daishin?.brands?.[b] != null), dsx = DD.at(-1) && `대신 ${md(DD.at(-1))} <b style="color:var(--ink)">${AMZ.days[DD.at(-1)].daishin.brands[b]}개</b>`;  // 대신 김다혜 6개국 합계 (12/2~)
@@ -8458,12 +8458,42 @@ function amzStockHTML(code) {
   const six = KD.length || bm ? `<div class="src" style="font-size:13px;margin-top:2px">🌍 <b>이탈리아까지 6개국</b>: ${KD.length ? `교보 ${md(KD.at(-1))} <b style="color:var(--ink)">${kyN(KD.at(-1))}개</b>${KD.length > 1 ? dt(kyN(KD.at(-1)), kyN(KD.at(-2))) : ""}` : ""}${dsx ? ` · ${dsx}` : ""}${bm ? `${KD.length ? " · " : ""}<a href="${esc(BR[bd].url?.[b] || "")}" target="_blank" rel="noopener">브릴러</a> ${md(bd)} ${[...AMZ_C5, ["이탈리아", "🇮🇹"]].map(([c, f]) => `${f} ${bm[c] ?? 0}`).join(" · ")} = <b style="color:var(--ink)">${bsum}개</b>${BR[bd].other?.[b] != null ? ` (기타 K뷰티 전체 ${BR[bd].other[b]}개)` : ""}` : ""}</div>` : "";
   return `<details class="fvt" open><summary class="chart-title"><b>💄 아마존 뷰티 Top100 안 ${esc(b)}(${esc(co)}) 제품 수 — ${md(ds[L])} ${T[L]}개</b> <span class="src">5개국 합계 · 매일 자동 (한투 김명주 텔레그램)</span></summary>
     <div style="margin:4px 0 2px;font-size:14px">어제(${md(ds[L - 1])}) ${T[L - 1]}개${dt(T[L], T[L - 1])}${w0 ? ` · 1주 전(${md(ds[wk])}) ${T[wk]}개${dt(T[L], T[wk])}` : ""} · ${N}일 평균 ${n(avg, 0)}개 · 최고 ${T[imx]}개 (${md(ds[imx])}) · 최저 ${T[imn]}개 (${md(ds[imn])})</div>
-    <div class="src" style="font-size:13px">${AMZ_C5.map(([c, f], j) => `${f} ${c} <b style="color:var(--ink)">${now[j]}</b>${w0 ? dt(now[j], w0[j]) : ""}`).join(" · ")}${w0 ? " <span class=\"src\">(▲▼ = 1주 전보다)</span>" : ""}</div>${six}
+    ${amzGrid(b, ds, L, wk)}${six}
     <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="아마존 Top100 안 ${esc(b)} 제품 수">${g}</svg>
     <div class="src">${AMZ_C5.map(([c, f, col]) => `<span style="color:${col}">■</span> ${c}`).join(" · ")} · 점선 = ${N}일 평균</div>
     ${ptbl}
     <div class="kidbox" style="margin-top:6px">🐣 미국·영국·독일·프랑스·스페인 아마존의 '뷰티 베스트셀러 100위' 안에 ${esc(b)} 제품이 몇 개 있는지예요. 많을수록 잘 팔린다는 뜻이에요. 블랙프라이데이(11/19~) 같은 할인 행사 때는 크게 늘어요. 그림은 5개국(한투)이고, 이탈리아까지 넣은 6개국 숫자는 위 🌍 줄이에요 (센 시각이 달라 나라별로 1~2개씩 다를 수 있어요).</div>
     <div class="note src">출처: <a href="${esc(K[ds[L]].u || AMZ.channels?.kmj || "")}" target="_blank" rel="noopener">한투 김명주 텔레그램 '주요 국가 아마존 뷰티 Top 100 내 브랜드별 제품 수'</a> (각국 Best Sellers in Beauty Top100) · 한투 의견(11/23): 오프라인·틱톡샵으로 판매 채널이 넓어져서 아마존 순위와 실적의 연관성은 예전보다 약해졌어요 · 브랜드 전체·이탈리아는 🏭 산업 탭 💄 화장품</div></details>`;
+}
+// 🌍 나라별 진입 현황 (사용자 12/11 제이퀀트 '메디큐브 · 국가별 진입 현황' 그림 "너무 깔끔 — 이렇게 정리 · 달바 등 화장품 랭킹 다") — 큰 숫자 칸 + 나라 카드 6개
+//   나라별 개수 = 한투 5개국 · 이탈리아 = 브릴러가 센 날은 그 값, 아니면 다올 표 (전날 − 탈락 + 신규 추정) · 기타 K뷰티 = 교보(없으면 대신) 나라별 K뷰티 합 − 이 브랜드 · 6개국 합 = 교보
+//   shortcut: 로레알 비교 칸은 그림에만 있어 못 넣음 — 숫자로 주는 채널이 생기면 tile 하나 더
+function amzGrid(b, ds, L, wk) {
+  const K = AMZ.kmj, dd = Object.keys(AMZ.days || {}).sort(), D = dd.at(-1), day = AMZ.days[D] || {}, X = day.kyobo || day.daishin, IT = AMZ.countries.indexOf("이탈리아");
+  const BR = AMZ.briller?.[D]?.brands?.[b], R = K[ds[L]]?.r?.[b] || {}, md = (d) => `${+d.slice(5, 7)}/${+d.slice(8, 10)}`;
+  // 이탈리아 = 그날 교보(없으면 대신) 6개국 합 − 한투 5개국 합 (12/10: 83 − 63 = 20 = 제이퀀트 그림 이탈리아 20 ✅) → 없으면 브릴러 → 다올 표 추정
+  const itx = (d) => { const x = AMZ.days[d]?.kyobo || AMZ.days[d]?.daishin; return x?.brands?.[b] != null && K[d] ? Math.max(0, x.brands[b] - AMZ_C5.reduce((a, [c]) => a + (K[d].b?.[b]?.[c] || 0), 0)) : null; };
+  const at = (c, i) => (c !== "이탈리아" ? K[ds[i]]?.b?.[b]?.[c] || 0 : itx(ds[i]) ?? (i === L && BR ? BR[c] ?? 0 : null) ?? AMZ.days[ds[i]]?.counts?.[b]?.[IT] ?? null);
+  const itS = itx(ds[L]) != null ? "6개국 합 − 5개국" : BR ? "브릴러" : "추정";
+  const C6 = [...AMZ_C5, ["이탈리아", "🇮🇹"]].map(([c, f]) => {
+    const v = at(c, L), tot = X?.countries?.[c], best = Math.min(...Object.values(R).map((r) => r[c] ?? 999));
+    return { c, f, v, p: at(c, L - 1), w: wk >= 0 && wk < L ? at(c, wk) : null, oth: tot != null && v != null ? Math.max(0, tot - v) : null, best: best < 999 ? best : null, est: c === "이탈리아" ? itS : "" };
+  });
+  const sum = X?.brands?.[b] ?? C6.reduce((a, x) => a + (x.v || 0), 0), oth = X?.total != null ? X.total - sum : null, inC = C6.filter((x) => x.v > 0).length;
+  const tile = (col, lab, big, unit, sub) => `<div style="border:1px solid var(--border);border-top:3px solid ${col};border-radius:10px;padding:8px 12px"><div class="src">${lab}</div><div style="font-size:26px;font-weight:800;line-height:1.25">${big}<span style="font-size:14px;font-weight:400"> ${unit}</span></div><div class="src">${sub}</div></div>`;
+  const dlt = (a, p, lab) => (a == null || p == null ? "" : ` · ${lab} <b style="color:var(${a > p ? "--good-ink" : a < p ? "--bad-ink" : "--muted"})">${a > p ? "+" : a < p ? "−" : "±"}${Math.abs(a - p)}</b>`);
+  const card = (x) => { const v = x.v || 0, o = x.oth || 0;
+    return `<div style="border:1px solid var(--border);border-radius:10px;padding:8px 10px"><b>${x.f} ${x.c}</b>${x.est ? ` <span class="src">(${x.est})</span>` : ""}
+      <div><b style="font-size:24px">${x.v ?? "–"}</b> <span class="src">개 / Top 100</span></div>
+      <div class="src">최고 순위 ${x.best ? `<b style="color:var(--ink)">#${x.best}</b>` : "–"}${dlt(x.v, x.p, "어제보다")}${dlt(x.v, x.w, "1주 전보다")}</div>
+      <div style="display:flex;gap:2px;height:8px;border-radius:4px;overflow:hidden;background:var(--grid);margin:6px 0 3px" role="img" aria-label="${esc(`${x.c} Top100 중 ${b} ${v}개 · 기타 K뷰티 ${o}개`)}"><span style="width:${v}%;background:var(--s1)"></span><span style="width:${o}%;background:#e8692f"></span></div>
+      <div class="src">${esc(b)} ${v}${x.oth != null ? ` · 기타 K뷰티 ${o}` : ""}</div></div>`; };
+  return `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:8px 0 6px">
+      ${tile("var(--s1)", `${esc(b)} 진입 상품 (6개국)`, sum, "개", `${n(sum / 6, 1)}% · 600개 순위 중${X ? ` · ${X === day.kyobo ? "교보" : "대신"} ${md(D)}` : ""}`)}
+      ${tile("var(--muted)", `${esc(b)} 진입 국가`, inC, "/ 6", "Top 100 안에 1개라도 있는 나라")}
+      ${oth != null ? tile("#e8692f", "기타 K뷰티 (비교)", oth, "개", `${n(oth / 6, 1)}% · 600개 순위 중`) : ""}</div>
+    <div class="src" style="margin:2px 0 4px"><span style="color:var(--s1)">●</span> ${esc(b)} · <span style="color:#e8692f">●</span> 기타 K뷰티 · 회색 = 나머지 (해외 브랜드 등) · 막대 끝 = 100위</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:8px">${C6.map(card).join("")}</div>`;
 }
 // 세 채널(다올·교보·한투)은 같은 아마존 순위를 세는 거라 표는 위 하나만 (사용자 11/5 '3개 채널 동일한 거 1개만, 중복 빼고')
 //   → 다른 채널과 몇 칸 다른지 한 줄 + 우리 종목 브랜드(메디큐브·달바) 제품별 순위만 접어서 (한투)
