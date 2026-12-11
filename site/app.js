@@ -9118,13 +9118,20 @@ function estHTML(d) {  // 종목 상세: 연도별 추정치 지금 vs 1일·1�
    을 '같은 증권사·같은 날(±1일)'로 묶음. 최신 날짜 먼저, 같은 날이면 목표가 올린 리포트를 맨 위 (약세장이라 상향을 먼저 — 사용자 11/6).
    줄을 누르면: 근거(무엇 × 몇 배) · 이익 추정 상향·하향 · 실적 vs 컨센서스 · 어조 · 일정(확정/예상/가정) · 캐파 · 주주환원 · 리스크 · 🚨 임원 매도·증여 */
 let DG = null;
-const dgGet = async () => { if (!DG) { try { DG = await (await fetch("data/rep_digest.json?t=" + Date.now(), { cache: "no-store" })).json(); } catch (_) { DG = { stocks: {} }; } } return DG; };
+const dgGet = async () => { if (!DG) { try { DG = await (await fetch("data/rep_digest.json?t=" + Date.now(), { cache: "no-store" })).json(); } catch (_) { DG = { stocks: {} }; }
+  try { baBuild(await (await fetch("data/best_an.json?t=" + Date.now(), { cache: "no-store" })).json()); } catch (_) { /* 베스트 애널리스트 꼬리표만 빠짐 */ } } return DG; };
+// 🏆 매경 베스트 애널리스트 (사용자 12/11 "1등 애널리스트 말은 가중치 · 강조 표시 · 그 사람 리포트는 꼭 찾아서") ← config/best_analyst.yaml (feed.py → data/best_an.json)
+//   이름 + 증권사로 맞춤 (정원석 iM ≠ 정원석 신영) · 여러 부문이면 가장 높은 순위 · 1위 = 노란 음영 + 🏆, 2~10위 = 🏅
+let BA = {}, BA_SRC = "";
+function baBuild(J) { BA = {}; BA_SRC = J.src || ""; for (const [s, L] of Object.entries(J.sec || {})) for (const e of L) { const [r, nm, f] = String(e).split(" "), k = nm + "|" + fKey(f); if (!BA[k] || +r < BA[k].r) BA[k] = { r: +r, s, nm }; } }
+const baOf = (who, firm) => (who || "").replace(/(수석|책임|선임)?\s*(팀장|연구원|위원|애널리스트|센터장|부장|이사|실장)/g, "").split(/[,·\s/]+/).map((nm) => BA[nm + "|" + fKey(firm)]).filter(Boolean).sort((a, b) => a.r - b.r)[0];
+const baTag = (b) => (!b ? "" : b.r === 1 ? ` <span class="pill yellow" style="font-weight:700;border:1px solid var(--warn-ink)">🏆 매경 베스트 1위 · ${esc(b.s)}</span>` : ` <span class="pill" style="font-size:12px">🏅 매경 베스트 ${b.r}위 · ${esc(b.s)}</span>`);
 const GRP_ORD = { 보유: 0, 공동: 1, 관심: 2 }, DIR_ORD = { 상향: 0, 신규: 1, 유지: 2, 하향: 4 };
 const cleanT = (t) => (t || "").replace(/^[^)]*\([0-9A-Z]{6}\)\s*/, "");
 const rateK = (s) => { s = (s || "").toLowerCase().replace(/\s/g, ""); return /strong|적극/.test(s) ? "sb" : /buy|매수|outperform|overweight|비중확대/.test(s) ? "b" : /hold|중립|보유|neutral|marketperform/.test(s) ? "h" : /sell|매도|underperform|비중축소/.test(s) ? "s" : ""; };  // 'Buy'='매수' 처럼 말만 다른 건 같은 의견
 const rateH = (x) => (x.rating_prev ? `<span class="src">${esc(x.rating_prev)} →</span> <b style="color:var(--warn-ink)">${esc(x.rating)}</b>` : esc(x.act ? `${x.act} · ${x.rating || ""}` : x.rating || ""));
 // 리포트 퀄리티 점수 (새 소식에서 좋은 것 먼저): 요약 포인트 3 · 근거(무엇 × 몇 배) 2 · 이익 추정 1 · 목표가 바뀜 1 · 원문 있음 1
-const repQ = (x) => { const g = x.dg || {}; return (g.pts?.length ? 3 : 0) + (g.val || x.note?.val || x.val ? 2 : 0) + (g.est || x.note?.eps ? 1 : 0) + (x.dir === "상향" || x.dir === "하향" ? 1 : 0) + (x.u || x.tu || x.links?.length ? 1 : 0); };
+const repQ = (x) => { const g = x.dg || {}; return (baOf(x.who || g.who, x.firm)?.r === 1 ? 3 : 0) + (g.pts?.length ? 3 : 0) + (g.val || x.note?.val || x.val ? 2 : 0) + (g.est || x.note?.eps ? 1 : 0) + (x.dir === "상향" || x.dir === "하향" ? 1 : 0) + (x.u || x.tu || x.links?.length ? 1 : 0); };
 function repMerge(code, r) {
   const rows = [], gap = (a, b) => Math.abs(new Date(a) - new Date(b)) / 864e5;
   const find = (d, firm, tp) => rows.find((y) => fKey(y.firm) === fKey(firm) && gap(y.d, d) <= 1 && (!tp || !y.tp || y.tp === tp));
@@ -9221,9 +9228,9 @@ function repRow(x, mkt, code) {
     sec("🏭 캐파·증설", li(g.capa)), sec("💰 주주환원", li(g.ret)), sec('<span style="color:var(--warn-ink)">⚠ 리스크</span>', li(g.risk)),
     (g.insider || []).length ? `<div class="note" style="background:var(--bad-bg)"><b style="color:var(--bad-ink)">🚨 임원·대표·대주주 매도·증여</b>${li(g.insider)}</div>` : "", sec("✦ 나머지 핵심", li(restP))].join("") || `<div class="src">위에 다 보여요</div>`
     : `<div class="src">요약은 아직 없어요 — 이 컴퓨터 예약 작업이 매시간 새 리포트를 요약해요${x.u || x.links?.length ? " · 지금은 원문에서 확인" : ""}</div>`;
-  const edge = x.dir === "상향" ? "var(--good)" : x.dir === "하향" ? "var(--bad)" : "transparent";
-  return `<details class="rpd" style="border-left:3px solid ${edge};padding-left:6px"><summary><span class="src">${mdDay(x.d)}</span> ${tpH}${x.rating ? ` · <span class="src">${rateH(x)}</span>` : ""}${has ? " ✍️" : ""}
-    <div class="rpt">${ttl ? `<b style="font-size:15px">“${esc(ttl)}”</b> — ` : ""}<b>${IB_FIRM.test(x.firm || "") && mkt !== "US" ? "🌍 " : ""}${esc(x.firm || "")}</b> ${x.who || g.who ? ` <span class="src">${esc(x.who || g.who)}</span>` : ""}</div>${top}${tags.length ? `<div class="rpt" style="font-size:13px">${tags.join(" · ")}</div>` : ""}
+  const edge = x.dir === "상향" ? "var(--good)" : x.dir === "하향" ? "var(--bad)" : "transparent", ba = baOf(x.who || g.who, x.firm);
+  return `<details class="rpd" style="border-left:3px solid ${edge};padding-left:6px${ba?.r === 1 ? ";background:var(--warn-bg);border-radius:8px" : ""}"><summary><span class="src">${mdDay(x.d)}</span> ${tpH}${x.rating ? ` · <span class="src">${rateH(x)}</span>` : ""}${has ? " ✍️" : ""}
+    <div class="rpt">${ttl ? `<b style="font-size:15px">“${esc(ttl)}”</b> — ` : ""}<b>${IB_FIRM.test(x.firm || "") && mkt !== "US" ? "🌍 " : ""}${esc(x.firm || "")}</b> ${x.who || g.who ? ` <span class="src">${esc(x.who || g.who)}</span>` : ""}${baTag(ba)}</div>${top}${tags.length ? `<div class="rpt" style="font-size:13px">${tags.join(" · ")}</div>` : ""}
     ${links.length || has ? `<div class="rpt src">${links.join(" · ")}${has ? `${links.length ? " · " : ""}눌러서 리스크·나머지` : ""}</div>` : ""}</summary><div class="rpb">${body}</div></details>`;
 }
 function repRowsHTML(code, r, max = 8, more = true) {
@@ -9465,7 +9472,7 @@ function tgDayHTML(code) {
   // 사용자 11/6: 기업 리포트만 — 시황·전략·산업분석 글, 업종 리포트(📑 리포트 탭 🏭 산업 칩에 있음), 인터넷 글 대체 목록은 뺌
   // 사용자 12/9 "1주 1개는 의미 없음 — 여러 개, 목표가 변동·의견 바뀐 것 먼저" → 최근 30일 · 바뀐 것(상향·하향·신규·의견 변경) 먼저, 같은 묶음 안은 최신 먼저
   //   12/9 "미국도 국내처럼": 실적 날 미국 목표가 수십 개가 한꺼번에 바뀌면 그것만 8칸을 채워 최근 요약이 묻혀서 → 요약(✍️)이 있는 최근 2주 리포트도 앞 묶음에
-  const chgd = (x) => +(/상향|하향|신규/.test(x.dir || "") || !!x.rating_prev), pri = (x) => +(!!chgd(x) || (!!x.dg && x.d >= kstDay(13)));
+  const chgd = (x) => +(/상향|하향|신규/.test(x.dir || "") || !!x.rating_prev), pri = (x) => +(!!chgd(x) || (!!x.dg && x.d >= kstDay(13)) || baOf(x.who || x.dg?.who, x.firm)?.r === 1);  // 🏆 베스트 1위 리포트도 앞 묶음 (12/11)
   const co = repMerge(code, r).filter((x) => x.d >= kstDay(29) && (x.dg || !REP_MACRO.test(x.t || ""))).sort((a, b) => pri(b) - pri(a)), nch = co.filter(chgd).length;
   const at = [REPS?.updated_at, TGR?.updated_at, TGR?.api_at, DG?.updated_at].filter(Boolean).map((s) => s.slice(5)).join(" · ");
   // 🧾 텔레그램 AI 채널 '증권사 리포트 종합' (최근 10일) ↔ 우리 한경 목록 같은 기간 (사용자 2026-11-03 크로스체크)
@@ -9503,6 +9510,19 @@ function repTopHTML(mkt, sel) {
       ${rows.length ? `<div class="src" style="margin-top:4px">${g === "보유" ? "▲ 상향 → 🆕 신규 → ▼ 하향 → ➖ 유지 순 · 같은 칸은 최신이 위 · " : ""}📥 PDF = 원문을 바로 받기 (한경 컨센서스 PDF · 텔레그램 PDF 글) · 7일 지나면 저절로 빠져요${mkt === "US" ? " · 미국은 야후 의견 변경이라 PDF 가 없는 줄이 많아요" : ""}</div>` : ""}
       ${parts.map(([, lab, col, L]) => `<div style="margin-top:8px"><b style="color:var(${col})">${lab} ${L.length}</b></div>${L.slice(0, 8).map(row).join("")}${L.length > 8 ? `<details><summary class="src">${L.length - 8}개 더</summary>${L.slice(8).map(row).join("")}</details>` : ""}`).join("")}</details>`;
   }).join("");
+}
+// 🏆 리포트 탭 맨 위 (사용자 12/11 "베스트 애널리스트 리포트는 꼭 찾아서 올려"): 최근 30일 매경 베스트 애널리스트가 쓴 내 종목 기업 리포트 + 내 업종 산업 리포트, 1위 먼저 · 같은 순위는 최신 먼저
+function baTopHTML(mkt, sel) {
+  if (mkt !== "KR" || !Object.keys(BA).length) return "";
+  const d30 = kstDay(29), by = (a, b) => a.ba.r - b.ba.r || b.d.localeCompare(a.d);
+  const co = (REPS?.stocks || []).filter((r) => r.market === "KR" && (sel === "전체" || r.group === sel)).flatMap((r) => repMerge(r.code, r).filter((x) => x.d >= d30).map((x) => ({ ...x, code: r.code, name: r.name, ba: baOf(x.who || x.dg?.who, x.firm) }))).filter((x) => x.ba).sort(by);
+  const ind = indUniq((REPS?.industry || []).filter((x) => x.d >= d30).map((x) => ({ ...x, ba: baOf(x.who, x.firm) })).filter((x) => x.ba)).sort(by);
+  if (!co.length && !ind.length) return "";
+  const row = (x) => repRow(x, "KR", x.code).replace("<summary>", `<summary><a href="#reports/${esc(x.code)}"><b>${esc(x.name)}</b></a> · `), n1 = co.filter((x) => x.ba.r === 1).length;
+  return `<details class="card" open style="margin-bottom:10px"><summary><b>🏆 베스트 애널리스트 리포트 — 최근 30일</b> <span class="src">내 종목 ${co.length}개 (1위 ${n1}개) · 내 업종 산업 ${ind.length}개 · 1위 먼저</span></summary>
+    <div class="src" style="margin-top:4px">${esc(BA_SRC)} — 펀드매니저가 뽑은 순위라 1위 말은 더 무겁게 봐요 · 🏆 1위 = 노란 칸 · 🏅 2~10위 · 표에 없는 부문도 있어요</div>
+    ${co.slice(0, 6).map(row).join("")}${co.length > 6 ? `<details><summary class="src">${co.length - 6}개 더</summary>${co.slice(6).map(row).join("")}</details>` : ""}
+    ${ind.length ? `<div style="margin-top:8px"><b>🏭 내 업종 산업 리포트</b></div><ul class="irl" style="list-style:none;padding-left:2px">${ind.slice(0, 10).map((x) => indRow(x).replace("</li>", ` <span class="qtag">${esc(x.inds.join("·"))}</span></li>`)).join("")}</ul>` : ""}</details>`;
 }
 // 📥 최근 7일 리포트 (리포트 탭 맨 위): 보유·관심·공동 종목, 날짜별 — 링크만 (PDF 는 텔레그램에 있어 사이트 용량을 안 씀, 7일 지나면 저절로 빠짐)
 function tgWeekHTML(mkt, grp = "전체") {  // 보유·관심·공동 칩을 누르면 그 묶음 종목만, 전체는 보유 → 공동 → 관심 순 (사용자 11/6)
@@ -9545,13 +9565,13 @@ async function loadReports() {
     : all.filter((r) => r.market === REP_MKT && (REP_GRP === "전체" || r.group === REP_GRP)).sort((a, b) => (REP_GRP === "전체" ? (GRP_ORD[a.group] ?? 9) - (GRP_ORD[b.group] ?? 9) : 0) || latest(b).localeCompare(latest(a)));
   const find = `<input id="repQ" class="sel" type="search" value="${esc(REP_Q)}" placeholder="🔎 기업명·종목코드로 리포트 찾기 (예: 에코프로, 005930)" aria-label="기업명으로 리포트 찾기" autocomplete="off" style="width:100%;box-sizing:border-box;margin-bottom:6px"><div id="repFind">${repFindHTML()}</div>`;
   $("#reportsBody").innerHTML = find + (REP_CODE ? `<div class="note"><a href="#reports">← 전체 종목 리포트</a></div>` : `<div class="seg repmk" style="margin-bottom:8px"><button data-mk="KR" class="${REP_MKT === "KR" ? "on" : ""}">🇰🇷 한국 리포트</button><button data-mk="US" class="${REP_MKT === "US" ? "on" : ""}">🇺🇸 미국 리포트</button></div>
-    <div class="chips repgrp" style="margin-bottom:10px">${grps.map((g) => `<button data-g="${esc(g)}" class="chip ${g === REP_GRP ? "on" : ""}">${g === "산업" ? "🏭 " : ""}${esc(g)}</button>`).join("")}</div>${REP_GRP === "산업" ? "" : repTopHTML(REP_MKT, REP_GRP) + tgWeekHTML(REP_MKT, REP_GRP)}`)
+    <div class="chips repgrp" style="margin-bottom:10px">${grps.map((g) => `<button data-g="${esc(g)}" class="chip ${g === REP_GRP ? "on" : ""}">${g === "산업" ? "🏭 " : ""}${esc(g)}</button>`).join("")}</div>${REP_GRP === "산업" ? "" : baTopHTML(REP_MKT, REP_GRP) + repTopHTML(REP_MKT, REP_GRP) + tgWeekHTML(REP_MKT, REP_GRP)}`)
     + (REP_GRP === "산업" && !REP_CODE ? indRepHTML() : `<div class="grid g2">${list.map((r) => { const tg = tgHTML(r.code, 15); return `<div class="card" id="rep-${esc(r.code)}"><div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><a href="#stock/${esc(r.code)}" style="color:inherit;text-decoration:none" title="상세 화면으로"><b style="font-size:17px">${esc(r.name)}</b></a>
       <span class="src">${esc(r.group)} · <a href="#stock/${esc(r.code)}">상세 화면</a></span></div>${repSum(r)}${repFlowHTML(r.code)}${repRowsHTML(r.code, r, REP_CODE ? 8 : 3)}${repFirmHTML(r.code, r)}
       ${tg ? `<details style="margin-top:6px"><summary class="src">📨 텔레그램 채널의 이 회사 리포트 글</summary>${tg}</details>` : ""}${ibHTML(r.code)}</div>`; }).join("") || `<div class="empty">리포트가 없어요.</div>`}</div>`);
 }
 // 🏭 산업 리포트 (reports.json industry ← 한경 컨센서스 산업 리포트 6개월, 제목 낱말로 우리 업종에 짝지음) — ⭐ 인뎁스(20쪽+) 먼저
-const indRow = (x) => `<li><span class="src">${mdDay(x.d)}</span> ${x.deep ? "⭐ <b>" : ""}<a href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.t)}</a>${x.deep ? "</b>" : ""} <span class="src">${esc(x.firm)}${x.p ? ` · ${x.p}쪽` : ""}${x.more ? ` · 같은 제목 ${x.more}번 더 (최신만)` : ""}</span></li>`;
+const indRow = (x) => `<li><span class="src">${mdDay(x.d)}</span> ${x.deep ? "⭐ <b>" : ""}<a href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.t)}</a>${x.deep ? "</b>" : ""} <span class="src">${esc(x.firm)}${x.p ? ` · ${x.p}쪽` : ""}${x.more ? ` · 같은 제목 ${x.more}번 더 (최신만)` : ""}</span>${baTag(baOf(x.who, x.firm))}</li>`;
 const indUniq = (L) => { const m = new Map(); for (const x of L) { const k = `${x.firm}|${x.t}`; if (m.has(k)) m.get(k).more++; else m.set(k, { ...x, more: 0 }); } return [...m.values()]; };  // 'F&B Weekly Talk' 같은 연재물은 최신 한 줄로 (중복 빼기)
 function indRepHTML() {
   const I = REPS.industry || [], S = DASH.stocks.filter((c) => mktOf(c.code) === "KR" && c.industry && !/우$/.test(c.name));

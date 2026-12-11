@@ -102,6 +102,19 @@ VAL_RE = re.compile(r"목표\s*주가\s*(산정|산출)|Valuation|밸류에이�
 fk = lambda f: re.sub(r"\s", "", (f or "").replace("한투", "한국"))[:2].upper()  # noqa: E731 - 증권사 앞 두 글자 (app.js fKey 와 같음)
 
 
+def best():
+    """매경 베스트 애널리스트 (config/best_analyst.yaml '순위 이름 증권사') → {(이름, 증권사 앞 두 글자): 가장 높은 순위}."""
+    m = {}
+    for L in ((yaml.safe_load((ROOT / "config" / "best_analyst.yaml").read_text(encoding="utf-8")) or {}).get("sec") or {}).values():
+        for e in L:
+            r, nm, f = str(e).split()
+            m[(nm, fk(f))] = min(int(r), m.get((nm, fk(f)), 99))
+    return m
+
+
+best_rank = lambda B, x: min([B.get((n, fk(x.get("firm"))), 99) for n in re.split(r"[,·\s]+", x.get("who") or "")] or [99])  # noqa: E731 - 'A, B' 공동 작성 = 높은 쪽
+
+
 def tg_post(u):
     """텔레그램 공개 글 한 개 글자 (t.me/채널/번호?embed=1)."""
     import requests
@@ -151,7 +164,8 @@ def todo(days=3, mx=10):
     TXT.mkdir(parents=True, exist_ok=True)
     sent =set((TXT / ".sent").read_text(encoding="utf-8-sig").split()) if (TXT / ".sent").exists() else set()  # 이미 Claude 에 넘긴 파일 (요약할 게 없다고 뺀 글을 매시간 다시 넘기지 않게)
     name = lambda x: f"tg_{x['u'].split('t.me/', 1)[-1].replace('/', '_')}.txt" if x.get("tg") else f"{x['u'].rsplit('=', 1)[-1]}.txt"  # noqa: E731
-    rows = sorted([p for p in rows if name(p[1]) not in sent], key=lambda p: (-int(p[1]["d"].replace("-", "")), GRP.get(p[0]["group"], 9)))
+    B = best()  # 사용자 12/11 "베스트 애널리스트 리포트는 꼭 찾아서" → 순위 높은 사람 것 먼저 요약
+    rows = sorted([p for p in rows if name(p[1]) not in sent], key=lambda p: (best_rank(B, p[1]), -int(p[1]["d"].replace("-", "")), GRP.get(p[0]["group"], 9)))
     out = []
     for s, x in rows[:mx]:
         if x.get("tg"):  # 텔레그램 요약 글
@@ -201,6 +215,9 @@ if __name__ == "__main__":
         assert rkey({"d": "2026-11-04", "firm": "iM증권", "idx": 653749}) == "653749" and rkey({"d": "2026-11-04", "firm": "IM증권"}) == "2026-11-04|IM"
         assert unfx({"a": ["HBM 매출 60억 달러 (약 8조원) 넘음", "5억$ (약 6,700억원)", "$4/Gb (약 5,400원)"]}) == {"a": ["HBM 매출 60억 달러 넘음", "5억$", "$4/Gb (약 5,400원)"]}
         assert fk("IM증권") == fk("iM증권") and fk("한투") == fk("한국투자증권") and fk("한화투자증권") != fk("한국투자증권")
+        B = best()
+        assert best_rank(B, {"who": "김고은, 김선우", "firm": "메리츠증권"}) == 1 and best_rank(B, {"who": "정원석", "firm": "신영증권"}) == 7 and best_rank(B, {"firm": "x"}) == 99, "베스트 애널리스트"
+        assert best_rank(B, {"who": "김명주", "firm": "한국투자증권"}) == 2, "여러 부문 = 가장 높은 순위"
         print("ok")
     elif a[:1] == ["export"]:
         export()
