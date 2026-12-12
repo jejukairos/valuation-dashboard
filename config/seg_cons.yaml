@@ -3,6 +3,15 @@
 # 예약 작업(tools/earnings_task.md 3-3)이 발표 3일 전부터 공개 기사·리포트에서 예상치를 찾아 넣고, 발표 뒤 실적을 채워요.
 #   분기 키 "26.3Q" (달력 분기) · src 출처 · items: {n 이름, est 예상, act 실적, u 단위(기본 미국 "$B" / 한국 "억원"), neutral: true = 많고 적음이 좋고 나쁨이 아님(CapEx 등)}
 #   memo: 한 줄 (일회성 손익 등)
+ORCL:
+  "26.4Q":   # 회계 27년 2분기 · 9~11월
+    src: "발표 전 기사 모음 (12/12 검색) — Zacks 12/10 = https://www.zacks.com/stock/news/3044052/oracle-before-q2-earnings-should-you-buy-sell-or-hold-the-stock · 알파스트리트 = https://news.alphastreet.com/oracle-orcl-q2-2027-preview-eps-est-1-89-reports-on-december-14/ · 클라우드 = 퓨추 https://news.futunn.com/en/post/1007001857/one-chart-preview-oracle-s-earnings-report-to-be-released"
+    items:
+      - {n: 매출 (Zacks), est: 21.31}
+      - {n: 클라우드 매출 (퓨추), est: 13.39}
+      - {n: EPS 일회성 뺀 값 (알파스트리트 33명 평균), est: 1.89, u: "$"}
+      - {n: EPS 일회성 뺀 값 (Zacks), est: 1.88, u: "$"}
+    memo: "12/14 장 마감 뒤 발표 (콜 동부 5pm = 한국 12/15 아침 7시) · 회사 가이던스 EPS 1.85~1.93$ · 매출 예상 +33% (1년 전 EPS 2.26$ 보다는 낮게 봄) · 클라우드 예상 +67.9% 는 한 곳 숫자 · 1분기 말 수주잔고(RPO) 6,640억$ — 이번에 늘었는지 · 걱정 = 11월 200억$ 주식·회사채(금리 7~8.65%) 조달, 1분기 FCF 약 -50억$ · 퓨추 EPS 1.55$ 는 다른 곳과 너무 달라 뺌"
 COST:
   "26.4Q":   # 회계 27년 1분기 · 9~11월 (11/30 끝, 12주)
     src: "발표 전 기사 모음 (12/7 검색) — 팁랭크스 = https://www.tipranks.com/news/costco-heads-into-q1-2027-earnings-heres-why-bernstein-expects-an-uneventful-quarter · 마켓비트 = https://www.marketbeat.com/earnings/reports/2026-12-10-costco-wholesale-co-stock/"
