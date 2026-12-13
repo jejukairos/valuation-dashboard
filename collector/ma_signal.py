@@ -5,6 +5,7 @@
   python collector/ma_signal.py [--test]"""
 import sys
 from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
 
 import pandas as pd
 import requests
@@ -12,7 +13,7 @@ import requests
 from common import DATA, load_yaml, now_kst, read_json, write_json
 from compute import weekly_close
 from bigtech import rsi_s
-from patterns import _cup, _dtl, _ihs, _prior_sig, _round, _rsidiv, _wbot
+from patterns import _cup, _dtl, _ihs, _prior, _prior_sig, _round, _rsidiv, _wbot
 
 MAS = (5, 20, 50, 100, 200)
 OTHER_MIN = 92  # 우리 종목이 아닌 업종 시총판 종목은 이 점수 이상만 (정배열·역배열 막 완성 · 200일선 돌파·이탈 1일 안 · 50/200 교차) — 84 로는 하루 54곳이라 너무 많았음
@@ -33,7 +34,11 @@ RULE = {"align": (100, 4, 5), "rev": (100, 4, 5), "p200": (96, 4, 5), "x50_200":
         #   W 바닥(쌍바닥·세 번 다진 바닥) 목선 돌파 (주봉 3주 안) · 월봉 컵앤핸들 (2달 안 · 주봉 컵이 못 잡는 몇 년짜리) · 최근 4년 월봉 저항선 (올타임하이가 아닌 가로선 · 7% 안 아래 / 넘은 지 20거래일 안)
         "wbot": (88, 0.6, 3), "wbotf": (57, 0, 0), "mcup": (88, 0.5, 2), "mcupf": (57, 0, 0), "mresf": (80, 0, 0), "mres": (88, 1, 20),
         # 사용자 12/11 캐터필러 주봉 그림 "헤드앤숄더도 중요! 꼭 체크" — 주봉 가로 목선 (8주 안 = 두 달) · 유니티 월봉 '상장 후 첫 흑자 (턴어라운드) 11/5' "흑자전환도 저렇게 표시" — 발표 뒤 65거래일 (다음 실적 전까지)
-        "whs": (90, 0.4, 8), "wihs": (90, 0.4, 8), "whsf": (58, 0, 0), "wihsf": (58, 0, 0), "turnp": (86, 0.25, 65)}
+        "whs": (90, 0.4, 8), "wihs": (90, 0.4, 8), "whsf": (58, 0, 0), "wihsf": (58, 0, 0), "turnp": (86, 0.25, 65),
+        # 🧲 일봉 눌림 (사용자 12/13 그림 '눌림매매(지지매매)' + 책 '추세에 올라타는 가장 좋은 길 = 되돌림 뒤' — "직장인이라 일봉 기준 눌림 나오면 꼭 언급 · 강조 음영"):
+        #   dpb = 박스 윗선 돌파 → 더 오름 → 그 윗선으로 되돌아옴 (10일 안) · pb20·pb50 = 오르는 추세 속 20일선·50일선까지 되돌림 (5일 안)
+        "dpb": (88, 1, 10), "pb20": (72, 2, 5), "pb50": (76, 2, 5)}
+PB = ("dpb", "pb20", "pb50")
 # 차트만 보는 종목 (보유·관심·공동이 아니라 실적·적정주가 카드는 없고 📶 차트 신호 탭에만) — 그림을 또 받으면 여기에 한 줄 추가 (티커, 이름, 시장, 전달받은 글·그림 메모)
 EXTRA = [("RBLX", "로블록스", "US", "12/10 전달 그림 (주봉): 바닥을 세 번 찍고(W) 200주선 위로 올라선 자리에 동그라미 — '10대 대표 게임 · AI로 비용 절감 + 광고' · 12/12 일봉: 200일선·240일선 위로 올라선 자리에 동그라미"),
          ("U", "유니티", "US", "12/10 전달 그림 (월봉): 4년 둥근 바닥 뒤 가로 저항선(약 51.7) 위로 올라선 자리에 동그라미 — '게임엔진 + 광고 · AI발 비용 절감'"),
@@ -59,6 +64,43 @@ def _ath(mb, c, look=RULE["ath"][2], near=0.15):
         k = next((i for i in range(1, min(look + 1, len(v))) if v[-1 - i] <= R), None)  # 오늘부터 거슬러 처음으로 저항선 아래였던 날 = 그 다음 날 넘음
         return ("brk", R, mb.index[j], k - 1, low) if k else None
     return ("f", R, mb.index[j], 0, low) if R / v[-1] - 1 <= near else None  # 15% 안 = 미리 알림 (사용자 "뚫기 전에 미리 신호") — 지니언스는 11/초 약 11% 아래였음
+
+
+def _dpb(v, T, look=RULE["dpb"][2]):
+    """🧲 돌파 뒤 눌림 (12/13 그림: 박스(매집) 윗선 돌파 → 더 오름 → 그 윗선 근처로 되돌아옴 = '첫 번째 눌림 구간') — 일봉 종가.
+    윗선 = patterns._prior 를 일봉에 (좌우 13일 최고 · 그 앞 104일보다 높음 · 13일 넘게 못 넘음) · 넘은 지 120일 안 · 넘은 뒤 6%+ 더 오름 → 윗선 +3% 안으로 내려옴 (look 일 안 · 그 뒤 다시 6% 위로 안 감).
+    넘은 뒤 종가가 윗선 −3% 아래로 간 적 있으면 (가짜 돌파) 뺌. → (R, 윗선 날 j, 돌파 날 b, 몇 번째 눌림 n, 닿은 날 e) | None"""
+    for j, b, R in sorted(_prior(v, T), key=lambda p: -p[1]):  # 가장 최근에 넘은 윗선부터
+        if T - b > 120 or v[b:T + 1].min() < R * 0.97:
+            continue
+        n, armed, e = 0, False, None
+        for i in range(b, T + 1):
+            if v[i] >= R * 1.06:
+                armed = True
+            elif armed and v[i] <= R * 1.03:
+                n, armed, e = n + 1, False, i
+        if e is not None and not armed and T - e <= look:
+            return R, j, b, n, e
+    return None
+
+
+def _mapb(v, m, T, look=RULE["pb20"][2]):
+    """🧲 오르는 추세 속 되돌림 (12/13 같은 글 · 책) — 50일선 > 200일선 · 그 선이 10일 전보다 높음 (20일선이면 20일선 > 50일선) ·
+    닿기 전 15일 안 가장 높은 종가가 그때 선보다 8%+ 위 → 지금 종가가 선의 −2~+2% (닿은 지 look 일 안). 20일선 → 50일선 순서로 하나만. → (선, 닿은 날 e, 고점 날 h) | None"""
+    if 200 not in m or not m[50].iloc[-1] > m[200].iloc[-1]:
+        return None
+    for n in (20, 50):
+        a = m[n].values
+        near = lambda i: a[i] * 0.98 <= v[i] <= a[i] * 1.02  # noqa: E731
+        if not near(T) or (n == 20 and not a[T] > m[50].values[T]):
+            continue
+        e = T
+        while e > 16 and near(e - 1):
+            e -= 1
+        h = e - 15 + int(v[e - 15:e].argmax())
+        if T - e <= look and a[e] > a[e - 10] and v[h] >= a[h] * 1.08:
+            return n, e, h
+    return None
 
 
 def _when(d):
@@ -325,6 +367,22 @@ def signals(close, us=False, mb=None):
             else f"{nm} 만드는 중 (주봉) — {sh} · 가로 목선 {f(N)} 까지 {abs(v[T] / N - 1) * 100:.1f}% ({'넘는지' if inv else '깨지는지'} 볼 자리)"
         add(("wihs" if inv else "whs") + ("" if g["out"] else "f"), T - day(e) if g["out"] else 0, inv, t, tf="w", on=D(day(e)),
             pts=[dp(day(g[k]), w[g[k]]) for k in ("L", "P1", "H", "P2", "R")] + [dp(day(e), w[e])], ln=[dp(day(g["L"]), N), dp(T, N)])
+    # ⑧ 🧲 일봉 눌림 (사용자 12/13) — 돌파 뒤 눌림이 잡히면 이평선 눌림은 같은 흐름이라 안 띄움
+    ymd = lambda i: f"{c.index[int(i)]:%y.%m.%d}"  # noqa: E731
+    g = _dpb(v, T) if T >= 60 else None
+    if g:
+        R, j, b_, k, e = g
+        top = float(v[b_:e].max())
+        t = (f"돌파 뒤 {'첫' if k == 1 else f'{k}번째'} 눌림 ({_when(T - e)} 닿음) — {ymd(j)} 고점 {f(R)}(박스 윗선)을 {ymd(b_)} 에 넘고 {f(top)} 까지 {(top / R - 1) * 100:.0f}% 오른 뒤 "
+             f"그 자리로 되돌아옴 · 지금 윗선보다 {(v[T] / R - 1) * 100:+.1f}% · 종가가 {f(R * 0.97)} 아래로 가면 눌림이 아니라 돌파 실패로 봐요")
+        add("dpb", T - e, True, t, bonus=0 if k == 1 else -6, on=D(e), pts=[dp(j, R), dp(T, R)], ln=[])
+    g = _mapb(v, m, T) if T >= 60 and not g else None
+    if g:
+        n, e, h = g
+        a = float(m[n].iloc[-1])
+        t = (f"오르는 추세 속 {n}일선 눌림 ({_when(T - e)} 닿음) — {ymd(h)} 종가 {f(v[h])} 에서 {(1 - v[T] / v[h]) * 100:.0f}% 내려와 올라가는 {n}일선 {f(a)} 근처 "
+             f"(지금 {(v[T] / a - 1) * 100:+.1f}%) · 50일선이 200일선 위 · {n}일선 아래로 종가가 내려가면 눌림이 길어지는 신호")
+        add(f"pb{n}", T - e, True, t, on=D(e))
     ev.sort(key=lambda e: -e["s"])
     return {"st": st, "ev": ev}
 
@@ -431,12 +489,21 @@ def build():
             if tp:
                 r["ev"] = sorted(r["ev"] + [tp], key=lambda e: -e["s"])
         top = r["ev"][0]["s"] if r["ev"] else 0
-        if u["g"] == "업종" and top < OTHER_MIN and not any(e["k"] in SHAPE + ATH and not (e["k"] in ("wihs", "whs") and e["d"] > 15) for e in r["ev"]):  # 업종 종목 주봉 모양은 3주 안만 (12/11 10월 급락 뒤 8주 안이 11곳)
+        if u["g"] == "업종" and top < OTHER_MIN and not any(e["k"] in SHAPE + ATH and not (e["k"] in ("wihs", "whs") and e["d"] > 15) or e["k"] == "dpb" and e["s"] >= 82 for e in r["ev"]):  # 업종 종목 주봉 모양은 3주 안만 (12/11 10월 급락 뒤 8주 안이 11곳) · 돌파 뒤 첫 눌림은 6일 안
             continue
         d = s.dropna().index[-1].strftime("%Y-%m-%d")
         last[u["mkt"]] = max(last.get(u["mkt"], ""), d)
         rows.append({**u, "d": d, "score": top, **r, "sp": spark(s)})
-    return {"updated_at": now_kst().strftime("%Y-%m-%d %H:%M"), "date": last, "n": len(U), "rows": rows}
+    # 🧲 눌림 기록 (🔔 새 소식용): 우리 종목에 눌림 신호가 처음 보인 날 · 같은 (종목, 신호, 닿은 날) 은 한 번만 · 30일 · 기록이 처음 생기는 날은 seed (새 소식에 안 올림)
+    prev = read_json(DATA / "ma_signals.json", {}) or {}
+    cut = (now_kst() - timedelta(days=30)).strftime("%Y-%m-%d")
+    pbl = [x for x in prev.get("pbl") or [] if x["d"] >= cut]
+    seen = {(x["code"], x["k"], x["on"]) for x in pbl}
+    for r in rows:
+        for e in r["ev"] if r["g"] in ("보유", "관심", "공동") else ():
+            if e["k"] in PB and (r["code"], e["k"], e["on"]) not in seen:
+                pbl.append({"d": r["d"], "code": r["code"], "name": r["name"], "k": e["k"], "on": e["on"], "t": e["t"], **({} if "pbl" in prev else {"seed": 1})})
+    return {"updated_at": now_kst().strftime("%Y-%m-%d %H:%M"), "date": last, "n": len(U), "rows": rows, "pbl": pbl}
 
 
 def main():
@@ -531,6 +598,16 @@ def _test():
     assert e and not e["up"] and e["tf"] == "w" and "가로 목선 798.00 아래로" in e["t"] and "(주봉 · 8주 전)" in e["t"] and "머리" in e["t"] and e["ln"][0][1] == 798.0, list(ks)
     spike = [x * 1.6 if 975 <= x <= 995 else x for x in cat]  # 머리만 1.6배로 튐 = 급등·급락 (헤드앤숄더 아님)
     assert "whs" not in {x["k"] for x in signals(pd.Series(spike, index=pd.date_range("2025-01-03", periods=len(cat), freq="W-FRI")), us=True)["ev"]}
+    # 🧲 일봉 눌림 (12/13): 100 에서 막힌 박스 → 101 로 넘고 112 까지 → 102 로 되돌아옴 = 돌파 뒤 첫 눌림 · 96 (윗선 −3% 아래) = 돌파 실패라 없음
+    bx = seg(60, 100, 100) + [100.0] + seg(99, 90, 15) + seg(90, 98, 15) + seg(99, 112, 10) + seg(112, 102, 6) + [102.0]
+    bi = lambda L: pd.Series(L, index=pd.bdate_range("2025-01-01", periods=len(L)))  # noqa: E731
+    e = next(x for x in signals(bi(bx))["ev"] if x["k"] == "dpb")
+    assert e["d"] == 0 and e["s"] == 88 and "첫 눌림" in e["t"] and e["pts"][0] == ["25-05-21", 100.0] and "97 아래로" in e["t"], e
+    assert "dpb" not in {x["k"] for x in signals(bi(bx + [96.0]))["ev"]}
+    # 오르는 추세 (50 → 100 → 125) 뒤 114 로 내려와 20일선(약 115) −0.7% = 20일선 눌림
+    up = seg(50, 100, 220) + seg(100, 125, 15) + seg(125, 116, 5) + [114.0]
+    e = next(x for x in signals(bi(up))["ev"] if x["k"] == "pb20")
+    assert e["d"] == 0 and "20일선 눌림" in e["t"] and "9% 내려와" in e["t"], e
     # 🌱 흑자 전환 (12/11 유니티: 26.3Q 영업이익 1.01억 달러 · 11/5 발표) · 대한항공처럼 한 분기 적자 뒤 · 65거래일 지나면 없음 · 전 분기도 흑자면 없음
     ci = pd.Series(range(40), index=pd.bdate_range("2026-10-01", periods=40), dtype=float)
     e = _turnp([("26.1Q", -3.51e8, -3.48e8), ("26.2Q", -3.2e7, -2.4e7), ("26.3Q", 1.01e8, 1.21e8)], "2026-11-05", ci, True)

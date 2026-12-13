@@ -276,6 +276,10 @@ def build(today=None, days=DAYS, git=True):
             items.append({"d": e["d"], "hm": "", "code": code if code in S else "", "name": S.get(code, ("", ""))[0], "g": S[code][1] if code in S else "공통",
                           "k": {"up": "🏁 시총 순위 ↑", "down": "🏁 시총 빠짐", "king": "🏁 업종 1등 바뀜", "wz": "⛰ 업종 비중 구간", "mkup": "📈 시총 순위 계속 ↑", "mkdn": "📉 시총 순위 계속 ↓"}.get(e.get("typ"), "🏁 시총 순위"), "t": e.get("t", ""),
                           "go": "#signal", **({"bad": 1} if e.get("typ") == "down" or e.get("bad") else {}), **({"cap": CAP[code], "nm": e.get("name", "")} if CAP.get(code) else {})})
+    # 🧲 일봉 눌림 (ma_signal.py pbl = 우리 종목에 눌림 신호가 처음 보인 날 · 첫날 한꺼번에 잡힌 seed 는 뺌) — 사용자 12/13 "일봉 기준 눌림 나오면 꼭 언급 · 강조 음영" → hl = 노란 칸
+    for e in _j("ma_signals").get("pbl") or []:
+        if (e.get("d") or "") >= cut and not e.get("seed") and e.get("code") in S:
+            items.append({"d": e["d"], "hm": "", "code": e["code"], "name": S[e["code"]][0], "g": S[e["code"]][1], "k": "🧲 일봉 눌림", "t": e.get("t", ""), "go": "#masig", "hl": 1})
     # 🧭 섹터 단계 바뀜 (sector_rank.py phase: sec[].ph.h = 최근 15거래일 단계 · phd = 그 날짜) — 사용자 12/4 "계속 트래킹 · 바뀌면 바뀌는 대로" → 하루 한 줄, 주도주·턴어라운드·하락 중으로 간 업종만
     PD, PHN = _j("sector_rank").get("phd") or [], {"lead": "🚀 주도주로", "turn": "🌱 턴어라운드로", "down": "📉 하락 중으로"}
     for j in range(-1, -len(PD), -1):
