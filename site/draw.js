@@ -497,6 +497,80 @@ async function dwSearch(q) {
   } catch (_) { box.innerHTML = `<span class="src">검색이 안 돼요 (인터넷 확인)</span>`; }
 }
 
+// 📋 투자정보 칸 — 차트 옆(넓은 화면)·아래(폰), 전체 화면 전에만 보임 (사용자 12/13: 네이버 '투자정보' 모양 + 같은 업종 숫자·종목 · 제목을 누르면 종목 상세)
+//   확정 = 마지막으로 실적이 확정된 회계연도 (지금 25년 → 26년 실적이 나오면 저절로 26년 · 사용자 12/13) · 12MF = 앞으로 12개월 예상 (카드와 같은 값)
+//   같은 업종 = 비교 탭 🏷 업종별 주요 지표 묶음(peers.json)의 가운데 값(중앙값) · 묶음에 없는 한국 종목은 네이버 같은 업종
+const dwMed = (xs) => { xs = xs.filter((x) => x > 0).sort((a, b) => a - b); return xs.length ? (xs[(xs.length - 1) >> 1] + xs[xs.length >> 1]) / 2 : null; };
+const dwW0 = (ds) => { const t = new Date(String(ds).slice(0, 10)); return [t.getFullYear(), Math.max(0, (12 - t.getMonth() - t.getDate() / 31) / 12)]; };  // 올해 추정치 몫 (collector 12MF 와 같은 식)
+function dwSideCalc(c, d, bars, peers) {  // 숫자만 (아래 dwSideTest 가 확인)
+  const o = {}, cut = bars ? dwDay(bars.t.at(-1)) - 365 : 0, i0 = bars ? bars.t.findIndex((t) => dwDay(t) > cut) : 0;
+  if (bars) { o.px = bars.c.at(-1); o.hi = Math.max(...bars.h.slice(i0)); o.lo = Math.min(...bars.l.slice(i0)); }
+  if (!c) return o;
+  const H = d?.history || [], last = (k) => H.filter((r) => !r.estimate && r[k] != null).at(-1), now = d?.now || {}, p = c.price;
+  o.px = p; o.fe = last("eps"); o.fb = last("bps"); o.hi ??= now.high52; o.lo ??= now.low52;  // 캔들을 못 받았으면 네이버 52주 값
+  o.perA = o.fe?.eps > 0 ? p / o.fe.eps : null; o.pbrA = o.fb?.bps > 0 ? p / o.fb.bps : null;
+  const [y, w0] = dwW0(d?.price_date || DASH.updated_at), mix = (k) => { const a = H.find((r) => r.year === y)?.[k], b = H.find((r) => r.year === y + 1)?.[k]; return c.market === "KR" && a != null && b != null ? w0 * a + (1 - w0) * b : null; };
+  o.perF = c.fwd_mult?.PER?.["12MF"] ?? c.fwd_per ?? null; o.epsF = mix("eps") ?? (o.perF > 0 ? p / o.perF : null);
+  o.bpsF = mix("bps"); o.pbrF = c.fwd_mult?.PBR?.["12MF"] ?? (o.bpsF > 0 ? p / o.bpsF : null);
+  o.frgn = now.frgn; o.dps = now.dps ?? now.div_rate; o.dy = now.div_yield;
+  const G = peers?.groups || [];
+  let gi = G.findIndex((g) => (g.main || []).includes(c.code)); if (gi < 0) gi = G.findIndex((g) => g.rows.some((r) => r.code === c.code));
+  if (gi >= 0) {  // shortcut: 업종의 '확정' 해 = 올해 − 1 (🏷 표와 같은 잣대) — 1~3월엔 아직 추정이 섞임, peers.py 가 확정 표시를 주면 바꾸기
+    const R = G[gi].rows, [Y, pw] = dwW0(peers.updated_at), K = R.filter((r) => r.ann?.[Y - 1]?.bps > 0 && r.price);  // PBR 두 칸은 한국 회사만 (해외는 연도별 BPS 가 없어, 섞으면 확정·12MF 가 서로 다른 회사 묶음이 됨)
+    o.sec = { gi, name: G[gi].name, y: Y - 1, rows: R, nk: K.length, perA: dwMed(R.map((r) => r.per_y?.[Y - 1])), perF: dwMed(R.map((r) => r.fwd_per)),
+      pbrA: dwMed(K.map((r) => r.price / r.ann[Y - 1].bps)),
+      pbrF: dwMed(K.map((r) => { const a = r.ann[Y]?.bps, b = r.ann[Y + 1]?.bps; return a > 0 && b > 0 ? r.price / (pw * a + (1 - pw) * b) : null; })) };
+  } else if (c.scen?.ind?.peers?.length) { const x = c.scen.ind; o.nav = { wics: x.wics, perA: x.per, perF: x.peer_med, pbrA: x.pbr_med, names: x.peers.map((r) => r.name) }; }
+  return o;
+}
+async function dwSide(code) {
+  const el = $("#dwSide"); if (!el) return;
+  const c = DASH.stocks.find((x) => x.code === code), bars = DW.src[code]?.d, v = encodeURIComponent(DASH.updated_at);
+  const [d, peers] = c ? await Promise.all([fetch(`data/stocks/${code}.json?v=${v}`).then((r) => r.json()).catch(() => null),
+    PEERS || fetch(`data/peers.json?t=${v}`).then((r) => r.json()).catch(() => null)]) : [];
+  if (DW.code !== code) return;  // 그 사이 다른 종목을 누름
+  if (peers) PEERS = peers;
+  const o = dwSideCalc(c, d, bars, peers), usd = c?.currency === "USD", M = (x) => (x == null ? "–" : c ? money(x, c.currency) : n(x, DW.dec)), X = (x, k = 1) => (x > 0 ? times(x, k) : "–");
+  const kv = (k, val, sub) => `<div class="k">${k}${sub ? ` <span class="src">${sub}</span>` : ""}</div><div class="v">${val}</div>`, yy = (r) => (r ? `${String(r.year).slice(2)}년${r.fy_end ? ` · ${r.fy_end.slice(2, 7).replace("-", "/")} 결산` : ""}` : "");
+  let h = `<h4>${c ? `<a href="#stock/${esc(code)}" title="종목 상세로">📋 투자정보 <span class="src">${esc(c.name)} 상세 보기 ›</span></a>` : "📋 투자정보"}</h4><div class="kv">`
+    + (c ? kv("시가총액", capTxt(c), usd ? `약 ${bigWon(c.market_cap)}` : "") : "") + kv("현재주가", M(o.px), esc(d?.price_date || bars?.t.at(-1) || "")) + kv("52주 최저", M(o.lo), "장중 기준") + kv("52주 최고", M(o.hi));
+  if (c) {
+    h += kv("확정 PER", X(o.perA), yy(o.fe) || "확정 EPS 없음") + kv("12MF PER", X(o.perF), "앞으로 12개월") + kv("확정 PBR", X(o.pbrA, 2), yy(o.fb) || (usd ? "BPS 자료 없음" : "")) + kv("12MF PBR", X(o.pbrF, 2))
+      + kv("확정 BPS", M(o.fb?.bps), yy(o.fb)) + kv("12MF BPS", M(o.bpsF)) + kv("확정 EPS", M(o.fe?.eps), yy(o.fe)) + kv("12MF EPS", M(o.epsF))
+      + kv("외인소진율", o.frgn == null ? "–" : pct(o.frgn, 2), usd ? "한국 종목만" : o.frgn == null ? "다음 갱신부터" : "") + kv("주당 배당금", M(o.dps), usd ? "1년치" : "") + kv("배당 수익률", o.dy == null ? "–" : pct(o.dy, 2));
+    const s = o.sec, a = o.nav;
+    if (s) h += `<div class="k kgrp">같은 업종 — ${esc(s.name.replace(/\s*[(—].*$/, ""))} <span class="src">${s.rows.length}곳 가운데 값</span></div>`
+      + kv("확정 PER", X(s.perA), `${String(s.y).slice(2)}년`) + kv("12MF PER", X(s.perF)) + kv("확정 PBR", X(s.pbrA, 2), `${String(s.y).slice(2)}년 · 한국 ${s.nk}곳`) + kv("12MF PBR", X(s.pbrF, 2), `한국 ${s.nk}곳`);
+    else if (a) h += `<div class="k kgrp">같은 업종 — 네이버 ${esc(a.wics || "")} <span class="src">${a.names.length}곳</span></div>`
+      + kv("확정 PER", X(a.perA), "업종 전체 · 최근 4분기") + kv("추정 PER", X(a.perF), "올해 예상 · 가운데 값") + kv("PBR", X(a.pbrA, 2), "마지막 발표 BPS · 가운데 값") + kv("12MF PBR", "–");
+    else h += `<div class="k kgrp">같은 업종 <span class="src">비교할 묶음이 아직 없어요</span></div>`;
+    h += `</div>`;
+    if (s) h += `<div class="src" style="margin-top:6px">넣은 회사: ${s.rows.map((r) => `${FLAG[r.market] || ""}${r.code === code ? `<b>${esc(r.name)}</b>` : esc(r.name)}`).join(" · ")}</div>
+      <div style="margin-top:6px"><a href="#compare" data-secgo="${s.gi}">비교 탭 🏷 업종별 주요 지표에서 보기 →</a></div>`;
+    else if (a) h += `<div class="src" style="margin-top:6px">넣은 회사 (네이버가 고름): ${a.names.map(esc).join(" · ")}</div>`;
+    h += `<div class="src" style="margin-top:6px">확정 = 마지막으로 확정된 연간 실적 (주가 ÷ 그해 EPS·연말 BPS) — 다음 해 실적이 나오면 저절로 바뀜 · 12MF = 앞으로 12개월 예상${s && new Date().getMonth() < 3 ? " · ⚠ 1~3월엔 업종 '확정' 칸에 아직 발표 전 숫자가 섞여요" : ""}</div>`;
+  } else h += `</div><div class="src" style="margin-top:6px">내 종목(보유·관심·공동)이 아니라 나머지 숫자는 없어요</div>`;
+  el.innerHTML = h;
+}
+document.addEventListener("click", (e) => {  // 같은 업종 링크 → 비교 탭 🏷 표를 그 업종으로 연 채 그 자리로
+  const a = e.target.closest("[data-secgo]"); if (!a) return;
+  SEC_G = +a.dataset.secgo;
+  let k = 0; const t = setInterval(() => { const b = $("#secBox"); if (b && !$("#compareView").hidden) { clearInterval(t); scrollTo(0, b.getBoundingClientRect().top + scrollY - 120); } else if (++k > 40) clearInterval(t); }, 150);
+});
+function dwSideTest() {  // 콘솔에서 dwSideTest() — 계산 확인 (GS건설 12/11 숫자)
+  const H = [{ year: 2025, eps: 1093, bps: 56462 }, { year: 2026, eps: 1767, bps: 57928, estimate: true }, { year: 2027, eps: 4350, bps: 61622, estimate: true }];
+  const o = dwSideCalc({ code: "X", market: "KR", price: 30900, fwd_mult: { PER: { "12MF": 7.33 } } }, { history: H, price_date: "2026-12-11", now: { dps: 500, div_yield: 1.53 } },
+    { t: ["25-12-01", "26-06-01", "26-12-11"], h: [99, 44850, 31000], l: [1, 30000, 18220], c: [5, 40000, 30900] },
+    { updated_at: "2026-12-12 20:01", groups: [{ name: "건설", rows: [{ code: "X", per_y: { 2025: 28.3 }, fwd_per: 7.3, price: 30900, ann: { 2025: { bps: 56462 }, 2026: { bps: 57928 }, 2027: { bps: 61622 } } }, { code: "A", per_y: { 2025: 13.7 }, fwd_per: 12.3, pbr: 2.15 }, { code: "B", per_y: {}, fwd_per: -3, pbr: 3.91 }] }] });
+  const near = (a, b) => Math.abs(a / b - 1) < 0.005;
+  console.assert(o.hi === 44850 && o.lo === 18220, "52주 = 최근 365일만", o.hi, o.lo);
+  console.assert(o.fe.year === 2025 && near(o.perA, 28.27) && near(o.pbrA, 0.547), "확정 = 추정 아닌 마지막 해", o.perA, o.pbrA);
+  console.assert(near(o.epsF, 4211) && near(o.bpsF, 61423) && near(o.pbrF, 0.503) && o.perF === 7.33, "12MF 섞기", o.epsF, o.bpsF, o.pbrF);
+  console.assert(near(o.sec.perA, 21) && near(o.sec.perF, 9.8) && near(o.sec.pbrA, 0.547) && near(o.sec.pbrF, 0.503) && o.sec.nk === 1, "업종 가운데 값 (음수·없는 값 빼고 · PBR 은 한국만)", o.sec);
+  console.assert(dwMed([]) === null && dwSideCalc(null, null, null).px === undefined, "빈 값");
+  return "ok";
+}
+
 async function dwLoad(code, us) {
   if (DW.src[code]) return DW.src[code];
   let s = null;
@@ -527,6 +601,7 @@ async function dwOpen(code, full) {
     $("#dwHead").innerHTML = `<b>${esc(DW.name)}</b><br><span class="src">불러오는 중…</span>`;
     const s = await dwLoad(code, o?.market === "US");
     if (DW.code !== code) return;  // 그 사이 다른 종목을 누름
+    dwSide(code);
     if (!s) { const cv = $("#dwCv"); cv.getContext("2d").clearRect(0, 0, cv.width, cv.height);  // 앞 종목 그림이 새 이름 아래 남지 않게 (12/3 앤트로픽 자리에 다른 종목 캔들)
       $("#dwHead").innerHTML = `<b>${esc(DW.name)}</b><br><span class="src">캔들 자료를 못 받았어요</span>`; return; }
     dwSet("draw:last", { code, tf: DW.tf });

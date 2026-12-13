@@ -162,6 +162,12 @@ table.flow tr.now td { background: var(--surface-2); }
 .dwlist { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 8px; scrollbar-width: thin; }
 .dwlist .chip { white-space: nowrap; flex: none; }
 .dwq { margin-bottom: 4px; } .dwq input { width: min(100%, 360px); margin-bottom: 6px; }
+.dwrow { display: flex; gap: 12px; align-items: flex-start; } .dwrow > .dwbox { flex: 1; min-width: 0; }  /* 📋 투자정보 칸 (사용자 12/13 "차트에 방해 안 받게 옆에") */
+.dwside { flex: none; width: 272px; max-height: min(76vh, 780px); overflow-y: auto; padding: 10px 12px; font-size: 13px; }
+.dwside .kv { font-size: 13px; gap: 3px 8px; margin-top: 6px; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); }
+.dwside h4 { margin: 0; font-size: 15px; } .dwside h4 a { color: inherit; text-decoration: none; } .dwside .kgrp { grid-column: 1 / -1; border-top: 1px solid var(--border); padding-top: 6px; }
+@media (min-width: 1880px) { .dwrow { margin-right: -284px; } }  /* 아주 넓은 화면: 차트 폭은 그대로, 칸은 오른쪽 빈 자리로 */
+@media (max-width: 999px) { .dwrow { display: block; } .dwside { width: auto; max-height: none; margin-top: 8px; } }
 .dwbox { position: relative; height: min(76vh, 780px); min-height: 340px; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--surface); }
 .dwbox canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
 .dwhead { position: absolute; left: 10px; top: 6px; font-size: 14px; line-height: 1.45; pointer-events: none; max-width: calc(100% - 124px); }

@@ -64,6 +64,7 @@ def naver_now(code):
         "pbr": num(info.get("pbr")), "bps": num(info.get("bps")),
         "div_yield": num(info.get("dividendYieldRatio")), "dps": num(info.get("dividend")),
         "high52": num(info.get("highPriceOf52Weeks")), "low52": num(info.get("lowPriceOf52Weeks")),
+        "frgn": num(info.get("foreignRate")),  # 외인소진율 % → 내 차트 📋 투자정보 칸 (사용자 12/13)
     }
 
 
