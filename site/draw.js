@@ -535,7 +535,7 @@ async function dwSide(code) {
   let h = `<h4>${c ? `<a href="#stock/${esc(code)}" title="종목 상세로">📋 투자정보 <span class="src">${esc(c.name)} 상세 보기 ›</span></a>` : "📋 투자정보"}</h4><div class="kv">`
     + (c ? kv("시가총액", capTxt(c), usd ? `약 ${bigWon(c.market_cap)}` : "") : "") + kv("현재주가", M(o.px), esc(d?.price_date || bars?.t.at(-1) || "")) + kv("52주 최저", M(o.lo), "장중 기준") + kv("52주 최고", M(o.hi));
   if (c) {
-    h += kv("확정 PER", X(o.perA), yy(o.fe) || "확정 EPS 없음") + kv("12MF PER", X(o.perF), "앞으로 12개월") + kv("확정 PBR", X(o.pbrA, 2), yy(o.fb) || (usd ? "BPS 자료 없음" : "")) + kv("12MF PBR", X(o.pbrF, 2))
+    h += kv("확정 PER", X(o.perA), yy(o.fe) || "확정 EPS 없음") + kv("12MF PER", X(o.perF)) +kv("확정 PBR", X(o.pbrA, 2), yy(o.fb) || (usd ? "BPS 자료 없음" : "")) + kv("12MF PBR", X(o.pbrF, 2))
       + kv("확정 BPS", M(o.fb?.bps), yy(o.fb)) + kv("12MF BPS", M(o.bpsF)) + kv("확정 EPS", M(o.fe?.eps), yy(o.fe)) + kv("12MF EPS", M(o.epsF))
       + kv("외인소진율", o.frgn == null ? "–" : pct(o.frgn, 2), usd ? "한국 종목만" : o.frgn == null ? "다음 갱신부터" : "") + kv("주당 배당금", M(o.dps), usd ? "1년치" : "") + kv("배당 수익률", o.dy == null ? "–" : pct(o.dy, 2));
     const s = o.sec, a = o.nav;
