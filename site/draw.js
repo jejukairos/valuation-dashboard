@@ -465,7 +465,7 @@ const dwUsLoad = () => (DW.usp ||= fetch(`data/us_big.json?v=${encodeURIComponen
 }));
 function dwUsHTML(chip, again) {  // again = 목록이 오면 다시 그릴 함수
   if (!DW_US) { dwUsLoad().then(again); return `<div class="src" style="margin:6px 2px">목록 불러오는 중…</div>`; }
-  if (!DW_US.map.size) return `<div class="src" style="margin:6px 2px">목록을 못 받았어요 — 🔎 종목 검색으로 찾아 주세요</div>`;
+  if (!DW_US.map.size) return `<div class="src" style="margin:6px 2px">목록을 못 받았어요 — 위 🔎 검색창으로 찾아 주세요</div>`;
   return DW_US_H.map(([k, h]) => `<div class="src" style="margin:6px 2px 2px">${h} · ${DW_US[k].length}개</div><div class="dwlist">${DW_US[k].map((x) => chip(x.code, x.name, x.tk)).join("")}</div>`).join("")
     + `<div class="src" style="margin:0 2px 4px">시가총액 큰 순 · 네이버 지수 구성 (${esc(DW_US.at || "")}) · 💼⭐🤝 = 내 종목 (내 종목 자료·그은 선 그대로)</div>`;
 }
@@ -473,14 +473,17 @@ const DW_IDXL = DW_IDX.flatMap(([, L]) => L.map(([code, s, etf]) => ({ code, nam
 // 종목 고르기: 보유 · 관심 · 공동 · 📊 지수·ETF · 🔎 검색 (찾은 종목은 이 기기에 남음) + 일·주·월·연
 function dwPickDraw() {
   const list = DW.grp === "검색" ? DW.extra : DASH.stocks.filter((c) => (c.group || "보유") === DW.grp);
-  const has = (code) => (dwGet("draw:" + code, []) || []).length, GL = { 검색: "🔎 종목 검색", 지수: "📊 지수·ETF", 미국: "🇺🇸 미국" };
+  const has = (code) => (dwGet("draw:" + code, []) || []).length, GL = { 검색: "🕘 찾은 종목", 지수: "📊 지수·ETF", 미국: "🇺🇸 미국" };
   const chip = (code, name, sub) => `<button class="chip${code === DW.code ? " on" : ""}" data-code="${esc(code)}"${sub ? ` title="${esc(sub)}"` : ""}>${has(code) ? "✏️ " : ""}${esc(name)}${sub && /^[A-Z]+$/.test(sub) ? ` <span class="src">${esc(sub)}</span>` : ""}</button>`;
+  // 🔎 검색창은 단추 줄 바로 아래 늘 보임 (사용자 12/13 "종목 검색을 바로 아래 따로 검색창") — 다시 그려도 친 글자·결과·커서 그대로
+  const qi = $("#dwQ"), q0 = qi?.value || "", r0 = q0 ? $("#dwQr")?.innerHTML || "" : "", qf = qi && document.activeElement === qi;
   $("#dwPick").innerHTML = `<div class="dwbar"><div class="seg">${["보유", "관심", "공동", "지수", "미국", "검색"].map((g) => `<button data-g="${g}" class="${g === DW.grp ? "on" : ""}">${GL[g] || g}</button>`).join("")}</div>
     <div class="seg">${DW_TF.map(([k, l]) => `<button data-tf="${k}" class="${k === DW.tf ? "on" : ""}">${l}</button>`).join("")}</div></div>
-    ${DW.grp === "검색" ? `<div class="dwq"><input id="dwQ" class="sel" type="search" placeholder="종목 이름·코드 (한국·미국, 예: 하나머티, 엔비디아)" autocomplete="off"><div class="dwlist" id="dwQr"></div></div>` : ""}
+    <div class="dwq"><input id="dwQ" class="sel" type="search" value="${esc(q0)}" placeholder="🔎 종목 검색 — 이름·코드 (한국·미국, 예: 하나머티, 엔비디아)" aria-label="종목 검색" autocomplete="off"><div class="dwlist" id="dwQr">${r0}</div></div>
     ${DW.grp === "미국" ? dwUsHTML(chip, dwPickDraw) : DW.grp === "지수" ? DW_IDX.map(([h, L]) => `<div class="src" style="margin:6px 2px 2px">${h}${/ETF/.test(h) ? " — 업종마다 시총이 가장 큰 것 하나" : ""}</div><div class="dwlist">${L.map(([code, s, etf]) => chip(code, s, etf)).join("")}</div>`).join("")
     : `<div class="dwlist">${list.map((c) => chip(c.code, c.name)).join("")}
     ${DW.grp === "검색" && DW.extra.some((c) => c.code === DW.code && !c.keep) ? `<button class="chip" data-rm="${esc(DW.code)}">− 목록에서 빼기</button>` : ""}</div>`}`;
+  if (qf) $("#dwQ").focus();
 }
 let dwQT = 0;
 async function dwSearch(q) {
@@ -665,14 +668,14 @@ function dwInit() {
   $("#dwPick").addEventListener("click", (e) => {
     const b = e.target.closest("button"); if (!b) return;
     const s = b.dataset;
-    if (s.g) { DW.grp = s.g; dwPickDraw(); $("#dwQ")?.focus(); }
+    if (s.g) { DW.grp = s.g; dwPickDraw(); }
     else if (s.tf) dwTf(s.tf);
     else if (s.code) location.hash = "#draw/" + s.code;
     else if (s.add) {  // 찾은 종목은 내 종목이어도 검색 기록에 (새것이 앞, 코스피·코스닥 빼고 10개까지 · 사용자 11/27)
       const mine = DASH.stocks.find((c) => c.code === s.add || c.code === s.tk), code = mine ? mine.code : s.add;  // 미국 종목이 이미 내 종목이면 그 차트로 (선이 두 군데로 갈리지 않게)
       const keep = DW.extra.filter((c) => c.keep), rest = [{ code, name: mine ? mine.name : s.nm, idx: s.idx ? 1 : 0 }, ...DW.extra.filter((c) => !c.keep && c.code !== code)];
       while (rest.length > 10) { const j = rest.findLastIndex((c) => !(dwGet("draw:" + c.code, []) || []).length); rest.splice(j > 0 ? j : rest.length - 1, 1); }  // 선 그은 종목은 되도록 남김 (빠져도 선은 저장돼 있어 다시 찾으면 나옴)
-      DW.extra = [...keep, ...rest]; dwSet("draw:extra", DW.extra); DW.grp = "검색"; location.hash = "#draw/" + code; dwPickDraw(); }
+      DW.extra = [...keep, ...rest]; dwSet("draw:extra", DW.extra); DW.grp = "검색"; $("#dwQ").value = ""; location.hash = "#draw/" + code; dwPickDraw(); }
     else if (s.rm) { DW.extra = DW.extra.filter((c) => c.code !== s.rm); dwSet("draw:extra", DW.extra); location.hash = "#draw/KOSPI"; }
   });
   $("#dwInfo").addEventListener("click", (e) => { if (e.target.closest("[data-x]")) { dwInfo(null); dwAsk(); } });
