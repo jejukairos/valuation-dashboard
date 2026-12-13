@@ -166,6 +166,10 @@ table.flow tr.now td { background: var(--surface-2); }
 .dwside { flex: none; width: 272px; max-height: min(76vh, 780px); overflow-y: auto; padding: 10px 12px; font-size: 13px; }
 .dwside .kv { font-size: 13px; gap: 3px 8px; margin-top: 6px; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
 .dwside h4 { margin: 0; font-size: 15px; } .dwside h4 a { color: inherit; text-decoration: none; } .dwside .kgrp { grid-column: 1 / -1; border-top: 1px solid var(--border); padding-top: 6px; }
+.dwside .kv3 { grid-template-columns: minmax(0, 1fr) auto auto; gap: 3px 14px; }  /* 이름 | 확정 | 12MF */
+.dw52 { margin: 18px 2px 2px; } .dw52t { position: relative; height: 4px; border-radius: 2px; background: var(--border); }  /* 52주 최저~최고 막대 + 지금 주가 알약 */
+.dw52t b { position: absolute; top: 50%; padding: 2px 9px; border-radius: 999px; background: var(--ink); color: var(--surface); font-size: 12px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.dw52l { display: flex; justify-content: space-between; gap: 6px; margin-top: 14px; font-size: 11.5px; color: var(--muted); } .dw52l b { display: block; color: var(--ink); font-size: 12.5px; } .dw52l span:nth-child(2) { text-align: center; } .dw52l span:last-child { text-align: right; }
 @media (min-width: 1880px) { .dwrow { margin-right: -284px; } }  /* 아주 넓은 화면: 차트 폭은 그대로, 칸은 오른쪽 빈 자리로 */
 @media (max-width: 999px) { .dwrow { display: block; } .dwside { width: auto; max-height: none; margin-top: 8px; } }
 .dwbox { position: relative; height: min(76vh, 780px); min-height: 340px; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; background: var(--surface); }

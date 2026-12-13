@@ -512,7 +512,11 @@ function dwSideCalc(c, d, bars, peers) {  // 숫자만 (아래 dwSideTest 가 �
   const [y, w0] = dwW0(d?.price_date || DASH.updated_at), mix = (k) => { const a = H.find((r) => r.year === y)?.[k], b = H.find((r) => r.year === y + 1)?.[k]; return c.market === "KR" && a != null && b != null ? w0 * a + (1 - w0) * b : null; };
   o.perF = c.fwd_mult?.PER?.["12MF"] ?? c.fwd_per ?? null; o.epsF = mix("eps") ?? (o.perF > 0 ? p / o.perF : null);
   o.bpsF = mix("bps"); o.pbrF = c.fwd_mult?.PBR?.["12MF"] ?? (o.bpsF > 0 ? p / o.bpsF : null);
-  o.frgn = now.frgn; o.dps = now.dps ?? now.div_rate; o.dy = now.div_yield;
+  o.frgn = now.frgn; o.dpsN = now.dps; o.dyN = now.div_yield;  // 네이버 '최근' 배당 (회계연도 배당과 다를 수 있음)
+  // 배당: 확정 = 확정 EPS 와 같은 해 · 12MF = EPS 와 같은 식으로 섞기 (미국은 연도별 예상이 없어 야후 '지금 배당 1년치')
+  o.dpsA = o.fe?.dps ?? null; o.dpsF = mix("dps") ?? now.div_rate ?? null;
+  o.dyA = o.dpsA != null && p > 0 ? o.dpsA / p * 100 : null; o.dyF = o.dpsF != null && p > 0 ? o.dpsF / p * 100 : null;
+  o.payA = o.fe?.payout ?? (o.dpsA != null && o.fe.eps > 0 ? o.dpsA / o.fe.eps * 100 : null); o.payF = o.dpsF != null && o.epsF > 0 ? o.dpsF / o.epsF * 100 : null;
   const G = peers?.groups || [];
   let gi = G.findIndex((g) => (g.main || []).includes(c.code)); if (gi < 0) gi = G.findIndex((g) => g.rows.some((r) => r.code === c.code));
   if (gi >= 0) {  // shortcut: 업종의 '확정' 해 = 올해 − 1 (🏷 표와 같은 잣대) — 1~3월엔 아직 추정이 섞임, peers.py 가 확정 표시를 주면 바꾸기
@@ -532,23 +536,32 @@ async function dwSide(code) {
   if (peers) PEERS = peers;
   const o = dwSideCalc(c, d, bars, peers), usd = c?.currency === "USD", M = (x) => (x == null ? "–" : c ? money(x, c.currency) : n(x, DW.dec)), X = (x, k = 1) => (x > 0 ? times(x, k) : "–");
   const kv = (k, val, sub) => `<div class="k">${k}${sub ? ` <span class="src">${sub}</span>` : ""}</div><div class="v">${val}</div>`, yy = (r) => (r ? `${String(r.year).slice(2)}년${r.fy_end ? ` · ${r.fy_end.slice(2, 7).replace("-", "/")} 결산` : ""}` : "");
-  let h = `<h4>${c ? `<a href="#stock/${esc(code)}" title="종목 상세로">📋 투자정보 <span class="src">${esc(c.name)} 상세 보기 ›</span></a>` : "📋 투자정보"}</h4><div class="kv">`
-    + (c ? kv("시가총액", capTxt(c), usd ? `약 ${bigWon(c.market_cap)}` : "") : "") + kv("현재주가", M(o.px), esc(d?.price_date || bars?.t.at(-1) || "")) + kv("52주 최저", M(o.lo), "장중 기준") + kv("52주 최고", M(o.hi));
+  const P = (x, k = 2) => (x == null ? "–" : pct(x, k)), y2 = o.fe ? `${String(o.fe.year).slice(2)}년` : "";
+  const r52 = o.hi > o.lo && o.px != null ? Math.min(100, Math.max(0, (o.px - o.lo) / (o.hi - o.lo) * 100)).toFixed(1) : null;  // 52주 최저~최고 사이 지금 자리 (사용자 12/13)
+  let h = `<h4>${c ? `<a href="#stock/${esc(code)}" title="종목 상세로">📋 투자정보 <span class="src">${esc(c.name)} 상세 보기 ›</span></a>` : "📋 투자정보"}</h4>`
+    + (r52 == null ? "" : `<div class="dw52" role="img" aria-label="52주 최저 ${M(o.lo)}, 최고 ${M(o.hi)}, 지금 ${M(o.px)}"><div class="dw52t"><b style="left:${r52}%;transform:translate(-${r52}%,-50%)">${M(o.px)}</b></div>
+      <div class="dw52l"><span>52주 최저<b>${M(o.lo)}</b></span><span>아래에서 ${Math.round(r52)}%<br>고점 대비 ${pct((o.px / o.hi - 1) * 100, 0)}</span><span>52주 최고<b>${M(o.hi)}</b></span></div></div>`)
+    + `<div class="kv">` + (c ? kv("시가총액", capTxt(c), usd ? `약 ${bigWon(c.market_cap)}` : "") : "") + kv("현재주가", M(o.px), esc(d?.price_date || bars?.t.at(-1) || ""))
+    + (r52 == null ? kv("52주 최저", M(o.lo), "장중 기준") + kv("52주 최고", M(o.hi)) : "");
   if (c) {
-    h += kv("확정 PER", X(o.perA), yy(o.fe) || "확정 EPS 없음") + kv("12MF PER", X(o.perF)) +kv("확정 PBR", X(o.pbrA, 2), yy(o.fb) || (usd ? "BPS 자료 없음" : "")) + kv("12MF PBR", X(o.pbrF, 2))
-      + kv("확정 BPS", M(o.fb?.bps), yy(o.fb)) + kv("12MF BPS", M(o.bpsF)) + kv("확정 EPS", M(o.fe?.eps), yy(o.fe)) + kv("12MF EPS", M(o.epsF))
-      + kv("외인소진율", o.frgn == null ? "–" : pct(o.frgn, 2), usd ? "한국 종목만" : o.frgn == null ? "다음 갱신부터" : "") + kv("주당 배당금", M(o.dps), usd ? "1년치" : "") + kv("배당 수익률", o.dy == null ? "–" : pct(o.dy, 2));
+    // 확정 | 12MF 를 한 줄에 나란히 (줄 수를 반으로 — 칸이 차트보다 길어지지 않게)
+    const k3 = (k, x, f, sub) => `<div class="k">${k}${sub ? ` <span class="src">${sub}</span>` : ""}</div><div class="v">${x}</div><div class="v">${f}</div>`;
+    h += kv("외인소진율", o.frgn == null ? "–" : pct(o.frgn, 2), usd ? "한국 종목만" : o.frgn == null ? "다음 갱신부터" : "")
+      + `</div><div class="kv kv3"><div></div><div class="v src">확정${y2 ? ` ${y2}` : ""}</div><div class="v src">12MF</div>`
+      + k3("PER", X(o.perA), X(o.perF)) + k3("PBR", X(o.pbrA, 2), X(o.pbrF, 2)) + k3("BPS", M(o.fb?.bps), M(o.bpsF)) + k3("EPS", M(o.fe?.eps), M(o.epsF))
+      + k3("주당 배당금", M(o.dpsA), M(o.dpsF)) + k3("배당 수익률", P(o.dyA), P(o.dyF)) + k3("배당성향", P(o.payA, 1), P(o.payF, 1))
+      + (o.dpsN != null && o.dpsN !== o.dpsA ? `<div class="src" style="grid-column:1/-1;text-align:right">최근 배당금 ${M(o.dpsN)}${o.dyN != null ? ` · ${pct(o.dyN, 2)}` : ""} (네이버)</div>` : "");
     const s = o.sec, a = o.nav;
-    if (s) h += `<div class="k kgrp">같은 업종 — ${esc(s.name.replace(/\s*[(—].*$/, ""))} <span class="src">${s.rows.length}곳 가운데 값</span></div>`
-      + kv("확정 PER", X(s.perA), `${String(s.y).slice(2)}년`) + kv("12MF PER", X(s.perF)) + kv("확정 PBR", X(s.pbrA, 2), `${String(s.y).slice(2)}년 · 한국 ${s.nk}곳`) + kv("12MF PBR", X(s.pbrF, 2), `한국 ${s.nk}곳`);
-    else if (a) h += `<div class="k kgrp">같은 업종 — 네이버 ${esc(a.wics || "")} <span class="src">${a.names.length}곳</span></div>`
-      + kv("확정 PER", X(a.perA), "업종 전체 · 최근 4분기") + kv("추정 PER", X(a.perF), "올해 예상 · 가운데 값") + kv("PBR", X(a.pbrA, 2), "마지막 발표 BPS · 가운데 값") + kv("12MF PBR", "–");
+    if (s) h += `<div class="k kgrp">같은 업종 — ${esc(s.name.replace(/\s*[(—].*$/, ""))} <span class="src">${s.rows.length}곳 가운데 값 · ${String(s.y).slice(2)}년</span></div>`
+      + k3("PER", X(s.perA), X(s.perF)) + k3("PBR", X(s.pbrA, 2), X(s.pbrF, 2), `한국 ${s.nk}곳`);
+    else if (a) h += `</div><div class="kv"><div class="k kgrp">같은 업종 — 네이버 ${esc(a.wics || "")} <span class="src">${a.names.length}곳</span></div>`
+      + kv("확정 PER", X(a.perA), "업종 전체 · 최근 4분기") + kv("추정 PER", X(a.perF), "올해 예상 · 가운데 값") + kv("PBR", X(a.pbrA, 2), "마지막 발표 BPS · 가운데 값");
     else h += `<div class="k kgrp">같은 업종 <span class="src">비교할 묶음이 아직 없어요</span></div>`;
     h += `</div>`;
     if (s) h += `<div class="src" style="margin-top:6px">넣은 회사: ${s.rows.map((r) => `${FLAG[r.market] || ""}${r.code === code ? `<b>${esc(r.name)}</b>` : esc(r.name)}`).join(" · ")}</div>
       <div style="margin-top:6px"><a href="#compare" data-secgo="${s.gi}">비교 탭 🏷 업종별 주요 지표에서 보기 →</a></div>`;
     else if (a) h += `<div class="src" style="margin-top:6px">넣은 회사 (네이버가 고름): ${a.names.map(esc).join(" · ")}</div>`;
-    h += `<div class="src" style="margin-top:6px">확정 = 마지막으로 확정된 연간 실적 (주가 ÷ 그해 EPS·연말 BPS) — 다음 해 실적이 나오면 저절로 바뀜 · 12MF = 앞으로 12개월 예상${s && new Date().getMonth() < 3 ? " · ⚠ 1~3월엔 업종 '확정' 칸에 아직 발표 전 숫자가 섞여요" : ""}</div>`;
+    h += `<div class="src" style="margin-top:6px">확정 = 마지막으로 확정된 연간 실적${o.fe?.fy_end ? ` (${yy(o.fe)})` : ""} · 주가 ÷ 그해 EPS·연말 BPS — 다음 해 실적이 나오면 저절로 바뀜 · 12MF = 앞으로 12개월 예상 (12M Fwd 와 같은 말) · 배당성향 = 주당 배당금 ÷ EPS · 52주 = 최근 1년 장중${usd ? " · 미국 종목은 BPS·확정 배당 자료가 없고, 12MF 배당 = 지금 배당 1년치" : ""}${s && new Date().getMonth() < 3 ? " · ⚠ 1~3월엔 업종 '확정' 칸에 아직 발표 전 숫자가 섞여요" : ""}</div>`;
   } else h += `</div><div class="src" style="margin-top:6px">내 종목(보유·관심·공동)이 아니라 나머지 숫자는 없어요</div>`;
   el.innerHTML = h;
 }
@@ -558,7 +571,7 @@ document.addEventListener("click", (e) => {  // 같은 업종 링크 → 비교 
   let k = 0; const t = setInterval(() => { const b = $("#secBox"); if (b && !$("#compareView").hidden) { clearInterval(t); scrollTo(0, b.getBoundingClientRect().top + scrollY - 120); } else if (++k > 40) clearInterval(t); }, 150);
 });
 function dwSideTest() {  // 콘솔에서 dwSideTest() — 계산 확인 (GS건설 12/11 숫자)
-  const H = [{ year: 2025, eps: 1093, bps: 56462 }, { year: 2026, eps: 1767, bps: 57928, estimate: true }, { year: 2027, eps: 4350, bps: 61622, estimate: true }];
+  const H = [{ year: 2025, eps: 1093, bps: 56462, dps: 500, payout: 45.39 }, { year: 2026, eps: 1767, bps: 57928, dps: 558, estimate: true }, { year: 2027, eps: 4350, bps: 61622, dps: 700, estimate: true }];
   const o = dwSideCalc({ code: "X", market: "KR", price: 30900, fwd_mult: { PER: { "12MF": 7.33 } } }, { history: H, price_date: "2026-12-11", now: { dps: 500, div_yield: 1.53 } },
     { t: ["25-12-01", "26-06-01", "26-12-11"], h: [99, 44850, 31000], l: [1, 30000, 18220], c: [5, 40000, 30900] },
     { updated_at: "2026-12-12 20:01", groups: [{ name: "건설", rows: [{ code: "X", per_y: { 2025: 28.3 }, fwd_per: 7.3, price: 30900, ann: { 2025: { bps: 56462 }, 2026: { bps: 57928 }, 2027: { bps: 61622 } } }, { code: "A", per_y: { 2025: 13.7 }, fwd_per: 12.3, pbr: 2.15 }, { code: "B", per_y: {}, fwd_per: -3, pbr: 3.91 }] }] });
@@ -566,6 +579,7 @@ function dwSideTest() {  // 콘솔에서 dwSideTest() — 계산 확인 (GS건�
   console.assert(o.hi === 44850 && o.lo === 18220, "52주 = 최근 365일만", o.hi, o.lo);
   console.assert(o.fe.year === 2025 && near(o.perA, 28.27) && near(o.pbrA, 0.547), "확정 = 추정 아닌 마지막 해", o.perA, o.pbrA);
   console.assert(near(o.epsF, 4211) && near(o.bpsF, 61423) && near(o.pbrF, 0.503) && o.perF === 7.33, "12MF 섞기", o.epsF, o.bpsF, o.pbrF);
+  console.assert(o.dpsA === 500 && near(o.dyA, 1.618) && o.payA === 45.39 && near(o.dpsF, 692.4) && near(o.dyF, 2.241) && near(o.payF, 16.44), "배당 확정·12MF", o.dpsA, o.dpsF, o.payF);
   console.assert(near(o.sec.perA, 21) && near(o.sec.perF, 9.8) && near(o.sec.pbrA, 0.547) && near(o.sec.pbrF, 0.503) && o.sec.nk === 1, "업종 가운데 값 (음수·없는 값 빼고 · PBR 은 한국만)", o.sec);
   console.assert(dwMed([]) === null && dwSideCalc(null, null, null).px === undefined, "빈 값");
   return "ok";
