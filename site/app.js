@@ -6402,11 +6402,33 @@ function swHTML(R) {
     <div class="note src">과거 봉우리 (유진투자증권, 코스피 기준): 06~08년 중국·원자재 16.2% → 30.6% · 11~12년 차화정 12.5% → 27.9% · 21~22년 2차전지 9.6% → 26.5% — 모두 2~3배로 커진 뒤 크게 줄었어요 (자세한 건 🧩 패턴 탭)</div>
     <div class="swh src"><span>업종 (누르면 ${Math.round(L / 12)}년 그림)</span><span>지금 비중</span><span>고점 대비</span><span>흐름</span></div>${rows.map(row).join("")}
     <div class="note src">비중 = 묶음 시총 ÷ 1,000억 이상 ${w.n || ""}종목 시총 (코스피 + 코스닥, 우선주 포함) · 옛날 달 = 지금 시총 × 그달 종가 ÷ 지금 종가 (그 사이 새로 찍거나 없앤 주식·없어진 회사는 반영 못 해요 — 큰 흐름만) · 평균·σ = 그 업종 ${L}달 값 전부로 (지금 오른 몫도 들어가 있어요) · 유진 그림은 코스피만 보고 묶음도 달라서 숫자가 조금 달라요 (유진 반도체 63% ↔ 우리 고점 ${pc(rows.find((r) => r.nm === "반도체")?.hi[0])}) · '반도체 소부장'은 '반도체' 안에, 원전·건설은 서로 겹쳐요 · 묶음 = config/sector_rank.yaml · 신호일 뿐 사고팔 판단이 아니에요</div></div>`;
-}async function srSigBody(R, S) {
+}
+// 📈 코스피 200 · 코스닥 150 시총 순위 추세 (사용자 12/13 "순위가 계속 올라가는 건 추세를 탄 것 — 강조 · 보유·관심·공동은 계속 오르거나 내리면 꼭 언급 · 27년 코스닥 부양 가능성")
+//   ← sector_rank.json mk {시장: {n, rows[{code, name, cap, rk [3개월·1개월·1주 전, 지금], p20, p60, t up|down}]}} (sector_rank.py mk_board) · rows = 우리 종목 전부 + 그 밖엔 계속 오르는 회사만
+function mkTrendHTML(R) {
+  const K = R.mk; if (!K) return "";
+  const G = new Map(DASH.stocks.map((c) => [c.code, c.group || "보유"])), go = { 보유: 0, 관심: 1, 공동: 2 };
+  const seq = (r) => r.rk.map((x, i) => (x == null ? "–" : i === 3 ? `<b>${x}위</b>` : x)).join(" → ");
+  const mv = (r) => { const d = r.rk[0] == null ? null : r.rk[0] - r.rk[3]; return d == null ? "–" : d > 0 ? `<b style="color:var(--good-ink)">▲${d}</b>` : d < 0 ? `<b style="color:var(--bad-ink)">▼${-d}</b>` : "–"; };
+  const row = (r, hl) => `<tr${hl ? ` style="background:var(--${hl})"` : ""}><td style="text-align:left;white-space:nowrap">${r.t === "up" ? "🟢" : r.t === "down" ? "🔴" : ""} ${G.has(r.code) ? `<a href="#stock/${esc(r.code)}"><b>${esc(r.name)}</b></a> <span class="src">${FG[G.get(r.code)] || ""}</span>` : `<b>${esc(r.name)}</b>`}</td><td>${srCap(r.cap)}</td><td style="white-space:nowrap">${seq(r)}</td><td>${mv(r)}</td><td>${r.p60 == null ? "–" : sg(r.p60, 0)}</td></tr>`;
+  const tbl = (L, hl) => `<div class="tbl-wrap"><table class="compact" style="width:100%;text-align:right"><thead><tr><th style="text-align:left">회사</th><th>시총</th><th>3개월 전 → 1개월 전 → 1주 전 → 지금</th><th>3개월</th><th>시총 변화</th></tr></thead><tbody>${L.map((r) => row(r, hl && hl(r))).join("")}</tbody></table></div>`;
+  const body = Object.entries(K).map(([m, v]) => {
+    const mine = v.rows.filter((r) => G.has(r.code)).sort((a, b) => go[G.get(a.code)] - go[G.get(b.code)] || a.rk[3] - b.rk[3]), hot = mine.filter((r) => r.t), rest = v.rows.filter((r) => !G.has(r.code) && r.t === "up").sort((a, b) => a.rk[3] - b.rk[3]);
+    return `<div style="margin-top:12px"><b style="font-size:16px">${m} ${v.n}위 안</b> <span class="src">우리 종목 ${mine.length}곳 · 그 밖 계속 오름 ${rest.length}곳</span>
+      ${hot.length ? `<div class="chart-title" style="margin-top:6px">⭐ 우리 종목 중 계속 오르거나 내리는 곳</div>${tbl(hot, (r) => (r.t === "up" ? "good-bg" : "bad-bg"))}` : `<div class="note">우리 종목 중 순위가 계속 오르거나 내리는 곳은 없어요</div>`}
+      ${rest.length ? `<div class="chart-title" style="margin-top:8px">🟢 그 밖 — 순위가 계속 오르는 회사 <span class="src">추세를 탄 후보</span></div>${tbl(rest, () => "warn-bg")}` : ""}
+      ${mine.length > hot.length ? `<details class="fvt"><summary class="chart-title">우리 종목 전체 순위 (${mine.length}곳) — 눌러서 보기</summary>${tbl(mine, (r) => (r.t === "up" ? "good-bg" : r.t === "down" ? "bad-bg" : ""))}</details>` : ""}</div>`;
+  }).join("");
+  return `<div class="card" style="margin-bottom:10px"><div class="chart-title"><b>📈 코스피 200 · 코스닥 150 시총 순위 추세</b> <span class="src">${esc(R.date || "")} · 평일 아침·장 마감 뒤</span></div>
+    <div class="kidbox" style="margin:4px 0;font-size:13px">🐣 시장 전체에서 회사 몸값(시가총액) 순위가 <b>석 달 내내 올라가면</b> 돈이 계속 들어오는 중이라는 뜻이에요. 🟢 계속 오름 = 3개월 전 → 1개월 전 → 지금 계속 올라옴 (3계단·10% 넘게, 최근 1주에 되밀리지 않음) · 🔴 계속 내림 = 그 반대.</div>
+    ${body}
+    <div class="note src">코스피 200·코스닥 150 = 지수에 든 종목이 아니라 시가총액 1~200위·1~150위 (우선주·리츠·ETF 뺌) · 그때 순위 = 지금 시총 × 그때 종가 ÷ 지금 종가로 다시 매김 (그 사이 주식 수가 바뀌면 조금 달라요) · 순위 밖 40곳까지만 같이 세서, 그때 순위는 한두 칸 좋게 나올 수 있어요 · 우리 종목은 순위 밖 40곳 안이면 같이 보여요 · 새로 표시가 붙은 날 🔔 새 소식에도 올라가요 · 신호일 뿐 사고팔 판단이 아니에요</div></div>`;
+}
+async function srSigBody(R, S) {
   const mine = new Set(DASH.stocks.map((c) => c.code)), all = S.flatMap((s) => s.ev.map((e) => ({ ...e, sec: s.n })));
   const ours = all.filter((e) => mine.has(e.code)), today = (R.log || []).filter((e) => e.d === R.date && !e.seed);
   const cnt = (t) => all.filter((e) => e.typ === t).length;
-  return `<div class="card" style="margin-bottom:10px"><div class="chart-title"><b>🏁 업종 시총 순위 변화 — 1주·1개월</b> <span class="src">${S.length}개 업종 · 1,000억 이상 · ${esc(R.date || "")} · 평일 아침·장 마감 뒤</span></div>
+  return mkTrendHTML(R) + `<div class="card" style="margin-bottom:10px"><div class="chart-title"><b>🏁 업종 시총 순위 변화 — 1주·1개월</b> <span class="src">${S.length}개 업종 · 1,000억 이상 · ${esc(R.date || "")} · 평일 아침·장 마감 뒤</span></div>
     <div class="kidbox" style="margin:4px 0;font-size:13px">🐣 같은 업종 안에서 회사 몸값(시가총액) 순서가 바뀌면, 돈이 그 회사 쪽으로 옮겨 간다는 신호예요. <b>👑 1등이 바뀜</b>·<b>🟢 밑에서 치고 올라옴</b>(10등 안)은 눈여겨보고, <b>🔴 업종보다 많이 빠짐</b>(5% 넘게, 업종 가운데보다 1주 10%p·1개월 15%p 더)은 무슨 일인지 꼭 확인해요.</div>
     <div class="note">👑 ${cnt("king")} · 🟢 ${cnt("up")} · 🔴 ${cnt("down")}${today.length ? ` · 오늘 새로 ${today.length}건` : ""}</div>
     ${ours.length ? `<div class="src" style="margin-top:6px">굵은 막대 = 이 회사 시총 변화 · 옅은 막대 = 같은 업종 가운데 회사</div>` + ((gi) => ["보유", "관심", "공동"].map((g) => { const L = ours.filter((e) => grp(DASH.stocks.find((c) => c.code === e.code)) === g);  // 사용자 12/3 "보유가 맨 위, 그 밑에 관심 — 섞지 말 것" · 12/5 "보유·관심 사이 간격" = 두 번째 묶음부터 굵은 선

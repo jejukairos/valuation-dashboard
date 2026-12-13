@@ -274,7 +274,7 @@ def build(today=None, days=DAYS, git=True):
         if (e.get("d") or "") >= cut and not e.get("seed"):
             code = e.get("code", "")
             items.append({"d": e["d"], "hm": "", "code": code if code in S else "", "name": S.get(code, ("", ""))[0], "g": S[code][1] if code in S else "공통",
-                          "k": {"up": "🏁 시총 순위 ↑", "down": "🏁 시총 빠짐", "king": "🏁 업종 1등 바뀜", "wz": "⛰ 업종 비중 구간"}.get(e.get("typ"), "🏁 시총 순위"), "t": e.get("t", ""),
+                          "k": {"up": "🏁 시총 순위 ↑", "down": "🏁 시총 빠짐", "king": "🏁 업종 1등 바뀜", "wz": "⛰ 업종 비중 구간", "mkup": "📈 시총 순위 계속 ↑", "mkdn": "📉 시총 순위 계속 ↓"}.get(e.get("typ"), "🏁 시총 순위"), "t": e.get("t", ""),
                           "go": "#signal", **({"bad": 1} if e.get("typ") == "down" or e.get("bad") else {}), **({"cap": CAP[code], "nm": e.get("name", "")} if CAP.get(code) else {})})
     # 🧭 섹터 단계 바뀜 (sector_rank.py phase: sec[].ph.h = 최근 15거래일 단계 · phd = 그 날짜) — 사용자 12/4 "계속 트래킹 · 바뀌면 바뀌는 대로" → 하루 한 줄, 주도주·턴어라운드·하락 중으로 간 업종만
     PD, PHN = _j("sector_rank").get("phd") or [], {"lead": "🚀 주도주로", "turn": "🌱 턴어라운드로", "down": "📉 하락 중으로"}

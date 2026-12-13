@@ -42,7 +42,7 @@ def _grp(ses, url):
         p += 1
     for r in rows:
         m = {"KOSPI": "코스피", "KOSDAQ": "코스닥"}.get((r.get("stockExchangeType") or {}).get("name"))
-        if m and r.get("itemCode"):
+        if m and r.get("itemCode") and r.get("stockEndType", "stock") == "stock":  # ETF·ETN 은 회사가 아니라 전체 순위에서 뺌 (12/13 머니마켓 ETF 가 '계속 오름'에 잡힘)
             MKT[r["itemCode"]] = m
     return [(r["itemCode"], r["stockName"], _num(r.get("marketValue"))) for r in rows if r.get("itemCode")]
 
@@ -147,6 +147,50 @@ def mrank(allev, every, px, ses):
         then = lambda c: every[c][1] * px[c][-1 - h][1] / px[c][-1][1] if len(px.get(c) or []) > h else every[c][1]  # noqa: E731
         x0 = then(e["code"])
         e["mr"] = [m, 1 + sum(1 for c in L if c != e["code"] and then(c) > x0), L.index(e["code"]) + 1]
+
+
+MK_N = {"코스피": 200, "코스닥": 150}  # 사용자 12/13 "코스피는 200개 종목 안에서, 코스닥은 150개 안에서" (지수 구성 종목이 아니라 시가총액 순위 · 우선주·리츠 뺌)
+MK_BUF = 40  # 순위 밖 이만큼까지 같이 셈 (밖에서 들어온 회사·밖으로 밀린 우리 종목)
+
+
+def mk_trend(rk):
+    """[3개월 전, 1개월 전, 1주 전, 지금] 순위 → 'up' 계속 오름 · 'down' 계속 내림 · '' (3개월→1개월, 1개월→지금 둘 다 같은 쪽 + 1주 전에 되돌림 없음 + 모두 3계단·10% 이상)."""
+    if any(x is None for x in rk):
+        return ""
+    a, b, c, d = rk
+    if abs(a - d) < max(3, round(min(a, d) * 0.1)):
+        return ""
+    return "up" if a > b >= c >= d and b > d else "down" if a < b <= c <= d and b < d else ""
+
+
+def mk_board(every, px, ses, mine, prev):
+    """📈 코스피 200·코스닥 150 시총 순위 추세 (사용자 12/13 "순위가 계속 올라가는 건 추세를 탄 것 — 강조 · 우리 종목은 계속 오르거나 내리면 꼭 언급").
+    → ({시장: {n, rows}}, 새 소식 줄) · rows = 우리 종목 전부 + 그 밖엔 계속 오르는 회사만 · rk = [3개월·1개월·1주 전, 지금] 순위
+    shortcut: 그때 순위는 지금 상위 N+MK_BUF 곳끼리만 매김 (그때는 안에 있다가 지금 그 밖으로 밀린 회사는 빠짐 → 그때 순위가 한두 칸 좋게 나올 수 있음) — 눈에 띄게 틀리면 MK_BUF 늘리기"""
+    out, log, today = {}, [], now_kst().strftime("%Y-%m-%d")
+    for m, N in MK_N.items():
+        L = sorted((c for c in every if MKT.get(c) == m and not PREF.search(every[c][0])), key=lambda c: -every[c][1])[:N + MK_BUF]
+        need = [c for c in L if c not in px]
+        if ses and need:
+            with ThreadPoolExecutor(8) as ex:
+                px.update(zip(need, ex.map(lambda c: _safe(closes, ses, c), need)))
+        then = lambda c, h: every[c][1] * px[c][-1 - h][1] / px[c][-1][1] if len(px.get(c) or []) > h else None  # noqa: E731
+        rh = {h: ranks({c: v for c in L if (v := then(c, h))}) for h in H}
+        was, rows = {r["code"]: r.get("t", "") for r in ((prev or {}).get(m) or {}).get("rows") or []}, []
+        for i, c in enumerate(L):
+            rk = [rh[60].get(c), rh[20].get(c), rh[5].get(c), i + 1]
+            t = mk_trend(rk)
+            if not (c in mine or (i < N and t == "up")):
+                continue
+            nm, cap = every[c]
+            p = {f"p{h}": round((cap / v - 1) * 100, 1) for h in (20, 60) if (v := then(c, h))}
+            rows.append({"code": c, "name": nm, "cap": round(cap), "rk": rk, **p, **({"t": t} if t else {})})
+            if t and was.get(c) != t:  # 새로 '계속' 표시가 붙은 날만 🔔 새 소식 (처음 만든 날은 seed)
+                log.append({"d": today, "sec": m, "typ": "mkup" if t == "up" else "mkdn", "h": 60, "code": c, "name": nm, "r0": rk[3], "rh": rk[0], **({"p": p["p60"]} if "p60" in p else {}),
+                            **({"bad": 1} if t == "down" else {}), **({} if prev else {"seed": 1}),
+                            "t": f"{m} 시총 순위 계속 {'오름' if t == 'up' else '내림'}: {nm} {rk[0]}위 → {rk[1]}위 → {rk[3]}위 (3개월 전 → 1개월 전 → 지금" + (f" · 시총 {p['p60']:+.0f}%)" if "p60" in p else ")")})
+        out[m] = {"n": N, "rows": rows}
+    return out, log
 
 
 def text(sec, e):
@@ -362,6 +406,8 @@ def build():
     prev = read_json(DATA / "sector_rank.json", {}) or {}
     wt = wt_now(cfg, ind, every, mn, prev.get("wt"))[0]
     log_new += wz_events(prev.get("wt"), wt, today)
+    mk, mklog = _safe(mk_board, every, px, ses, mine, prev.get("mk")) or (prev.get("mk"), [])  # 실패하면 앞의 판 그대로
+    log_new += mklog
     key = lambda e: (e["sec"], e["code"], e["typ"], e["r0"] if e["typ"] != "down" else int((e.get("p") or 0) // 10))  # noqa: E731 시총 빠짐은 10%p 구간마다 한 번
     newt = {key(e): e["t"] for e in log_new if e.get("code")}
     old = [{**e, "t": newt.get(key(e), e["t"])} if e["d"] == today and e.get("code") else e for e in prev.get("log") or []]  # 오늘 이미 적힌 줄도 새 글(전체 순위 포함)로
@@ -371,7 +417,7 @@ def build():
     log = [{**e, **({"seed": 1} if seed else {})} for e in log_new if key(e) not in have] + [e for e in old if e["d"] >= cut]
     date = max((cl[-1][0] for cl in px.values() if cl), default="")
     return {"updated_at": now_kst().strftime("%Y-%m-%d %H:%M"), "date": f"{date[:4]}-{date[4:6]}-{date[6:]}" if date else "", "min_cap": mn,
-            "fetched": sum(1 for v in px.values() if v), "need": len(need), "sec": secs, "wk": [[iso(a), iso(b)] for _, a, b in wk], "phd": [iso(d) for d in days_all[-PH_H:]], "log": log[:300], "wt": wt}
+            "fetched": sum(1 for v in px.values() if v), "need": len(need), "sec": secs, "wk": [[iso(a), iso(b)] for _, a, b in wk], "phd": [iso(d) for d in days_all[-PH_H:]], "log": log[:300], "wt": wt, **({"mk": mk} if mk else {})}
 
 
 def iso(d):
@@ -415,6 +461,11 @@ def _test():
     ev2 = [("업", {"typ": "up", "h": 5, "code": "c", "name": "다", "r0": 1, "rh": 2, "pass": [], "p": 100.0, "med": 0.0})]
     mrank(ev2, {"a": ("가", 100.0), "b": ("나", 90.0), "bp": ("나우", 95.0), "c": ("다", 150.0)}, {"a": [("1", 10.0)] * 6, "b": [("1", 10.0)] * 6, "c": [("1", 5.0)] * 5 + [("6", 10.0)]}, None)
     assert ev2[0][1]["mr"] == ["코스피", 3, 1] and "다 2위 → 1위 · 코스피 3위 → 1위 (1주" in text("업", ev2[0][1]), ev2
+    # 📈 코스피 200·코스닥 150 추세: 3개월→1개월→지금 계속 같은 쪽 + 1주 전에 되돌림 없음 + 3계단·10% 이상
+    assert [mk_trend(x) for x in ([30, 20, 18, 15], [15, 18, 20, 30], [30, 20, 25, 15], [30, 31, 20, 15], [10, 9, 9, 8], [None, 20, 18, 15], [150, 145, 142, 140])] == ["up", "down", "", "", "", "", ""]
+    cl = lambda *v: [("d", x) for n, x in v for _ in range(n)]  # noqa: E731
+    mk, mlog = mk_board({"a": ("가", 100.0), "b": ("나", 90.0), "bp": ("나우", 95.0), "c": ("다", 150.0)}, {"a": cl((61, 10.0)), "b": cl((61, 10.0)), "c": cl((40, 2.5), (15, 6.2), (5, 9.0), (1, 10.0))}, None, {"a"}, None)
+    assert mk["코스피"]["rows"] == [{"code": "a", "name": "가", "cap": 100, "rk": [1, 1, 2, 2], "p20": 0.0, "p60": 0.0}] and not mlog and mk["코스닥"]["rows"] == [], mk  # 우리 종목만 (다 는 3→2→1위지만 2계단뿐)
     assert PREF.search("삼성전자우") and PREF.search("현대차2우B") and not PREF.search("우리금융지주") and PREF.search("SK리츠")
     # ⛰ 비중: 지금 60:40 → 그때 (가 값이 절반·다 는 상장 전) 30:(40) = 42.86%
     assert wt_calc({"x": ["a"], "y": ["b", "c"]}, {"a": 60, "b": 30, "c": 10}) == {"x": 60.0, "y": 40.0}
