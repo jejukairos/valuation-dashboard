@@ -44,6 +44,13 @@ def _doc_rows(rcept_no):
     return rows
 
 
+def _trade_day(d):
+    """공시의 변동일은 장내매매면 결제일(거래일 + 2영업일) → 실제 거래일로.
+    12/14 현대백화점: '12/16' 매수(83,014원)가 12/14 가격대, '12/10' 매수(85,761원)는 12/10 고가(83,100원) 위 · 12/8 가격대."""
+    # shortcut: 주말만 건너뜀 — 공휴일이 끼면 하루 이르게 나옴, 틀리면 KRX 휴장일 표 쓰기
+    return (pd.Timestamp(d) - pd.offsets.BDay(2)).strftime("%Y-%m-%d") if d else d
+
+
 def insider(code, days=90, max_docs=25):
     """최근 3개월 임원·주요주주 장내매수/매도: 금액·사람 수, 대주주/임원/대표이사 구분 (깡토 백테스트 구분 그대로)."""
     j = HTTP.get("https://opendart.fss.or.kr/api/elestock.json", params={"crtfc_key": dart_key(), "corp_code": corp_code(code)}).json()
@@ -64,7 +71,7 @@ def insider(code, days=90, max_docs=25):
         cnt, rate = num(r.get("sp_stock_lmp_cnt")), num(r.get("sp_stock_lmp_rate"))
         total = cnt * 100 / rate if cnt and rate else None  # 보고서의 보유 주식 수 ÷ 지분율 = 전체 주식 수
         for t in trades:
-            rows.append({**t, "name": (r.get("repror") or "").strip(), "pos": ofc if ofc != "-" else major, "role": role,
+            rows.append({**t, "date": _trade_day(t.get("date")), "name": (r.get("repror") or "").strip(), "pos": ofc if ofc != "-" else major, "role": role,
                          "amt": round(abs(t["chg"]) * t["price"]),
                          # 그 거래 뒤 지분율 (원문의 변동 후 주식 수 ÷ 전체 주식 수), 없으면 보고서 기준 지분율
                          "ratio": round(t["after"] / total * 100, 2) if t.get("after") and total else rate, "ratio_rep": not (t.get("after") and total),
