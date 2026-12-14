@@ -9440,11 +9440,11 @@ function revWkBody(w) {
   const ours = R.filter((r) => mine.has(r.n)), tot = (w.up_n || 0) + (w.dn_n || 0), up = tot ? Math.round((w.up_n / tot) * 100) : null;
   const any = ["U", "D", "R", "B"].some((k) => K(k).length);
   const secs = w.up_sec || w.dn_sec ? `<div style="margin-top:3px">${w.up_sec ? `올린 곳이 많은 업종 <b style="color:var(--good-ink)">${w.up_sec.map(esc).join(" · ")}</b>` : ""}${w.dn_sec ? ` · 내린 곳이 많은 업종 <b style="color:var(--bad-ink)">${w.dn_sec.map(esc).join(" · ")}</b>` : ""}</div>` : "";
-  return `${up != null ? `<div class="note" style="margin:6px 0">시장 분위기: EPS 예상을 올린 회사 <b style="color:var(--good-ink)">${w.up_n}곳</b> · 내린 회사 <b style="color:var(--bad-ink)">${w.dn_n}곳</b> <span class="src">(채널 기준 = 올해 EPS 3% 넘게 · ${n(w.n)}종목 가운데 · 영업이익 아님)</span>${secs}
+  return `${up != null ? `<div class="note" style="margin:6px 0">시장 분위기: EPS 예상을 올린 회사 <b style="color:var(--good-ink)">${w.up_n}곳</b> · 내린 회사 <b style="color:var(--bad-ink)">${w.dn_n}곳</b> <span class="src">(${w.src === "wise" ? `올해 EPS 예상 3% 넘게 · 시총 3,000억 넘는 ${n(w.n)}곳 가운데` : `채널 기준 = 올해 EPS 3% 넘게 · ${n(w.n)}종목 가운데`} · 영업이익 아님)</span>${secs}
       <div style="display:flex;height:8px;border-radius:4px;overflow:hidden;margin-top:4px;max-width:420px"><span style="width:${up}%;background:var(--good-ink)"></span><span style="flex:1;background:var(--bad-ink)"></span></div></div>` : ""}
     ${any ? `<div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0">${box(K("U"), true, `📈 영업이익 예상 ${w.th}%+ 올림`, opF)}${box(K("D"), false, `📉 영업이익 예상 ${w.th}%+ 내림`, opF)}</div>
     <div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0">${box(K("R"), false, "🔴 EPS 적자 전환 (순이익 흑자 예상 → 적자 예상)", epsF)}${box(K("B"), true, "🟢 EPS 흑자 전환 (순이익 적자 예상 → 흑자 예상)", epsF)}</div>` : `<div class="note">이번 주는 우리 기준에 걸린 회사가 없어요.</div>`}
-    <div class="note">⭐ <b>내 종목</b> ${ours.length ? ours.map((r) => `<div style="margin-top:3px">${nm(r)} ${r.turn ? `${esc(r.turn)} ${epsF(r)}` : `${r.y1 != null ? `올해 EPS 예상 ${estP(r.y1)}` : ""}${r.op != null ? ` · 영업이익 예상 ${estP(r.op)}` : ""}${r.px != null ? ` · 주가 ${sg(r.px, 1)}` : ""}`}${r.k ? "" : ' <span class="src">(우리 기준에는 안 걸림)</span>'}</div>`).join("") : '<span class="src">— 이번 글에 이름이 나온 내 종목 없음</span>'}</div>`;
+    <div class="note">⭐ <b>내 종목</b> ${ours.length ? ours.map((r) => `<div style="margin-top:3px">${nm(r)} ${r.turn ? `${esc(r.turn)} ${epsF(r)}` : `${r.y1 != null ? `올해 EPS 예상 ${estP(r.y1)}` : ""}${r.op != null ? ` · 영업이익 예상 ${estP(r.op)}` : ""}${r.px != null ? ` · 주가 ${sg(r.px, 1)}` : ""}`}${r.k ? "" : ' <span class="src">(우리 기준에는 안 걸림)</span>'}</div>`).join("") : `<span class="src">— ${w.src === "wise" ? "올해 예상이 1% 넘게 바뀐 내 종목 없음" : "이번 글에 이름이 나온 내 종목 없음"}</span>`}</div>`;
 }
 // 🏦 운용사 5% 대량보유 (사용자 11/30 "국내·해외 운용사가 국내 종목을 담는 걸 우리도 추적") — tg_reports.json b5w ← maddingStock 월요일 글 (tg_reports.big5)
 //   ⭐ 내 종목 = 새 소식의 '🏦 5% 큰손' 줄 (DART 대량보유 보고 전부, holders.py) → 이번 주 칸에선 내 종목을 빼서 같은 사실을 두 번 안 씀
@@ -9561,7 +9561,7 @@ function revMoHTML(W) {
   const myL = (up) => my.filter((c) => (c.est["1개월"] > 0) === up).map((c) => `<span style="white-space:nowrap">${tag(c)} <b style="color:var(--${up ? "good" : "bad"}-ink)">${sg(c.est["1개월"], 1)}</b></span>`).join(" · ");
   const U = G("U"), D = G("D"), R = G("R"), B = G("B"), us = sec("up_sec"), ds = sec("dn_sec");
   return `<details class="fvt" open style="margin-top:10px;padding-top:8px;border-top:2px solid var(--border)"><summary class="chart-title"><b>📅 월간 — 최근 ${M.length}주 모음</b> <span class="src">${esc(M.at(-1).wk.split("→")[0])}→${esc(M[0].wk.split("→")[1] || "")} · 올림 ${U.length} · 내림 ${D.length} · 적자 전환 ${R.length} · 흑자 전환 ${B.length}</span></summary>
-    <div class="kidbox" style="margin:4px 0;font-size:13px">🐣 채널에는 월간 글이 따로 없어서 주간 글 ${M.length}개를 모았어요. '한 달 동안 모두 얼마나 바뀌었나'가 아니라, <b>그 달에 한 주라도 영업이익 예상이 ${th}% 넘게 바뀐 회사</b> 목록이에요 (🔴🟢 적자·흑자 전환은 EPS 기준). <b>🔁</b> = 여러 주에 걸쳐 같은 쪽으로 또 바뀐 회사예요.</div>
+    <div class="kidbox" style="margin:4px 0;font-size:13px">🐣 월간 글이 따로 없어서 주간 기록 ${M.length}개를 모았어요. '한 달 동안 모두 얼마나 바뀌었나'가 아니라, <b>그 달에 한 주라도 영업이익 예상이 ${th}% 넘게 바뀐 회사</b> 목록이에요 (🔴🟢 적자·흑자 전환은 EPS 기준). <b>🔁</b> = 여러 주에 걸쳐 같은 쪽으로 또 바뀐 회사예요.</div>
     <div class="note" style="margin:6px 0">시장 분위기 흐름 <span class="src">— 주마다 예상을 올린 회사 : 내린 회사 (채널 기준 EPS 3% 넘게) · 초록이 길어지면 좋아지는 중</span>${flow}
       ${us || ds ? `<div style="margin-top:4px">${us ? `올린 곳이 많았던 업종 <b style="color:var(--good-ink)">${us}</b>` : ""}${us && ds ? " · " : ""}${ds ? `내린 곳이 많았던 업종 <b style="color:var(--bad-ink)">${ds}</b>` : ""}</div>` : ""}</div>
     ${U.length + D.length + R.length + B.length ? `<div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0">${box(U, true, `📈 영업이익 예상 ${th}%+ 올림`, opF)}${box(D, false, `📉 영업이익 예상 ${th}%+ 내림`, opF)}</div>
@@ -9572,7 +9572,8 @@ function revMoHTML(W) {
 async function revWkHTML() {
   const W = (await tgGet().catch(() => null))?.revw || [];
   if (!W.length) return "";
-  const w = W[0], hd = (x) => `${esc(x.wk)} <span class="src">${mdDay(x.d)} 글 · <a href="${esc(x.u)}" target="_blank" rel="noopener">원문</a></span>`;
+  const w = W[0], hd = (x) => (x.src === "wise" ? `${esc(x.wk)} <span class="src">와이즈리포트 컨센서스로 직접 셈 · ${mdDay(x.d)}</span>`  // 12/14 채널 글이 비어서 rev_week.py
+    : `${esc(x.wk)} <span class="src">${mdDay(x.d)} 글 · <a href="${esc(x.u)}" target="_blank" rel="noopener">원문</a></span>`);
   return `<div class="card" style="margin-bottom:10px"><div class="chart-title"><b>📊 주간 이익 추정치 — 크게 바뀐 회사만</b> <span class="src">${hd(w)} · 매주 월요일 아침</span></div>
     <div class="kidbox" style="margin:4px 0;font-size:13px">🐣 📈📉 = 증권사들이 보는 <b>'올해 영업이익' 예상(평균)</b>이 1주일 사이 <b>${w.th}% 넘게</b> 바뀐 회사예요. 🔴🟢 = <b>'올해 EPS(주당순이익)' 예상</b>이 흑자 ↔ 적자로 바뀐 회사예요 (채널 글이 이건 EPS로만 줘요). 줄마다 <b>영업이익·EPS 이름을 붙여</b> 따로 적었어요. 실적 발표가 아니라 '예상'이 바뀐 거예요.</div>
     ${revWkBody(w)}
@@ -9580,6 +9581,7 @@ async function revWkHTML() {
     ${W.length > 1 ? `<details class="fvt"><summary class="chart-title">지난 주들 (${W.length - 1}주) — 눌러서 보기</summary>${W.slice(1).map((x) => `<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--border)"><b>${hd(x)}</b>${revWkBody(x)}</div>`).join("")}</details>` : ""}
     <details class="fvt"><summary class="chart-title">ⓘ 채널 글과 무엇이 다른가요</summary><ul class="irl">
       <li><b>채널 글(maddingStock 주간 EPS 컨센서스 리비전)</b>: 증권사 예상 평균(컨센서스)의 올해 EPS가 지난주보다 <b>3%만</b> 바뀌어도 올려요. 그래서 매주 100곳 넘게 걸려요. 증권사 한 곳이 리포트에서 숫자를 바꿔도 평균이 움직여요.</li>
+      <li><b>12/14부터 = 우리가 직접 셈</b>: 채널 월요일 글이 12/7부터 비어 보여서, 와이즈리포트 컨센서스 추이(증권사 예상 평균)를 시총 3,000억 넘는 회사 전부 받아 1주 전과 비교해요. 이름 없는 '외 ○종목' 문제가 없고, 지난번 영업이익 예상이 10억 원보다 작은 회사는 📈📉 에서 빼요. 첫 주는 지난달 말(11/30)과 비교라 2주 치예요. 그 주 주가 칸은 아직 없어요.</li>
       <li><b>우리 기준</b>: EPS 말고 <b>영업이익 예상이 ${w.th}% 넘게</b> 바뀐 회사만. EPS는 환율·일회성 손익·세금으로도 크게 바뀌는데, 영업이익은 본업이라 더 믿을 만해요.</li>
       <li><b>적자·흑자 전환</b>: 올해 예상 EPS(주당순이익)의 부호가 바뀐 회사예요.</li>
       <li>⚠ 채널 글에 <b>이름이 나온 회사</b>(올림 위 8곳·내림 위 8곳·적자 칸) 안에서만 골라요. '외 ○종목'은 이름이 없어서 볼 수 없어요. 영업이익 숫자가 없는 줄도 빠져요.</li>

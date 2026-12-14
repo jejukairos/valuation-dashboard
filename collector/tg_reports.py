@@ -239,6 +239,7 @@ def collect():
     prev = read_json(DATA / "tg_reports.json", {}) or {}
     wk5 = lambda old, new: sorted({x["wk"]: x for x in old + new}.values(), key=lambda p: p["d"], reverse=True)[:5]  # noqa: E731 — 지난 주들과 합침 (검색에 안 걸린 주·사용자가 준 글을 손으로 넣은 주도 남게, 같은 주는 새것)
     revw = wk5(prev.get("revw") or [], revw)
+    revw = wk5(revw, (read_json(DATA / "rev_week.json", {}) or {}).get("weeks") or [])  # 12/7 부터 채널 글이 비어서 우리가 직접 센 주 (rev_week.py, gpe.yml 주 1번)
     b5w = []
     try:  # 🏦 운용사 5% 대량보유 — 같은 채널 월요일 글, 최근 5주
         c40 = (now_kst() - pd.Timedelta(days=40)).strftime("%Y-%m-%d")
