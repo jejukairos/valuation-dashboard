@@ -5008,7 +5008,7 @@ async function renderFeed() {
       <li><b>📊 주간 추정치</b> — 텔레그램 maddingStock '주간 EPS 컨센서스 리비전' 글(월요일 아침)에서 올해 영업이익 예상이 30% 넘게 바뀐 회사·적자 전환만 고름</li>
       <li><b>🏦 5% 큰손</b> — 내 종목의 DART '주식등의 대량보유상황보고' (5% 넘게 가진 투자자의 지분 변화) · <b>🏦 운용사 5%</b> — maddingStock 월요일 '자산운용사 동향' 글 (자세한 건 신호 탭)</li>
       <li><b>📌 사건·🗓 일정</b> — 손으로 적어 둔 메모 (받은 글·공시)</li>
-      <li><b>🧭 이 증권사·애널리스트 1년 흐름</b> — 위 리포트 자료(한경·텔레그램·요약)에서 같은 증권사가 이 종목 목표가·의견을 1년 동안 어떻게 바꿔 왔는지 · 다른 사람이 쓴 칸은 (이름)</li>
+      <li><b>🧭 이 증권사·애널리스트 1년 흐름</b> — 위 리포트 자료(한경·텔레그램·요약)에서 같은 증권사가 이 종목 목표가·의견을 1년 동안 어떻게 바꿔 왔는지 · 다른 사람이 쓴 칸은 (이름) · 📐 근거 흐름 = 근거(무엇 × 몇 배)가 바뀐 때만 이어서</li>
       <li><b>🛠 사이트 반영</b> — 이 사이트를 고친 기록</li>
     </ul><div class="src">증권사 요약 글은 채널이 다시 쓴 글이라 원문보다 정보가 적고 숫자가 틀릴 때가 있어요. 중요한 숫자는 원문 PDF로 확인해요.</div></details></div>`;
   const day = (d, i) => {
@@ -9258,10 +9258,12 @@ function repHist(x, mkt) {
     st.push(y === x ? `<b>이번 ${t}</b>` : t);
   });
   const path = `<b>1년 ${S.length}번</b> ${st.join(" → ")}${keep ? ` <span style="opacity:.8">· 그사이 같은 목표가 ${keep}번</span>` : ""}`;
-  const p = P.find((y) => y.dg), pg = p?.dg || {}, w0 = P[0].who || P[0].dg?.who;
-  const chg = [g.val_chg ? `근거 바뀜: ${esc(g.val_chg)}` : g.val && pg.val && g.val !== pg.val ? `근거: 전(${mdDay(p.d)}) “${esc(pg.val)}” → 이번 “${esc(g.val)}”` : g.val && pg.val ? "근거 계산식은 전과 같음" : "",
+  // 근거(무엇 × 몇 배)도 1년 길로: 근거를 읽은 리포트만, 같은 근거가 이어지면 한 번만 (사용자 12/14 "목표주가·의견과 근거가 어떻게 바뀌었는지가 중요" → 회색 작은 글씨 말고 본문 크기로)
+  const vOf = (y) => y.dg?.val || y.note?.val || y.val, VA = S.filter(vOf), V = VA.filter((y, i) => !i || vOf(y) !== vOf(VA[i - 1])), w0 = P[0].who || P[0].dg?.who;
+  const chg = [V.length > 1 ? `📐 <b>근거 흐름</b> ${V.map((y) => `${y === x ? "<b>이번</b>" : mdDay(y.d)} “${esc(vOf(y))}”`).join(" → ")}` : VA.length > 1 ? `📐 근거 계산식은 1년 동안 같음 (${VA.length}번 확인)` : "",
+    g.val_chg ? `근거 바뀜: ${esc(g.val_chg)}` : "",
     w0 && w1 && wk(w0) !== wk(w1) ? `쓴 사람 바뀜 ${esc(w0)} → ${esc(w1)}` : ""].filter(Boolean);  // 어조 변화는 repRow 의 💬 줄에서 크게
-  return `<div class="rpt src">🧭 <b>${esc(x.firm || "")}${w1 ? ` ${esc(w1)}` : ""}</b> 이 종목 ${path}${chg.length ? `<br>&nbsp;&nbsp;&nbsp;&nbsp;${chg.join(" · ")}` : ""}</div>`;
+  return `<div class="rpt">🧭 <b>${esc(x.firm || "")}${w1 && w1 !== x.firm ? ` ${esc(w1)}` : ""}</b> 이 종목 ${path}${chg.map((c) => `<br>&nbsp;&nbsp;&nbsp;&nbsp;${c}`).join("")}</div>`;
 }
 function repImp(val, tp, mkt) {
   const m = /(EPS|BPS)\s*×[^0-9×]*([\d.]+)\s*배/.exec(val || "");
