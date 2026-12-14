@@ -6502,6 +6502,8 @@ function trendRows() {
     // 🇪🇺 유럽 7개국 BEV (사용자 12/8) ← keychart.yaml 자동차 'eu-bev' 카드 (손으로 · 앞쪽 1년은 거꾸로 계산한 값이라 증가율 기준으로만)
     ...[Object.values(KEYC?.industry || {}).flatMap((g) => g.cards || []).find((c) => c.id === "eu-bev")?.charts?.find((x) => x.kind === "mq")].filter(Boolean).map((ch) => ({ k: "eu-bev", t: "유럽 7개국 전기차(BEV) 판매", u: "만 대", d: 1,
       M: Object.fromEntries(Object.entries(mqSum(ch)).map(([m, v]) => [m, v == null ? null : v / 1e4])), sec: "🚗 자동차", rel: /자동차|2차전지/, day: ch.day || "", src: "각국 자동차 협회 (미래에셋 김진석 글, 손으로)", go: ["#industry", "eu-bev"] })),
+    // 🏦 국내 증시 하루 평균 거래대금 (사용자 12/14) ← data/turnover.json 매일 · 이번 달은 지금까지 평균 · pill = 반등 신호 · extra = 최근 하루 거래대금 + 20일·60일 평균
+    ...(TOV?.m?.length ? [{ k: "tov", t: "국내 증시 하루 평균 거래대금", u: "조원", d: 1, M: tovM(), sec: "🏦 증권", rel: /증권/, day: "", src: `${TOV.src} · 이번 달은 지금까지 평균`, go: ["#industry", "tov"], pill: tovPill(), extra: tovDaily() }] : []),
   ].map((r) => ({ ...r, g: gOf(r), s: trendOf(r.M) })).filter((r) => r.s?.k);
 }
 const trDec = (v) => (v >= 100 ? 0 : v >= 10 ? 1 : 2);
@@ -6527,9 +6529,9 @@ function ySpark(ms, lab) {  // 오른쪽 작은 막대 12칸 (위 빨강 = 1년 
 function trendRow(r, isNew) {
   const s = r.s, [ic, lab] = TR_L[s.k], spark = ySpark(Array.from({ length: 12 }, (_, i) => s.yoys(ymAdd(s.L, i - 11))), "최근 12개월 전년 대비");
   const ch = trChg(s), big = Math.abs(ch) >= 10, chP = big ? ` <span class="pill ${ch > 0 ? "kup b5u" : "kdn b5d"}" style="font-weight:700">${ch > 0 ? "📈 빨라짐" : "📉 느려짐"} ${sg(ch, 0).replace("%", "%p")}</span>` : "";
-  return `<details class="fvt" style="border-top:1px solid var(--border);padding:8px ${big ? "6px" : "0"}${big ? `;background:${ch > 0 ? "rgba(214,59,59,.08)" : "rgba(47,111,219,.09)"};border-left:4px solid ${ch > 0 ? "var(--bad-ink)" : "#2a5fb0"}` : ""}"><summary style="cursor:pointer">${spark}<b>${ic} ${esc(r.t)}</b>${chP}${r.g ? ` <span class="src">${FG[r.g]}</span>` : ""}${isNew ? ` <span class="pill red">🆕 ${+r.day.slice(5, 7)}/${+r.day.slice(8)} 나옴</span>` : r.day ? ` <span class="src">· ${+r.day.slice(5, 7)}/${+r.day.slice(8)} 나옴</span>` : ""}
+  return `<details class="fvt" style="border-top:1px solid var(--border);padding:8px ${big ? "6px" : "0"}${big ? `;background:${ch > 0 ? "rgba(214,59,59,.08)" : "rgba(47,111,219,.09)"};border-left:4px solid ${ch > 0 ? "var(--bad-ink)" : "#2a5fb0"}` : ""}"><summary style="cursor:pointer">${spark}<b>${ic} ${esc(r.t)}</b>${chP}${r.pill || ""}${r.g ? ` <span class="src">${FG[r.g]}</span>` : ""}${isNew ? ` <span class="pill red">🆕 ${+r.day.slice(5, 7)}/${+r.day.slice(8)} 나옴</span>` : r.day ? ` <span class="src">· ${+r.day.slice(5, 7)}/${+r.day.slice(8)} 나옴</span>` : ""}
     <div class="src" style="margin-top:2px">${s.L.slice(2, 4)}년 ${+s.L.slice(5)}월 <b>${n(s.v, r.d ?? trDec(s.v))}${esc(r.u)}</b> · 1년 전보다 <b class="${kcol(s.yoy)}">${sg(s.yoy)}</b> · 최근 3개월 <b class="${kcol(s.g3)}">${sg(s.g3)}</b>${s.g3p != null ? ` (그 앞 3개월 ${sg(s.g3p)})` : ""} → <b>${lab}</b></div></summary>
-    ${r.k === "in" ? tourDash() : ""}${trendChart(r)}${r.long ? trendLong(r) : ""}<div class="note src">출처: ${esc(r.src)}${r.day ? ` · ${esc(r.day)} 나옴` : ""} · <a href="${r.go[0]}" ${r.go[1] === "expw" ? `onclick="GOTO='expw'"` : `data-kc="${esc(r.go[1])}"`}>자세한 그림 →</a></div></details>`;
+    ${r.k === "in" ? tourDash() : ""}${trendChart(r)}${r.extra || ""}${r.long ? trendLong(r) : ""}<div class="note src">출처: ${esc(r.src)}${r.day ? ` · ${esc(r.day)} 나옴` : ""} · <a href="${r.go[0]}" ${r.go[1] === "expw" ? `onclick="GOTO='expw'"` : `data-kc="${esc(r.go[1])}"`}>자세한 그림 →</a></div></details>`;
 }
 async function trendBoardHTML(onlyNew = false) {  // (trendHTML 은 종목 상세의 다른 함수 — 이름 겹치지 않게) · onlyNew = 🌐 전체 탭: 최근 7일 새 숫자 줄만
   await essGet();
@@ -6538,6 +6540,7 @@ async function trendBoardHTML(onlyNew = false) {  // (trendHTML 은 종목 상�
   const today = kstToday(), isNew = (r) => !!r.day && (Date.parse(today) - Date.parse(r.day)) / 864e5 <= 7, GO = { 보유: 0, 관심: 1, 공동: 2, "": 3 };
   await liGet();
   await keyLoad();  // 🇪🇺 유럽 BEV 줄 = keychart.yaml 'eu-bev' 카드 숫자
+  await tovGet();  // 🏦 증시 거래대금 줄
   if (!FEB) { try { FEB = await (await fetch("data/fe_backlog.json?t=" + Date.now(), { cache: "no-store" })).json(); } catch (_) { FEB = {}; } }  // 📶 BB 판에 국내 장비 8곳
   const rows = trendRows().sort((a, b) => Math.abs(trChg(b.s)) - Math.abs(trChg(a.s)) || (b.day || "").localeCompare(a.day || "") || GO[a.g] - GO[b.g]), cnt = (k) => rows.filter((r) => r.s.k === k).length, nw = rows.filter(isNew);
   if (onlyNew) return nw.length ? `<h3>📊 새로 나온 달별 숫자 <span class="src">최근 7일 · 📡 신호 탭 추세판에서 · 줄을 누르면 막대</span></h3><div class="card" style="margin-bottom:14px">${nw.map((r) => trendRow(r, true)).join("")}</div>` : "";
@@ -6603,6 +6606,34 @@ function essHTML() {
       ${ESS.alone ? `<li>⚡ 발전소 없이 전력망에 바로 붙는 독립형(Stand-alone): ${mo}월 ${n(ESS.alone[0], 1)}GWh (${sg(ESS.alone[1], 0)}) · 누적 ${n(ESS.alone[2], 1)}GWh (${sg(ESS.alone[3], 0)})</li>` : ""}
       <li>⚠ 한 달 숫자는 크게 튀어요 (연말·분기 말에 몰림). 하나증권은 "지난 달 숫자가 나중에 크게 고쳐지는 일이 많다"며 두 달 늦게 내요${ESS.rev ? ` · 이번 호에서 ${+ESS.rev.ym.slice(5)}월 ${n(ESS.rev.was, 1)} → ${n(ESS.rev.now, 1)}GWh 로 고쳐짐` : ""}</li></ul>
     <div class="note src">출처: ${esc(ESS.src || "")} · ${ESS.rep?.u ? `<a href="${esc(ESS.rep.u)}" target="_blank" rel="noopener">${esc(ESS.rep.t || "원문")} (하나증권 PDF)</a> · ` : ""}새 호가 나오면 자동으로 바뀜 (다음 = ${mo % 12 + 1}월치, 두 달 뒤 중순쯤) · 달별 막대는 PDF 그림에서 읽은 값이라 ±0.1GWh 차이가 날 수 있어요</div></div>`;
+}
+// 🏦 국내 증시 하루 평균 거래대금 (사용자 12/14 현대차증권 '국내 증시 일평균거래대금 추이' 그림 + "증권 산업에 넣고 추세 데이터로 계속 트래킹 · 거래대금이 늘고 반등 신호 보이면 언급")
+//   data/turnover.json ← collector/turnover.py (다음 금융 일별, 하루 두 번) · 반등 신호 = 20일 평균이 60일 평균 아래 20거래일 넘게 있다가 위로 (sig.on) → 추세판·🏭 산업 🏦 증권·🔔 새 소식
+let TOV = null;
+async function tovGet() { if (!TOV) { try { TOV = await (await fetch("data/turnover.json?t=" + Date.now(), { cache: "no-store" })).json(); } catch (_) { TOV = {}; } } return TOV; }
+const tovM = () => Object.fromEntries((TOV?.m || []).map((r) => [r[0], +(r[1] + r[2]).toFixed(2)]));
+const tovNow = (s) => (s.on ? `🔔 <b>반등 신호</b> (${+s.on.slice(5, 7)}/${+s.on.slice(8)}부터): 20일 평균 ${n(s.m20, 1)}조가 60일 평균 ${n(s.m60, 1)}조 위로 올라섬 — 줄던 거래가 다시 늘기 시작한 자리`
+  : `⏳ 반등 신호 아직: 20일 평균 ${n(s.m20, 1)}조 ${s.up ? `> 60일 평균 ${n(s.m60, 1)}조 (이미 늘던 중 — 새 반등 자리는 아님)` : `< 60일 평균 ${n(s.m60, 1)}조 (아직 줄어드는 쪽)`}`);
+const tovPill = () => { const s = TOV?.sig; return !s ? "" : s.on ? ` <span class="pill red" style="font-weight:700">🔔 반등 신호 ${+s.on.slice(5, 7)}/${+s.on.slice(8)}</span>` : ` <span class="src">· 반등 신호 아직</span>`; };
+function tovDaily() {  // 최근 하루 거래대금 막대 + 20일·60일 평균 선 (앞 60일은 평균 계산에만)
+  const d = TOV?.d || [], t = d.map((r) => r[1] + r[2]), K = Math.min(70, t.length - 59);
+  if (K < 10) return "";
+  const I = Array.from({ length: K }, (_, j) => t.length - K + j), ma = (k, i) => t.slice(i - k + 1, i + 1).reduce((a, b) => a + b, 0) / k;
+  return `<div style="max-width:680px;margin-top:6px">${lineChart({ t: `하루 거래대금 — 최근 ${K}거래일 (코스피+코스닥, 조원)`, labels: I.map((i) => d[i][0]), zero: true, fl: (v) => n(v, 0),
+    tick: (j) => ((K - 1 - j) % 20 === 0 ? `${+d[I[j]][0].slice(5, 7)}/${+d[I[j]][0].slice(8)}` : ""),
+    s: [{ n: "하루", v: I.map((i) => t[i]), col: "var(--muted)", bar: true }, { n: "20일 평균", v: I.map((i) => ma(20, i)), col: "var(--s1)" }, { n: "60일 평균", v: I.map((i) => ma(60, i)), col: "var(--s3)", dash: true }] })}
+    ${TOV.sig ? `<div class="src" style="margin:2px 4px">${tovNow(TOV.sig)}</div>` : ""}</div>`;
+}
+function tovHTML() {  // 🏭 산업 탭 🏦 증권 칸 맨 위
+  const m = TOV?.m || [];
+  if (m.length < 13) return "";
+  const M = tovM(), ks = Object.keys(M), L = ks.at(-1), pk = ks.reduce((a, k) => (M[k] > M[a] ? k : a), ks[0]), mom = M[ymAdd(L, -1)] ? (M[L] / M[ymAdd(L, -1)] - 1) * 100 : null;
+  const ym = (k) => `${k.slice(2, 4)}년 ${+k.slice(5)}월`, tr = trendOf(M);
+  return `<div class="card" style="margin-top:8px" id="kc-tov" data-jump="tov" data-jname="🏦 증시 거래대금"><div class="chart-title"><b>🏦 국내 증시 하루 평균 거래대금 (코스피 + 코스닥)</b> <span class="src">매일 자동 · ${esc(TOV.updated_at || "")}${tr?.k ? ` · ${TR_L[tr.k][0]} ${TR_L[tr.k][1]}` : ""}</span></div>
+    <div class="kidbox">🐣 거래대금 = 하루에 주식을 사고판 돈을 모두 더한 값이에요. 증권사는 거래가 많을수록 수수료를 많이 벌어서, 거래대금은 증권사의 '손님 수'와 같아요. ${ym(L)}${m.at(-1)[3] < 15 ? " (지금까지)" : ""} 하루 평균 <b>${n(M[L], 1)}조원</b> — 가장 많았던 ${ym(pk)} ${n(M[pk], 1)}조원의 <b>${n((M[L] / M[pk]) * 100, 0)}%</b> · 지난달보다 <b class="${kcol(mom)}">${sg(mom)}</b>${TOV.sig ? `<br>${tovNow(TOV.sig)}` : ""}</div>
+    ${keyChart({ t: "하루 평균 거래대금 (달마다, 조원)", q: ks.map((k) => `${k.slice(2, 4)}.${+k.slice(5)}`), bars: [{ n: "코스피", v: m.map((r) => r[1]) }, { n: "코스닥", v: m.map((r) => r[2]) }], u: "조원", d: 1, every: 3, endOnly: true, col: ["var(--s1)", "var(--s3)"] })}
+    ${tovDaily()}
+    <div class="note src">반등 신호 규칙: 하루 거래대금의 20일 평균이 60일 평균 아래에 20거래일 넘게 있다가 위로 올라선 날 → 📡 신호 탭 추세판 · 🔔 새 소식에 알림 · 우리 증권 종목 = ⭐ <a href="#stock/039490">키움증권</a> (차트 신호는 <a href="#masig">📶 차트 신호</a>) · ETF·NXT(대체거래소) 거래는 따로 안 셈 — 현대차증권 그림의 진한 파랑(KRX 코스피)·회색(KRX 코스닥) 막대와 같은 범위 · 출처: ${esc(TOV.src || "")} · 사고팔라는 신호가 아니라 업황 확인용</div></div>`;
 }
 document.addEventListener("toggle", (e) => {  // 접힌 채 그린 Chart.js 그림은 크기가 0 → 산업 탭 칸을 펼칠 때 다시 맞춤 (toggle 은 capture 로)
   if (e.target.matches?.(".indsec") && e.target.open) charts.forEach((c) => { if (e.target.contains(c.canvas)) c.resize(); });
@@ -7701,6 +7732,7 @@ async function loadIndustry() {
   await essGet();
   if (!FEB) { try { FEB = await (await fetch("data/fe_backlog.json?t=" + Date.now(), { cache: "no-store" })).json(); } catch (_) { FEB = {}; } }
   await srGet();
+  await tovGet();  // 🏦 증권 칸 거래대금
   // 업종별로 한 칸씩 (2026-11-01 사용자 요청) — 맨 위 이름 목록을 누르면 그 업종 칸으로 · 🗺 시장 그룹판·🔭 차트 스캔은 📈 차트 탭
   const K = KEYC?.industry || {}, used = new Set(), key = (k) => { if (!K[k]) return ""; used.add(k); return keyGroup(k, K[k]); };
   const xpL = (k, t) => `<div class="note" style="margin-top:8px"><a href="#exports" data-kc="xp-${k}">📦 ${t} (1~10일 잠정 · 월별 · 나라별, 1개월~전체) → 수출입 탭</a></div>`;  // 11/11 수출입 탭으로 옮김
@@ -7708,7 +7740,7 @@ async function loadIndustry() {
     ["🍜 라면·음식료", () => key("음식료") + consSec(["음식료"]) + xpL("ramen", "라면 수출") + expHTML("food")],
     ["💾 반도체", () => memIndHTML() + `<div class="note" style="margin-top:8px">💾 D램 칩·모듈 현물 가격은 <a href="#signal">📡 신호 탭</a>에서 매일 추적해요 (사용자 11/30).</div>` + `<div class="card" style="margin-top:8px">${cycHTML("005930")}${cycHTML("000660")}</div>` + idxPeCard("SOX") + consSec(["반도체"]) + expHTML("tech") + key("반도체")], ["🔧 전공정", () => idxPeCard("반도체장비") + febHTML() + key("전공정")], ["⚡ 전력기기", () => consSec(["전력기기"]) + expHTML("power") + bbHTML("전력기기")], ["🔋 2차전지·ESS", () => essHTML() + liHTML() + consSec(["2차전지", "ESS"]) + key("2차전지")], ["🧱 기판·CCL", () => cmp3HTML() + consSec(["기판"]) + key("기판") + gpeCard("CCL·기판")],
     ["🛡 방산", () => consSec(["방산"]) + key("방산") + gpeCard("방산") + defenseHTML()], ["🤖 AI·빅테크", () => gpeCard("M7") + key("AI 자금줄") + capexHTML()],
-    ["🏬 백화점", () => key("백화점") + consSec(["유통"]) + gpeCard("백화점")], ["🎤 엔터", () => key("엔터")], ["🚗 자동차", () => autosalesHTML() + consSec(["자동차"]) + key("자동차") + expHTML("car") + gpeCard("자동차")], ["🦾 로봇", () => key("로봇") + gpeCard("로봇")]]
+    ["🏬 백화점", () => key("백화점") + consSec(["유통"]) + gpeCard("백화점")], ["🏦 증권", () => tovHTML() + consSec(["증권"]) + key("증권")], ["🎤 엔터", () => key("엔터")], ["🚗 자동차", () => autosalesHTML() + consSec(["자동차"]) + key("자동차") + expHTML("car") + gpeCard("자동차")], ["🦾 로봇", () => key("로봇") + gpeCard("로봇")]]
     .map(([t, f]) => [t, (SR.sec || []).filter((s) => s.ind && t.includes(s.ind)).map((s) => srCard(s, false)).join("") + f()]);  // 🏁 시총 순위 = 업종 칸 맨 위 (sector_rank.yaml ind)
   // 🏁 전 업종 24장은 📡 신호 탭 카드와 똑같아서 뺌 (사용자 11/29 "중복 제외") — 여기엔 업종 칸 맨 위 그 업종 표만 + 신호 탭으로 가는 줄
   if ((SR.sec || []).length) secs.push(["🏁 업종 시총 순위 (전 업종)", `<div class="note"><a href="#signal">24개 업종 시총 순위표는 📡 신호 탭 '🏁 업종 시총 순위 변화' 카드에 모아 뒀어요 →</a> <span class="src">우리 업종 표는 위 업종 칸마다 맨 위에 있어요</span></div>`]);

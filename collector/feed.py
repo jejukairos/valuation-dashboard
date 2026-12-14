@@ -280,6 +280,11 @@ def build(today=None, days=DAYS, git=True):
     for e in _j("ma_signals").get("pbl") or []:
         if (e.get("d") or "") >= cut and not e.get("seed") and e.get("code") in S:
             items.append({"d": e["d"], "hm": "", "code": e["code"], "name": S[e["code"]][0], "g": S[e["code"]][1], "k": "🧲 일봉 눌림", "t": e.get("t", ""), "go": "#masig", "hl": 1})
+    # 🏦 증시 거래대금 반등 (turnover.py sig.on = 20일 평균이 60일 평균 아래 20거래일 넘게 있다가 위로) — 사용자 12/14 "거래대금이 늘고 반등 신호 보이면 언급" → 키움증권(증권) 줄, 노란 칸
+    tv, kw = _j("turnover").get("sig") or {}, "039490"
+    if (tv.get("on") or "") >= cut:
+        items.append({"d": tv["on"], "hm": "", "code": kw if kw in S else "", "name": S.get(kw, ("", ""))[0], "g": S.get(kw, ("", "공통"))[1], "k": "🏦 거래대금 반등", "go": "#industry", "hl": 1,
+                      "t": f"국내 증시 하루 거래대금 20일 평균 {tv['m20']:.1f}조가 60일 평균 {tv['m60']:.1f}조 위로 — 줄던 거래가 다시 늘기 시작 (증권사 수수료 업황)"})
     # 🧭 섹터 단계 바뀜 (sector_rank.py phase: sec[].ph.h = 최근 15거래일 단계 · phd = 그 날짜) — 사용자 12/4 "계속 트래킹 · 바뀌면 바뀌는 대로" → 하루 한 줄, 주도주·턴어라운드·하락 중으로 간 업종만
     PD, PHN = _j("sector_rank").get("phd") or [], {"lead": "🚀 주도주로", "turn": "🌱 턴어라운드로", "down": "📉 하락 중으로"}
     for j in range(-1, -len(PD), -1):
