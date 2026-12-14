@@ -4912,28 +4912,26 @@ function feedEst(ys, inl) {
   const pc = (a, b, p) => (a && b && a > 0 && b > 0 && a !== b ? ` <b class="${b > a ? "up" : "dn"}">(${b > a ? "+" : ""}${n(p ?? (b / a - 1) * 100, 1)}%)</b>` : a === b ? ' <span class="src">(그대로)</span>' : "");
   const fm = (a) => (a || "").replace(/투자증권|금융투자|증권/g, "");  // 'LS증권' ↔ 와이즈리포트 'LS'
   const body = (x) => {
-    const y0 = (x.t.match(/^(\d+)년/) || [])[1], cd = x.cd || x.d, kr = x.un !== "$", hk = (REPS?.stocks?.find((s) => s.code === x.code)?.list || []);
-    // 바뀐 날 앞뒤 3일 리포트만 (사용자 12/8 "12/8 에 11/12·10/29 리포트는 의미 없어 — 이렇게는 안 했으면")
-    const R = (x.reps || hk.map((r) => ({ d: r.d, firm: r.firm, who: r.who, t: r.t, rating: r.rating, tp: r.tp ? n(r.tp) : "", tp_chg: r.tp_dir ? `목표주가 ${r.tp_dir}` : "" }))).filter((r) => r.firm !== "해당기업" && Math.abs(dd(cd, r.d)) <= 3).slice(0, 6);
-    const rep = (r) => { const h = hk.find((k) => k.d === r.d && fm(k.firm) === fm(r.firm)), g = dd(cd, r.d);
-      return `<li><b>${md(r.d)} ${esc(r.firm)}</b>${r.who ? ` <span class="src">${esc(r.who)}</span>` : ""} · ${esc(r.rating || "의견 없음")}${r.tp ? ` · 목표가 <b>${kr ? `${esc(r.tp)}원` : `$${esc(r.tp)}`}</b>` : ""}${r.tp_chg && r.tp_chg !== "목표주가 없음" ? ` <span class="src">(${esc(r.tp_chg)})</span>` : ""}
-        <span class="src">· ${g === 0 ? "바뀐 날 당일" : g > 0 ? `바뀐 날 ${g}일 전` : `바뀐 날 ${-g}일 뒤`}</span>${r.t ? `<br>“${esc(r.t)}”` : ""}${r.sum && r.sum !== "▶" ? `<div class="src">${esc(r.sum)}</div>` : ""}${h?.u ? ` <a href="${esc(h.u)}" target="_blank" rel="noopener">📄 원문 PDF</a>` : ""}</li>`; };
+    const y0 = (x.t.match(/^(\d+)년/) || [])[1], kr = x.un !== "$";
     return `<div style="margin:4px 0 2px 2px;font-size:13.5px;line-height:1.6">
       <div>📊 <b>해마다</b> (1주 전 → 지금): ${Object.entries(x.yrs || {}).map(([y, [a, b]]) => `<span style="white-space:nowrap${y === y0 ? ";font-weight:700" : ""}">${y}년 ${fv(x, a)} → ${fv(x, b)}${pc(a, b, y === y0 ? P(x) : null)}</span>`).join(" · ") || "-"}</div>
-      <div>🔎 <b>어디 숫자?</b> ${kr ? "와이즈리포트(에프앤가이드) 컨센서스 — 네이버 증권 '종목분석 → 컨센서스'와 같은 평균 숫자" : "야후 파이낸스 컨센서스 — 여러 증권사 EPS 예상의 평균"} · <b>어느 증권사가 바꿨는지는 공개되지 않아요.</b>
-        ${R.length ? `바뀐 날(${md(cd)}) 앞뒤 3일에 나온 리포트:` : `바뀐 날(${md(cd)}) 앞뒤 3일에 새 리포트도 없어요 — 리포트 없이 예상 숫자만 고쳤거나, 오래된 예상이 평균에서 빠져도 이렇게 바뀌어요.`}</div>
-      ${R.length ? `<ul class="irl" style="margin:2px 0">${R.map(rep).join("")}</ul>${kr ? `<div class="src">📄 원문 PDF 는 증권사가 공개한 것만 · 출처: <a href="https://navercomp.wisereport.co.kr/v2/company/c1080001.aspx?cmp_cd=${esc(x.code)}" target="_blank" rel="noopener">와이즈리포트 '최근 리포트' 표</a></div>` : ""}` : ""}
+      <div>🔎 <b>어디 숫자?</b> ${kr ? "와이즈리포트(에프앤가이드) 컨센서스 — 네이버 증권 '종목분석 → 컨센서스'와 같은 평균 숫자" : "야후 파이낸스 컨센서스 — 여러 증권사 EPS 예상의 평균"} · 어느 증권사가 바꿨는지는 공개되지 않아서, 위에 바뀐 날 앞뒤 3일 리포트를 모아 둬요.${kr ? ` <a href="https://navercomp.wisereport.co.kr/v2/company/c1080001.aspx?cmp_cd=${esc(x.code)}" target="_blank" rel="noopener">와이즈리포트 '최근 리포트' 표</a>` : ""}</div>
       <div><a href="${esc(x.go || "#")}">종목 상세 📈 이익 추정치 흐름 그림 →</a></div></div>`;
   };
-  // 사용자 12/10 "어떤 증권사에서 얼마나 올렸는지" → 바뀐 날 앞뒤 3일 리포트의 증권사 + 그 리포트의 이익 추정 숫자(요약에 있으면)를 접지 않고 바로
+  // 🔎 바뀐 날 앞뒤 3일 리포트 — 증권사마다 한 줄 (사용자 12/14 "'그 무렵 리포트' 너무 헷갈려 — 배치·내용 다시": 한 문장에 이어 붙이던 것 →
+  //   같은 방향(내림이면 목표가·이익 추정 하향)인 리포트를 위에 색으로, 이익 추정은 첫 마디만, 목표가는 ▲▼＝ 화살표로)
   const who = (x) => {
-    const cd = x.cd || x.d, S = REPS?.stocks?.find((s) => s.code === x.code), mk = S?.market || mktOf(x.code);
-    const A = [...repMerge(x.code, S).map((r) => ({ d: r.d, firm: r.firm, who: r.who || r.dg?.who, tp: r.tp ? tpTxt(r.tp, mk) : "", dir: r.dir, est: r.dg?.est || r.note?.eps || "" })),
+    const cd = x.cd || x.d, S = REPS?.stocks?.find((s) => s.code === x.code), mk = S?.market || mktOf(x.code), up = P(x) > 0;
+    const A = [...repMerge(x.code, S).map((r) => ({ d: r.d, firm: r.firm, who: r.who || r.dg?.who, tp: r.tp ? tpTxt(r.tp, mk) : "", dir: r.dir, est: r.dg?.est || r.note?.eps || "", u: r.u || r.tu || r.links?.[0]?.u })),
       ...(x.reps || []).map((r) => ({ d: r.d, firm: r.firm, who: r.who, tp: r.tp ? (x.un === "$" ? `$${r.tp}` : `${r.tp}원`) : "", dir: /상향/.test(r.tp_chg) ? "상향" : /하향/.test(r.tp_chg) ? "하향" : /변동없음/.test(r.tp_chg) ? "유지" : "", est: "" }))]
-      .filter((r) => r.firm && r.firm !== "해당기업" && Math.abs(dd(cd, r.d)) <= 3).sort((a, b) => (b.est ? 1 : 0) - (a.est ? 1 : 0) || Math.abs(dd(cd, a.d)) - Math.abs(dd(cd, b.d)));
+      .filter((r) => r.firm && r.firm !== "해당기업" && Math.abs(dd(cd, r.d)) <= 3);
+    const dirOf = (r) => (/하향/.test(r.est) || r.dir === "하향" ? "하향" : /상향/.test(r.est) || r.dir === "상향" ? "상향" : ""), same = (r) => dirOf(r) === (up ? "상향" : "하향");
+    A.sort((a, b) => same(b) - same(a) || (b.est ? 1 : 0) - (a.est ? 1 : 0) || Math.abs(dd(cd, a.d)) - Math.abs(dd(cd, b.d)));
     const L = A.filter((r, i) => A.findIndex((z) => fm(z.firm).slice(0, 2) === fm(r.firm).slice(0, 2)) === i).slice(0, 4);
-    if (!L.length) return `<div class="rpt src">🏦 바뀐 날(${md(cd)}) 앞뒤 3일에 새 리포트 없음 — 리포트 없이 예상 숫자만 고쳤거나, 오래된 예상이 평균에서 빠진 것</div>`;
-    return `<div class="rpt">🏦 <b>그 무렵 리포트</b> ${L.map((r) => `${md(r.d)} <b>${esc(r.firm)}</b>${r.who ? ` <span class="src">${esc(r.who)}</span>` : ""}${r.tp ? ` · 목표가 ${esc(r.tp)}${r.dir ? ` ${esc(r.dir)}` : ""}` : ""}${r.est ? ` · 📈 <b>${esc(r.est)}</b>` : ""}`).join(" · ")}${L.some((r) => r.est) ? "" : ' <span class="src">(증권사별 이익 숫자는 요약에 없어 원문에서 확인 — 와이즈리포트는 평균만 공개)</span>'}</div>`;
+    if (!L.length) return `<div class="rpt src">🔎 바뀐 날(${md(cd)}) 앞뒤 3일에 새 리포트 없음 — 리포트 없이 예상 숫자만 고쳤거나, 오래된 예상이 평균에서 빠진 것</div>`;
+    const ar = (d) => (d === "상향" ? "▲" : d === "하향" ? "▼" : d === "유지" ? "＝" : ""), col = up ? "good" : "bad";
+    return `<div class="rpt" style="margin-top:4px">🔎 <b>바뀐 날(${md(cd)}) 앞뒤 3일 리포트</b> <span class="src">· ${up ? "올린" : "내린"} 쪽 리포트를 위에</span>
+      <ul class="irl" style="margin:2px 0 0">${L.map((r) => `<li${same(r) ? ` style="color:var(--${col}-ink);font-weight:600"` : ""}>${md(r.d)} <b>${esc(r.firm)}</b>${r.who && r.who !== r.firm ? ` <span class="src">${esc(r.who)}</span>` : ""}${r.tp ? ` · 목표가 ${ar(r.dir)}${esc(r.tp)}` : ""}${r.est ? ` · 이익 추정 ${esc(r.est.split(" · ")[0].replace(/\s*이익\s*추정치?/, ""))}` : ""}${r.u ? ` <a href="${esc(r.u)}" target="_blank" rel="noopener" style="font-weight:400">원문</a>` : ""}</li>`).join("")}</ul></div>`;
   };
   const hd = (x, up, inl) => `${inl ? `<span class="pill ${up ? "green" : "red"}">${up ? "📈 이익 추정 올림" : "📉 이익 추정 내림"}</span>` : `<a href="${esc(x.go || "#")}"><b style="font-size:17px">${esc(x.name)}</b></a>`} <b style="font-size:15px;color:var(--${up ? "good" : "bad"}-ink)">${P(x) > 0 ? "+" : ""}${n(P(x), 1)}%</b>${inl ? "" : feedCap(x.code)}`;
   const line = (x, up, inl) => (x.v ? `<details class="fvt" style="margin-top:6px"><summary style="cursor:pointer">${hd(x, up, inl)}
