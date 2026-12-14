@@ -255,6 +255,11 @@ def collect():
     except Exception as e:  # noqa: BLE001
         fails.append(f"maddingStock 대량보유: {str(e)[:50]}")
     b5w = wk5(prev.get("b5w") or [], b5w)
+    try:  # 12/7 부터 채널 글이 비어 보여서 DART 에서 직접 최근 3주 (이번 주는 오늘까지, 돌 때마다 새로) — 사용자 12/14 "매일 서칭해서 최신화"
+        from holders import market5
+        b5w = wk5(b5w, market5())
+    except Exception as e:  # noqa: BLE001
+        fails.append(f"DART 대량보유: {str(e)[:50]}")
     return {"updated_at": now_kst().strftime("%Y-%m-%d %H:%M"), "days": DAYS, "kr": KR_CH, "us": US_CH, "off": OFF,
             "fails": fails[:30], "stocks": out, "peers": peers, "revw": revw, "b5w": b5w}
 

@@ -117,6 +117,63 @@ def company(code):
     return {"series": series, "changes": changes[:30], "recent": recent}
 
 
+# 🏦 시장 전체 운용사 5% 보고 (사용자 12/14 "매일 서칭해서 최신화" — maddingStock 월요일 글이 12/7 부터 빈 글이라 DART 에서 직접)
+REF5 = re.compile(r"연금|공제회|증권|Securities|Morgan\s*Stanley|Goldman|UBS|Citi|Merrill|Nomura|BofA", re.I)  # 참고 = 연기금·증권사
+MGR5 = re.compile(r"자산운용|투자신탁|투자자문|투자일임|운용|Asset|Management|Capital|Invest|Advis|Fund|FIL\b|FIL ?LIMITED|Fidelity|BlackRock|Vanguard|Templeton|Wellington|Norges|Schroder|Lazard|Baillie|GIC|Temasek", re.I)
+FOR5 = re.compile(r"제이피모간|JP모간|JP모건|피델리티|블랙록|골드만|모건스탠리|맥쿼리|씨티|노무라|UBS|뱅가드|슈로더|블랙스톤")  # 한글로 낸 외국 운용사
+
+
+def side5(nm):
+    """보고자 이름 → '참고' (연기금·증권사) · '국내' · '해외' 운용사 · None (회사·개인 등 — 안 셈)."""
+    if REF5.search(nm):
+        return "참고"
+    if not MGR5.search(nm):
+        return None
+    return "국내" if re.search(r"[가-힣]", nm) and not FOR5.search(nm) else "해외"
+
+
+def market5(weeks=3, today=None):
+    """최근 weeks 주 (월~일, 이번 주는 오늘까지) 대량보유 보고 전부 → tg_reports.big5 와 같은 모양 [{wk, d, all_n, n, rows, src: dart, part?}].
+    목록 = list.json (D001), 보고 전·후 % = 회사별 majorstock.json 에서 같은 접수번호 (보유비율 − 증감 = 보고 전, 증감 = 보유비율이면 🆕)."""
+    t = pd.Timestamp(today or now_kst().date())
+    mon0 = t - pd.Timedelta(days=t.weekday())
+    lst, p = [], 1
+    while True:
+        j = HTTP.get("https://opendart.fss.or.kr/api/list.json", params={"crtfc_key": dart_key(), "bgn_de": (mon0 - pd.Timedelta(weeks=weeks - 1)).strftime("%Y%m%d"),
+                     "end_de": t.strftime("%Y%m%d"), "pblntf_detail_ty": "D001", "page_no": p, "page_count": 100}).json()
+        if j.get("status") not in ("000", "013"):
+            raise RuntimeError(j.get("message"))
+        lst += j.get("list") or []
+        if p >= int(j.get("total_page") or 1):
+            break
+        p += 1
+    ms = {}
+    for r in lst:
+        if side5(r.get("flr_nm") or "") and r["corp_code"] not in ms:
+            jj = HTTP.get("https://opendart.fss.or.kr/api/majorstock.json", params={"crtfc_key": dart_key(), "corp_code": r["corp_code"]}).json()
+            ms[r["corp_code"]] = {x["rcept_no"]: x for x in jj.get("list") or []}
+    out = []
+    for k in range(weeks):
+        a = mon0 - pd.Timedelta(weeks=k)
+        b, L = a + pd.Timedelta(days=6), []
+        W = [r for r in lst if a.strftime("%Y%m%d") <= r["rcept_dt"] <= b.strftime("%Y%m%d")]
+        for r in W:
+            s, x = side5(r.get("flr_nm") or ""), ms.get(r["corp_code"], {}).get(r["rcept_no"])
+            if not s or not x or num(x.get("stkrt")) is None:
+                continue
+            aft, ch = num(x["stkrt"]), num(x.get("stkrt_irds")) or 0
+            L.append({k2: v for k2, v in {"s": s, "m": r["flr_nm"].strip(), "n": r["corp_name"], "a": None if abs(aft - ch) < 0.01 else round(aft - ch, 2), "b": aft,
+                                          "d": f"{int(r['rcept_dt'][4:6])}/{int(r['rcept_dt'][6:])}", "x": re.sub(r"\s+", " ", x.get("report_resn") or "").strip(" -")[:30],
+                                          "u": f"https://dart.fss.or.kr/dsaf001/main.do?rcpNo={r['rcept_no']}"}.items() if v not in (None, "")})
+        part = b > t
+        if part and not L:  # 월요일 아침처럼 이번 주 보고가 아직 없으면 지난주가 맨 위
+            continue
+        out.append({"wk": f"{a.month}/{a.day}~{b.month}/{b.day}", "d": (t if part else b + pd.Timedelta(days=1)).strftime("%Y-%m-%d"), "all_n": len(W),
+                    "n": sum(1 for x in L if x["s"] != "참고"), "rows": L, "src": "dart", "upd": now_kst().strftime("%m/%d %H:%M"),
+                    "u": "https://dart.fss.or.kr/dsab007/main.do", **({"part": 1} if part else {})})
+    return out
+
+
 def collect():
     out = {}
     sy = load_yaml("stocks.yaml")
@@ -137,3 +194,38 @@ def collect():
     REPORT.success("주요 주주 지분 변화")
     return {"updated_at": now_kst().strftime("%Y-%m-%d %H:%M"), "companies": out,
             "source": "OpenDART 주식등의 대량보유상황보고 (5% 이상 주주, 1%p 이상 변동 시 공시)"}
+
+
+def _test():
+    """python holders.py --test — DART 없이 가짜 응답으로 market5 · side5 확인."""
+    assert [side5(x) for x in ("미래에셋자산운용", "FIL LIMITED", "국민연금공단", "J.P.Morgan Securities plc", "제이피모간자산운용코리아", "홍길동", "삼성전자")] == ["국내", "해외", "참고", "참고", "해외", None, None]
+    import os
+    os.environ.setdefault("DART_KEY", "test")
+
+    class R:
+        def __init__(s, j):
+            s.j = j
+
+        def json(s):
+            return s.j
+    L = [{"corp_code": "1", "corp_name": "가회사", "flr_nm": "미래에셋자산운용", "rcept_no": "a1", "rcept_dt": "20261208"},
+         {"corp_code": "2", "corp_name": "나회사", "flr_nm": "FIL LIMITED", "rcept_no": "b1", "rcept_dt": "20261214"},
+         {"corp_code": "3", "corp_name": "다회사", "flr_nm": "홍길동", "rcept_no": "c1", "rcept_dt": "20261209"}]
+    M = {"1": [{"rcept_no": "a1", "stkrt": "5.10", "stkrt_irds": "0.28", "report_resn": "단순투자"}], "2": [{"rcept_no": "b1", "stkrt": "5.08", "stkrt_irds": "5.08"}]}
+    old, calls = HTTP.get, []
+    HTTP.get = lambda u, params=None, **k: (calls.append(u), R({"status": "000", "total_page": 1, "list": L}) if "list.json" in u else R({"status": "000", "list": M[params["corp_code"]]}))[1]
+    try:
+        w = market5(2, "2026-12-14")
+    finally:
+        HTTP.get = old
+    assert [x["wk"] for x in w] == ["12/14~12/20", "12/7~12/13"] and w[0].get("part") and not w[1].get("part") and w[1]["d"] == "2026-12-14", w
+    assert w[0]["rows"][0]["s"] == "해외" and "a" not in w[0]["rows"][0] and w[0]["rows"][0]["b"] == 5.08, w[0]  # 🆕 새로 5%
+    assert w[1]["all_n"] == 2 and w[1]["n"] == 1 and w[1]["rows"][0]["a"] == 4.82 and w[1]["rows"][0]["d"] == "12/8", w[1]  # 홍길동 = 안 셈
+    assert sum("majorstock" in c for c in calls) == 2  # 회사·개인 보고는 회사별 조회도 안 함
+    print("ok")
+
+
+if __name__ == "__main__":
+    import sys
+    if "--test" in sys.argv:
+        _test()

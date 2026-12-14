@@ -9449,15 +9449,17 @@ async function big5HTML() {
   const dup = (r) => mine.some((x) => x.name === r.n && x.t.includes(`${(+r.b).toFixed(2)}%`));  // 위 ⭐ 칸(DART)에 같은 보고가 있으면 아래에선 뺌 — 7일 밖이라 ⭐ 에 없는 건 그대로
   const row = (r) => { const k = kind(r), c = MY.get(r.n), col = k < 2 ? "kup b5u" : k === 2 ? "kdn b5d" : "";  // 사용자 12/5 "늘리는 것과 줄이는 것 색으로 차이" (한국식: 빨강 = 늘림 · 파랑 = 줄임, 옅은 칸 색까지)
     return `<div style="margin-top:4px">${c ? `${GTAG[grp(c)] || "⭐"}<a href="#stock/${esc(c.code)}"><b>${esc(r.n)}</b></a>` : `<b>${esc(r.n)}</b>`} <b class="${col}">${k === 0 ? `🆕 ${n(r.b, 2)}%` : `${k === 1 ? "▲" : k === 2 ? "▼" : ""} ${n(r.a, 2)} → ${n(r.b, 2)}%${r.b < 5 && k === 2 ? " (5% 아래로)" : ""}`}</b>
-      <span class="src">${esc(short(r.m))}${r.d ? ` · ${esc(r.d)}` : ""}${r.x ? ` · ${esc(r.x)}` : ""}</span></div>`; };
+      <span class="src">${esc(short(r.m))}${r.d ? ` · ${esc(r.d)}` : ""}${r.x ? ` · ${esc(r.x)}` : ""}${r.u ? ` · <a href="${esc(r.u)}" target="_blank" rel="noopener">공시</a>` : ""}</span></div>`; };
   const SIDE = [["국내", "🇰🇷 국내 운용사"], ["해외", "🌍 해외 운용사"], ["참고", "🏛 참고 — 연기금·해외 증권사"]];
   const body = (w, hideMine) => { const R = (w.rows || []).filter((r) => !(hideMine && dup(r))), all = (w.rows || []).filter((r) => r.s !== "참고");
     const cnt = [0, 1, 2].map((k) => all.filter((r) => kind(r) === k).length), out = all.filter((r) => kind(r) === 2 && r.b < 5).length;
     return `<div class="note" style="margin:6px 0">운용사 보고 <b>${w.n ?? "-"}건</b> <span class="src">(전체 5% 보고 ${n(w.all_n)}건 가운데)</span> · <b class="kup b5u">🆕 새로 5% 넘김 ${cnt[0]}</b> · <b class="kup b5u">▲ 늘림 ${cnt[1]}</b> · <b class="kdn b5d">▼ 줄임 ${cnt[2]}</b>${out ? ` <span class="src">(그중 5% 아래로 ${out})</span>` : ""}</div>
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin:6px 0">${SIDE.map(([s, h]) => { const L = R.filter((r) => r.s === s).sort((a, b) => kind(a) - kind(b));
         return L.length ? `<div style="flex:1 1 250px;border:1px solid var(--border);border-radius:10px;padding:8px 12px"><b style="font-size:15px">${h}</b> <span class="src">${L.length}건</span>${L.map(row).join("")}</div>` : ""; }).join("")}</div>`; };
-  const w = W[0], hd = (x) => `${esc(x.wk)} 접수 <span class="src">${mdDay(x.d)} 글 · <a href="${esc(x.u)}" target="_blank" rel="noopener">원문</a></span>`;
-  return `<div class="card" style="margin-bottom:10px"><div class="chart-title"><b>🏦 운용사 5% 대량보유 — 누가 새로 담고 덜어냈나</b> <span class="src">${hd(w)} · 매주 월요일 아침</span></div>
+  // 12/14 "매일 서칭해서 최신화" → src: dart = DART 공시에서 직접 (holders.market5, 하루 여러 번 · 이번 주는 오늘까지) · 그 전 주들은 채널 글
+  const w = W[0], hd = (x) => (x.src === "dart" ? `${esc(x.wk)} 접수${x.part ? " (이번 주 · 오늘까지)" : ""} <span class="src">DART 공시에서 직접 · ${esc(x.upd || "")} 기준</span>`
+    : `${esc(x.wk)} 접수 <span class="src">${mdDay(x.d)} 글 · <a href="${esc(x.u)}" target="_blank" rel="noopener">원문</a></span>`);
+  return `<div class="card" style="margin-bottom:10px"><div class="chart-title"><b>🏦 운용사 5% 대량보유 — 누가 새로 담고 덜어냈나</b> <span class="src">${hd(w)} · ${w.src === "dart" ? "매일 여러 번 새로" : "매주 월요일 아침"}</span></div>
     <div class="kidbox" style="margin:4px 0;font-size:13px">🐣 한 회사 주식을 <b>5% 넘게</b> 가진 투자자는 처음 넘을 때와 <b>1%p 넘게</b> 바뀔 때마다 공시해야 해요. 그래서 큰 운용사가 어떤 종목을 <b>새로 담고 덜어냈는지</b> 한 주 단위로 볼 수 있어요. 보고는 5일 안에 하면 돼서 실제 매매보다 며칠 늦어요.</div>
     <div class="note">⭐ <b>내 종목 (최근 7일)</b> <span class="src">DART 보고 전부 — 운용사가 아닌 곳, 채널 글에 없는 것도</span>${mine.length ? mine.map((x) => `<div style="margin-top:3px">${GTAG[x.g] || ""}<a href="#stock/${esc(x.code)}"><b>${esc(x.name)}</b></a> <span class="${x.bad ? "kdn b5d" : "kup b5u"}">${esc(x.t)}</span> <span class="src">${mdDay(x.d)}${x.u ? ` · <a href="${esc(x.u)}" target="_blank" rel="noopener">공시</a>` : ""}</span></div>`).join("") : ' <span class="src">— 이번 주 내 종목에 5% 보고 없음</span>'}</div>
     ${body(w, true)}
