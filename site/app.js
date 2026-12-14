@@ -5592,6 +5592,7 @@ async function peersBlock(code, noPbr) {
   }
   const gs = peerGroupsFor(code);
   const calls = await peerCallsHTML(code);
+  if (!PFLOOR) PFLOOR = await fetch("data/peer_floor.json?t=" + encodeURIComponent(DASH.updated_at)).then((r) => r.json()).catch(() => ({ rows: {} }));
   // 미국 빅테크는 PBR 비교가 의미 없어서 PBR 열과 ROE-PBR 산점도를 뺀다
   return gs.map((g, gi) => {
     const warns = g.rows.filter((r) => r.warn && !noPbr).map((r) => `${esc(r.name)}: ${esc(r.warn)}`);
@@ -5608,7 +5609,7 @@ async function peersBlock(code, noPbr) {
         <td>${per(r.per_ttm, r.eps_ttm)}</td><td><b>${per(r.fwd_per, r.eps_12mf)}</b></td><td>${r.opm == null ? "-" : `<span class="${r.opm < 0 ? "dear" : ""}">${n(r.opm, 1)}%</span>`}</td>
         ${noPbr ? "" : `<td>${times(r.pbr, 2)}</td>`}<td>${pct(r.roe)}</td><td>${pct(r.div, 2)}</td></tr>`;
       }).join("")}
-      </tbody></table></div>
+      </tbody></table></div>${peerFloorHTML(g, code, noPbr)}
       ${noPbr ? `<div class="note">미국 빅테크는 PBR 이 의미가 적어서 PBR 비교는 뺐어요.</div>` : `<div class="chart-title">ROE(가로) vs PBR(세로) <span class="src">오른쪽 아래일수록 'ROE 에 비해 PBR 이 낮음'</span></div>
       <div class="chart-box tall"><canvas id="peer-scatter-${gi}"></canvas></div>
       <div id="peer-legend-${gi}"></div>`}
@@ -5618,10 +5619,27 @@ async function peersBlock(code, noPbr) {
       : `<details class="card" style="margin-top:8px"><summary class="chart-title"><b>동종업계 비교 · ${esc(g.name)}</b> <span class="src">눌러서 열기</span></summary>${body}</details>`;
   }).join("") + calls;
 }
+// 🧱 경쟁사 TOP3 PER·PBR 바닥 (사용자 12/14 "피어 업종 PER 바닥 · 역사적 PER·PBR · 경쟁사 TOP3 · 12Fwd PER·PBR 바닥도 — 바닥 잡을 때") ← data/peer_floor.json (collector/peer_floor.py, 주 1번)
+//   나 + 그룹 표 순서(관련 부문 매출·시총) 앞 3곳 · 칸 = 지금 (굵게) / 바닥 = 최저(언제) · 하위 10% · 지금이 하위 10% 이하면 초록 · 맨 아래 = 4곳 가운데값
+let PFLOOR = null;
+function peerFloorHTML(g, code, noPbr) {
+  const R = PFLOOR?.rows || {}, me = g.rows.find((r) => r.code === code), L = [me, ...g.rows.filter((r) => r.code !== code).slice(0, 3)].filter((r) => r && R[r.code]);
+  if (L.length < 2) return "";
+  const K = [["per_12", "12MF PER"], ["per_fy", "확정 PER"], ...(noPbr ? [] : [["pbr_12", "12MF PBR"], ["pbr_fy", "확정 PBR"]])], dg = (k) => (k.startsWith("pbr") ? 2 : 1);
+  const cell = (s, k) => (!s ? "<td>-</td>" : `<td${s.now <= s.p10 ? ' style="background:var(--good-bg)"' : ""}><b>${n(s.now, dg(k))}배</b><br><span class="src">바닥 ${n(s.lo, dg(k))} <span style="opacity:.8">(${s.lo_d.slice(2, 7).replace("-", ".")})</span> · 10% ${n(s.p10, dg(k))}</span></td>`);
+  const med = (k, f) => { const v = L.map((r) => R[r.code][k]?.[f]).filter((x) => x > 0).sort((a, b) => a - b); return v.length >= 2 ? (v.length % 2 ? v[v.length >> 1] : (v[v.length / 2 - 1] + v[v.length / 2]) / 2) : null; };
+  const warn = L.filter((r) => R[r.code].warn || R[r.code].stale).map((r) => `${esc(r.name)}: ${esc(R[r.code].warn || "지난주 값")}`);
+  return `<div class="chart-title" style="margin-top:10px">🧱 <b>경쟁사 TOP3 PER·PBR 바닥</b> <span class="src">최근 ${PFLOOR.years || 5}년 · 바닥 잡을 때 · 초록 = 지금이 하위 10% 이하</span></div>
+    <div class="tbl-wrap"><table class="compact"><thead><tr><th>회사</th>${K.map(([, t]) => `<th>${t}<br><span class="src">지금 · 바닥</span></th>`).join("")}</tr></thead><tbody>
+    ${L.map((r) => `<tr${r.code === code ? ' class="me"' : ""}><td>${FLAG[r.market] || ""} ${esc(r.name)}<br><span class="src">${R[r.code].src === "site" ? "사이트 자료" : "야후 연간 재무"} · ${esc((R[r.code].per_12 || R[r.code].per_fy || {}).from?.slice(2, 7).replace("-", ".") || "")}~</span></td>${K.map(([k]) => cell(R[r.code][k], k)).join("")}</tr>`).join("")}
+    <tr><td><b>${L.length}곳 가운데값</b></td>${K.map(([k]) => { const a = med(k, "now"), b = med(k, "lo"); return `<td>${a ? `<b>${n(a, dg(k))}배</b>` : "-"}${b ? `<br><span class="src">바닥 ${n(b, dg(k))}</span>` : ""}</td>`; }).join("")}</tr></tbody></table></div>
+    <div class="note src">확정 = 주가 ÷ 지난 결산 EPS·BPS · 12MF = 그해·다음 해 EPS·BPS 를 남은 기간만큼 섞음 (사이트 12MF 밴드와 같은 규칙) · ⚠ 지난 구간 12MF 는 그때 예상이 아니라 나중에 나온 실제 실적이라, 반도체처럼 이익이 크게 출렁이는 업종은 바닥이 실제보다 낮게 보여요 · 해외·사이트 밖 회사는 야후 연간 재무라 확정은 약 4년, 12MF 는 약 5년 · 적자인 주는 빼요 · ${esc(PFLOOR.updated_at || "")}${warn.length ? "<br>" + warn.join("<br>") : ""}</div>`;
+}
 // 그 종목의 비교 그룹: 주력(main)부터 펼치고 나머지는 접음 (main 이 없는 그룹은 holdings 모두 주력)
 const peerMain = (g, code) => !g.main || g.main.includes(code);
 function peerGroupsFor(code) {
-  const gs = (PEERS?.groups || []).filter((g) => g.holdings.includes(code));
+  const G = PEERS?.groups || [], h = G.filter((g) => g.holdings.includes(code));
+  const gs = h.length ? h : G.filter((g) => g.rows.some((r) => r.code === code));  // 그룹 주인공이 아니어도 표에 있으면 그 그룹 (사용자 12/14 코스맥스·오리온·코스트코 등도 경쟁사 바닥)
   return [...gs.filter((g) => peerMain(g, code)), ...gs.filter((g) => !peerMain(g, code))];
 }
 // 🎙 경쟁사 컨퍼런스콜 (config/peer_calls.yaml, 사용자 2026-11-03): 시총 큰 순 · 1조 미만 빼기 · 우리가 요약하는 종목은 그 요약을 그대로
@@ -9462,8 +9480,15 @@ async function cat6HTML() {
   const stars = (s) => `<b style="color:#d03b3b;letter-spacing:-1px" title="중요도 ${s}/3">${"★".repeat(s)}</b><span style="color:var(--border);letter-spacing:-1px">${"★".repeat(3 - s)}</span>`;
   const GP = { 보유: ["💼 보유", "#d6e6ff", "#0f3a78"], 관심: ["⭐ 관심", "#fff0bd", "#5a4300"], 공동: ["🤝 공동", "#daf2d6", "#1b561b"], 공통: ["🌐 그 밖", "#e8e8e8", "#404040"] };
   const gp = (a) => { const k = tier(a), [t, bg, fg] = k === 1 ? ["🏭 보유 산업", GP.보유[1], GP.보유[2]] : k === 3 ? ["🏭 관심 산업", GP.관심[1], GP.관심[2]] : GP[a.g] || GP.공통; return `<span style="background:${bg};color:${fg};border-radius:6px;padding:0 5px;font-size:12px;font-weight:700;white-space:nowrap">${t}</span>`; };
-  const mv = (code) => { const c = DASH.stocks.find((s) => s.code === code)?.chart?.close, L = c?.length; return L > 60 && c[L - 61] ? (c[L - 1] / c[L - 61] - 1) * 100 : null; };
-  const quiet = (a) => { const m = a.code ? mv(a.code) : null; return m == null ? "" : ` <span class="${Math.abs(m) < 5 ? "" : kcol(m)}" style="font-size:12.5px;white-space:nowrap${Math.abs(m) < 5 ? ";font-weight:700" : ""}">${Math.abs(m) < 5 ? "🤫 " : ""}3개월 주가 ${sg(m, 0)}</span>`; };
+  const mvN = (code, k) => { const c = DASH.stocks.find((s) => s.code === code)?.chart?.close, L = c?.length; return L > k && c[L - 1 - k] ? (c[L - 1] / c[L - 1 - k] - 1) * 100 : null; }, mv = (code) => mvN(code, 60);
+  // 사용자 12/14 "3개월 주가 좋네 — 일정이 반영됐는지 알 수 있고 · 1개월·3개월·6개월 다" (거래일 20·60·120일 전 종가 대비 · 🤫 = 3개월 ±5% 안)
+  const quiet = (a) => { if (!a.code) return ""; const P = [[20, "1개월"], [60, "3개월"], [120, "6개월"]].map(([k, t]) => [t, mvN(a.code, k)]).filter(([, m]) => m != null), q = Math.abs(mv(a.code) ?? 99) < 5;
+    return P.length ? ` <span style="font-size:12.5px;white-space:nowrap">${q ? "<b>🤫</b> " : ""}주가 ${P.map(([t, m]) => `<span class="${Math.abs(m) < 5 ? "" : kcol(m)}"${q && t === "3개월" ? ' style="font-weight:700"' : ""}>${t} ${sg(m, 0)}</span>`).join(" · ")}</span>` : ""; };
+  // 막 끝난 일정의 주가 반응 (사용자 12/14 "악재에 주가가 더 안 빠지면 힌트, 좋은 뉴스에 더 안 오르면 끝물일 수도") — 일정 전날 종가 → 지금 · ⚠ 위험 / ⭐ 재료 일정만 꼬리표
+  const react = (a) => { const s = a.code && DASH.stocks.find((x) => x.code === a.code)?.chart, i = s?.dates ? s.dates.findIndex((d) => d >= a.d) : -1;
+    if (i < 1) return ""; const C = s.close, b = C[i - 1], aft = (C[C.length - 1] / b - 1) * 100, pre = i > 20 ? (b / C[i - 21] - 1) * 100 : null;
+    const tag = /^⭐/.test(a.k || "") && aft <= 0 ? ' <b style="color:var(--bad-ink)">🥱 기대 일정이 지났는데 주가 안 오름 — 끝물일 수도</b>' : /^⚠/.test(a.k || "") && aft >= 0 ? ' <b style="color:var(--good-ink)">🧐 걱정 일정이 지났는데 주가 안 빠짐 — 힌트일 수도</b>' : "";
+    return `<div class="src" style="margin-left:1.4em">📈 주가 ${pre != null ? `일정 앞 1개월 <span class="${kcol(pre)}">${sg(pre, 0)}</span> → ` : ""}일정 뒤 <span class="${kcol(aft)}"><b>${sg(aft, 1)}</b></span> (일정 전날 종가 → 지금)${tag}</div>`; };
   const head = (a, hot) => `${stars(star(a))} ${gp(a)} ${/^⚠/.test(a.k || "") ? "⚠ " : ""}${nm(a)} <span${hot ? ` style="${upHl(a)}"` : ""}>${upFix(a)} ${upDate(a.dl || ymd(a.d))} ${esc(a.t)}</span>${quiet(a)}${isNew(a) ? ' <span class="pill green" style="font-size:11px">🆕</span>' : ""}`;
   const srcH = (a) => `${a.src ? esc(a.src) : ""}${a.u ? ` · <a href="${esc(a.u)}" target="_blank" rel="noopener">원문</a>` : ""}`;
   const row = (a, hot) => `<li style="margin:6px 0">${head(a, hot)}<div class="src">기준일 ${ymd(a.d0)} − 6개월 = 알림 ${ymd(a.al)}${a.late ? " · 🆕 새로 넣은 일정 (6개월 전 알림일은 이미 지남)" : ""}${a.src || a.u ? ` · ${srcH(a)}` : ""}</div></li>`;
@@ -9480,10 +9505,11 @@ async function cat6HTML() {
   const days = [...new Set(nx.map((a) => a.s))];
   // ✅ 막 끝난 일정 14일 (사용자 12/10 "일정이 끝나면 끝났다고 음영 처리해 주고 알림·언급") ← timeline.json done (feed.py done_rows) · 결과 = PC 매일 점검이 timeline.yaml res 에 적은 한 줄
   const D = (TL.done || []).filter((a) => a.d < td).sort((a, b) => tier(a) - tier(b) || b.d.localeCompare(a.d));
-  const doneH = D.length ? `<details class="fvt" open style="margin-top:8px;padding:2px 10px 4px;border-radius:10px;background:color-mix(in srgb, var(--border) 40%, transparent)"><summary class="chart-title"><b>✅ 막 끝난 일정 ${D.length}개</b> <span class="src">지난 14일 · 회색 = 끝남 · 결과는 PC 매일 점검(17시)이 기사·공시로 찾아 적어요</span></summary><ul class="irl">${D.map((a) => `<li style="margin:6px 0"><span style="opacity:.6">✅ <b>끝남 · ${Math.round((Date.parse(td) - Date.parse(a.d)) / 864e5)}일 전</b> ${gp(a)} ${nm(a)} ${esc(a.dl || ymd(a.d))} ${esc(a.t)}</span><div style="margin-left:1.4em">${a.res ? `→ 결과: <b>${esc(a.res)}</b>` : `<span class="src">결과 확인 중</span>`}${a.u ? ` · <a class="src" href="${esc(a.u)}" target="_blank" rel="noopener">원문</a>` : ""}</div></li>`).join("")}</ul></details>` : "";
+  const doneH = D.length ? `<details class="fvt" open style="margin-top:8px;padding:2px 10px 4px;border-radius:10px;background:color-mix(in srgb, var(--border) 40%, transparent)"><summary class="chart-title"><b>✅ 막 끝난 일정 ${D.length}개</b> <span class="src">지난 14일 · 회색 = 끝남 · 결과는 PC 매일 점검(17시)이 기사·공시로 찾아 적어요</span></summary><ul class="irl">${D.map((a) => `<li style="margin:6px 0"><span style="opacity:.6">✅ <b>끝남 · ${Math.round((Date.parse(td) - Date.parse(a.d)) / 864e5)}일 전</b> ${gp(a)} ${nm(a)} ${esc(a.dl || ymd(a.d))} ${esc(a.t)}</span><div style="margin-left:1.4em">${a.res ? `→ 결과: <b>${esc(a.res)}</b>` : `<span class="src">결과 확인 중</span>`}${a.u ? ` · <a class="src" href="${esc(a.u)}" target="_blank" rel="noopener">원문</a>` : ""}</div>${react(a)}</li>`).join("")}</ul></details>` : "";
   return `<div class="card" style="margin-bottom:10px${on.length ? ";border:2px solid #e0a800" : ""}"><div class="chart-title"><b>⏰ 일정 — 이번 주 알림 · 앞으로 1년</b> <span class="src">💼 보유 → 🏭 보유 산업 → ⭐ 관심 → 🏭 관심 산업 → 🤝 공동 → 🌐 그 외 순서 · 묶음마다 중요한 것(보유 ★★ 넘게 · 나머지 ★★★) 6개 먼저, 나머지는 접음 · 묶음 안은 가까운 날짜부터 · ${on.length ? `이번 주 알림 ${on.length}개` : "이번 주 새 알림 없음"}${nx.length ? ` · 다음 알림 = ${ymd(nx[0].s)}` : ""}${D.length ? ` · ✅ 막 끝남 ${D.length}개` : ""}</span></div>
     <div class="kidbox" style="margin:4px 0;font-size:13px">🐣 찾는 것 = <b>다가오는데 사람들이 관심이 없어 주가가 조용한 일정</b>. 주가는 일정보다 <b>6개월쯤 먼저</b> 움직인다고 보고, 일정 6개월 전에 '이번 주 알림'으로 띄워요. 그래서 <b>🎯 6개월~1년</b> 칸이 아직 덜 알려진 일정을 찾기 좋은 곳이에요.<br>
-      <b style="color:#d03b3b">★★★</b> 중요도 (3개가 최고) · <b>🤫 3개월 주가 ±5% 안</b> = 그동안 주가가 조용했다는 뜻 (일정이 좋다는 뜻은 아니에요) · 📌 날짜 확정 · ⏳ 예상(쯤)</div>
+      <b style="color:#d03b3b">★★★</b> 중요도 (3개가 최고) · <b>주가 1·3·6개월</b> = 일정이 주가에 이미 들어갔는지 보기 · <b>🤫 3개월 주가 ±5% 안</b> = 그동안 주가가 조용했다는 뜻 (일정이 좋다는 뜻은 아니에요) · 📌 날짜 확정 · ⏳ 예상(쯤)<br>
+      ✅ 막 끝난 일정은 <b>일정 뒤 주가</b>도 봐요: ⚠ 걱정 일정이 지났는데 안 빠지면 <b>🧐 힌트일 수도</b>, ⭐ 기대 일정이 지났는데 안 오르면 <b>🥱 끝물일 수도</b></div>
     ${doneH}
     ${N.length ? `<div style="margin-top:8px;padding:6px 10px 2px;border:2px dashed #e0a800;border-radius:10px"><b style="font-size:16px">🔎 뉴스에서 찾은 일정 ${N.length}개</b> <span class="src">내 종목 기사 속 앞으로의 일정 가운데 손으로 적은 일정(아래 목록)에 없던 것 · 기사에 적힌 날짜 그대로라 확인 전 · 맞으면 타임라인에 옮겨 적어요</span>${list(N.filter((a) => a.d >= td).sort(byDay), crow)}</div>` : ""}
     ${on.length ? `<div style="margin-top:6px"><b>📣 이번 주 알림</b> <span class="src">6개월 앞으로 다가온 일정 · 7일 동안 떠 있어요</span>${list(on, (a) => row(a, true))}</div>` : ""}
