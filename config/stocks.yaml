@@ -24,6 +24,7 @@ holdings:
     industry: 음식료
     methods: [PER]
     fixed_per: {tight: [10, 15, 20], easy: [15, 20, 25]}   # 사용자 2026-11-06: 하방 10 · 적정 15 · 상방 20, 🐂 강세장 15 · 20 · 25
+    caution: "🌊 엘니뇨 조심 — 팜유·밀 값이 몇 달 뒤 원가에"  # 사용자 12/14 엘니뇨·라니냐 영향 종목 표시 → keychart 음식료 id: caution
     avg_price:
     quantity:
 
@@ -75,6 +76,7 @@ holdings:
     industry: 유통
     methods: [PBR, PER]
     fair_methods: [PBR]   # 사용자 2026-11-28: "PER 로 보면 안 됨 (예전엔 PER 리레이팅 기대였지만 이젠 PBR) — 롯데쇼핑 자기 역사적 PBR 로 Bear·Base·Bull" = 10년 PBR 밴드 하단·평균·상단 × 12MF BPS (11/6 의 'PER 로도'는 이걸로 바뀜)
+    caution: "🌡 날씨 조심 — 따뜻한 겨울엔 겨울옷이 덜 팔려요"  # 사용자 12/14 엘니뇨·라니냐 영향 종목 표시 → keychart 백화점 id: caution
     avg_price:
     quantity:
 
@@ -220,8 +222,8 @@ watchlist:
   - {name: 비나텍, market: KR, code: "126340", industry: ESS·부품, methods: [PER]}
   - {name: 두산, market: KR, code: "000150", industry: 지주, methods: [PBR, PER], fair_methods: [PBR]}
   - {name: 한화오션, market: KR, code: "042660", industry: 조선, methods: [PER]}
-  - {name: 신세계, market: KR, code: "004170", industry: 유통, methods: [PBR, PER], fair_methods: [PBR], sector: 백화점}
-  - {name: 현대백화점, market: KR, code: "069960", industry: 유통, methods: [PBR, PER], fair_methods: [PBR], sector: 백화점}
+  - {name: 신세계, market: KR, code: "004170", industry: 유통, methods: [PBR, PER], fair_methods: [PBR], sector: 백화점, caution: "🌡 날씨 조심 — 따뜻한 겨울엔 겨울옷이 덜 팔려요"}
+  - {name: 현대백화점, market: KR, code: "069960", industry: 유통, methods: [PBR, PER], fair_methods: [PBR], sector: 백화점, caution: "🌡 날씨 조심 — 따뜻한 겨울엔 겨울옷이 덜 팔려요"}
   - {name: HD현대중공업, market: KR, code: "329180", industry: 조선, methods: [PER]}
   - {name: 삼성중공업, market: KR, code: "010140", industry: 조선, methods: [PER]}
   - {name: 삼성전기, market: KR, code: "009150", industry: 기판·전자부품, methods: [PER]}
@@ -253,7 +255,7 @@ watchlist:
   # 💾 데이터센터 SSD 컨트롤러 팹리스 — 2026-11-11 사용자: "파두도 관심종목 넣어줘" (3Q26 매출 1,436억 · 영업이익 361억 흑자전환, 2023년 상장)
   - {name: 파두, market: KR, code: "440110", industry: 반도체, methods: [PER], note: "2023년 상장 · 25년까지 적자라 밴드는 가능한 기간만으로 계산해요."}
   # 🍪 과자 (한국·중국·베트남·러시아 법인, 매달 DART 에 나라별 매출·영업이익 공시) — 2026-11-13 사용자: "오리온 관심 종목 있을 텐데 관련 내용 참고" (그전엔 삼양식품 비교표 peers 에만 있었음)
-  - {name: 오리온, market: KR, code: "271560", industry: 음식료, methods: [PER], sector: 음식료}
+  - {name: 오리온, market: KR, code: "271560", industry: 음식료, methods: [PER], sector: 음식료, caution: "🌊 엘니뇨 조심 — 코코아·설탕·팜유 값이 원가에"}
   # 📡 방산·통신용 GaN 전력증폭기 + 광통신(자회사 RF머트리얼즈 → 루멘텀) — 2026-11-24 사용자: "관심종목에 넣어줘" (IR노트 전달: 26년 영업이익 가이던스 600억으로 올림, 27년 매출 3,500억+) · 코스닥
   - {name: RFHIC, market: KR, code: "218410", industry: 방산, methods: [PER], sector: 방산}
   # 🌬 풍력 타워 세계 1위 (미국·베트남·포르투갈 등 생산 법인 6곳, 미국 타워 점유율 약 60%) — 2026-11-25 사용자: "씨에스윈드 관심종목 추가하고 컨콜내용 넣어줘" (노다지 IR노트 11/24) · 미국 AMPC 는 27년 말 끝남
