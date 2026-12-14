@@ -235,6 +235,8 @@ watchlist:
   - {name: LG에너지솔루션, market: KR, code: "373220", industry: 2차전지, methods: [PBR, PER], fair_methods: [PBR]}
   - {name: 삼성SDI, market: KR, code: "006400", industry: 2차전지, methods: [PBR, PER], fair_methods: [PBR]}
   - {name: SK이노베이션, market: KR, code: "096770", industry: 정유·2차전지, methods: [PBR, PER], fair_methods: [PBR]}
+  # 🧻 배터리 알루미늄박 — 2026-12-14 사용자: SK증권 나트륨이온 글 + IR노트 → "관심 종목 넣어놓고 특이점이 보이거나 재무적으로 엄청 좋아지거나 하면 언급" (LG엔솔·도요타 각 약 10% 주주 · 25년 적자라 PBR 로 적정가)
+  - {name: 삼아알미늄, market: KR, code: "006110", industry: 2차전지, methods: [PBR, PER], fair_methods: [PBR]}
   # 🏢 AIDC (AI 데이터센터 짓기·전력) — 2026-11-06 사용자: "관심종목에 AIDC 쪽 — 자이에스앤디·GS건설·지엔씨에너지, 실적발표도" · 건설 2곳은 현대건설처럼 PBR 로 적정가
   - {name: GS건설, market: KR, code: "006360", industry: AIDC, methods: [PBR, PER], fair_methods: [PBR]}
   - {name: 자이에스앤디, market: KR, code: "317400", industry: AIDC, methods: [PBR, PER], fair_methods: [PBR]}
