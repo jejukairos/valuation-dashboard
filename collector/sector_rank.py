@@ -170,22 +170,22 @@ def mk_board(every, px, ses, mine, prev):
     out, log, today = {}, [], now_kst().strftime("%Y-%m-%d")
     for m, N in MK_N.items():
         L = sorted((c for c in every if MKT.get(c) == m and not PREF.search(every[c][0])), key=lambda c: -every[c][1])[:N + MK_BUF]
-        need = [c for c in L if c not in px]
+        need = [c for c in L if len(px.get(c) or []) <= 250]  # 사용자 12/14 "6개월·1년도" → 1년 넘게 (400일) 받음
         if ses and need:
             with ThreadPoolExecutor(8) as ex:
-                px.update(zip(need, ex.map(lambda c: _safe(closes, ses, c), need)))
+                px.update((c, v) for c, v in zip(need, ex.map(lambda c: _safe(closes, ses, c, 400), need)) if v)
         then = lambda c, h: every[c][1] * px[c][-1 - h][1] / px[c][-1][1] if len(px.get(c) or []) > h else None  # noqa: E731
-        rh = {h: ranks({c: v for c in L if (v := then(c, h))}) for h in H}
+        rh = {h: ranks({c: v for c in L if (v := then(c, h))}) for h in (*H, 120, 250)}
         was, rows = {r["code"]: r.get("t", "") for r in ((prev or {}).get(m) or {}).get("rows") or []}, []
         for i, c in enumerate(L):
-            rk = [rh[60].get(c), rh[20].get(c), rh[5].get(c), i + 1]
+            rk, rk2 = [rh[60].get(c), rh[20].get(c), rh[5].get(c), i + 1], [rh[250].get(c), rh[120].get(c)]  # rk2 = 1년·6개월 전 (추세 판정엔 안 씀)
             t = mk_trend(rk)
-            if not (c in mine or (i < N and t == "up")):
+            if not (c in mine or (i < N and t)):  # 12/14 "순위가 계속 떨어지는 곳도" → 그 밖은 계속 오름·내림 둘 다
                 continue
             nm, cap = every[c]
-            p = {f"p{h}": round((cap / v - 1) * 100, 1) for h in (20, 60) if (v := then(c, h))}
-            rows.append({"code": c, "name": nm, "cap": round(cap), "rk": rk, **p, **({"t": t} if t else {})})
-            if t and was.get(c) != t:  # 새로 '계속' 표시가 붙은 날만 🔔 새 소식 (처음 만든 날은 seed)
+            p = {f"p{h}": round((cap / v - 1) * 100, 1) for h in (20, 60, 250) if (v := then(c, h))}
+            rows.append({"code": c, "name": nm, "cap": round(cap), "rk": rk, **({"rk2": rk2} if any(rk2) else {}), **p, **({"t": t} if t else {})})
+            if t and was.get(c) != t and (c in mine or t == "up"):  # 새로 '계속' 표시가 붙은 날만 🔔 새 소식 (처음 만든 날은 seed) · 그 밖 계속 내림은 표에만
                 log.append({"d": today, "sec": m, "typ": "mkup" if t == "up" else "mkdn", "h": 60, "code": c, "name": nm, "r0": rk[3], "rh": rk[0], **({"p": p["p60"]} if "p60" in p else {}),
                             **({"bad": 1} if t == "down" else {}), **({} if prev else {"seed": 1}),
                             "t": f"{m} 시총 순위 계속 {'오름' if t == 'up' else '내림'}: {nm} {rk[0]}위 → {rk[1]}위 → {rk[3]}위 (3개월 전 → 1개월 전 → 지금" + (f" · 시총 {p['p60']:+.0f}%)" if "p60" in p else ")")})

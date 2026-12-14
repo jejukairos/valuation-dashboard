@@ -6439,19 +6439,21 @@ function swHTML(R) {
 function mkTrendHTML(R) {
   const K = R.mk; if (!K) return "";
   const G = new Map(DASH.stocks.map((c) => [c.code, c.group || "보유"])), go = { 보유: 0, 관심: 1, 공동: 2 };
-  const seq = (r) => r.rk.map((x, i) => (x == null ? "–" : i === 3 ? `<b>${x}위</b>` : x)).join(" → ");
-  const mv = (r) => { const d = r.rk[0] == null ? null : r.rk[0] - r.rk[3]; return d == null ? "–" : d > 0 ? `<b style="color:var(--good-ink)">▲${d}</b>` : d < 0 ? `<b style="color:var(--bad-ink)">▼${-d}</b>` : "–"; };
-  const row = (r, hl) => `<tr${hl ? ` style="background:var(--${hl})"` : ""}><td style="text-align:left;white-space:nowrap">${r.t === "up" ? "🟢" : r.t === "down" ? "🔴" : ""} ${G.has(r.code) ? `<a href="#stock/${esc(r.code)}"><b>${esc(r.name)}</b></a> <span class="src">${FG[G.get(r.code)] || ""}</span>` : `<b>${esc(r.name)}</b>`}</td><td>${srCap(r.cap)}</td><td style="white-space:nowrap">${seq(r)}</td><td>${mv(r)}</td><td>${r.p60 == null ? "–" : sg(r.p60, 0)}</td></tr>`;
-  const tbl = (L, hl) => `<div class="tbl-wrap"><table class="compact" style="width:100%;text-align:right"><thead><tr><th style="text-align:left">회사</th><th>시총</th><th>3개월 전 → 1개월 전 → 1주 전 → 지금</th><th>3개월</th><th>시총 변화</th></tr></thead><tbody>${L.map((r) => row(r, hl && hl(r))).join("")}</tbody></table></div>`;
+  // 사용자 12/14 "6개월과 1년도" → rk2 [1년 전, 6개월 전] 을 앞에 (추세 🟢🔴 판정은 그대로 3개월 → 지금) · "순위가 계속 떨어지는 곳도" → 그 밖 🔴 표
+  const seq = (r) => [...(r.rk2 || [null, null]), ...r.rk].map((x, i) => (x == null ? "–" : i === 5 ? `<b>${x}위</b>` : i < 2 ? `<span style="opacity:.7">${x}</span>` : x)).join(" → ");
+  const mvD = (a, b) => { const d = a == null ? null : a - b; return d == null ? "–" : d > 0 ? `<b style="color:var(--good-ink)">▲${d}</b>` : d < 0 ? `<b style="color:var(--bad-ink)">▼${-d}</b>` : "＝"; };
+  const row = (r, hl) => `<tr${hl ? ` style="background:var(--${hl})"` : ""}><td style="text-align:left;white-space:nowrap">${r.t === "up" ? "🟢" : r.t === "down" ? "🔴" : ""} ${G.has(r.code) ? `<a href="#stock/${esc(r.code)}"><b>${esc(r.name)}</b></a> <span class="src">${FG[G.get(r.code)] || ""}</span>` : `<b>${esc(r.name)}</b>`}</td><td>${srCap(r.cap)}</td><td style="white-space:nowrap">${seq(r)}</td><td style="white-space:nowrap">${mvD(r.rk[0], r.rk[3])} · ${mvD(r.rk2?.[0], r.rk[3])}</td><td style="white-space:nowrap">${r.p60 == null ? "–" : sg(r.p60, 0)} · ${r.p250 == null ? "–" : sg(r.p250, 0)}</td></tr>`;
+  const tbl = (L, hl) => `<div class="tbl-wrap"><table class="compact" style="width:100%;text-align:right"><thead><tr><th style="text-align:left">회사</th><th>시총</th><th>1년 전 → 6개월 전 → 3개월 전 → 1개월 전 → 1주 전 → 지금</th><th>순위 변화<br><span class="src">3개월 · 1년</span></th><th>시총 변화<br><span class="src">3개월 · 1년</span></th></tr></thead><tbody>${L.map((r) => row(r, hl && hl(r))).join("")}</tbody></table></div>`;
   const body = Object.entries(K).map(([m, v]) => {
-    const mine = v.rows.filter((r) => G.has(r.code)).sort((a, b) => go[G.get(a.code)] - go[G.get(b.code)] || a.rk[3] - b.rk[3]), hot = mine.filter((r) => r.t), rest = v.rows.filter((r) => !G.has(r.code) && r.t === "up").sort((a, b) => a.rk[3] - b.rk[3]);
-    return `<div style="margin-top:12px"><b style="font-size:16px">${m} ${v.n}위 안</b> <span class="src">우리 종목 ${mine.length}곳 · 그 밖 계속 오름 ${rest.length}곳</span>
+    const mine = v.rows.filter((r) => G.has(r.code)).sort((a, b) => go[G.get(a.code)] - go[G.get(b.code)] || a.rk[3] - b.rk[3]), hot = mine.filter((r) => r.t), oth = (t) => v.rows.filter((r) => !G.has(r.code) && r.t === t).sort((a, b) => a.rk[3] - b.rk[3]), rest = oth("up"), down = oth("down");
+    return `<div style="margin-top:12px"><b style="font-size:16px">${m} ${v.n}위 안</b> <span class="src">우리 종목 ${mine.length}곳 · 그 밖 계속 오름 ${rest.length}곳 · 계속 내림 ${down.length}곳</span>
       ${hot.length ? `<div class="chart-title" style="margin-top:6px">⭐ 우리 종목 중 계속 오르거나 내리는 곳</div>${tbl(hot, (r) => (r.t === "up" ? "good-bg" : "bad-bg"))}` : `<div class="note">우리 종목 중 순위가 계속 오르거나 내리는 곳은 없어요</div>`}
       ${rest.length ? `<div class="chart-title" style="margin-top:8px">🟢 그 밖 — 순위가 계속 오르는 회사 <span class="src">추세를 탄 후보</span></div>${tbl(rest, () => "warn-bg")}` : ""}
+      ${down.length ? `<details class="fvt"${down.length <= 10 ? " open" : ""}><summary class="chart-title" style="margin-top:8px">🔴 그 밖 — 순위가 계속 떨어지는 회사 (${down.length}곳) <span class="src">돈이 빠져나가는 중</span></summary>${tbl(down, () => "bad-bg")}</details>` : ""}
       ${mine.length > hot.length ? `<details class="fvt"><summary class="chart-title">우리 종목 전체 순위 (${mine.length}곳) — 눌러서 보기</summary>${tbl(mine, (r) => (r.t === "up" ? "good-bg" : r.t === "down" ? "bad-bg" : ""))}</details>` : ""}</div>`;
   }).join("");
   return `<div class="card" style="margin-bottom:10px"><div class="chart-title"><b>📈 코스피 200 · 코스닥 150 시총 순위 추세</b> <span class="src">${esc(R.date || "")} · 평일 아침·장 마감 뒤</span></div>
-    <div class="kidbox" style="margin:4px 0;font-size:13px">🐣 시장 전체에서 회사 몸값(시가총액) 순위가 <b>석 달 내내 올라가면</b> 돈이 계속 들어오는 중이라는 뜻이에요. 🟢 계속 오름 = 3개월 전 → 1개월 전 → 지금 계속 올라옴 (3계단·10% 넘게, 최근 1주에 되밀리지 않음) · 🔴 계속 내림 = 그 반대.</div>
+    <div class="kidbox" style="margin:4px 0;font-size:13px">🐣 시장 전체에서 회사 몸값(시가총액) 순위가 <b>석 달 내내 올라가면</b> 돈이 계속 들어오는 중이라는 뜻이에요. 🟢 계속 오름 = 3개월 전 → 1개월 전 → 지금 계속 올라옴 (3계단·10% 넘게, 최근 1주에 되밀리지 않음) · 🔴 계속 내림 = 그 반대 · 1년 전·6개월 전 순위는 긴 흐름을 보라고 흐린 글씨로 같이 적어요.</div>
     ${body}
     <div class="note src">코스피 200·코스닥 150 = 지수에 든 종목이 아니라 시가총액 1~200위·1~150위 (우선주·리츠·ETF 뺌) · 그때 순위 = 지금 시총 × 그때 종가 ÷ 지금 종가로 다시 매김 (그 사이 주식 수가 바뀌면 조금 달라요) · 순위 밖 40곳까지만 같이 세서, 그때 순위는 한두 칸 좋게 나올 수 있어요 · 우리 종목은 순위 밖 40곳 안이면 같이 보여요 · 새로 표시가 붙은 날 🔔 새 소식에도 올라가요 · 신호일 뿐 사고팔 판단이 아니에요</div></div>`;
 }
