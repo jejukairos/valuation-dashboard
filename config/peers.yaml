@@ -219,6 +219,24 @@ groups:
       - {name: 푸이그, market: EU, code: PUIG.MC}
       - {name: 시세이도, market: JP, code: 4911.T}
 
+  # 사용자 12/14 "중국 화장품 주가 강세 — TOP3 시가총액과 K뷰티 위협 이슈를 신호 탭에" → 📡 신호 탭 🇨🇳 칸 (app.js cnCosHTML) · 우리 종목 없음 = 상세 비교표엔 안 나옴
+  # 아이메이커(300896.SZ, 필러·의료미용)는 화장품이 아니라 뺌 · '환메이'는 상장 코드를 못 찾아 뺌
+  - name: 중국 화장품
+    holdings: []
+    why: "중국 화장품 상장사 — 시총 TOP3 는 📡 신호 탭 🇨🇳 칸"
+    peers:
+      - {name: 마오거핑, market: CN, code: 1318.HK}
+      - {name: 프로야, market: CN, code: 603605.SS}
+      - {name: 쥐즈바이오, market: CN, code: 2367.HK}
+      - {name: 화시바이오, market: CN, code: 688363.SS}
+      - {name: 상하이자화, market: CN, code: 600315.SS}
+      - {name: 마루비, market: CN, code: 603983.SS}
+      - {name: 베타니, market: CN, code: 300957.SZ}
+      - {name: 푸얼자, market: CN, code: 301371.SZ}
+      - {name: 상미, market: CN, code: 2145.HK}
+      - {name: 린칭쉬안, market: CN, code: 2657.HK}
+      - {name: 수이양, market: CN, code: 300740.SZ}
+
   - name: 식품
     holdings: ["003230"]
     why: 라면·과자 — 도요스이산(마루짱)은 미국 라면 1위 경쟁사
