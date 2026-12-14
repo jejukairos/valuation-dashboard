@@ -755,7 +755,7 @@ function prefGapHTML(p, q) {
       <ul class="irl"><li>넓어질 때: 코스피200·MSCI 같은 지수를 따라가는 ETF·패시브 자금이 보통주에만 들어와요 (26년 6월 34~36%, 5년 중 가장 넓음 — 평균 16.6%의 2배)</li>
         <li>좁아질 때: 배당 매력이 커지거나(금리 하락기) 자사주 소각·주주환원 기대가 우선주에도 퍼질 때 (20년 11월 10% 밑, 21년 6월 8.3%)</li>
         <li>21년 8.3% → 23년 14.2% → 24년 17.4% → 25년 18.5% 로 점점 넓어지는 흐름이었어요</li></ul>
-      <div class="note src">출처: <a href="https://www.hankyung.com/article/2026062585451" target="_blank" rel="noopener">한국경제 26.6.25</a> · <a href="https://www.ajunews.com/view/20260614115554102" target="_blank" rel="noopener">아주경제 26.6.14</a> · <a href="https://mobile.newsis.com/view/NISX20260605_0003657504" target="_blank" rel="noopener">뉴시스 26.6.5</a> · <a href="https://newstomato.com/ReadNews.aspx?no=1008443" target="_blank" rel="noopener">뉴스토마토 20.11</a> · 사이트 계산은 주간 종가라 기사 숫자와 조금 달라요 · 참고용 (매수·매도 추천 아님)</div></details>`;
+      <div class="note src">출처: <a href="https://www.hankyung.com/article/2026062585451" target="_blank" rel="noopener">한국경제 26.6.25</a> · <a href="https://www.ajunews.com/view/20260614115554102" target="_blank" rel="noopener">아주경제 26.6.14</a> · <a href="https://mobile.newsis.com/view/NISX20260605_0003657504" target="_blank" rel="noopener">뉴시스 26.6.5</a> · <a href="https://newstomato.com/ReadNews.aspx?no=1008443" target="_blank" rel="noopener">뉴스토마토 20.11</a> · 사이트 계산은 주간 종가라 기사 숫자와 조금 달라요 · 참고용 (사고팔라는 신호가 아님)</div></details>`;
 }
 // 🧱 PBR 바닥 기록 (사용자 11/6: 삼성전자 PBR 이 어디까지 떨어져서 지지했나, 닫아 둠) — PBR 로 매기는 종목 모두, 열 때 stocks/{코드}.json 주간 PBR 로 계산
 const pbrFloorBox = (c) => ((c.methods || []).includes("PBR") && c.market !== "US" ? `<details class="fvt pbrfloor" data-code="${esc(c.code)}" onclick="event.stopPropagation()"><summary class="chart-title" style="margin-top:6px">🧱 PBR 바닥 기록 <span class="src">어디까지 떨어져서 버텼나 · 눌러서 열기</span></summary><div class="pfb src">불러오는 중…</div></details>` : "");
@@ -800,7 +800,7 @@ function pbrFloorHTML(d, c) {
   return `<div class="note" style="margin-top:4px">지금 ${KN} <b>${n(m[L], 2)}배</b> <span class="src">(주가 ÷ ${f12s ? "앞 12개월" : `${yy}년 말 예상`} BPS ${n(p[L] / m[L])}원)</span>${tr(L) ? ` · 지금 TTM PBR <b>${n(tr(L), 2)}배</b> <span class="src">(÷ 지금 순자산)</span>` : ""} · 지난 바닥들 가운데 값 <b>${n(mid, 2)}배</b> (지금보다 ${pct((mid / m[L] - 1) * 100, 0, true)}) · 바닥 범위 ${n(vals[0], 2)} ~ ${n(vals.at(-1), 2)}배</div>
     ${heard ? `<div class="note">🗣 들은 기준 (12MF): ${heard}${f12 ? mk.filter((x) => /바닥/.test(x[1])).map((x) => ` · ${n(x[0], 1)}배까지 ${pct((x[0] / f12 - 1) * 100, 0, true)}`).join("") : ""} <span class="src">(🧮 PBR 탭 기준선)</span></div>` : ""}
     <div class="tbl-wrap"><table class="compact" style="width:100%;margin-top:4px"><thead><tr><th style="text-align:left">바닥</th><th>${KN}</th>${G ? '<th>TTM PBR<br><span class="src">그때 순자산</span></th>' : ""}<th>그때 주가</th><th>6개월 뒤</th><th>1년 뒤</th></tr></thead><tbody>${rows}</tbody></table></div>
-    <div class="note src">${KN} = ${basis} · 주간 · ${esc(ds[0].slice(0, 4))}년~ · 바닥 = 앞뒤 반년 중 가장 낮고, 그 뒤 반년 안에 PBR 이 15% 넘게 다시 오른 주${G ? " · ⚠ 12MF 의 지난 값은 <b>나중에 확정된 BPS</b> 로 계산해요 — 그 뒤 BPS 가 급증한 해(25년)는 그때 사람들이 본 값보다 낮게 나와요. TTM 칸(그때 순자산 기준)은 그런 뒤늦은 정보가 없어요" : ""} · 이익이 크게 줄면 바닥이 더 내려가기도 해요 · 참고용 (매수·매도 추천 아님)</div>`;
+    <div class="note src">${KN} = ${basis} · 주간 · ${esc(ds[0].slice(0, 4))}년~ · 바닥 = 앞뒤 반년 중 가장 낮고, 그 뒤 반년 안에 PBR 이 15% 넘게 다시 오른 주${G ? " · ⚠ 12MF 의 지난 값은 <b>나중에 확정된 BPS</b> 로 계산해요 — 그 뒤 BPS 가 급증한 해(25년)는 그때 사람들이 본 값보다 낮게 나와요. TTM 칸(그때 순자산 기준)은 그런 뒤늦은 정보가 없어요" : ""} · 이익이 크게 줄면 바닥이 더 내려가기도 해요 · 참고용 (사고팔라는 신호가 아님)</div>`;
 }
 // ② 지난 10년 밴드 위치 (사용자 11/6: 주가 그림 아래로 · 무슨 PER 인지 눌러서 근거) — collector main.py band_info
 const BAND_NM = { PER: "PER", PBR: "FY PBR", DIV: "배당수익률" };  // FY PBR = 그해 연말 BPS 기준 (KLAB 과 같은 이름)
@@ -814,7 +814,7 @@ function bandPosHTML(c, pos) {
     <div class="bandlbl"><span>가장 쌌던 쪽 0%</span><span>지금 ${pos == null ? "N/A" : n(pos, 0) + "%"}</span><span>가장 비쌌던 쪽 100%</span></div>
     <details class="fvt bandwhy" data-code="${esc(c.code)}" onclick="event.stopPropagation()"><summary class="chart-title">📈 밴드 차트 모두 <span class="src">👀 PER·PBR 한눈에 (지난 실적 vs 12MF) · 12MF PBR·PER 밴드 · PBR·PER 밴드 · 선행 PER·PBR 추이 + 적정주가 표 · 5년·10년·최대 · 눌러서 열기</span></summary>
       <div class="bwb src">불러오는 중…</div>
-      <div class="note src">⚠ 그림마다 쓰는 이익(앞으로 12개월 · 그해 · 지난 12개월)이 달라 배수 숫자가 조금씩 달라요 · 그림을 누르면 그 날 숫자 · 10년이 안 된 종목은 상장·데이터 시작부터 · 참고용 (매수·매도 추천 아님)</div></details>`;
+      <div class="note src">⚠ 그림마다 쓰는 이익(앞으로 12개월 · 그해 · 지난 12개월)이 달라 배수 숫자가 조금씩 달라요 · 그림을 누르면 그 날 숫자 · 10년이 안 된 종목은 상장·데이터 시작부터 · 참고용 (사고팔라는 신호가 아님)</div></details>`;
 }
 // 📈 밴드 그림 묶음 (사용자 11/6 마지막): 신호 탭 · 카드 · 종목 상세 모두 같은 함수 — 그림 먼저, 그다음 적정주가 표
 //   PBR 로 매기는 종목(삼성전자·SK하이닉스·현대차·기아…) = 12MF PBR → PBR 밴드 → 12MF PER → PER 밴드 → 선행 PER 추이 → PBR 추이 (Koyfin)
@@ -867,7 +867,7 @@ function scenTblHTML(code, price, hist) {
     <div class="kidbox" style="margin:4px 0;font-size:13px">🐣 ${kid.map(esc).join("<br>")}</div>${tbl}<div class="qgrid">${c1}${c2}</div>
     <details class="fvt"><summary class="src">증권사 표의 PBR·PER 원본 (표를 만든 날 주가 약 ${n(px0, 0)}원 = 26E PBR × BPS 로 거꾸로 계산 · 2025 = 25년 말 주가)</summary><div class="tbl-wrap"><table class="compact" style="width:100%;text-align:right"><tbody>
       ${["base", "bear"].map((k) => `<tr><td style="text-align:left"><span style="color:${COL[k]}">●</span> PBR ${NM[k]}</td>${S[k].pbr.map((v) => `<td>${n(v, 2)}</td>`).join("")}</tr><tr><td style="text-align:left"><span style="color:${COL[k]}">●</span> PER ${NM[k]}</td>${S[k].per.map((v) => `<td>${n(v, 2)}</td>`).join("")}</tr>`).join("")}</tbody></table></div></details>
-    <div class="note src">'지금 PER·PBR' = 오늘 주가 ÷ 표의 EPS·BPS (매일 자동) · 컨센서스 = 이 사이트 연도별 추정치 (와이즈리포트, 매일 자동) · Base·Bear 숫자는 새 표를 받으면 바꿔요 · 참고용 (매수·매도 추천 아님)</div></details>`;
+    <div class="note src">'지금 PER·PBR' = 오늘 주가 ÷ 표의 EPS·BPS (매일 자동) · 컨센서스 = 이 사이트 연도별 추정치 (와이즈리포트, 매일 자동) · Base·Bear 숫자는 새 표를 받으면 바꿔요 · 참고용 (사고팔라는 신호가 아님)</div></details>`;
 }
 // 📉 고점 → 오더컷 → 하단 (사용자 11/14 SK증권 SK하이닉스 그림 2장 "꼭 넣어줘, 트래킹도") ← pbr_watch.yaml cycle {bands, wins}
 //   선 = 우리 12MF PBR (주간, per12mfSeries) · 고점 = wins 기간 안 주가가 가장 높은 주 · 오더컷 자리 = 13주 뒤 ('3M') · 분기 영업이익 = d.longq · 지금 = 오늘 주가 ÷ 12MF BPS
@@ -919,7 +919,7 @@ function hxCycleHTML(code, d, price) {
     lastQ ? `분기 영업이익 ${lastQ} ${n(LQ[lastQ].op / 1e4, 1)}조원${qoq != null ? ` — 직전 분기보다 ${pct(qoq, 0, true)}` : ""}${cutTop.length ? ` · 과거 오더컷 분기: ${cutTop.join(" · ")} → 다음 분기부터 크게 줄었어요` : ""}` : ""].filter(Boolean);
   return `<details class="card" open style="margin:8px 0"><summary class="chart-title" style="margin-top:0"><b>📉 고점 → 오더컷 → 하단 (12MF PBR)</b> <span class="src">${esc(Cy.src || "")} · 매일 자동</span></summary>
     <div class="kidbox" style="margin:4px 0;font-size:13px">🐣 ${kid.map(esc).join("<br>")}</div><div class="qgrid">${c1}${c2}${c3}</div>
-    <div class="note src">오더컷 = 고객(서버·PC·스마트폰 회사)이 반도체 주문을 줄이기 시작한 때 (SK증권 그림: 주가 고점 3개월 뒤, 12MF PBR 1.1~1.2배) · 우리 선은 지난 날짜도 지금 아는 실적으로 계산해서 블룸버그보다 고점이 조금 낮게 나와요 — 지금 값은 둘 다 지금 컨센서스라 띠와 바로 비교돼요 (11/9 유진 그림과 1.15배로 같았음) · 참고용 (매수·매도 추천 아님)</div></details>`;
+    <div class="note src">오더컷 = 고객(서버·PC·스마트폰 회사)이 반도체 주문을 줄이기 시작한 때 (SK증권 그림: 주가 고점 3개월 뒤, 12MF PBR 1.1~1.2배) · 우리 선은 지난 날짜도 지금 아는 실적으로 계산해서 블룸버그보다 고점이 조금 낮게 나와요 — 지금 값은 둘 다 지금 컨센서스라 띠와 바로 비교돼요 (11/9 유진 그림과 1.15배로 같았음) · 참고용 (사고팔라는 신호가 아님)</div></details>`;
 }
 function bandChartsHTML(d, px, tag, pbrFirst) {
   return pbrNoteHTML(d.code || d.card?.code) + bandChartsBody(d, px, tag, pbrFirst);
@@ -2088,7 +2088,7 @@ function dotMapHTML(list, g, mk) {  // 사용자 11/6: 탭마다 그 탭 종목�
   const m2 = pbr.length >= 3 && dotMap({ id: `dmpbr${key}`, t: "", pts: pbr, cap: 3, yd: 2, fx: (v) => `${n(v, 0)}%`, fy: (v) => `${n(v, 1)}배`, xt: "ROE (12MF)", yt: "PBR (12MF)" });  // 사용자 12/9 "선 의미 없는 듯" → ROE÷10% 주황 선 지움
   // 사용자 12/10 "ROE로 보는 PBR 어림셈 — 없애줘, 의미없네" → 칸 지움 (12/5 에 넣었던 것, 다시 넣지 말 것)
   if (!m1 && !m2) return "";
-  return `<details class="card" open style="margin-bottom:12px"><summary class="chart-title"><b>📍 ${g === "공동" ? "공동자산" : g} 종목 지도</b> <span class="src">${{ KR: "🇰🇷 ", US: "🇺🇸 " }[mk] || ""}이익 증가율 대비 PER · ROE 대비 PBR · 참고용 (매수·매도 추천 아님)</span></summary>
+  return `<details class="card" open style="margin-bottom:12px"><summary class="chart-title"><b>📍 ${g === "공동" ? "공동자산" : g} 종목 지도</b> <span class="src">${{ KR: "🇰🇷 ", US: "🇺🇸 " }[mk] || ""}이익 증가율 대비 PER · ROE 대비 PBR · 참고용 (사고팔라는 신호가 아님)</span></summary>
     <div class="qgrid">${card(m1, "다음 1년 EPS 증가율 × 12개월 선행 PER", "EPS 증가율",
       "PER 로 적정가를 매기는 종목만 · 12개월 선행 PER = 지금 주가 ÷ 앞으로 12개월 EPS (증권사 컨센서스) · EPS 증가율 = 앞으로 12개월 EPS → 그다음 12개월 EPS · PBR 로 매기는 종목(삼성전자·SK하이닉스 등)은 ROE × PBR 그림")}
     ${card(m2, "ROE × PBR (12개월 선행)", "ROE",
@@ -2132,7 +2132,7 @@ function accelHTML(list) {
     return `<tr><td style="text-align:left;white-space:normal"><a href="#stock/${esc(c.code)}">${esc(c.name.replace("디펜스앤에어로스페이스", " D&A"))}</a>${a.b === "영업이익" && mktOf(c.code) !== "KR" ? "*" : ""}${a.ys.join() !== H.ys.join() ? ` <span class="src">${esc(a.ys.join("→"))}</span>` : ""}</td>`
       + Array.from({ length: NC }, (_, k) => td(a.v[k], k ? accVerd(a.v[k - 1], a.v[k]) : null)).join("") + `<td><b style="color:var(${w === 1 ? "--good" : w === -1 ? "--bad" : "--muted"})">${d == null ? (w === 1 ? "🚀" : "-") : (d > 0 ? "+" : "") + n(d || 0, 0) + "%p"}</b></td></tr>`;
   }).join("");
-  return `<details class="card" open style="margin-bottom:12px" onclick="event.stopPropagation()"><summary class="chart-title"><b>🚀 이익 증가율이 1년 전보다 높아지나</b> <span class="src">${kr && list.some((c) => c.market === "US") ? "한국 = 영업이익 · 미국 = EPS" : kr ? "영업이익" : "EPS"} 증가율 · 내년(${esc(H.ys[hi + 1] || "")})이 올해(${esc(H.ys[hi] || "")})보다 많이 높아지는 순 · <span style="${age > 7 ? "color:var(--bad-ink);font-weight:700" : ""}">${esc(upd.slice(0, 10))} 갱신${age > 7 ? " — ⚠ 7일 넘게 못 바꿈" : " (매일)"}</span> · 참고용 (매수·매도 추천 아님)</span></summary>
+  return `<details class="card" open style="margin-bottom:12px" onclick="event.stopPropagation()"><summary class="chart-title"><b>🚀 이익 증가율이 1년 전보다 높아지나</b> <span class="src">${kr && list.some((c) => c.market === "US") ? "한국 = 영업이익 · 미국 = EPS" : kr ? "영업이익" : "EPS"} 증가율 · 내년(${esc(H.ys[hi + 1] || "")})이 올해(${esc(H.ys[hi] || "")})보다 많이 높아지는 순 · <span style="${age > 7 ? "color:var(--bad-ink);font-weight:700" : ""}">${esc(upd.slice(0, 10))} 갱신${age > 7 ? " — ⚠ 7일 넘게 못 바꿈" : " (매일)"}</span> · 참고용 (사고팔라는 신호가 아님)</span></summary>
     ${ups.length ? `<div class="note">📈 내년 증가율이 올해보다 높아지는 종목 <b>${ups.length}곳</b>: ${ups.map((x) => esc(x.c.name)).join(" · ")}</div>` : ""}
     <div class="tbl-wrap"><table class="compact" style="width:100%;margin-top:6px"><thead><tr><th style="text-align:left">종목</th>${Array.from({ length: NC }, (_, k) => `<th style="line-height:1.25">${hl(k)}</th>`).join("")}<th style="line-height:1.25">내년−올해<br><span class="src">${esc(String(H.ys[hi + 1] || ""))}−${esc(String(H.ys[hi] || ""))}</span></th></tr></thead><tbody>${body}</tbody></table></div>
     ${miss.length ? `<div class="warnbox" style="margin-top:6px">⚠ 이번 갱신(${esc(upd.slice(0, 10))})에서 예상 이익을 못 받은 종목 <b>${miss.length}곳</b>: ${miss.map((c) => esc(c.name)).join(" · ")} — 표에서 빠졌어요 (다음 갱신 때 다시 받아요)</div>` : ""}
@@ -3626,7 +3626,7 @@ function longCagrHTML(d) {
   const fwd = fg == null ? "" : `<div class="note">🔭 <b>앞으로 3년 단순 계산</b> — 예상 ${usd ? "EPS" : "영업이익"} 연평균 ${G(fg)} (컨센서스)${p12 ? ` · 지금 12개월 선행 PER ${n(p12, 1)}배${avg ? ` (10년 평균 ${n(avg, 1)}배)` : ""}` : ""}
     <ul class="irl">${d.card?.cyclical ? `<li class="kid-warn">⚠ 이익이 크게 오르내리는 업종이라 'PER 그대로' 계산은 빼요 — 이익 꼭대기에서 PER 이 가장 낮아 보이고, 이익이 꺾이면 주가가 먼저 내려요</li>`
       : `<li>PER 이 지금 그대로면 → 주가도 대략 연 ${G(fg)}</li>${back != null ? `<li>3년 뒤 PER 이 10년 평균으로 돌아가면 → 대략 연 ${G(back)}</li>` : ""}`}</ul>
-    <span class="src">이익 성장 × PER 변화만 본 산수예요 · 배당·주식 수 변화는 뺐어요 · 매수·매도 추천이 아니에요</span></div>`;
+    <span class="src">이익 성장 × PER 변화만 본 산수예요 · 배당·주식 수 변화는 뺐어요 · 사고팔라는 신호가 아니에요</span></div>`;
   return `<h3>📏 이익 vs 주가 <span class="src">${esc(L.from)} → ${esc(L.to)} · ${n(L.y, 1)}년 · 영업이익 = 4분기 합 · 주가 = 배당 뺀 값</span></h3><div class="card">
     <div class="tbl-wrap"><table class="compact"><thead><tr><th style="text-align:left"></th><th>${L.y % 1 ? n(L.y, 1) : L.y}년 전</th><th>지금</th><th>몇 배</th><th>연평균</th></tr></thead><tbody>
       <tr><td style="text-align:left">영업이익</td><td>${M(L.op0)}</td><td>${M(L.op1)}</td><td>${L.op0 > 0 && L.op1 > 0 ? X(L.op0, L.op1) : "-"}</td><td>${G(L.op_cagr)}</td></tr>
@@ -4118,7 +4118,7 @@ function moneyHTML() {
     ${promise}
     <div class="kidbox">💰 <b>모자란 돈은 어디서 구했나</b><ul class="irl">${(m.funding || []).map(li).join("")}</ul></div>
     <div class="note"><b>📌 숫자 읽을 때 주의</b><ul class="irl">${(m.notes || []).map(li).join("")}</ul></div>
-    <div class="note src">출처: ${(m.src || []).map((s) => `<a href="${esc(s.u)}" target="_blank" rel="noopener">${esc(s.t)}</a>`).join(" · ")} · 매수·매도 추천이 아니에요</div></details>`;
+    <div class="note src">출처: ${(m.src || []).map((s) => `<a href="${esc(s.u)}" target="_blank" rel="noopener">${esc(s.t)}</a>`).join(" · ")} · 사고팔라는 신호가 아니에요</div></details>`;
 }
 // ⚠️ 증시 고점 신호 점검 3가지 (config/peak.yaml) — 빅테크 CapEx 가 정체되면 관련주 고점 가능성 ↑ (참고용, 추천 아님)
 function peakHTML() {
@@ -4133,7 +4133,7 @@ function peakHTML() {
     <ul class="irl">${(p.signals || []).map((s, i) => `<li>${i + 1}) <b>${esc(s.n)}</b>: <span class="qtag bad">${esc(s.s || "")}</span> ${esc(s.now || "")}${s.when ? ` <span class="src">(${esc(s.when)} 예상)</span>` : ""}</li>`).join("")}</ul>
     ${gr.length ? `<div style="margin-top:4px">📉 ${esc(p.forecast.t || "CapEx 전망")} 증가율: ${gr.map(([k, g]) => `${k}년 <b>${pct(g, 0, true)}</b>`).join(" → ")} <span class="src">— 금액은 계속 늘지만 늘어나는 속도가 꺾이는 게 핵심</span></div>` : ""}
     ${p.history ? `<div class="src" style="margin-top:4px">📚 ${esc(p.history)}</div>` : ""}
-    <div class="src" style="margin-top:4px">출처: ${esc(p.src || "")} · 참고용 신호 점검이에요 (매수·매도 추천 아님)</div></div>`;
+    <div class="src" style="margin-top:4px">출처: ${esc(p.src || "")} · 참고용 신호 점검이에요 (사고팔라는 신호가 아님)</div></div>`;
 }
 function peakChart() {
   const f = CAPEX?.peak?.forecast;
@@ -4536,7 +4536,7 @@ function tourDash() {
     <div class="qgrid">${c}</div>
     ${nat.length ? `<div class="src" style="margin-top:4px"><b>국적 (${mL}월 · ${Y - 1}년 같은 달보다)</b> — ${nat.map((k) => `${esc(k)} ${f(v(Y, mL, k))} (<span class="${kcol(ch(v(Y, mL, k), v(Y - 1, mL, k)))}">${sg(ch(v(Y, mL, k), v(Y - 1, mL, k)), 1)}</span>)`).join(" · ")}</div>` : ""}
     <div class="kidbox" style="margin-top:6px;font-size:13px">🐣 갈색 막대가 올해, 검은 선이 작년, 회색 점선이 코로나 전 2019년이에요. 막대가 두 선보다 높으면 외국인 손님이 작년보다도, 코로나 전보다도 많다는 뜻이에요. 위 숫자는 작년 같은 달보다 몇 % 늘었는지예요.</div>
-    <div class="note src">새 달 숫자는 다음 달 하순에 나오면 다음 갱신 때 자동으로 한 칸 늘어요 (따로 할 일 없음) · 국적은 우리 자료에 있는 나라만 (필리핀 등은 '동남아 6국' 안) · 매수·매도 추천 아님</div></div>`;
+    <div class="note src">새 달 숫자는 다음 달 하순에 나오면 다음 갱신 때 자동으로 한 칸 늘어요 (따로 할 일 없음) · 국적은 우리 자료에 있는 나라만 (필리핀 등은 '동남아 6국' 안) · 사고팔라는 신호가 아님</div></div>`;
 }
 // 🍜 삼양식품 추정 수출 (사용자 11/17 한화 그림 "키팩터 — 삼양 상세 📦 + 수출입 탭 라면, 추정 방법 짧게") ← exports.yaml samyang_est (그림 값) + exp_ten.json sy (한화 채널 글, 자동)
 //   막대 = 삼양 추정 수출 (백만$) · 선 = 라면 전체 대비 비중 = 삼양 ÷ 우리 관세청 라면 전체 (한화 그림과 ±0.3%p)
@@ -4727,7 +4727,7 @@ function skSemiHTML() {
     <div class="kidbox" style="margin-top:0">🐣 ${esc(T.p)} 메모리 반도체 수출을 <b>지난달</b>·<b>3달 전(한 분기 전)</b>의 ${part ? "같은 기간" : "한 달"}과 견줬어요. 지난달보다 가장 많이 는 건 <b>${esc(big)} ${sg(T.rows[big][1], 0)}</b>예요.</div>
     <div class="tbl-wrap"><table class="compact"><thead><tr><th style="text-align:left">품목</th><th>억$</th><th>지난달보다</th><th>3달 전보다</th></tr></thead><tbody>${rows}</tbody></table></div>
     <div class="qgrid">${pair(1, 1, `지난달 vs 이번 — ${lab(1)} → ${lab(0)}`)}${pair(2, 3, `한 분기 전 vs 이번 — ${lab(3)} → ${lab(0)}`)}${hist}</div>
-    <div class="note src">출처: <a href="${esc(T.u)}" target="_blank" rel="noopener">SK증권 반도체 한동희·손 건 텔레그램</a> (관세청 잠정치, 매달 11일·21일·1일쯤 자동) · 지난달·3달 전 막대 = 이번 금액과 % 로 거꾸로 계산 (SK 그림과 같은 값) · 한 달 숫자는 다음 달 중순 관세청 확정치로 바뀔 수 있어요 · DRAM 모듈은 모듈째 수출 · HBM 은 MCP 칸 · 위 TRASS-BF 표와 품목 나눔이 달라요 · 매수·매도 추천 아님</div></div>`;
+    <div class="note src">출처: <a href="${esc(T.u)}" target="_blank" rel="noopener">SK증권 반도체 한동희·손 건 텔레그램</a> (관세청 잠정치, 매달 11일·21일·1일쯤 자동) · 지난달·3달 전 막대 = 이번 금액과 % 로 거꾸로 계산 (SK 그림과 같은 값) · 한 달 숫자는 다음 달 중순 관세청 확정치로 바뀔 수 있어요 · DRAM 모듈은 모듈째 수출 · HBM 은 MCP 칸 · 위 TRASS-BF 표와 품목 나눔이 달라요 · 사고팔라는 신호가 아님</div></div>`;
 }
 function xpItem(k) {
   const K = EXPW_K[k];
@@ -4771,7 +4771,7 @@ function krAllHTML() {
     <div class="tbl-wrap"><table class="compact"><thead><tr><th style="text-align:left">달</th><th>수출 (억$)</th><th>1년 전보다</th><th>시장 예상</th><th>예상 대비</th><th>반도체 (억$ · 비중)</th><th>반도체 1년 전보다</th><th>반도체 뺀 수출</th><th>수입 (억$)</th><th>무역수지 (억$)</th></tr></thead><tbody>${ms.map(row).join("")}</tbody></table></div>
     ${A.ytd ? `<div class="note">📦 ${esc(A.ytd.p)} 누적: 수출 <b>${n(A.ytd.x)}억 달러</b> · 무역흑자 <b>${n(A.ytd.bal)}억 달러</b></div>` : ""}
     ${top}${(A.notes || []).length ? `<ul class="irl" style="margin-top:6px">${A.notes.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
-    <div class="note src">출처: ${esc(A.src)}${A.u ? ` · <a href="${esc(A.u)}" target="_blank" rel="noopener">기사 원문</a>` : ""} · 시장 예상 = 발표 전에 증권가가 미리 내놓은 전망 (예상보다 높으면 '서프라이즈') · 달마다 받은 글로 한 줄씩 쌓아요 (자동 아님) · 매수·매도 추천 아님</div></div></section>`;
+    <div class="note src">출처: ${esc(A.src)}${A.u ? ` · <a href="${esc(A.u)}" target="_blank" rel="noopener">기사 원문</a>` : ""} · 시장 예상 = 발표 전에 증권가가 미리 내놓은 전망 (예상보다 높으면 '서프라이즈') · 달마다 받은 글로 한 줄씩 쌓아요 (자동 아님) · 사고팔라는 신호가 아님</div></div></section>`;
 }
 /* ---------- 🇰🇷 수출입 한눈에 — 연도별·분기별·업종별 (사용자 12/6 좋은생각 블로그 표: "이런 식으로 정리 · 나는 검증 · 원문은 링크로") ← exports.yaml kr_hist (천 달러, 손으로) ---------- */
 function krHistHTML() {
@@ -4821,7 +4821,7 @@ function krHistHTML() {
     <details style="margin-top:6px"><summary>🔎 검증용 숫자 표 — 받은 표와 같은 숫자 (백만 달러 · 최신이 위)</summary>
       <div class="src" style="margin-top:6px">① 연도별</div>${vt1}<div class="src" style="margin-top:8px">② 분기별</div>${vt2}<div class="src" style="margin-top:8px">③ 업종별 분기 수출 · 아래 줄 = 1년 전보다</div>${vt3}</details>
     ${(H.notes || []).length ? `<ul class="irl" style="margin-top:6px">${H.notes.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}
-    <div class="note src">출처: ${esc(H.src || "")} · 새 표를 받으면 칸을 덧붙여요 (자동 아님) · 매수·매도 추천 아님</div></div></section>`;
+    <div class="note src">출처: ${esc(H.src || "")} · 새 표를 받으면 칸을 덧붙여요 (자동 아님) · 사고팔라는 신호가 아님</div></div></section>`;
 }
 async function renderExports() {
   const get = (f) => fetch(`data/${f}.json?t=` + Date.now(), { cache: "no-store" }).then((r) => r.json()).catch(() => ({}));
@@ -4858,7 +4858,7 @@ function twRevHTML() {
     <div class="kidbox">🐣 대만 회사는 <b>매달</b> 지난달 매출을 공시해요. 한국 회사 분기 실적보다 먼저 나와서 반도체·기판·아이폰 쪽 분위기를 미리 볼 수 있어요. <b>YoY</b> = 1년 전 같은 달보다 얼마나 늘었나 · <b>최고</b> = 지금까지 가장 많이 판 달이에요. 줄 순서는 칸 이름을 누르면 바뀌어요 (옆으로 밀면 예상 실적·주가가 더 나와요).</div>
     <div class="tbl-wrap"><table class="compact"><thead><tr><th style="text-align:left">종목 <span class="src">묶음</span></th><th style="line-height:1.35">${sth("rev", `${mo}월 매출`)}<br>${sth("yoy", "YoY")}</th><th style="text-align:center">매출<br>24개월</th><th style="line-height:1.35">${sth("mom", "MoM")}<br>${sth("y3", "3개월 YoY")}</th><th>${sth("ytd", "연초누계<br>YoY")}</th>
       <th style="line-height:1.35">매출 ${y0}E<br>매출 ${y1}E</th><th style="line-height:1.35">순이익 ${y0}E<br>순이익 ${y1}E</th><th>${sth("opm", "영업<br>이익률")}</th><th style="line-height:1.35">${sth("r12", "주가 12개월")}<br>${sth("r24", "24개월")}</th><th style="text-align:center">주가<br>24개월</th></tr></thead><tbody>${R.map(tr).join("")}</tbody></table></div>
-    <div class="note src" style="margin-top:6px">⚠ <b>영업이익 예상치</b>는 무료 자료에 없어서 <b>순이익 예상</b> (증권사 평균 예상 EPS × 주식 수)과 <b>영업이익률</b> (최근 12개월 실제)로 대신 보여 줘요 · 예상 매출·순이익 = 야후 (증권사 평균, 없는 회사는 -) · ${y0}E·${y1}E 는 해가 바뀌어 결산이 나오면 저절로 ${y1}E·${T.fy ? String(T.fy + 2).slice(2) : ""}E 로 넘어가요 · 월매출 = 대만 거래소 공시 (FinMind 공개 자료) · MoM = 전달 대비 · 3개월 YoY = 최근 3달 합계의 1년 전 대비 · 주가 = 대만달러 기준 등락률 (${esc(R.find((r) => r.pd)?.pd || "")}) · 금액은 오늘 환율로 바꾼 원화 · ${esc(T.updated_at || "")} · 매수·매도 추천 아님</div></div>`;
+    <div class="note src" style="margin-top:6px">⚠ <b>영업이익 예상치</b>는 무료 자료에 없어서 <b>순이익 예상</b> (증권사 평균 예상 EPS × 주식 수)과 <b>영업이익률</b> (최근 12개월 실제)로 대신 보여 줘요 · 예상 매출·순이익 = 야후 (증권사 평균, 없는 회사는 -) · ${y0}E·${y1}E 는 해가 바뀌어 결산이 나오면 저절로 ${y1}E·${T.fy ? String(T.fy + 2).slice(2) : ""}E 로 넘어가요 · 월매출 = 대만 거래소 공시 (FinMind 공개 자료) · MoM = 전달 대비 · 3개월 YoY = 최근 3달 합계의 1년 전 대비 · 주가 = 대만달러 기준 등락률 (${esc(R.find((r) => r.pd)?.pd || "")}) · 금액은 오늘 환율로 바꾼 원화 · ${esc(T.updated_at || "")} · 사고팔라는 신호가 아님</div></div>`;
 }
 // 🔔 새 소식 탭 (사용자 11/11 "오늘·어제·그 주에 바뀐 것·올라온 것을 가장 최신이 위로 — 놓치지 않게 · 자동으로 업데이트한 것도 · 보유 → 관심 → 공동")
 //   ← data/feed.json (collector/feed.py: 실적·IR·리포트·증권사 요약·공시·수출·추정치 + 사이트 반영 커밋, 7일 · tg.yml·update.yml)
@@ -5018,7 +5018,7 @@ async function renderFeed() {
       <div class="card">${grp || '<div class="note">데이터 변화 없음</div>'}${site.length ? `<details class="fvt"><summary class="chart-title">🛠 사이트에 반영한 것 ${site.length}개 <span class="src">전달받은 글 반영 · 화면·계산 고침 · 자동 정리 기록 (Claude)</span></summary>${site.map((x) => feedRow(x)).join("")}</details>` : ""}</div></details>`;
   };
   $("#feedBody").innerHTML = head + [...new Set(it.map((x) => x.d))].map(day).join("")
-    + `<div class="note src" style="margin-top:10px">자동 갱신 ${esc(F.updated_at || "")} (하루 여러 번) · 🧾 실적 = 잠정실적 숫자·IR 요약·컨콜 정리 · 📑 리포트 = 한경 목표가 · 🌏 증권사 요약 = 리포트 탭 한 장 요약 · 📢 공시 = 중요 공시 · 📦 수출 = 채널 1~10일 잠정·관세청 확정 · 📈 추정치 = 1주 3% 넘게 바뀐 이익 추정 · 🤖 자동 정리 = PC 예약 작업이 스스로 정리 · 매수·매도 추천 아님</div>`;
+    + `<div class="note src" style="margin-top:10px">자동 갱신 ${esc(F.updated_at || "")} (하루 여러 번) · 🧾 실적 = 잠정실적 숫자·IR 요약·컨콜 정리 · 📑 리포트 = 한경 목표가 · 🌏 증권사 요약 = 리포트 탭 한 장 요약 · 📢 공시 = 중요 공시 · 📦 수출 = 채널 1~10일 잠정·관세청 확정 · 📈 추정치 = 1주 3% 넘게 바뀐 이익 추정 · 🤖 자동 정리 = PC 예약 작업이 스스로 정리 · 사고팔라는 신호가 아님</div>`;
 }
 /* ---------- 🌐 전체 탭 (사용자 11/20 "보유·관심·공동 모든 종목을 표로 — 무엇이 가장 저평가되고 성장률이 높은지 + 신호 탭·변화 중 가장 중요한 것만 매일")
    새 계산은 없고 이미 있는 부품을 모든 종목으로: 비교표(renderCmp allKR·allUS) · 📍 종목 지도 · 🔔 새 소식 · 📈 추정치 · 📐 차트 모양 · 📊 추세판 새 숫자 · ⏱ 리드타임 · 🚀 이익 가속 ---------- */
@@ -5051,7 +5051,7 @@ async function renderAllTab() {  // (renderAll 은 처음 화면 전체를 그�
   if (location.hash !== "#all") return;  // 기다리는 사이 다른 탭으로 갔으면 그리지 않음
   feedBadge();
   const W = (KEYC?.leadtime?.weeks || []).map((w) => w.d).sort().at(-1), lead = W && (Date.parse(kstToday()) - Date.parse(W)) / 864e5 <= 7 ? leadHTML(null, true) : "";  // 리드타임은 이번 주 표가 새로 왔을 때만
-  $("#allKey").innerHTML = `<h2 style="margin-top:18px">📌 오늘의 핵심 <span class="src">모든 종목에서 바뀐 것·신호만 · 매일 자동 · 매수·매도 추천 아님</span></h2>`
+  $("#allKey").innerHTML = `<h2 style="margin-top:18px">📌 오늘의 핵심 <span class="src">모든 종목에서 바뀐 것·신호만 · 매일 자동 · 사고팔라는 신호가 아님</span></h2>`
     + allNewsHTML(F) + estAlertHTML(all) + patAlertHTML(all) + tr + lead + accelHTML(all).replace('<details class="card" open', '<details class="card"');
   accSecFill();
 }
@@ -5502,7 +5502,7 @@ async function bfAsk(box) {
     }
     if (!txt) throw new Error("빈 답");
     localStorage.setItem("bf:" + (c?.code || name), JSON.stringify({ d: kstDay(), q, a: txt }));
-    out.innerHTML = bfRender(txt) + `<div class="note src">${kstDay()} · Claude Opus 5.5 가 버핏 서한 조각과 우리 숫자로 쓴 점검 — 매수·매도 추천 아님</div>`;
+    out.innerHTML = bfRender(txt) + `<div class="note src">${kstDay()} · Claude Opus 5.5 가 버핏 서한 조각과 우리 숫자로 쓴 점검 — 사고팔라는 신호가 아님</div>`;
   } catch (e) { out.innerHTML = `⚠ ${esc(e.message)}${txt ? "<br><br>" + bfRender(txt) : ""}`; }
   btn.disabled = false;
 }
@@ -5528,7 +5528,7 @@ async function buffettBlock(code, d) {
   }).join("");
   return who + `<h3>🧓 버핏 서한으로 점검 <span class="src">${esc(BF.src || "")}</span></h3><div class="card"><div class="kidbox">🐣 버핏이 48년 동안 주주서한에서 되풀이한 원칙에 우리 숫자를 대 봤어요. ✅ 맞음 · ⚠ 걸림 · ➖ 보통 · ❓ 직접 답하거나 자료 없음 · 연도를 누르면 그해 서한 원문 (버크셔 사이트, 영어)</div>
     <div class="tbl-wrap"><table class="compact"><thead><tr><th>버핏의 원칙</th><th style="text-align:left">우리 숫자로 보면</th></tr></thead><tbody>${rules}</tbody></table></div>
-    <div class="note src">원칙 문장은 우리말 요약이에요 (원문 아님) · 숫자는 대신 보는 값이라 버핏의 기준과 똑같지 않아요 · 매수·매도 추천 아님</div></div>` + bfAskHTML(code, c.name, false);
+    <div class="note src">원칙 문장은 우리말 요약이에요 (원문 아님) · 숫자는 대신 보는 값이라 버핏의 기준과 똑같지 않아요 · 사고팔라는 신호가 아님</div></div>` + bfAskHTML(code, c.name, false);
 }
 // 깡토 백테스트 (2016~2026.10, 임원·주요주주 소유보고 약 14만 건 중 장내매수·장내매도만, 거래대금 10억↑, 같은 날 거래대금 비슷한 종목 대비 초과수익)
 const KKANGTO = {
@@ -6187,7 +6187,7 @@ function cyberHTML(L) {
     <div class="tbl-wrap" style="max-width:560px"><table class="compact"><thead><tr><th style="text-align:left"></th><th>CIBR<br><span class="src">First Trust</span></th><th>BUG<br><span class="src">Global X</span></th></tr></thead><tbody>${R.map(([k, f]) => `<tr><td style="text-align:left">${k}</td><td>${f(a)}</td><td>${f(b)}</td></tr>`).join("")}</tbody></table></div>
     <div class="note" style="margin-top:6px">🤝 둘 다 위 10개에 든 종목 ${both.length}개: ${both.join(" · ") || "없음"}<br>🅲 CIBR 에만: ${only(a, b)}<br>🅱 BUG 에만: ${only(b, a)}</div>
     <div class="note src">📝 구독 글 요지 (사용자 12/7 전달 · 글쓴이 의견): BUG 는 순수 보안 회사에 더 몰려 있고, CIBR 은 보안 + 테크(시스코·브로드컴 같은 큰 기술 회사)에 조금 나눠 담음 → 글쓴이는 '보안 집중'이면 요즘 BUG 위주로 이야기한다고 함</div>
-    <div class="kidbox" style="margin-top:6px;font-size:13px">🐣 같은 '보안 ETF' 라도 속이 달라요. CIBR 은 덩치(순자산)가 약 ${n(a.cap / b.cap, 0)}배 크고, 위 'CIBR 에만' 줄처럼 보안 회사 말고 큰 기술 회사도 섞여 있어요. BUG 는 보안 회사만 담아서 보안 업종 흐름을 더 크게 탈 수 있어요 (오를 때 더 오르고, 빠질 때 더 빠질 수 있음). 매수·매도 추천 아님.</div></div>`;
+    <div class="kidbox" style="margin-top:6px;font-size:13px">🐣 같은 '보안 ETF' 라도 속이 달라요. CIBR 은 덩치(순자산)가 약 ${n(a.cap / b.cap, 0)}배 크고, 위 'CIBR 에만' 줄처럼 보안 회사 말고 큰 기술 회사도 섞여 있어요. BUG 는 보안 회사만 담아서 보안 업종 흐름을 더 크게 탈 수 있어요 (오를 때 더 오르고, 빠질 때 더 빠질 수 있음). 사고팔라는 신호가 아님.</div></div>`;
 }
 let ETFD = null, ETFS = "ma", ETFO = -1, ETFM = "kr";  // 받은 자료 · 줄 순서 (사용자 12/5 "세 선 위에 다 올라가 있는 순으로 먼저 · 시가총액·현재가·등락률 누르면 오름·내림차순") · -1 = 큰 순서 · 🇰🇷/🇺🇸 (12/6)
 function etfSort(k) { ETFO = ETFS === k ? -ETFO : -1; ETFS = k; etfHTML(true).then((h) => { $("#sigEtf").innerHTML = h; }); }
@@ -6234,7 +6234,7 @@ async function etfHTML(keep) {
     ${a2s.length ? `<div class="note src" style="margin-top:6px">💧 거래대금은 다른 ETF 가 1등인 업종: ${a2s.map((r) => `${esc(r.sec)} = ${esc(r.a2[1])} (${n(r.a2[2], 0)}억)`).join(" · ")}</div>` : ""}
     <div class="kidbox" style="margin-top:6px">🐣 업종마다 그 업종에서 <b>시가총액이 가장 큰 ETF</b> 하나씩이라 (사람들이 그 업종에서 가장 많이 담은 ETF), 오늘 돈이 어느 업종으로 갔는지 한눈에 보여요. <b>일봉</b>: 가운데 회색 세로선 = 어제 종가, 가로선 = 오늘 최저가 ~ 최고가, 네모 = 시가 → 종가 (빨강 = 시가보다 올라서 끝남, 파랑 = 내려서 끝남). 모든 줄이 같은 눈금 (어제 종가 ±${n(S, 1)}%).${hasMa ? `<br><b>세모 3개</b> = 지금 값이 차례로 <b>20일선</b>(한 달 흐름) · <b>20주선</b>(다섯 달 흐름) · <b>200일선</b>(1년 가까운 큰 흐름)보다 위면 <span style="color:var(--bad)">▲</span>, 아래면 <span style="color:var(--s1)">▼</span>예요. 세 개가 다 ▲ 면 짧게·길게 모두 오르는 흐름, 다 ▼ 면 모두 내리는 흐름이에요. <b>거래대금</b>이 클수록 그날 돈이 많이 오간 업종이에요.` : ""}</div>
     ${US ? cyberHTML(E.us) : ""}
-    ${US ? `<div class="note src">고르는 법 = 업종마다 순자산이 가장 큰 ETF 하나 (11/30 손으로 고름 · ✏️ 내 차트 📊 지수·ETF 와 같은 목록) + 사이버보안 CIBR·BUG 둘 다 (사용자 12/6) · 자동으로 다시 고르지는 않아요 · 가격 = 야후 일봉 (분배금 안 뺀 실제 가격) · 시가총액 = 순자산 · 거래대금 = 그날 종가 × 거래량 · 둘 다 $B (10억 달러) · 원화 = 오늘 환율 ·비중 = 야후 위 10종목 · ${esc(E.updated_at || "")} · 매수·매도 추천 아님</div></div>` : `<div class="note src">고르는 법 (사용자 12/5) = 네이버 ETF 목록의 국내 업종·테마 ETF 중 업종 말이 이름에 든 것의 <b>시가총액 1등</b> (레버리지·인버스·커버드콜·해외 ETF 는 뺌) · 7일마다 다시 골라요 · 코스피200·코스닥150 은 늘 맨 앞 · 가격 = 네이버 · 시가총액·거래대금 = 억원 · 20주선 = 금요일 종가 20개 평균 (이번 주 포함) · 데이터 갱신 때마다 (장 마감 뒤 18:30 무렵 = 그날 종가) · ${esc(E.updated_at || "")} · 매수·매도 추천 아님</div></div>`}`;
+    ${US ? `<div class="note src">고르는 법 = 업종마다 순자산이 가장 큰 ETF 하나 (11/30 손으로 고름 · ✏️ 내 차트 📊 지수·ETF 와 같은 목록) + 사이버보안 CIBR·BUG 둘 다 (사용자 12/6) · 자동으로 다시 고르지는 않아요 · 가격 = 야후 일봉 (분배금 안 뺀 실제 가격) · 시가총액 = 순자산 · 거래대금 = 그날 종가 × 거래량 · 둘 다 $B (10억 달러) · 원화 = 오늘 환율 ·비중 = 야후 위 10종목 · ${esc(E.updated_at || "")} · 사고팔라는 신호가 아님</div></div>` : `<div class="note src">고르는 법 (사용자 12/5) = 네이버 ETF 목록의 국내 업종·테마 ETF 중 업종 말이 이름에 든 것의 <b>시가총액 1등</b> (레버리지·인버스·커버드콜·해외 ETF 는 뺌) · 7일마다 다시 골라요 · 코스피200·코스닥150 은 늘 맨 앞 · 가격 = 네이버 · 시가총액·거래대금 = 억원 · 20주선 = 금요일 종가 20개 평균 (이번 주 포함) · 데이터 갱신 때마다 (장 마감 뒤 18:30 무렵 = 그날 종가) · ${esc(E.updated_at || "")} · 사고팔라는 신호가 아님</div></div>`}`;
 }
 /* ---------- 📡 신호 탭 🇰🇷 한국 / 🇺🇸 미국 (사용자 11/13) — 미국 = 빅테크 8곳 고점 대비 하락률 · 올해 수익률 (전달 그림 2장 본뜸, 매일) ← data/bigtech.json (collector/bigtech.py) ---------- */
 let BIGT = null;
@@ -6275,7 +6275,7 @@ async function renderBigTech() {
       ${dd.map((r) => `<tr${r.t === BT_HL ? ' style="font-weight:700"' : ""}><td style="text-align:left">${esc(r.n)} <span class="src">${esc(r.t)}</span></td><td>$${n(r.close, 2)}</td><td>$${n(r.hi, 2)} <span class="src">${esc(r.hi_d.slice(2).replace(/-/g, "/"))}</span></td><td>${sg(r.dd)} ${pp(r.dd, r.dd_prev)}</td><td>${sg(r.ytd)} ${pp(r.ytd, r.ytd_prev)}</td><td>${r.wk == null ? "-" : sg(r.wk)}</td>${rsiTd(r.rsi)}</tr>`).join("")}
     </tbody></table></div>
     ${rsiTbl("📊 주요 지수 ETF", BIGT.etf, false)}${rsiTbl("🏗 주요 AI 인프라 대장주", BIGT.ai, true)}
-    <div class="note src">▲▼ = 전 거래일보다 몇 %p · 야후 일봉 · 매일 07:30 무렵 갱신 (${esc(BIGT.updated_at || "")}) · 11/12 종가로 전달받은 그림 숫자 16개가 모두 같았어요 · 11/22 전달 그림(11/21) 대비: AI 인프라 12곳·지수 3개는 모두 같음, S&P500 RSI(그림 31.6)·애플 RSI(53.0)·올해 테슬라(−14.7%)·엔비디아(−19.1%)는 그림과 다름 · 매수·매도 추천 아님</div>`;
+    <div class="note src">▲▼ = 전 거래일보다 몇 %p · 야후 일봉 · 매일 07:30 무렵 갱신 (${esc(BIGT.updated_at || "")}) · 11/12 종가로 전달받은 그림 숫자 16개가 모두 같았어요 · 11/22 전달 그림(11/21) 대비: AI 인프라 12곳·지수 3개는 모두 같음, S&P500 RSI(그림 31.6)·애플 RSI(53.0)·올해 테슬라(−14.7%)·엔비디아(−19.1%)는 그림과 다름 · 사고팔라는 신호가 아님</div>`;
 }
 document.addEventListener("click", (e) => {
   const b = e.target.closest(".sigmk button"); if (!b) return;
@@ -6563,7 +6563,7 @@ async function trendBoardHTML(onlyNew = false) {  // (trendHTML 은 종목 상�
     <div class="src" style="text-align:right;margin:4px 0">오른쪽 작은 막대 = <b>최근 12개월, 달마다 1년 전 같은 달보다 얼마나 늘었나</b> · <b class="kup">위 빨강 = 늘음</b> · <b class="kdn">아래 파랑 = 줄음</b> · 맨 오른쪽이 가장 최근 달 · 막대가 점점 낮아지면 힘이 빠지는 중</div>
     ${rows.map((r) => trendRow(r, isNew(r))).join("")}
     <div class="note src">신호 규칙: 최근 3개월을 더한 값이 1년 전 같은 3개월보다 얼마나 늘었는지(A)와, 그 앞 3개월은 얼마나 늘었었는지(B)를 봐요. A 가 0 아래 = 🔴 꺾임 · A 가 B 보다 눈에 띄게 낮아짐(5%p 넘게, 그리고 B 의 20% 넘게) = 🟡 완만해짐 · 그 밖 = 🟢 살아있음.
-    순서: 흐름이 크게 바뀐 숫자가 위 (최근 3개월 증가율 − 그 앞 3개월, %p) → 같으면 최근에 나온 숫자 → 💼 보유 → ⭐ 관심 → 🤝 공동 관련 숫자 · 🪨 탄산리튬 = 매일 값의 달 평균 (이번 달은 지금까지) · 오른쪽 작은 막대 = 최근 12개월의 전년 대비 (위 = 늘어남) · 한 달 숫자는 들쭉날쭉해서 3개월로 봄 · 매수·매도 추천 아님</div></div>${leadHTML(null, true)}${bbHTML(null)}`;
+    순서: 흐름이 크게 바뀐 숫자가 위 (최근 3개월 증가율 − 그 앞 3개월, %p) → 같으면 최근에 나온 숫자 → 💼 보유 → ⭐ 관심 → 🤝 공동 관련 숫자 · 🪨 탄산리튬 = 매일 값의 달 평균 (이번 달은 지금까지) · 오른쪽 작은 막대 = 최근 12개월의 전년 대비 (위 = 늘어남) · 한 달 숫자는 들쭉날쭉해서 3개월로 봄 · 사고팔라는 신호가 아님</div></div>${leadHTML(null, true)}${bbHTML(null)}`;
 }
 // ⚡ 수출 속보 (사용자 12/11 "수출 데이터는 수출입 탭에 올리지만 신호 탭에도 올려서 어떻게 바뀌었는지 그래프로 — 네가 구상해서") ← exp_ten.json (10일·20일·한 달 잠정, 채널 글 자동)
 //   줄마다: 최신 잠정 + '1년 전보다 %'가 같은 채널 바로 전 발표보다 빨라졌나·느려졌나 (10%p 넘으면 색칠 = 추세판과 같은 기준) + 작은 막대 = 지난 발표 12번
@@ -6598,7 +6598,7 @@ async function xpFlashHTML() {
     <div class="kidbox" style="margin-top:0">🐣 관세청 잠정 수출은 매달 <b>11일(1~10일) · 21일(1~20일) · 1일(지난달 한 달)</b>에 나와요. 줄마다 '1년 전보다 몇 %'가 <b>같은 채널의 바로 전 발표보다</b> 10%p 넘게 오르면 <b class="kup b5u">📈 빨라짐</b>, 내리면 <b class="kdn b5d">📉 느려짐</b>으로 칠해요. ${nw.length ? `🆕 최근 7일 새 숫자: ${nw.map((r) => esc(EXPW_K[r.k].t.replace(/ 수출$/, ""))).join(" · ")}` : "최근 7일에 새로 나온 숫자는 없어요"}. 줄을 누르면 그림이 열려요.</div>
     <div class="src" style="text-align:right;margin:4px 0">오른쪽 작은 막대 = <b>지난 잠정 발표 12번</b>의 1년 전보다 % (10일·20일·한 달 차례) · 맨 오른쪽이 이번</div>
     ${rows.map(row).join("")}
-    <div class="note src">10일 숫자는 영업일이 하루만 달라도 크게 흔들려서, 영업일수가 적힌 글(교보)은 하루 평균으로도 맞춰 봐요 · 1~10일 → 1~20일 → 한 달은 기간이 달라 흐름만 봐요 · 다올 의료기기는 1~10일을 한 달로 늘린 값 · 한 달 확정치는 다음 달 중순 관세청 숫자로 바뀌어요 (📊 데이터 추세판) · 매수·매도 추천 아님</div></div>`;
+    <div class="note src">10일 숫자는 영업일이 하루만 달라도 크게 흔들려서, 영업일수가 적힌 글(교보)은 하루 평균으로도 맞춰 봐요 · 1~10일 → 1~20일 → 한 달은 기간이 달라 흐름만 봐요 · 다올 의료기기는 1~10일을 한 달로 늘린 값 · 한 달 확정치는 다음 달 중순 관세청 숫자로 바뀌어요 (📊 데이터 추세판) · 사고팔라는 신호가 아님</div></div>`;
 }
 // 🔋 글로벌 ESS 새 설치량 (하나증권 월간 — 지역별 표 + 달별 쌓은 막대) · 산업 탭 2차전지 칸 맨 위 (id kc-ess)
 function essHTML() {
@@ -6936,7 +6936,7 @@ async function renderTrack() {
     + card("🆕 막 돌파한 신호", `${brk.length}곳 · 5거래일 안 · 쐐기·추세선·모양 돌파와 200일선·200주선 회복 · 돌파 뒤 다시 눌려도 버티는지 볼 때`, brk.length && TRK_LG + ul(brk, evRow))
     + card("⏰ 한 달 안 일정", `${C.length}개 · ★★ 넘는 것 ${hiC.length}개 · 가까운 날짜부터`, `${ul(hiC, calRow, 8)}${loC.length ? `<details class="fvt"><summary class="src" style="cursor:pointer">★ 하나 — 보통 일정 (실적 발표일 등) ${loC.length}개 더</summary><ul class="irl">${loC.map(calRow).join("")}</ul></details>` : ""}`)
     + card("⚖️ 위는 넓고 아래는 좁은 종목", `${RR.length}곳 · 위 +20% 넘고 아래 15% 안 · 위:아래 큰 순서`, ul(RR, rrRow), "위 = 이 사이트 적정가까지 오를 수 있는 폭 · 아래 = 바로 밑 큰 지지선(200일선·200주선·1년 최저 종가 중 가장 가까운 것)까지. 지지선이 깨지면 더 빠질 수 있어서 '바닥'은 아니에요.")
-    + `<div class="src">📶 차트 신호 ${esc(MA.updated_at || "")} 계산 · 일정 ${esc(TL.updated_at || "")} · 참고용 (매수·매도 추천 아님)</div>`;
+    + `<div class="src">📶 차트 신호 ${esc(MA.updated_at || "")} 계산 · 일정 ${esc(TL.updated_at || "")} · 참고용 (사고팔라는 신호가 아님)</div>`;
   trkCharts();
 }
 // 📶 차트 신호 (사용자 12/2 "보유 종목이 가장 우선 · 골든크로스·정배열·200일선·20주선… 큰손이 보는 중요한 순서대로 먼저 · 데드크로스·역배열도 · 나머지는 업종 시총판 종목 중 큰 신호만")
@@ -7009,7 +7009,7 @@ function phHTML(R) {
       <li><b>🌀 조정 중</b> — 20일선 위인데 오늘 10일선 아래</li>
       <li><b>📉 하락 중</b> — 20일선 아래로 내려간 지 5거래일 안, 또는 20일선 자체가 5일 전보다 1% 넘게 내려감</li>
       <li><b>➖ 횡보 중</b> — 20일선 아래에 오래 있는데 선은 거의 평평함</li></ul>
-      <div class="note src">업종 지수 = 그 업종 시총 큰 30곳(1,000억 이상 · 우선주 뺌)의 시총 가중 — 큰 회사 한두 곳이 지수를 끌고 갈 수 있어요 (반도체 = 삼성전자·SK하이닉스) · 종가만 봄 · 업종 묶음 = 🏁 업종 시총 순위와 같음 (네이버 증권 업종 · config/sector_rank.yaml) · 원전·태양광·보안·의료AI 같은 테마 묶음은 아직 없음 · 💼 보유 · ⭐ 관심 · 🤝 공동 종목이 든 업종이 먼저 · 평일 아침·장 마감 뒤 · 단계 이름은 상태 설명일 뿐 매수·매도 추천이 아니에요 · 본뜬 표: 전달받은 '#차트' 글 (12/4)</div></details></div>`;
+      <div class="note src">업종 지수 = 그 업종 시총 큰 30곳(1,000억 이상 · 우선주 뺌)의 시총 가중 — 큰 회사 한두 곳이 지수를 끌고 갈 수 있어요 (반도체 = 삼성전자·SK하이닉스) · 종가만 봄 · 업종 묶음 = 🏁 업종 시총 순위와 같음 (네이버 증권 업종 · config/sector_rank.yaml) · 원전·태양광·보안·의료AI 같은 테마 묶음은 아직 없음 · 💼 보유 · ⭐ 관심 · 🤝 공동 종목이 든 업종이 먼저 · 평일 아침·장 마감 뒤 · 단계 이름은 상태 설명일 뿐 사고팔라는 신호가 아니에요 · 본뜬 표: 전달받은 '#차트' 글 (12/4)</div></details></div>`;
 }
 document.addEventListener("click", (e) => {  // 업종 줄을 누르면 표 아래에 지수 그림 (검정 = 지수 · 파랑 = 10일선 · 빨강 = 20일선) + 시총 큰 회사 · 또 누르면 닫음
   const b = e.target.closest(".phc"); if (!b) return;
@@ -7109,7 +7109,7 @@ async function renderMaSig() {
       <div class="note"><b>🌕 올타임하이</b> (12/5 지니언스 월봉 글을 본뜸 · 우리 종목 + 업종 시총판 종목): <b>월봉 저항선</b> = 월봉 고가(장중 꼬리 포함) 가운데 가장 높았던 값 — 최근 3달은 빼고, 6달 넘게 지났고, 그 뒤 20% 넘게 빠진 적이 있어야 '의미 있는 고점' (계속 오르기만 한 종목은 안 띄움) · 종가가 그 아래 15% 안 = <b>바로 아래</b> (가까울수록 점수 큼, 86 − 남은 %) · 종가가 넘은 지 20거래일 안 = <b>돌파</b> · 한국 = 네이버 월봉 (상장 뒤 전부 · 수정주가) · 미국 = 야후 10년 일봉으로 만든 월봉이라 '○○년부터 가장 높음'으로 적어요 · 재료의 크기·신선함은 계산 못 함 → 📰 뉴스 링크로 직접.</div>
       <div class="note"><b>🧲 일봉 눌림</b> (12/13 '눌림매매(지지매매)' 그림 · 우리 종목 + 업종 시총판 종목, 일봉 종가): <b>돌파 뒤 눌림</b> = 박스 윗선(좌우 13일 가운데 가장 높고, 그 앞 104일보다 높고, 13일 넘게 못 넘던 종가 고점)을 넘은 지 120일 안 · 넘은 뒤 6% 넘게 더 오름 · 다시 윗선 +3% 안으로 내려온 지 10일 안 (그 사이 다시 6% 위로 안 감) · 넘은 뒤 윗선 −3% 아래로 간 적이 있으면 (가짜 돌파) 뺌 · 처음 되돌아온 것 = '첫 눌림', 그다음부터는 '○번째' (점수 조금 낮춤).
       <b>20일선·50일선 눌림</b> = 50일선이 200일선 위 · 그 선이 10일 전보다 높음 (20일선은 50일선 위) · 닿기 전 15일 안 가장 높은 종가가 그때 선보다 8% 넘게 위 · 지금 종가가 선의 ±2% 안에 닿은 지 5일 안 · 돌파 뒤 눌림이 잡히면 이쪽은 안 띄움. 점수: 돌파 뒤 눌림 = 컵앤핸들 돌파와 같음 · 50일선 눌림 = RSI 다이버전스와 같음 · 20일선 눌림 = 그 아래. 우리 종목에 새로 생기면 🔔 새 소식에 노란 칸으로.</div>
-      <div class="note src">골든크로스가 200일선 아래에서 나오면 '바닥에서 돌아섬'으로 표시하고 조금 위로 올려요 (차트가 깨진 자리에서 나온 첫 신호) · 지지·저항은 계산하지 않아요 (직접 보기로 함) · 한국 = 네이버 일봉 ${esc(D.KR || "")} · 미국 = 야후 ${esc(D.US || "")} · 우선주는 보통주와 같아서 뺌 · ${esc(MAS_D.updated_at || "")} 계산 · 참고용 (매수·매도 추천 아님)</div></details>`;
+      <div class="note src">골든크로스가 200일선 아래에서 나오면 '바닥에서 돌아섬'으로 표시하고 조금 위로 올려요 (차트가 깨진 자리에서 나온 첫 신호) · 지지·저항은 계산하지 않아요 (직접 보기로 함) · 한국 = 네이버 일봉 ${esc(D.KR || "")} · 미국 = 야후 ${esc(D.US || "")} · 우선주는 보통주와 같아서 뺌 · ${esc(MAS_D.updated_at || "")} 계산 · 참고용 (사고팔라는 신호가 아님)</div></details>`;
 }
 function showView() {
   const nc = location.hash.match(/^#news\/(\w+)/), rc = location.hash.match(/^#reports\/(\w+)/);  // 종목 상세에서 들어오면 그 종목만
@@ -7203,7 +7203,7 @@ async function ipoWatch(mk) {
   if (mk !== "US") return;
   const L = (await keyLoad()).ipo || [];
   if (location.hash !== "#uswatch") return;  // 기다리는 사이 다른 탭으로 갔으면 그리지 않음
-  $("#ipoWatch").innerHTML = L.length ? `<h3>🆕 상장 준비 중 <span class="src">아직 주식이 없어 적정주가·비교표는 상장 뒤에 · 공시·보도 숫자로 그림 · 매수·매도 추천 아님</span></h3>
+  $("#ipoWatch").innerHTML = L.length ? `<h3>🆕 상장 준비 중 <span class="src">아직 주식이 없어 적정주가·비교표는 상장 뒤에 · 공시·보도 숫자로 그림 · 사고팔라는 신호가 아님</span></h3>
     ${L.map((c) => `${(c.top || []).length ? `<div class="kidbox" style="margin-top:8px">📌 <b>${esc(c.name || "")} 핵심</b><ul class="irl">${c.top.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}${keyCard(c, true)}`).join("")}` : "";
 }
 // 보유 말고도 보유종목처럼 다 추적하는 묶음 (stocks.yaml 의 watchlist = 관심, joint = 공동자산) — 매력적인 순 · mkt 를 주면 그 시장만
@@ -7308,7 +7308,7 @@ function stageHTML(S, date) {
       <li>🏭 업종 = FnGuide WICS 업종(와이즈리포트)을 ${secs.length}개로 묶음 (3종목 미만 묶음은 뺌) · 업종 지수 = 그 업종 종목을 시가총액 크기만큼 섞어 매주 수익률을 이어 붙인 값 · 카드의 ⓘ 에 묶은 종목·업종</li>
       <li>📊 분포 그림 = 주마다 판정 대상 중 각 단계 종목 비율 · 빨강(2단계)이 두꺼울수록 오르는 종목이 많은 시장, 파랑(4단계)이 두꺼울수록 내리는 종목이 많은 시장</li>
       <li>🔢 카드 숫자: 30주선 대비 = 업종 지수 ÷ 30주선 − 1 · 1개월 = 4주 수익률 · 3개월 상대 = 13주 수익률 − 코스피 13주 수익률 · 종목 2단계·4단계 = 그 업종 종목 중 지금 2·4단계 비율 · 배경색 = 그 주의 업종 단계 · 코스피·코스닥 = 야후 지수 주봉</li>
-      <li>⚠ 한계: 지금 시총 3,000억 이상인 종목으로만 과거를 계산해서 예전에 컸다가 작아진 종목은 빠져요 (생존 편향) · 책은 저항선·거래량·상대강도까지 눈으로 보지만 여기선 30주선 규칙만 기계적으로 써요 · 참고용 (매수·매도 추천 아님)</li></ul>
+      <li>⚠ 한계: 지금 시총 3,000억 이상인 종목으로만 과거를 계산해서 예전에 컸다가 작아진 종목은 빠져요 (생존 편향) · 책은 저항선·거래량·상대강도까지 눈으로 보지만 여기선 30주선 규칙만 기계적으로 써요 · 참고용 (사고팔라는 신호가 아님)</li></ul>
     <div class="note src">📚 스탠 와인스타인 『주식투자 최적의 타이밍을 잡는 법』(원서 Secrets for Profiting in Bull and Bear Markets) · 🗣 11/3 전달 글 (주식하는하루키 블로그): 사이클 주식(조선·방산·유행 타는 소비재)이나 한 번 크게 오른 주식에 잘 맞는 방법 · 지금 한국 업종 대부분(약 80%)이 3~4단계, 1~2단계는 20% 정도 · 다시 1~2단계로 가려면 매출·영업이익이 빨라지거나 앞으로의 기대가 올라가야 하는데 그런 업종이 아직 잘 안 보인다는 개인 의견 → 🚀 '이익 증가율이 1년 전보다 높아지나' 표(보유·관심 탭)와 같이 보기</div></details>`;
   return `<h3 data-jump="stage" data-jname="🪜 4단계 (한국)">🪜 와인스타인 4단계 — 한국 업종·종목 <span class="src">2년 주봉 · 30주선 · ${esc(date || "")} 주</span></h3>
     <div class="kidbox">${esc(sum)}</div>
@@ -7368,7 +7368,7 @@ function aiHTML(list) {
   return `<h3 data-jump="ai" data-jname="🤖 AI 인프라 200일선">🤖 주요 AI 인프라 상승추세 판단 <span class="src">일봉 약 10개월 · 검정 = 종가 · <span style="color:var(--s1)">━</span> 200일선</span></h3>
     <div class="kidbox">🐣 200일선은 지난 200일(약 10개월) 평균 가격이에요. 주가가 이 선 위에 있으면 큰 흐름이 올라가는 중(🟢), 아래로 내려오면 큰 흐름이 꺾일 수 있다는 경고(🟠)예요. 지금 6곳 중 <b>${down.length}곳</b>${down.length ? `(${down.map((c) => esc(c.name)).join("·")})` : ""}이 200일선 아래예요.</div>
     <div class="grid g2" style="margin-top:8px">${list.map(card).join("")}</div>
-    <div class="note src">${dot("up")} 200일선 위 · ${dot("down")} 200일선 아래 · ${dot("up")}→${dot("down")} 최근 한 달 안에 아래로 내려옴 (동그라미) · 사용자 전달 '주요 AI인프라 상승추세 판단'(10/31) 6종목 · 야후 수정주가 · 기술적 분석은 참고 수단일 뿐이에요 (매수·매도 추천 아님)</div>`;
+    <div class="note src">${dot("up")} 200일선 위 · ${dot("down")} 200일선 아래 · ${dot("up")}→${dot("down")} 최근 한 달 안에 아래로 내려옴 (동그라미) · 사용자 전달 '주요 AI인프라 상승추세 판단'(10/31) 6종목 · 야후 수정주가 · 기술적 분석은 참고 수단일 뿐이에요 (사고팔라는 신호가 아님)</div>`;
 }
 // ✏️ 선 그은 차트 (board.json draw ← collector/board.py draw): 오닐 컵위드핸들 · 200일선 · 지지선·저항선 채널 — 갱신 때마다 새 가격으로 다시 계산
 const DRAWBOX = [];  // 카드마다 (봉) => 차트 HTML
@@ -7444,7 +7444,7 @@ function drawHTML(list, at) {
   return `<h2 data-jump="draw" data-jname="✏️ 선 그은 차트">✏️ 선 그은 차트 <span class="src">컵위드핸들 · 200일선 · 200주선 · 지지선·저항선 채널 · M자 · 역배열·거래량 지지대 · 일·주·월·연봉 · ${esc(at || "")}</span></h2>
     <div class="grid g2">${list.map(card).join("")}</div>
     <div class="kidbox">🐣 <b>컵위드핸들</b>(윌리엄 오닐): 주가가 커피잔처럼 둥글게 내려갔다 올라온 뒤, 손잡이처럼 살짝 쉬었다가 손잡이 고점을 넘는 모양이에요. <b>200일선</b>: 약 10개월 평균 가격 — 위에 있으면 큰 흐름이 위쪽이에요. <b>200주선</b>: 약 4년 평균 가격 — 대형 우량주가 크게 빠질 때 자주 멈춘 자리라 '침체 방어선'이라고도 불러요. 닿으면 짧은 반등이 자주 나오지만, 다시 오르는 흐름이 되기까진 시간이 걸리기도 해요. <b>채널</b>: 바닥끼리 이은 선(지지선)과, 같은 기울기로 꼭대기에 닿는 선(저항선) 사이 길 — 지지선 아래로 내려오면 오르던 길을 벗어난 거예요. <b>역배열</b>: 이평선은 그 기간에 산 사람들의 평균 가격(평단)이에요. 긴 선(120일)이 맨 위·짧은 선(5일)이 맨 아래로 줄 서면, 6개월 안에 산 사람이 모두 손해 중이라 오를 때마다 '본전이면 팔자'는 물량이 겹겹이 나와요. <b>거래량 지지대</b>: 많이 사고판 가격대라 받침이 강해요 — 대신 깨지면 떨어지는 힘도 커요. <b>M자(쌍봉)</b>: 한 번 꼭대기를 찍고 내려왔다가 다시 올라갔는데 첫 꼭대기를 못 넘고(고점이 낮아짐) 또 내려와요. 두 꼭대기 사이 골(목선)까지 깨면 저점도 낮아진 것 — 오르던 흐름이 꺾였다는 신호로 봐요.</div>
-    <div class="note src">선은 사람이 긋지 않고 갱신 때마다 같은 규칙으로 다시 계산해요 (평일 아침·한국장 마감 뒤 + 일~목 저녁 8시~새벽 2시 매시간) · 야후, 배당 안 깎은 가격 (증권사 차트와 같은 숫자) · 채널은 로그 가격 기준 · 기술적 분석은 참고 수단일 뿐이에요 (매수·매도 추천 아님)</div>`;
+    <div class="note src">선은 사람이 긋지 않고 갱신 때마다 같은 규칙으로 다시 계산해요 (평일 아침·한국장 마감 뒤 + 일~목 저녁 8시~새벽 2시 매시간) · 야후, 배당 안 깎은 가격 (증권사 차트와 같은 숫자) · 채널은 로그 가격 기준 · 기술적 분석은 참고 수단일 뿐이에요 (사고팔라는 신호가 아님)</div>`;
 }
 // 캔들 차트 (일봉 2년 · 주봉 5년 · 월봉 10년): 이평선 · RS 선(지수 대비) · 거래량 · 마지막 가격 · 기준선(전일 종가 / 12주 고점)
 function candleSVG(ch, kind, fmt, ref, over) {  // over(X, Y, lo, hi) = 위에 덧그릴 선 (가격 칸 밖은 잘림)
@@ -7531,7 +7531,7 @@ async function loadAlign() {
   if (!BOARD) { try { BOARD = await (await fetch("data/board.json?t=" + Date.now(), { cache: "no-store" })).json(); } catch (_) { BOARD = {}; } }
   if (!SCAN) { try { SCAN = await (await fetch("data/scan.json?t=" + Date.now(), { cache: "no-store" })).json(); } catch (_) { SCAN = {}; } }
   if (!ALIGN) { try { ALIGN = await (await fetch("data/align.json?t=" + Date.now(), { cache: "no-store" })).json(); } catch (_) { ALIGN = null; } }
-  $("#chartBody").innerHTML = hlTrendHTML() + chartRulesHTML() + drawHTML(BOARD.draw, BOARD.updated_at) + boardHTML() + scanHTML() + `<h2 data-jump="align" data-jname="📈 주봉 정배열">📈 주봉 정배열</h2><p class="sub">코스피·코스닥 시가총액 3,000억 이상에서 주봉 이동평균이 4주 &gt; 13주 &gt; 26주 &gt; 52주로 줄 선(정배열) 종목 — 매주 금요일 종가 기준, 평일 아침·장 마감 뒤 갱신. 종목을 누르면 주봉 차트가 열려요. 매수·매도 추천 아님.</p>`
+  $("#chartBody").innerHTML = hlTrendHTML() + chartRulesHTML() + drawHTML(BOARD.draw, BOARD.updated_at) + boardHTML() + scanHTML() + `<h2 data-jump="align" data-jname="📈 주봉 정배열">📈 주봉 정배열</h2><p class="sub">코스피·코스닥 시가총액 3,000억 이상에서 주봉 이동평균이 4주 &gt; 13주 &gt; 26주 &gt; 52주로 줄 선(정배열) 종목 — 매주 금요일 종가 기준, 평일 아침·장 마감 뒤 갱신. 종목을 누르면 주봉 차트가 열려요. 사고팔라는 신호가 아님.</p>`
     + (ALIGN ? alignHTML(ALIGN) : `<div class="empty">⏳ 다음 차트 스캔(평일 아침·장 마감 뒤) 때 채워져요.</div>`) + pbHTML();
   chartJump();
 }
@@ -7652,7 +7652,7 @@ function pbHTML() {
       <li>🧲 <b>일봉 눌림</b> (12/13 그림 '눌림매매(지지매매)': 박스 윗선 돌파 → 그 자리로 첫 되돌림 · 오르는 20일선·50일선까지 되돌림 · 일봉 종가): <a href="#masig">📡 신호 탭 📶 차트 신호의 노란 🧲 칸</a> — 우리 종목에 새로 생기면 🔔 새 소식에도 노란 칸</li>
       <li>🪜 <b>주도 업종 후보</b> (와인스타인 2단계 업종): ${s2} · 🔭 차트 스캔 칸은 돌파 쪽 조건(30주선·12주 고점·10개월선 돌파, 갭 상승)이에요</li></ul>
       <div class="src">📚 와인스타인 책도 두 자리를 같이 다뤄요 — 1단계 → 2단계로 넘어가며 저항선을 거래량과 함께 뚫는 돌파가 첫 자리, 돌파한 뒤 그 선 근처로 되돌아오는 눌림이 두 번째 자리예요.</div></div>
-    <div class="note src">공부용 요약이에요 · 모양이 맞아도 실패가 많아요 · 매수·매도 추천이 아니에요</div>${leadSecHTML(s2)}`;
+    <div class="note src">공부용 요약이에요 · 모양이 맞아도 실패가 많아요 · 사고팔라는 신호가 아니에요</div>${leadSecHTML(s2)}`;
 }
 // 📚 주도 섹터 3가지 + 역사적 신고가 (사용자 12/7 그림 2장: '그달의 주도 섹터 = 스토리 · 이익 성장성 기대 · 전고점 돌파가 계속' + 지니언스 월봉 올타임하이 예시)
 function leadSecHTML(s2) {
@@ -7673,7 +7673,7 @@ function leadSecHTML(s2) {
         <li>🚀 내년 이익 증가율이 올해보다 높아짐 + 주봉 전고점 돌파: ${both}</li>
         <li>🪜 주도 업종 후보 (와인스타인 2단계 업종): ${s2}</li></ul>
         <div class="src">⚠ 여기 '전고점 돌파'는 13주 넘게 못 넘던 큰 고점이라 역사적 신고가와 다를 수 있어요 · 업종 흐름은 📡 신호 탭 📶 차트 신호 🧭 섹터 단계판(주도주 업종)도 같이 보기</div></div>
-      <div class="note src">공부용 요약이에요 · 매수·매도 추천이 아니에요</div></div>`;
+      <div class="note src">공부용 요약이에요 · 사고팔라는 신호가 아니에요</div></div>`;
 }
 // 차트 탭 맨 위 바로가기 (사용자 11/4: 키워드를 누르면 그 칸으로) — 칸 제목의 data-jump 를 모음
 const chartJump = () => jumpBar("#chartBody", "#chartJump", "🔎 칸 이름 검색 (예: 4단계) → Enter");
@@ -7690,7 +7690,7 @@ function alignHTML(A) {
     <h3 style="margin:10px 0 2px">최장 유지</h3>${top3.map((r) => row(r, ` <b>${r.streak}주</b>`)).join("")}</div>
     <h3>통과 ${A.pass.length}종목 전체 <span class="src">시총 큰 순 · 연속 = 정배열이 이어진 주 수 · 주간 = 이번 주 등락</span></h3>
     <div class="card">${A.pass.map((r) => row(r, ` · ${r.streak}주 · <span class="${kcol(r.chg)}">${sg(r.chg, 1)}</span>${r.sec ? ` <span class="src">${esc(r.sec)}</span>` : ""}`, newSet.has(r.code) ? ["신규", "k"] : null)).join("")}</div>
-    <div class="note src">선 색: <span style="color:${AL_COL[4]}">━ 4주</span> · <span style="color:${AL_COL[13]}">━ 13주</span> · <span style="color:${AL_COL[26]}">━ 26주</span> · <span style="color:${AL_COL[52]}">━ 52주</span> 이동평균 · 주봉 2년 · 로그 눈금 · 지난주 시총은 지금 시총 × (지난주 종가 ÷ 지금 종가)로 계산해서 3,000억 근처 종목은 원본과 다를 수 있어요 · 아이디어 찾기 용도 (매수·매도 추천 아님)</div>`;
+    <div class="note src">선 색: <span style="color:${AL_COL[4]}">━ 4주</span> · <span style="color:${AL_COL[13]}">━ 13주</span> · <span style="color:${AL_COL[26]}">━ 26주</span> · <span style="color:${AL_COL[52]}">━ 52주</span> 이동평균 · 주봉 2년 · 로그 눈금 · 지난주 시총은 지금 시총 × (지난주 종가 ÷ 지금 종가)로 계산해서 3,000억 근처 종목은 원본과 다를 수 있어요 · 아이디어 찾기 용도 (사고팔라는 신호가 아님)</div>`;
 }
 document.addEventListener("toggle", (e) => {  // toggle 은 버블링이 안 돼서 capture 로
   const d = e.target;
@@ -8199,7 +8199,7 @@ function leadHTML(name, brief = false) {  // brief = 📡 신호 탭용 (사용�
       <div class="kidbox" style="margin-top:0">🐣 리드타임 = 주문하고 물건을 받기까지 걸리는 주 수예요 (길수록 물건이 모자람). ${up.length ? `이번 주 <b>더 부족해진</b> 부품: ${up.join(" · ")}` : "이번 주 더 부족해진 부품은 없어요"} · ${warn.length ? `⚠ <b>풀리기 시작</b>: ${warn.map(esc).join(" · ")}` : "풀리기 시작한 부품은 없어요"}. 리드타임이 <b>짧아지기 시작하면(꺾이면)</b> 물건이 풀린다는 뜻이라 조심 신호예요 — 그때 ⚠로 알려요. <b>부품 줄을 누르면 주마다 추세</b>가 열려요.</div>
       ${table}
       ${news.length ? `<div class="chart-title" style="margin-top:8px"><b>📰 트렌드포스 새 소식 (최근 7일)</b> <span class="src">우리 업종 글만 한 줄씩 · 최신이 위</span></div><ul class="irl">${news.map((x) => `<li><span class="src">${esc(md(x.d))}</span> <b>${esc(x.k)}</b> — ${esc(x.t)}${x.u ? ` <a href="${esc(x.u)}" target="_blank" rel="noopener">원문</a>` : ""}</li>`).join("")}</ul>` : ""}
-      <div class="note src">${esc(L.src || "")} · 주마다 선 그림·MLCC 회사별 표: <a href="#industry" data-kc="lead-기판">🧱 기판 칸</a> · <a href="#industry" data-kc="lead-반도체">💾 반도체 칸</a> (삼성전기 같은 종목 상세의 🔑 키팩터 묶음에도 같은 표) · 상태가 한 단계라도 풀리면 ⚠ · 매수·매도 추천 아님</div></div>`;
+      <div class="note src">${esc(L.src || "")} · 주마다 선 그림·MLCC 회사별 표: <a href="#industry" data-kc="lead-기판">🧱 기판 칸</a> · <a href="#industry" data-kc="lead-반도체">💾 반도체 칸</a> (삼성전기 같은 종목 상세의 🔑 키팩터 묶음에도 같은 표) · 상태가 한 단계라도 풀리면 ⚠ · 사고팔라는 신호가 아님</div></div>`;
   }
   const ch = W.length >= 2 ? kpiChart({ t: "리드타임 (주) — 매주", u: "주", s: its.map(([k, it]) => ({ n: it.n.split(" ")[0], v: Object.fromEntries(W.filter((w) => w.v[k]).map((w) => [w.d.slice(2).replace(/-/g, "."), ltMid(w.v[k][1])])) })) }) : "";  // '26.11.16' — 해가 바뀌어도 순서 맞게
   // 퓨처일렉트로닉스 MLCC 회사·제품별 표 → 한 줄 숫자: 평균 리드타임 · 길어진/짧아진 제품 수 · 가격 올린 제품 수
@@ -8258,7 +8258,7 @@ function consHTML(g, open) {
     <div class="tbl-wrap"><table class="compact" style="width:100%;margin-top:6px"><thead><tr><th style="text-align:left">합계</th><th>지금</th><th>${ref(1)}</th><th>${ref(3)}</th></tr></thead><tbody>${rows}</tbody></table></div>
     <div class="grid g2">${chart("rev")}${chart("op")}</div>
     ${kid ? `<div class="kidbox" style="margin-top:6px">${kid}</div>` : ""}
-    <div class="note src">${esc(CONS.src || "")} · ${esc(g[`op`][ys[0]].at(-1)?.[0] || "")} 기준 · 지난 1년은 달마다, 11/5 부터는 매일 점이 쌓여요${memo} · 영업이익이 적자→흑자로 바뀌면 % 대신 금액 차이 · 매수·매도 추천 아님</div></details>`;
+    <div class="note src">${esc(CONS.src || "")} · ${esc(g[`op`][ys[0]].at(-1)?.[0] || "")} 기준 · 지난 1년은 달마다, 11/5 부터는 매일 점이 쌓여요${memo} · 영업이익이 적자→흑자로 바뀌면 % 대신 금액 차이 · 사고팔라는 신호가 아님</div></details>`;
 }
 function consIndHTML() {  // 산업 탭 맨 위: 모든 업종 한눈에 (내년 영업이익 예상이 3달 전보다 많이 오른 순)
   const G = CONS?.groups || [];
@@ -8393,7 +8393,7 @@ function kcGo() {
 }
 function keyIndHTML() {
   const I = Object.entries(KEYC?.industry || {});
-  return I.length ? `<h2>🔑 키팩터 · 키차트 <span class="src">업종마다 주가를 움직이는 숫자와 변곡점에서 볼 것 · 증권사 그림은 숫자로 다시 그림 · 매수·매도 추천 아님</span></h2>${I.map(([k, g]) => keyGroup(k, g)).join("")}` : "";
+  return I.length ? `<h2>🔑 키팩터 · 키차트 <span class="src">업종마다 주가를 움직이는 숫자와 변곡점에서 볼 것 · 증권사 그림은 숫자로 다시 그림 · 사고팔라는 신호가 아님</span></h2>${I.map(([k, g]) => keyGroup(k, g)).join("")}` : "";
 }
 // ⚖️ 고정비 vs 변동비 (keychart.yaml cost): 산업 탭 업종 줄 + 종목 상세 한 칸 (재무제표 비율은 최근 4분기로 자동)
 function costRow(code, ind) {
@@ -8405,7 +8405,7 @@ function costIndHTML() {
   const C = KEYC?.cost;
   if (!C?.ind?.length) return "";
   const who = (r) => [...new Set(DASH.stocks.filter((c) => costRow(c.code, c.industry) === r).map((c) => c.name))].join("·");
-  return `<h2>⚖️ 고정비 vs 변동비 <span class="src">업종마다 '덜 팔아도 나가는 돈'이 얼마나 큰가 · 눌러서 보기 · 매수·매도 추천 아님</span></h2><div class="card">
+  return `<h2>⚖️ 고정비 vs 변동비 <span class="src">업종마다 '덜 팔아도 나가는 돈'이 얼마나 큰가 · 눌러서 보기 · 사고팔라는 신호가 아님</span></h2><div class="card">
     <ul class="irl" style="margin-top:0">${(C.why || []).map((x) => `<li>${esc(x)}</li>`).join("")}</ul>
     ${C.kid ? `<div class="kidbox">🐣 ${esc(C.kid)}</div>` : ""}
     ${C.ind.map((r) => `<details style="border-top:1px solid var(--border);padding:6px 0;margin-top:6px"><summary><b>${esc(r.n)}</b> · ${esc(r.t)} <span class="src">${costDots(r.lv)}${who(r) ? ` · ${esc(who(r))}` : ""}</span></summary>
@@ -8451,7 +8451,7 @@ function defenseHTML() {
     ${D.link ? `<div class="note">🔗 ${esc(D.link)}</div>` : ""}
     ${rows ? `<div class="tbl-wrap" style="margin-top:8px"><table class="compact"><thead><tr><th style="text-align:left">우리 방산 종목</th><th>3개월 주가</th><th>52주 고점 대비</th><th>PER 12MF</th><th>PER 10년 밴드</th></tr></thead><tbody>${rows}</tbody></table></div>` : ""}
     ${sec.history ? `<div class="note src">📚 업종 PER: ${esc(sec.history)}<br>🔁 ${esc(sec.rerating || "")}</div>` : ""}
-    <div class="note src">지정학 메모는 생각할 거리예요 (매수·매도 추천 아님) · 지도 그림 원본은 다올 퀀트 글에서</div></div>`;
+    <div class="note src">지정학 메모는 생각할 거리예요 (사고팔라는 신호가 아님) · 지도 그림 원본은 다올 퀀트 글에서</div></div>`;
 }
 const amzSum = (a) => (a || []).reduce((x, y) => x + y, 0);
 function amzHTML() {
@@ -9005,7 +9005,7 @@ async function memHTML(d) {
   if (!(KEYC?.mem?.codes || []).includes(d.code)) return "";
   return `<details class="card" open style="margin-top:8px"><summary class="chart-title" style="margin-top:0"><b>🧭 ${esc(d.name || d.code)} 메모리 공부 순서 6가지</b> <span class="src">먼저 움직이는 숫자부터: 주가 → 메모리 값 → 이익률 → 재고·리포트 내림 · 줄을 누르면 그림과 쉬운 설명</span></summary>
     ${memShare([d.code])}${memPrice()}${memInv(d)}${memOpm(d)}${memFab(d)}${await memRep(d)}
-    <div class="note src">순서는 스탁이지 커뮤니티 노트 '메모리 공부하는 순서' (사용자 전달 11/26) · 번호는 노트 순서 그대로 · 숫자 확인용이고 매수·매도 추천이 아니에요</div></details>`;
+    <div class="note src">순서는 스탁이지 커뮤니티 노트 '메모리 공부하는 순서' (사용자 전달 11/26) · 번호는 노트 순서 그대로 · 숫자 확인용이고 사고팔라는 신호가 아니에요</div></details>`;
 }
 // 🏭 산업 탭 💾 반도체 맨 위: ①(두 회사 나란히) ② + 종목별 ③~⑥ 으로 가는 링크
 function memIndHTML() {
@@ -9033,7 +9033,7 @@ function invHTML(d) {
       s: [{ n: "재고자산 (한 분기 뒤로 밀어 그림)", v: lab.map((k) => cl(yo(sh(k, -1), "inv"))), col: "var(--bad)" }, { n: "매출", v: lab.map((k) => cl(yo(k, "rev"))), col: "var(--ink)", lab: "below" }] })}
       ${(() => { const mq = Q.filter((k) => lq[k].inv > 0 && lq[k].rev > 0); return mq.length >= 3 ? lineChart({ t: "재고 ÷ 한 달 매출 (재고가 몇 달 치 매출만큼인지)", labels: mq, zero: true, fl: (v) => `${n(v, 1)}달`, s: [{ n: "재고 몇 달 치", v: mq.map((k) => lq[k].inv / (lq[k].rev / 3)), col: "var(--s2)" }], kid: "창고에 쌓인 물건 ÷ 한 달에 파는 금액이에요. 숫자가 커지면 안 팔려 쌓이는 중, 작아지면 잘 팔려 줄어드는 중이에요." }) : ""; })()}</div>
     <div class="kidbox" style="margin-top:6px">🐣 빨간 선(재고)은 일부러 한 분기 뒤로 밀어 그렸어요. 그래서 <b>지난 분기 말에 쌓은 재고</b>와 <b>이번 분기 매출</b>이 같은 자리에 와요. 빨간 선이 먼저 오르고 검은 선(매출)이 따라 오르면 "팔 물건을 미리 쌓았고 실제로 팔렸다"는 뜻이에요. 빨간 선만 오르고 검은 선이 안 따라오면 안 팔린 물건이 쌓이는 것일 수 있어요. 빨간 선의 맨 끝 점은 다음 분기 자리예요 (매출은 아직 안 나옴).</div>
-    <div class="note src">재고자산 ${li} 말 ${T(lq[li].inv)} (1년 전 ${T(lq[sh(li, -4)].inv)}) · ${us ? "SEC·야후 분기 재무상태표" : "DART 분기·반기·사업보고서 재무상태표 (연결)"} · 증가율 300% 넘는 칸은 300% 로 자름 · 주문받아 만드는 회사(ODM·수주업)는 재고가 수주를 먼저 보여 주고, 만들어 두고 파는 회사(반도체 등)는 재고가 늘면 부담일 수 있어요 · 매수·매도 추천 아님</div></details>`;
+    <div class="note src">재고자산 ${li} 말 ${T(lq[li].inv)} (1년 전 ${T(lq[sh(li, -4)].inv)}) · ${us ? "SEC·야후 분기 재무상태표" : "DART 분기·반기·사업보고서 재무상태표 (연결)"} · 증가율 300% 넘는 칸은 300% 로 자름 · 주문받아 만드는 회사(ODM·수주업)는 재고가 수주를 먼저 보여 주고, 만들어 두고 파는 회사(반도체 등)는 재고가 늘면 부담일 수 있어요 · 사고팔라는 신호가 아님</div></details>`;
 }
 // 📉 5년 주가 & 고점 대비 하락률 (사용자 11/13 '엔비디아, 고점 대비 -30% 하락' 그림처럼 전 종목 상세 · 매일 자동) — data/ohlc/{코드}.json dd ← collector/ohlc.py dd5
 // 위 = 일봉 종가 (고점보다 20% 넘게 빠진 날은 빨강) · 아래 = 고점 대비 % (분홍) · 빨간 점선 = 지금 수준 · 고점 = 그날까지 가장 높은 종가 (5년 전 고점 pk0 포함)
@@ -9156,7 +9156,7 @@ function patHTML(d) {  // 종목 상세: 차트 + 조건 설명
       <li>📐 <b>하락 추세선</b>: 점점 낮아지는 고점끼리 이은 선 — 위로 뚫으면 내림세가 끝나 가는지 보는 자리 · 저점끼리 이은 선 아래로 깨지면 내림이 빨라질 수 있는 자리</li>
       <li>🚀 <b>전고점 돌파</b>: 13주 넘게 못 넘던 큰 고점을 주봉 종가로 넘음 · 🧪 <b>지지 시험</b>: 넘었던 전고점까지 다시 내려옴 — 예전에 막던 가격이 이제 받쳐 주는지 보는 자리</li>
     </ul></div>
-    <div class="note src">주봉 종가로만 계산해요 (장중 꼬리는 안 봄) · 모양이 맞아도 실패가 많아요 · 매수·매도 추천이 아니에요</div></div></details>`;
+    <div class="note src">주봉 종가로만 계산해요 (장중 꼬리는 안 봄) · 모양이 맞아도 실패가 많아요 · 사고팔라는 신호가 아니에요</div></div></details>`;
 }
 function estLine(e, t) {  // 연도별 이익 추정치 흐름 선 그림 (stocks/{코드}.json est.pts) — 상세 📈 칸 + 보유 탭 📈 칸 '선 그래프로 보기' 같이 씀
   const ys = Object.keys(e?.chg || {}).sort(), us = e?.unit === "$", ds = [...new Set(ys.flatMap((y) => (e.pts?.[y] || []).map((p) => p[0])))].sort();
@@ -9637,7 +9637,7 @@ async function loadReports() {
   try { await tgGet(); } catch (_) { /* 텔레그램 채널 글만 빠짐 */ }
   await dgGet();
   const all = REPS.stocks || [], grps = ["전체", ...Object.keys(GRP_ORD).filter((g) => all.some((r) => r.group === g)), "산업"];  // 🏭 산업 = 우리 종목 업종 산업 리포트 6개월 (사용자 11/5)
-  $("#reportsIntro").innerHTML = `${esc(REPS.updated_at || "")} 갱신 · ${esc(REPS.src || "")}${DG?.updated_at ? ` · 한 장 요약 ${esc(DG.updated_at)}` : ""}<br><span class="src">맨 위 📌 = 보유 → 관심 → 공동 최근 7일 리포트 (▲상향 → 🆕신규 → ▼하향 → ➖유지, 📥 PDF 바로 받기) · 그 아래 종목 카드 줄 = 목표가 먼저 (최신 날짜가 위, 같은 날이면 목표가 올린 리포트가 위 — 약세장이라 상향을 먼저) · 줄을 누르면 근거·이익 추정·컨센서스·어조·일정(확정/예상/가정)·캐파·주주환원·리스크·🚨임원 매도 · 원문은 PDF·텔레그램 링크로 · 참고용 (매수·매도 추천 아님)</span>`;
+  $("#reportsIntro").innerHTML = `${esc(REPS.updated_at || "")} 갱신 · ${esc(REPS.src || "")}${DG?.updated_at ? ` · 한 장 요약 ${esc(DG.updated_at)}` : ""}<br><span class="src">맨 위 📌 = 보유 → 관심 → 공동 최근 7일 리포트 (▲상향 → 🆕신규 → ▼하향 → ➖유지, 📥 PDF 바로 받기) · 그 아래 종목 카드 줄 = 목표가 먼저 (최신 날짜가 위, 같은 날이면 목표가 올린 리포트가 위 — 약세장이라 상향을 먼저) · 줄을 누르면 근거·이익 추정·컨센서스·어조·일정(확정/예상/가정)·캐파·주주환원·리스크·🚨임원 매도 · 원문은 PDF·텔레그램 링크로 · 참고용 (사고팔라는 신호가 아님)</span>`;
   const latest = (r) => repMerge(r.code, r)[0]?.d || "";
   const list = REP_CODE ? all.filter((r) => r.code === REP_CODE)
     : all.filter((r) => r.market === REP_MKT && (REP_GRP === "전체" || r.group === REP_GRP)).sort((a, b) => (REP_GRP === "전체" ? (GRP_ORD[a.group] ?? 9) - (GRP_ORD[b.group] ?? 9) : 0) || latest(b).localeCompare(latest(a)));
