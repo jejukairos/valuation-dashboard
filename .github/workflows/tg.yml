@@ -22,7 +22,7 @@ concurrency:
 jobs:
   tg:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60  # 12/14: 보통 39분이라 40분 제한에 걸려 하루 종일 취소됨 (+ DART 5% 단계)
     steps:
       - uses: actions/checkout@v4
         with:
