@@ -9303,9 +9303,10 @@ function repRow(x, mkt, code) {
     (g.insider || []).length ? `<div class="note" style="background:var(--bad-bg)"><b style="color:var(--bad-ink)">🚨 임원·대표·대주주 매도·증여</b>${li(g.insider)}</div>` : "", sec("✦ 나머지 핵심", li(restP))].join("") || `<div class="src">위에 다 보여요</div>`
     : `<div class="src">요약은 아직 없어요 — 이 컴퓨터 예약 작업이 매시간 새 리포트를 요약해요${x.u || x.links?.length ? " · 지금은 원문에서 확인" : ""}</div>`;
   const edge = x.dir === "상향" ? "var(--good)" : x.dir === "하향" ? "var(--bad)" : "transparent", ba = baOf(x.who || g.who, x.firm);
-  return `<details class="rpd" style="border-left:3px solid ${edge};padding-left:6px${ba?.r === 1 ? ";background:var(--warn-bg);border-radius:8px" : ""}"><summary><span class="src">${mdDay(x.d)}</span> ${tpH}${x.rating ? ` · <span class="src">${rateH(x)}</span>` : ""}${has ? " ✍️" : ""}
+  // 사용자 12/14 "리스크랑 나머지 핵심을 왜 가린 거지? 다 펼쳐 줘 · 모든 종목" → 리포트 칸은 처음부터 펼침 (새 소식·리포트 탭·상세 모두)
+  return `<details open class="rpd" style="border-left:3px solid ${edge};padding-left:6px${ba?.r === 1 ? ";background:var(--warn-bg);border-radius:8px" : ""}"><summary><span class="src">${mdDay(x.d)}</span> ${tpH}${x.rating ? ` · <span class="src">${rateH(x)}</span>` : ""}${has ? " ✍️" : ""}
     <div class="rpt">${ttl ? `<b style="font-size:15px">“${esc(ttl)}”</b> — ` : ""}<b>${IB_FIRM.test(x.firm || "") && mkt !== "US" ? "🌍 " : ""}${esc(x.firm || "")}</b> ${x.who || g.who ? ` <span class="src">${esc(x.who || g.who)}</span>` : ""}${baTag(ba)}</div>${top}${tags.length ? `<div class="rpt" style="font-size:13px">${tags.join(" · ")}</div>` : ""}
-    ${links.length || has ? `<div class="rpt src">${links.join(" · ")}${has ? `${links.length ? " · " : ""}눌러서 리스크·나머지` : ""}</div>` : ""}</summary><div class="rpb">${body}</div></details>`;
+    ${links.length ? `<div class="rpt src">${links.join(" · ")}</div>` : ""}</summary><div class="rpb">${body}</div></details>`;
 }
 function repRowsHTML(code, r, max = 8, more = true) {
   const mkt = r?.market || mktOf(code), L = repMerge(code, r);
