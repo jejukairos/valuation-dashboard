@@ -9262,8 +9262,12 @@ function repHist(x, mkt) {
   if (!P.length) return "";  // 12/5 규칙: 못 찾았으면 '없어요' 말고 비움
   const wk = (s) => s.replace(/\s*(수석|책임|선임)?\s*(팀장|연구원|위원|애널리스트|센터장|부장|이사|실장|팀)/g, "").split(/[,·\s]+/).filter(Boolean).sort().join();  // '임은영, 문다빈' = '임은영 팀장, 문다빈' (직함만 다른 건 같은 사람 — 사용자 12/5 "중복은 빼 줘")
   const w1 = x.who || g.who;
+  // 사용자 12/14 "6개월치만 보려 했는데 — 6개월 안은 더 강조하고 1년치를 보고 싶어 (목표주가·의견·근거·어조)" → 1년 다 잇되 6개월 넘은 칸은 흐리게·작게, 6개월 안은 굵게 + '┃ 6개월 안' 표시
+  const h6 = new Date(Date.parse(x.d) - 183 * 864e5).toISOString().slice(0, 10), old = (y) => y !== x && y.d < h6;
+  const em = (y, s) => (y === x ? `<b>${s}</b>` : old(y) ? `<span style="opacity:.55;font-size:.92em">${s}</span>` : `<span style="font-weight:600">${s}</span>`);
+  const join6 = (L, f) => L.map((y, i) => `${i && old(L[i - 1]) && !old(y) ? '<span class="src">┃ 6개월 안 → </span>' : i ? " → " : ""}${em(y, f(y))}`).join("");
   // 목표가·투자의견이 바뀐 리포트만 잇고, 같은 값 그대로인 리포트는 '같은 목표가 N번'으로 셈 · 다른 사람이 쓴 칸은 (이름)
-  const S = [...P].reverse().concat([x]), st = [];
+  const S = [...P].reverse().concat([x]), st = [], sy = [];
   let keep = 0;
   S.forEach((y, i) => {
     const p = S[i - 1], rc = p && rateK(y.rating) && rateK(p.rating) && rateK(y.rating) !== rateK(p.rating);
@@ -9271,12 +9275,16 @@ function repHist(x, mkt) {
     const ar = p?.tp && y.tp && y.tp !== p.tp ? (y.tp > p.tp ? '<b style="color:var(--good-ink)">▲</b>' : '<b style="color:var(--bad-ink)">▼</b>') : p && y.tp && y.tp === p.tp ? "＝" : "";
     const yw = y.who || y.dg?.who, nm = y !== x && yw && w1 && wk(yw) !== wk(w1) ? ` <span style="opacity:.8">(${esc(yw)})</span>` : "";
     const t = `${mdDay(y.d)} ${ar}${y.tp ? tpTxt(y.tp, mkt) : "목표가 없음"}${rc ? ` <b style="color:var(--warn-ink)">(${esc(p.rating)} → ${esc(y.rating)})</b>` : !p && y.rating ? ` ${esc(y.rating)}` : ""}${nm}`;
-    st.push(y === x ? `<b>이번 ${t}</b>` : t);
+    st.push(y === x ? `이번 ${t}` : t); sy.push(y);
   });
-  const path = `<b>1년 ${S.length}번</b> ${st.join(" → ")}${keep ? ` <span style="opacity:.8">· 그사이 같은 목표가 ${keep}번</span>` : ""}`;
+  const n6 = S.filter((y) => !old(y)).length;
+  const path = `<b>1년 ${S.length}번</b>${n6 < S.length ? ` <span class="src">(6개월 안 ${n6}번 · 흐린 글씨 = 6개월~1년 전)</span>` : ""} ${join6(sy, (y) => st[sy.indexOf(y)])}${keep ? ` <span style="opacity:.8">· 그사이 같은 목표가 ${keep}번</span>` : ""}`;
   // 근거(무엇 × 몇 배)도 1년 길로: 근거를 읽은 리포트만, 같은 근거가 이어지면 한 번만 (사용자 12/14 "목표주가·의견과 근거가 어떻게 바뀌었는지가 중요" → 회색 작은 글씨 말고 본문 크기로)
   const vOf = (y) => y.dg?.val || y.note?.val || y.val, VA = S.filter(vOf), V = VA.filter((y, i) => !i || vOf(y) !== vOf(VA[i - 1])), w0 = P[0].who || P[0].dg?.who;
-  const chg = [V.length > 1 ? `📐 <b>근거 흐름</b> ${V.map((y) => `${y === x ? "<b>이번</b>" : mdDay(y.d)} “${esc(vOf(y))}”`).join(" → ")}` : VA.length > 1 ? `📐 근거 계산식은 1년 동안 같음 (${VA.length}번 확인)` : "",
+  // 💬 어조도 1년 길로 (요약에서 읽은 확신·중립·조심 · 같은 어조가 이어지면 한 번만)
+  const TA = S.filter((y) => y.dg?.tone), T = TA.filter((y, i) => !i || y.dg.tone !== TA[i - 1].dg.tone), tcol = (t) => (t === "확신" ? "good" : t === "조심" ? "bad" : "warn");
+  const chg = [V.length > 1 ? `📐 <b>근거 흐름</b> ${join6(V, (y) => `${y === x ? "이번" : mdDay(y.d)} “${esc(vOf(y))}”`)}` : VA.length > 1 ? `📐 근거 계산식은 1년 동안 같음 (${VA.length}번 확인)` : "",
+    T.length > 1 ? `💬 <b>어조 흐름</b> ${join6(T, (y) => `${y === x ? "이번" : mdDay(y.d)} <span style="color:var(--${tcol(y.dg.tone)}-ink)">${esc(y.dg.tone)}</span>`)}` : TA.length > 1 ? `💬 어조는 1년 동안 '${esc(TA[0].dg.tone)}' 그대로 (${TA.length}번 확인)` : "",
     g.val_chg ? `근거 바뀜: ${esc(g.val_chg)}` : "",
     w0 && w1 && wk(w0) !== wk(w1) ? `쓴 사람 바뀜 ${esc(w0)} → ${esc(w1)}` : ""].filter(Boolean);  // 어조 변화는 repRow 의 💬 줄에서 크게
   return `<div class="rpt">🧭 <b>${esc(x.firm || "")}${w1 && w1 !== x.firm ? ` ${esc(w1)}` : ""}</b> 이 종목 ${path}${chg.map((c) => `<br>&nbsp;&nbsp;&nbsp;&nbsp;${c}`).join("")}</div>`;
