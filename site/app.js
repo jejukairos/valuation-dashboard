@@ -6149,19 +6149,6 @@ function peakSigHTML(p) {
     ${log.length ? `<div class="note"><b>📝 기록</b></div><ul class="irl">${log.slice(0, 5).map((r) => `<li><b>${esc(r.d)}</b> ${esc(r.who || "")} · ${esc(r.where || "")}${r.note ? ` <span class="src">${esc(r.note)}</span>` : ""}</li>`).join("")}</ul>`
       : `<div class="note src">📝 아직 기록 없음 — 이런 방송·광고를 보면 보내 주세요 (날짜·누가·어디·그때 주가를 적어 둬요)</div>`}</div>`;
 }
-// 🇨🇳 중국 화장품 TOP3 시총 + K뷰티 위협 체크 (사용자 12/14) ← peers.json '중국 화장품' (매일 자동) + keychart cn_cos (손으로)
-async function cnCosHTML() {
-  if (!PEERS) PEERS = await (await fetch("data/peers.json?t=" + encodeURIComponent(DASH.updated_at))).json();
-  const g = (PEERS.groups || []).find((x) => x.name === "중국 화장품"), C = (await keyLoad()).cn_cos;
-  if (!g?.rows?.length && !C) return "";
-  const top = (g?.rows || []).filter((r) => r.cap_krw).slice(0, 3), rt = (v) => (v == null ? "-" : `<span class="${v < 0 ? "dear" : ""}">${pct(v, 1, true)}</span>`);
-  const tbl = top.length ? `<div class="tbl-wrap"><table class="compact"><thead><tr><th>순위</th><th>회사</th><th>시총</th><th>하루</th><th>1개월</th><th>올해</th><th>PER<br>12MF</th></tr></thead><tbody>${top.map((r, i) => `<tr><td>${i + 1}</td><td style="text-align:left;white-space:nowrap">🇨🇳 ${esc(r.name)}${r.stale ? " ⚠" : ""} <span class="src">${esc(r.code)}</span></td><td><b>${n(r.cap_krw / 1e12, 1)}조</b></td><td>${rt(r.ret?.d1)}</td><td>${rt(r.ret?.m1)}</td><td>${rt(r.ret?.ytd)}</td><td>${r.fwd_per == null ? "-" : n(r.fwd_per, 1) + "배"}</td></tr>`).join("")}</tbody></table></div>` : "";
-  const ul = (a) => `<ul class="irl">${a.map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`;
-  return `<div class="card" style="margin-bottom:10px"><div class="chart-title" style="margin-top:0"><b>🇨🇳 중국 화장품 TOP3 · K뷰티 위협 체크</b> <span class="src">시총 큰 순 · 원화 환산 · 매일 자동 (야후) · ${esc(PEERS.updated_at || "")}</span></div>${tbl}
-    ${C?.week ? `<div class="note">📈 <b>지난주</b> ${esc(C.week)}</div>` : ""}${C?.lines?.length ? `<div class="note"><b>⚠ K뷰티에 위협이 될 만한 것</b> <span class="src">${esc(C.d || "")}</span></div>${ul(C.lines)}` : ""}
-    ${C?.turn?.length ? `<div class="note"><b>🔄 지켜볼 것</b></div>${ul(C.turn)}` : ""}
-    <div class="note src">${g ? `나머지 ${g.rows.length - top.length}곳까지 전부 = 비교 탭 🏷 '중국 화장품' 칩 · ` : ""}${esc(C?.src || "")}</div></div>`;
-}
 const pctRank = (h, v, yrs = 10) => { const ds = h.map((x) => x[0]), a = h.slice(sliceYears(ds, yrs)).map((x) => x[1]).filter((x) => x > 0); return a.length ? { pos: (a.filter((x) => x < v).length / a.length) * 100, avg: a.reduce((s, x) => s + x, 0) / a.length, from: h[sliceYears(ds, yrs)]?.[0] } : null; };
 async function signalHTML() {
   const M = DASH.market || {}, kf = M.kospi_forward || {}, kt = M.kospi_trailing || {}, kq = M.kosdaq_trailing || {}, ws = M.woosan || {}, out = [];
@@ -6769,7 +6756,6 @@ async function loadPBR() {
   }
   signalHTML().then((h) => { $("#signalBody").innerHTML = h; }).catch(() => { $("#signalBody").innerHTML = `<div class="empty">신호 표를 못 그렸어요.</div>`; });
   quietHTML().then((h) => { $("#sigQuiet").innerHTML = h; }).catch(() => {});
-  cnCosHTML().then((h) => { $("#sigCnCos").innerHTML = h; }).catch(() => {});  // 🇨🇳 중국 화장품 (12/14)
   srSigHTML().then((h) => { $("#sigBoard").innerHTML = h[0] || ""; $("#sigRank").innerHTML = h[1] || ""; }).catch(() => {});
   feedGet().then(async (F) => { await repGet().catch(() => {});  // 📈 내 종목 이익 추정치 (새 소식과 같은 칸 · 종목마다 가장 최근 것만)
     const E = (F.items || []).filter((x) => x.k === "📈 추정치").filter((x, i, a) => a.findIndex((y) => y.code === x.code) === i);
