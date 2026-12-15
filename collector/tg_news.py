@@ -24,7 +24,10 @@ CH = {"auto_revolution": "다올 자동차·2차전지 유지웅", "kmj_retailco
       # 12/10 사용자 "내가 보는 텔레그램 중 관심 섹터" 12곳 (위 8곳 + 아래 4곳, 모두 공개 미리보기 됨)
       "cjdbj": "미래에셋 배터리·디스플레이 김철중", "joonsungkim": "메리츠 자동차 김준성", "merITz_tech": "메리츠 테크 김선우·양승수·김동관",
       "kyobofnbcosmetic": "교보 음식료·화장품 권우정",
-      "sjpark_sobi": "키움 음식료·유통 박상준"}  # 12/14 사용자 "음식료 채널, 매일 뉴스 올림 — 여기도 참고" (공개 미리보기 됨)
+      "sjpark_sobi": "키움 음식료·유통 박상준",  # 12/14 사용자 "음식료 채널, 매일 뉴스 올림 — 여기도 참고" (공개 미리보기 됨)
+      "HI_GS": "다올 조선·기계·방산 최광식 (GS 채널)"}  # 12/15 사용자 "여기 채널 추가 · 영어는 한국어로" — 데일리뉴스 + 기사 한 개짜리 글 '[제목]\n• 요약\nURL: …'
+ONE = {"HI_GS": "조선·방산"}  # 기사 한 개짜리 글·주소 없는 영어 제목(TradeWinds·Upstream)도 받는 채널 → 내 종목 말이 없어도 이 업종으로 둠 (채널 전체가 내 업종)
+HANGUL = re.compile(r"[가-힣]")
 KEEP, SHOW = 14, 3  # 14일 쌓고 화면엔 3일
 PRI = {"보유": 0, "관심": 1, "공동": 2}
 JUNK = re.compile(r"^\(\d\d\.\d\d\.\d\d\.?[^)]*\)$|기사 ?링크|텔레그램|채널|구독|대시보드|컴플라이언스|Compliance|^\(?Daily|데일리\s*NEWS|업데이트 드리|감사합니다|도움이 되시길|참조|^\*|^※|^link:?$", re.I)
@@ -41,23 +44,28 @@ def msg_text(html):
 
 
 def clean(t):
-    t = re.sub(r"^[^\w(\[\"'“‘]+", "", unescape(t)).strip()  # 앞 ■▶★·- 와 이모지 떼기 · '&amp;' 남은 것 풀기
+    t = re.sub(r"^[^\w(\[\"'“‘’]+", "", unescape(t)).strip()  # 앞 ■▶★·- 와 이모지 떼기 · '&amp;' 남은 것 풀기
     return re.sub(r"\s+", " ", t)
 
 
-def split_items(text):
+def split_items(text, en=False):
     """데일리 뉴스 글 → [{t, u, x}] — 모양 4가지를 같이 처리:
-    '■제목\\n주소' · '▶ 제목 (언론)\\n주소\\n- 요약' (요약이 주소 바로 아래) · '제목\\n- 요약\\n- link: 주소' (요약이 주소 위) · '제목 주소' (한 줄)."""
+    '■제목\\n주소' · '▶ 제목 (언론)\\n주소\\n- 요약' (요약이 주소 바로 아래) · '제목\\n- 요약\\n- link: 주소' (요약이 주소 위) · '제목 주소' (한 줄).
+    en=True: 주소 없이 영어 제목 한 줄인 문단도 기사로 (u 빈칸 → collect 가 글 링크로)."""
     items, block, after = [], [], False
     for raw in text.splitlines():
         ln = raw.strip()
         if not ln:  # 빈 줄 = 문단 끝 (기사 사이 · '1) 산업' 같은 머리줄은 앞 문단이라 버려짐)
+            one = [b for b in block if not re.fullmatch(r"\[.*\]", b)]  # '[TradeWinds]' 출처 줄 빼고
+            if en and len(one) == 1 and not HANGUL.search(one[0]) and len(one[0].split()) >= 4 and not JUNK.search(one[0]):
+                items.append({"t": clean(one[0]), "u": "", "x": []})
             after, block = False, []
             continue
         m = URL.search(ln)
         if m and "t.me/" not in m[0]:
             head = clean(re.sub(r"^-?\s*link\s*:?", "", ln[: m.start()], flags=re.I))
-            lines = [b for b in block + ([head] if head else []) if not re.fullmatch(r"\[.*\]", b)]  # '[12월 6일/블로터]' 출처 줄은 뺌
+            lines = [b for b in block + ([head] if head else []) if not re.fullmatch(r"\[.*\]", b)  # '[12월 6일/블로터]' 출처 줄은 뺌
+                     and (b.startswith("-") or len(clean(b)) >= 8)]  # '🚢 조선' 같은 칸 머리줄이 빈 줄 없이 첫 기사 위에 붙은 것도 뺌 (다올 최광식)
             title = next((clean(b) for b in lines if not b.startswith("-")), clean(lines[0]) if lines else "")  # 다 '- ' 줄이면 첫 줄이 제목 (김명주 모양)
             body = [clean(b) for b in lines if clean(b) and clean(b) != title and not JUNK.search(clean(b))]
             if title and len(title) >= 8 and not JUNK.search(title):
@@ -70,6 +78,14 @@ def split_items(text):
         after = False
         block.append(ln)
     return items
+
+
+def one_item(text):
+    """기사 한 개짜리 글 '[제목]\\n• 요약…\\n출처: […]\\nURL: 주소' → {t, u, x} (모양이 다르면 None)."""
+    m, u = re.match(r"\s*\[(.+)\]\s*\n", text), re.search(r"^URL:\s*(https?://\S+)", text, re.M)
+    if not (m and u):
+        return None
+    return {"t": clean(m[1]), "u": u[1], "x": [clean(b) for b in re.findall(r"^•\s*(.+)$", text, re.M)][:3]}
 
 
 def terms():
@@ -165,11 +181,14 @@ def collect(today=None):
                 continue
             ts = datetime.fromisoformat(dt[1]).astimezone(KST)
             d = ts.strftime("%Y-%m-%d")
-            its = split_items(msg_text(m[1]))
-            if len(its) < 2 or d < (today - timedelta(days=SHOW)).isoformat():  # 기사 2개 넘는 글 = 데일리 뉴스 모음 (리포트·잡담 글은 뺌)
+            txt = msg_text(m[1])
+            its = split_items(txt, en=ch in ONE)
+            if len(its) < 2:  # 기사 2개 넘는 글 = 데일리 뉴스 모음 (리포트·잡담 글은 뺌) · ONE 채널은 '[제목] … URL:' 한 개짜리 글도
+                its = [o] if ch in ONE and (o := one_item(txt)) else []
+            if not its or d < (today - timedelta(days=SHOW)).isoformat():
                 continue
             for it in its:
-                fresh.append({**it, "d": d, "hm": ts.strftime("%H:%M"), "src": [who], "p": f"https://t.me/{pid}"})
+                fresh.append({**it, "u": it["u"] or f"https://t.me/{pid}", "d": d, "hm": ts.strftime("%H:%M"), "src": [who], "p": f"https://t.me/{pid}", "ch": ch})
     # 구글 뉴스 내 종목 기사 (news.py 가 쌓은 것 중 최근 2일)
     for st in (read_json(DATA / "news.json") or {}).get("stocks") or []:
         for a in st.get("own") or []:
@@ -184,7 +203,7 @@ def collect(today=None):
             continue
         txt = " ".join([a["t"], *a["x"]])
         cs = list(dict.fromkeys(([a["gc"]] if a.get("gc") in T else []) + codes_of(a["t"], " ".join(a["x"]), T)))
-        sec = [] if cs else [w for w in SEC if w in txt][:2]
+        sec = [] if cs else [w for w in SEC if w in txt][:2] or ([ONE[a["ch"]]] if a.get("ch") in ONE else [])
         if not (cs or sec):
             continue  # 내 종목도 내 업종도 아닌 기사는 버림
         items.append({"id": iid(a["t"]), "d": a["d"], "hm": a["hm"], "t": a["t"], "u": a["u"], "x": a["x"], "src": a["src"], "codes": cs, "sec": sec,
@@ -201,10 +220,12 @@ def export(items, T, today):
     for x in items:
         if x["d"] < show:
             continue
-        g = min((T[c][1] for c in x["codes"] if c in T), key=PRI.get, default="그 외")
         e = dg.get(x["id"]) or {}
-        out.append({**{k: x[k] for k in ("id", "d", "hm", "t", "u", "src", "codes", "sec") if x.get(k)}, "g": g, "x": e.get("pts") or x["x"],
-                    "sch": e.get("sched") or sched([x["t"], *x["x"]], today), **({"ai": 1} if e else {}), **({"imp": e["imp"]} if e.get("imp") else {}), **({"p": x["p"]} if x.get("p") else {})})
+        t = e.get("tk") or x["t"]  # 영어 제목 → PC Claude 가 쓴 한국어 제목 (사용자 12/15 "영어는 한국어로")
+        cs = x["codes"] or (codes_of(t, " ".join(e.get("pts") or []), T) if e.get("tk") else [])  # 'Hanwha Ocean …' 은 한국어 제목으로 다시 찾음
+        g = min((T[c][1] for c in cs if c in T), key=PRI.get, default="그 외")
+        out.append({**{k: x[k] for k in ("id", "d", "hm", "u", "src", "sec") if x.get(k)}, "t": t, **({"codes": cs} if cs else {}), **({"en": x["t"]} if e.get("tk") else {}), "g": g, "x": e.get("pts") or x["x"],
+                    "sch": e.get("sched") or sched([t, *x["x"]], today), **({"ai": 1} if e else {}), **({"imp": e["imp"]} if e.get("imp") else {}), **({"p": x["p"]} if x.get("p") else {})})
     out.sort(key=lambda x: (x["d"], -PRI.get(x["g"], 3), x["hm"]), reverse=True)
     return {"updated_at": now_kst().strftime("%Y-%m-%d %H:%M"), "items": out,
             "source": f"텔레그램 뉴스 채널 {len(CH)}곳 ({' · '.join(CH.values())}) + 구글 뉴스 · 같은 기사는 하나로"}
@@ -230,12 +251,12 @@ def fetch(max_n=8):
     sent = td / ".sent"
     done = set(sent.read_text(encoding="utf-8").split()) if sent.exists() else set()
     cut = (now_kst().date() - timedelta(days=1)).isoformat()
-    todo = [x for x in (read_json(CACHE / "tg_news.json") or {}).get("items") or [] if x["codes"] and x["d"] >= cut and x["id"] not in dg and x["id"] not in done
-            and "news.google.com" not in x["u"]]  # 구글 뉴스 주소는 자바스크립트로 넘어가서 원문을 못 읽음 → 제목만
+    todo = [x for x in (read_json(CACHE / "tg_news.json") or {}).get("items") or [] if (x["codes"] or not HANGUL.search(x["t"])) and x["d"] >= cut and x["id"] not in dg and x["id"] not in done
+            and "news.google.com" not in x["u"]]  # 구글 뉴스 주소는 자바스크립트로 넘어가서 원문을 못 읽음 → 제목만 · 영어 제목은 내 종목이 아니어도 (한국어 제목 tk)
     todo.sort(key=lambda x: min(PRI.get(T[c][1], 3) for c in x["codes"] if c in T) if any(c in T for c in x["codes"]) else 3)
     for x in todo[:max_n]:
         try:
-            body = article(x["u"])
+            body = "" if "t.me/" in x["u"] else article(x["u"])  # 주소 없는 영어 제목(TradeWinds 등) = 글 링크뿐 → 제목만 번역
         except Exception:  # noqa: BLE001 - 못 열면 제목·요약 줄만으로
             body = ""
         f = td / f"{x['id']}.txt"
@@ -251,10 +272,10 @@ def merge(path):
     dg = read_json(CACHE / "news_digest.json") or {}
     cut = (now_kst().date() - timedelta(days=30)).isoformat()
     for k, v in new.items():
-        if isinstance(v, dict) and (v.get("pts") or v.get("sched")):
+        if isinstance(v, dict) and (v.get("pts") or v.get("sched") or v.get("tk")):
             dg[str(k)] = {"pts": [str(p) for p in v.get("pts") or []][:4], "sched": [{"when": str(s.get("when", "")), "what": str(s.get("what", "")), **({"kind": s["kind"]} if s.get("kind") else {})}
                                                                              for s in v.get("sched") or [] if isinstance(s, dict)][:3], "d": now_kst().strftime("%Y-%m-%d"),
-                         **({"imp": int(v["imp"])} if str(v.get("imp", "")).isdigit() else {})}
+                         **({"imp": int(v["imp"])} if str(v.get("imp", "")).isdigit() else {}), **({"tk": str(v["tk"])[:120]} if v.get("tk") else {})}
     write_json(CACHE / "news_digest.json", {k: v for k, v in dg.items() if v.get("d", "") >= cut})
 
 
@@ -272,6 +293,15 @@ def test():
     mirae = "(기업) 삼성SDI 계약부채 1조원 돌파…선수금 90% 증가\n삼성SDI 3분기 계약부채가 1조122억원.\n[12월 6일/블로터]\nhttps://han.gl/qu9HY"
     c = split_items(mirae)
     assert c[0]["t"].startswith("(기업) 삼성SDI") and c[0]["x"] == ["삼성SDI 3분기 계약부채가 1조122억원."], c
+    gs = ("[다올투자증권 조선/기계/방산 최광식]\n\n12/15(화) 데일리뉴스\n\n🛳 조선\n\n[TradeWinds]\nAET locks in time charters for LNG dual-fuel VLCC newbuildings\n\n"
+          "Dimitris Procopiou returns to fledgling Chinese shipyard for six tankers\n\n🚢 조선\nHD현대중, 국내 첫 美 방산 사이버보안 인증 획득\nhttps://tinyurl.com/2747c4wp\n\n"
+          "한화엔진, 3분기 누적 수주 지난해 이미 초과\nhttps://tinyurl.com/24gkm9pr\n\n🚀 방산\nLIG D&A, 차세대 군용 무전기 후속양산…2천524억원 계약 체결\nhttps://tinyurl.com/2bwzbb53")
+    g = split_items(gs, en=True)
+    assert [x["t"][:6] for x in g] == ["AET lo", "Dimitr", "HD현대중,", "한화엔진, ", "LIG D&"] and g[0]["u"] == "" and g[2]["x"] == [], g
+    assert len(split_items(gs)) == 3  # 다른 채널은 영어 줄을 안 받음
+    o = one_item("[Papua LNG FID Rescheduled to 17 December]\n• 파푸아뉴기니 정부, 지분 25% 확보\n• 당초 12월 15일 예정\n\n❗️ 건설 단계 임박\n출처: [The PNG Bulletin]\nURL: https://thepngbulletin.com/x/\n───\n📈 텔레그램 공개 채널 https://t.me/HI_GS")
+    assert o == {"t": "Papua LNG FID Rescheduled to 17 December", "u": "https://thepngbulletin.com/x/", "x": ["파푸아뉴기니 정부, 지분 25% 확보", "당초 12월 15일 예정"]}, o
+    assert one_item("[GS🎴 조선·방산·건기] 수급 브리핑\n· 현대힘스 +0.1%") is None
     assert hit("두산", "두산, 자사주 소각") and not hit("두산", "두산에너빌리티 수주") and hit("현대차", "현대차그룹, 美 조지아") and hit("불닭", "불닭볶음면 수출")
     assert not hit("AMD", "XAMDX") and hit("AMD", "AMD 신제품")
     td = date(2026, 12, 7)

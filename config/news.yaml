@@ -78,7 +78,7 @@ AMD:
 "015760": {own: [한국전력, 한전], rivals: [전기요금, 한수원], en: [KEPCO]}
 "352820": {own: [하이브], rivals: [SM엔터, JYP, YG엔터], en: [HYBE]}
 "003490": {own: [대한항공], rivals: [제주항공, 티웨이항공, 에어프레미아], en: [Korean Air]}
-"079550": {own: [LIG디펜스앤에어로스페이스, LIG디펜스, LIG넥스원, 천궁], rivals: [한화시스템, 레이시온, 라파엘], en: [LIG Nex1]}
+"079550": {own: [LIG디펜스앤에어로스페이스, LIG디펜스, "LIG D&A", LIG넥스원, 천궁], rivals: [한화시스템, 레이시온, 라파엘], en: [LIG Nex1]}
 "047810": {own: [한국항공우주, KAI, FA-50, KF-21], rivals: [보잉, 록히드마틴, 사브], en: [Korea Aerospace Industries, FA-50, KF-21]}
 "039490": {own: [키움증권], rivals: [미래에셋증권, 한국투자증권, 토스증권]}
 "034020": {own: [두산에너빌리티], rivals: [웨스팅하우스, GE베르노바, 지멘스에너지], en: [Doosan Enerbility]}
