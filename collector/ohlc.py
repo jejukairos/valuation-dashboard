@@ -84,6 +84,11 @@ def collect(codes=None):
         except Exception as e:  # noqa: BLE001 - 한 종목이 안 돼도 나머지는
             REPORT.block("📐 일·주·월봉 캔들", f"{h['name']}: {str(e)[:60]}")
     print(f"📐 캔들 {n}/{len(hs)}종목")
+    try:  # 🧭 레벨 시트 (매물대·지지·저항) = 방금 쓴 캔들 파일로 바로
+        import levels
+        levels.build()
+    except Exception as e:  # noqa: BLE001 - 캔들은 이미 썼으니 이것만 건너뜀
+        REPORT.block("🧭 레벨 시트", str(e)[:60])
 
 
 if __name__ == "__main__":

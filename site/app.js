@@ -6953,7 +6953,7 @@ function trkCharts() {
     try { OHLC[o.code] = OHLC[o.code] || await (await fetch(`data/ohlc/${o.code}.json?v=${encodeURIComponent(DASH.updated_at)}`)).json(); } catch (_) { OHLC[o.code] = null; }
     el.innerHTML = trkSVG(o, OHLC[o.code], "trkcl" + i) || '<div class="src">그림 자료가 아직 없어요</div>'; el.style.minHeight = "";
   }), { rootMargin: "400px" });  // 접힌 '더 보기' 안 그림은 열 때 그림
-  document.querySelectorAll("#trkBody .trkc").forEach((el) => TRK_IO.observe(el));
+  document.querySelectorAll("#trkBody .trkc, #chartTrk .trkc").forEach((el) => TRK_IO.observe(el));
 }
 let TRK_D = null;
 // 사용자 12/10 "종목들 구체적으로 들어가도 차트 볼 수 있으면" → 상세 맨 위 (신호등·가격 바로 아래) 차트: 트래킹 탭 그림 부품(trkSVG) + 일봉·주봉·월봉 단추 · 📶 차트 신호 선 + 지켜보는 선(track.yaml · ✏️ 내 차트에 그은 가로선·추세선)
@@ -7015,12 +7015,15 @@ async function renderTrack() {
   // 🎯 두 칸 넘게 겹친 종목 → 맨 위
   const both = Object.keys(hit).filter((c) => hit[c].size >= 3).sort((a, b) => hit[b].size - hit[a].size || gp(a) - gp(b));  // 두 칸 겹침은 12/8 기준 22곳이라 너무 많음 → 세 칸 넘게
   $("#trkBody").innerHTML = (both.length ? card("🎯 세 칸 넘게 겹친 종목", `${both.length}곳 · 아래 칸 세 곳 넘게에 함께 나옴`, `<ul class="irl">${both.map((c) => `<li style="margin:4px 0">${nm(c)} <span class="src">${[...hit[c]].join(" + ")}</span></li>`).join("")}</ul>`) : "")
-    + card("✍️ 지켜보는 선", `${lc.length}곳 · 가까운 선부터 · 🔥 = 3% 안`, lineH && `${TRK_LG}<ul class="irl">${lineH}</ul>`, "뚫으면 크게 움직일 것 같은 선이에요. ✏️ 내 차트에서 가로선·추세선을 그으면 여기에 자동으로 떠요 (그은 기기에서만, 지금 가격 −5%~+20% 자리) · 말로 알려 주시면 손으로 적어 둘게요.")
+    + `<div class="note" style="margin-bottom:10px">✍️ 지켜보는 선 ${lc.length}곳 · 🔜 곧 차트 신호 ${soon.length}곳 · 🆕 막 돌파 ${brk.length}곳은 <a href="#chart"><b>📰 오늘 › 📈 차트 탭</b></a>으로 옮겼어요 (차트는 한 곳에서 · 사용자 12/15)</div>`;
+  const chH = card("✍️ 지켜보는 선", `${lc.length}곳 · 가까운 선부터 · 🔥 = 3% 안`, lineH && `${TRK_LG}<ul class="irl">${lineH}</ul>`, "뚫으면 크게 움직일 것 같은 선이에요. ✏️ 내 차트에서 가로선·추세선을 그으면 여기에 자동으로 떠요 (그은 기기에서만, 지금 가격 −5%~+20% 자리) · 말로 알려 주시면 손으로 적어 둘게요.")
     + card("🔜 곧 차트 신호", `${soon.length}곳 · 돌파 직전 자리 (쐐기 윗선·추세선에 닿음 · 컵앤핸들·역헤드앤숄더 만드는 중 · 올타임하이 바로 아래 · 곧 정배열)`, soon.length && TRK_LG + ul(soon, evRow))
     + card("🆕 막 돌파한 신호", `${brk.length}곳 · 5거래일 안 · 쐐기·추세선·모양 돌파와 200일선·200주선 회복 · 돌파 뒤 다시 눌려도 버티는지 볼 때`, brk.length && TRK_LG + ul(brk, evRow))
-    + card("⏰ 한 달 안 일정", `${C.length}개 · ★★ 넘는 것 ${hiC.length}개 · 가까운 날짜부터`, `${ul(hiC, calRow, 8)}${loC.length ? `<details class="fvt"><summary class="src" style="cursor:pointer">★ 하나 — 보통 일정 (실적 발표일 등) ${loC.length}개 더</summary><ul class="irl">${loC.map(calRow).join("")}</ul></details>` : ""}`)
+  ;
+  $("#trkBody").innerHTML += card("⏰ 한 달 안 일정", `${C.length}개 · ★★ 넘는 것 ${hiC.length}개 · 가까운 날짜부터`, `${ul(hiC, calRow, 8)}${loC.length ? `<details class="fvt"><summary class="src" style="cursor:pointer">★ 하나 — 보통 일정 (실적 발표일 등) ${loC.length}개 더</summary><ul class="irl">${loC.map(calRow).join("")}</ul></details>` : ""}`)
     + card("⚖️ 위는 넓고 아래는 좁은 종목", `${RR.length}곳 · 위 +20% 넘고 아래 15% 안 · 위:아래 큰 순서`, ul(RR, rrRow), "위 = 이 사이트 적정가까지 오를 수 있는 폭 · 아래 = 바로 밑 큰 지지선(200일선·200주선·1년 최저 종가 중 가장 가까운 것)까지. 지지선이 깨지면 더 빠질 수 있어서 '바닥'은 아니에요.")
     + `<div class="src">📶 차트 신호 ${esc(MA.updated_at || "")} 계산 · 일정 ${esc(TL.updated_at || "")} · 참고용 (사고팔라는 신호가 아님)</div>`;
+  const ct = $("#chartTrk"); if (ct) ct.innerHTML = chH;  // 📈 차트 탭 (loadAlign) 이 만들어 둔 칸
   trkCharts();
 }
 // 📶 차트 신호 (사용자 12/2 "보유 종목이 가장 우선 · 골든크로스·정배열·200일선·20주선… 큰손이 보는 중요한 순서대로 먼저 · 데드크로스·역배열도 · 나머지는 업종 시총판 종목 중 큰 신호만")
@@ -7613,19 +7616,89 @@ function scanHTML() {
     <div class="seg scanmk" style="margin-bottom:8px"><button data-mk="kr" class="${SCAN_MKT === "kr" ? "on" : ""}">🇰🇷 한국</button><button data-mk="us" class="${SCAN_MKT === "us" ? "on" : ""}">🇺🇸 미국</button></div>
     <div class="note src">펀더멘털로 고른 종목을 차트로 확인하는 용도예요 (아이디어 찾기 · 매수/매도 추천 아님). RS = 지수 대비 1년 강도 순위 1~99 (3개월 40% + 6·9·12개월 20%씩)</div>${kinds}</div>`;
 }
+// 🧭 레벨 시트 — 내 종목 매물대·지지·저항 (사용자 12/15 "차트 보는 이유 = 과거 심리를 읽고 이 구간이 유리한지, 매물대·저항이 많은지 알려고 · 여의도·헤지펀드가 보는 것처럼 · 오늘 탭에 차트 탭")
+//   ← data/levels.json (collector/levels.py, 일봉 1년) · 신호등 = 위 매물 비중 (🟢 25% 아래 · 🔴 55% 넘음) · 줄을 누르면 그 아래 핀비즈식 차트 (매물대·자동 선)
+let LV = null; const LV_F = { g: "보유", k: "" };
+const LV_K = { g: ["🟢", "위 가벼움"], y: ["🟡", "매물 소화 중"], r: ["🔴", "위 무거움"] }, LV_G = { 보유: "💼", 관심: "⭐", 공동: "🤝" };
+const lvK = (x) => (x.over < 25 ? "g" : x.over > 55 ? "r" : "y"), lvPc = (x, p) => (p / x.px - 1) * 100, lvNear = (x, L) => !!L && Math.abs(lvPc(x, L[0])) <= 3;
+// 빌려 간 핀비즈식 차트 묶음(#fvWrap)이 root 안에 있으면 먼저 제자리로 (root 를 새로 그려도 차트 묶음이 안 지워지게)
+const fvSave = (root) => { const w = $("#fvWrap"); if (w && root?.contains(w)) { $("#fvView").prepend(w); FV.code = ""; FV.B = null; } };
+function lvStrip(x) {  // 매물대 띠: 왼쪽 = 1년 저점 → 오른쪽 = 1년 고점 · 막대 높이 = 그 가격대 거래량 · 검은 선 = 지금
+  const W = 144, H = 32, bw = W / x.vp.length, pxX = Math.max(1, Math.min(W - 1, ((x.px - x.lo) / (x.hi - x.lo || 1)) * W));
+  return `<svg viewBox="0 0 ${W} ${H + 2}" style="width:144px;height:34px;flex:none" role="img" aria-label="1년 매물대: 지금 가격 위에 ${n(x.over, 0)}%">${x.vp.map((v, k) => { const h = Math.max(1, (v / 100) * (H - 3));
+    return `<rect x="${(k * bw + 0.5).toFixed(1)}" y="${(H - h).toFixed(1)}" width="${(bw - 1).toFixed(1)}" height="${h.toFixed(1)}" rx="1" fill="${(k + 0.5) * bw > pxX ? "var(--bad-ink)" : "var(--good-ink)"}" opacity=".65"/>`; }).join("")}<line x1="0" x2="${W}" y1="${H + 0.5}" y2="${H + 0.5}" stroke="var(--axis)"/><line x1="${pxX.toFixed(1)}" x2="${pxX.toFixed(1)}" y1="0" y2="${H + 2}" stroke="var(--ink)" stroke-width="2"/></svg>`;
+}
+const lvLvl = (c, x, L, up) => (L ? `${up ? "저항" : "지지"} <b class="${up ? "kup" : "kdn"}">${sg(lvPc(x, L[0]), Math.abs(lvPc(x, L[0])) < 10 ? 1 : 0)}</b> <span class="src">${money(L[0], c.currency)} · ${esc(L[1])}</span>`
+  : `${up ? "저항" : "지지"} <b>없음</b> <span class="src">1년 ${up ? "고점" : "저점"} 자리</span>`);
+function lvHTML() {
+  const R = LV?.rows; if (!R) return `<div class="empty">⏳ 다음 갱신 때 채워져요.</div>`;
+  const ALL = DASH.stocks.filter((c) => R[c.code]), G = ["보유", "관심", "공동"], inG = ALL.filter((c) => grp(c) === LV_F.g), list = inG.filter((c) => !LV_F.k || lvK(R[c.code]) === LV_F.k);
+  const tr = (x) => (x.up200 == null ? "📏 200일선 없음 (상장 1년 안)" : x.px >= x.m200 && x.up200 >= 0 ? "↗ 오르는 추세" : x.px < x.m200 && x.up200 <= 0 ? "↘ 내리는 추세" : "↔ 방향 바뀌는 중");
+  const pl = (cls, t, st = "") => ` <span class="pill ${cls}" style="font-size:11px;white-space:nowrap${st}">${t}</span>`;
+  const pills = (x) => (lvNear(x, x.res[0]) ? pl("red", "🔥 저항 코앞") : "") + (lvNear(x, x.sup[0]) ? pl("", "🛡 지지 코앞", ";color:#2a5fb0") : "") + (x.res.length ? "" : pl("green", "🚀 1년 고점 자리")) + (x.vr >= 1.5 ? pl("yellow", `📢 거래 ${n(x.vr, 1)}배`) : "");
+  const row = (c) => { const x = R[c.code], k = lvK(x);
+    return `<div class="lvr" id="lv-${esc(c.code)}" data-lv="${esc(c.code)}" data-nm="${esc(c.name)}" title="누르면 차트 (매물대·자동 선)" style="display:flex;gap:10px;align-items:center;justify-content:space-between;border-top:1px solid var(--border);padding:8px 2px;cursor:pointer">
+      <div style="min-width:0"><b>${LV_K[k][0]} ${esc(c.name)}</b> <span class="src">${LV_K[k][1]} · ${tr(x)}</span>${pills(x)}
+        <div style="font-size:14px;margin-top:2px">${lvLvl(c, x, x.res[0], 1)} · ${lvLvl(c, x, x.sup[0], 0)}</div>
+        <div class="src">지금 ${money(x.px, c.currency)} · 위 매물 <b>${n(x.over, 0)}%</b>${x.m200 ? ` · 200일선보다 ${sg((x.px / x.m200 - 1) * 100, 0)}` : ""}${x.ud != null && (x.ud >= 1.5 || x.ud <= 0.67) ? ` · ${x.ud >= 1.5 ? "오른" : "내린"} 날 거래가 더 많음` : ""}</div></div>${lvStrip(x)}</div>`; };
+  // 🔭 오늘 볼 자리 — 세 묶음 전부에서 (보유 → 관심 → 공동)
+  const by = (f) => ALL.filter((c) => f(R[c.code])).sort((a, b) => G.indexOf(grp(a)) - G.indexOf(grp(b)));
+  const mine = (c) => grp(c) === "보유";  // 보유만 펼쳐 두고 관심·공동은 접음 (3% 안이 수십 곳이라)
+  const chip = (c, t) => `<button class="chip" data-lvgo="${esc(c.code)}" data-lvg="${grp(c)}" style="margin:2px">${LV_G[grp(c)]} ${esc(c.name)} <span class="src">${t}</span></button>`;
+  const spot = (h, sub, A, f) => (A.length ? `<div style="margin-top:6px"><b>${h}</b> <span class="src">${sub} · ${A.length}곳</span><div>${A.filter(mine).map((c) => chip(c, f(R[c.code]))).join("") || `<span class="src">보유 종목은 없어요</span>`}</div>${A.some((c) => !mine(c)) ? `<details class="fvt"><summary class="src" style="cursor:pointer">⭐ 관심 · 🤝 공동 ${A.filter((c) => !mine(c)).length}곳 더</summary>${A.filter((c) => !mine(c)).map((c) => chip(c, f(R[c.code]))).join("")}</details>` : ""}</div>` : "");
+  const spots = spot("🔥 저항 코앞", "3% 안 — 뚫는지 볼 자리", by((x) => lvNear(x, x.res[0])), (x) => `${sg(lvPc(x, x.res[0][0]), 1)} ${esc(x.res[0][1])}`)
+    + spot("🛡 지지 코앞", "3% 안 — 버티는지 볼 자리", by((x) => lvNear(x, x.sup[0])), (x) => `${sg(lvPc(x, x.sup[0][0]), 1)} ${esc(x.sup[0][1])}`)
+    + spot("🚀 1년 고점 자리", "위에 물린 물량이 거의 없음", by((x) => !x.res.length), (x) => `위 매물 ${n(x.over, 0)}%`);
+  const cnt = (k) => inG.filter((c) => lvK(R[c.code]) === k).length, bt = (f, v, t, on) => `<button data-lvf="${f}" data-v="${v}" class="${on ? "on" : ""}">${t}</button>`;
+  return `<h2 style="margin-top:0">🧭 레벨 시트 <span class="src">내 종목이 지금 어느 자리인가 — 매물대·지지·저항 · 일봉 1년 · ${esc(LV.updated_at || "")}</span></h2>
+    <div class="kidbox" style="margin-top:0">🐣 차트를 보는 이유는 하나예요 — <b>사람들이 어느 가격에서 많이 샀는지(매물대)</b> 보고, 그 사람들이 지금 벌고 있는지 물려 있는지 읽는 거예요. 지금 가격보다 <b>위에서 산 사람이 많으면 (🔴 위 무거움)</b> 오를 때마다 '본전이다' 하고 파는 물량이 나와 <b>저항</b>이 돼요. <b>아래에서 산 사람이 많으면 (🟢 위 가벼움)</b> 팔 사람이 적고 그 가격대가 받쳐 주는 <b>지지</b>가 돼요.<br>
+      띠 그림 = 왼쪽이 1년 중 가장 싼 값, 오른쪽이 가장 비싼 값 · 막대가 높을수록 그 가격에서 많이 거래됨 · <b>검은 선 = 지금</b> · <b style="color:var(--bad-ink)">빨강</b> = 지금보다 위 (저항) · <b style="color:var(--good-ink)">초록</b> = 아래 (지지) · 줄을 누르면 차트가 열려요.</div>
+    ${spots ? `<div class="card" style="margin:8px 0"><div class="chart-title" style="margin-top:0"><b>🔭 오늘 볼 자리</b> <span class="src">보유 → 관심 → 공동 · 이름을 누르면 그 줄로</span></div>${spots}</div>` : ""}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0"><div class="seg">${G.map((g) => bt("g", g, `${LV_G[g]} ${g} ${ALL.filter((c) => grp(c) === g).length}`, g === LV_F.g)).join("")}</div>
+      <div class="seg">${bt("k", "", `전체 ${inG.length}`, !LV_F.k)}${["g", "y", "r"].map((k) => bt("k", k, `${LV_K[k][0]} ${cnt(k)}`, LV_F.k === k)).join("")}</div></div>
+    <div class="card" style="padding-top:2px">${list.map(row).join("") || '<div class="src" style="padding:8px 0">이 조건에 맞는 종목이 없어요</div>'}</div>
+    <div class="note src">매물대 = 최근 1년(250거래일) 거래량을 가격 24칸에 나눠 담음 (그날 저가~고가에 걸친 칸에 똑같이) · 위 매물 % = 지금 가격보다 위 칸의 거래량 비중 · 🟢 25% 아래 · 🔴 55% 넘음 · 두꺼운 매물대 = 평균의 1.3배 넘는 칸이 이어진 구간 · 저항·지지 = 지금 가격에서 가장 가까운 [두꺼운 매물대 끝 · 50일선 · 200일선 · 1년 고점·저점] · 추세 = 200일선 위아래 + 200일선 기울기 (20일 전과 비교) · 📢 거래 = 20일 평균 ÷ 60일 평균 · 1년 안에 주인이 바뀐 물량은 반영 못 해요 (샀다가 이미 판 사람도 세어짐) · 자리를 읽는 참고용이에요 (사고팔라는 신호가 아님)</div>`;
+}
+function lvOpen(row) {  // 줄 바로 아래에 핀비즈식 차트 (매물대·자동 선) — 같은 줄을 또 누르면 닫음
+  let host = $("#lvCh");
+  if (!host) { host = document.createElement("div"); host.id = "lvCh"; host.className = "card"; host.style.margin = "4px 0 10px"; host.innerHTML = '<div class="note" id="lvChLk" style="margin-top:6px;line-height:1.7"></div>'; }
+  const same = host.isConnected && !host.hidden && host.previousElementSibling === row, code = row.dataset.lv, x = LV.rows[code], c = DASH.stocks.find((s) => s.code === code);
+  host.hidden = same; if (same) return;
+  row.after(host);
+  fvOpen(code, [{ code, name: row.dataset.nm, us: mktOf(code) === "US" }], { host, tf: "d" });
+  const ls = (L) => L.map((l) => `${money(l[0], c.currency)} <span class="src">(${esc(l[1])} · ${sg(lvPc(x, l[0]), 1)})</span>`).join(" · ") || "없음";
+  $("#lvChLk").innerHTML = `<b class="kup">저항</b> ${ls(x.res)}<br><b class="kdn">지지</b> ${ls(x.sup)}<br><span class="src">가장 많이 거래된 가격 ${money(x.poc, c.currency)} · 하루 평소 움직임 ±${n(x.atr, 1)}% · 거래량 20일 평균 = 60일 평균의 ${n(x.vr, 2)}배${x.ud == null ? "" : ` · 최근 50일 오른 날 거래 ÷ 내린 날 거래 = ${n(x.ud, 2)}`} · 차트 왼쪽 가로 막대 = 매물대 (▤ 단추로 켜고 끔) · <a href="#draw/${esc(code)}/full">✏️ 내 차트에서 열기</a> · <a href="#stock/${esc(code)}">종목 상세</a></span>`;
+  host.scrollIntoView({ block: "nearest", behavior: "smooth" });
+}
+document.addEventListener("click", (e) => {
+  const box = e.target.closest("#lvBox"); if (!box || e.target.closest("a")) return;
+  const f = e.target.closest("[data-lvf]"), go = e.target.closest("[data-lvgo]");
+  if (f || go) {
+    fvSave(box);
+    if (f) Object.assign(LV_F, f.dataset.lvf === "g" ? { g: f.dataset.v, k: "" } : { k: f.dataset.v }); else Object.assign(LV_F, { g: go.dataset.lvg, k: "" });
+    box.innerHTML = lvHTML();
+    if (go) { const r = document.getElementById("lv-" + go.dataset.lvgo); if (r) { r.scrollIntoView({ block: "center" }); lvOpen(r); } }
+    return;
+  }
+  const row = e.target.closest(".lvr"); if (row) lvOpen(row);
+});
 // 📈 차트 탭: 주봉 정배열 (site/data/align.json ← collector/board.py align) — 텔레그램 '[주봉 정배열]' 글과 같은 순서·모양
 const AL_COL = { 4: "var(--bad)", 13: "var(--s4)", 26: "var(--s3)", 52: "var(--s7)" };
 let ALIGN = null;
 // 📈 차트 탭 = 🗺 시장 그룹판(한국·미국·AI 인프라 200일선) → 🔭 차트 스캔 → 주봉 정배열 (그룹판·스캔은 2026-11-01 산업 탭에서 옮김)
-async function loadAlign() {
+async function loadAlign() {  // 📰 오늘 › 📈 차트 (사용자 12/15: 🧭 레벨 시트 → 🎯 선·신호 (트래킹에서 옮김) → 접힘: 시장 흐름 · 주봉 정배열 · 선 그은 차트 · 원칙·공부 | 🔭 차트 스캔은 화면에서 뺌)
   if (!BOARD) { try { BOARD = await (await fetch("data/board.json?t=" + Date.now(), { cache: "no-store" })).json(); } catch (_) { BOARD = {}; } }
-  if (!SCAN) { try { SCAN = await (await fetch("data/scan.json?t=" + Date.now(), { cache: "no-store" })).json(); } catch (_) { SCAN = {}; } }
   if (!ALIGN) { try { ALIGN = await (await fetch("data/align.json?t=" + Date.now(), { cache: "no-store" })).json(); } catch (_) { ALIGN = null; } }
-  $("#chartBody").innerHTML = hlTrendHTML() + chartRulesHTML() + drawHTML(BOARD.draw, BOARD.updated_at) + boardHTML() + scanHTML() + `<h2 data-jump="align" data-jname="📈 주봉 정배열">📈 주봉 정배열</h2><p class="sub">코스피·코스닥 시가총액 3,000억 이상에서 주봉 이동평균이 4주 &gt; 13주 &gt; 26주 &gt; 52주로 줄 선(정배열) 종목 — 매주 금요일 종가 기준, 평일 아침·장 마감 뒤 갱신. 종목을 누르면 주봉 차트가 열려요. 사고팔라는 신호가 아님.</p>`
-    + (ALIGN ? alignHTML(ALIGN) : `<div class="empty">⏳ 다음 차트 스캔(평일 아침·장 마감 뒤) 때 채워져요.</div>`) + pbHTML();
-  chartJump();
-}
-// 🧩 패턴 탭 (사용자 11/16: "증안펀드 넣으면 반등·선거 뒤 전쟁 확대 같은 패턴 — 글 대신 핵심 키워드·문장만, 닫아 두기") ← keychart.yaml pattern: [{t 키워드, rule 한 줄, hit 적중, cases [[시기, 무엇, 결과]], now, src, d}], 최신이 위
+  if (!LV) { try { LV = await (await fetch("data/levels.json?t=" + Date.now(), { cache: "no-store" })).json(); } catch (_) { LV = {}; } }
+  fvSave($("#chartBody"));
+  const fold = (t, sub, body) => (body ? `<details class="fvt" style="border-top:2px solid var(--border);padding:10px 0"><summary style="cursor:pointer;font-size:17px"><b>${t}</b> <span class="src">${sub} · 눌러서 열기</span></summary><div style="margin-top:8px">${body}</div></details>` : "");
+  $("#chartBody").innerHTML = `<div id="lvBox">${lvHTML()}</div><h2 style="margin-top:22px">🎯 선·신호가 가까운 종목 <span class="src">내가 그은 선 · 곧 나올 차트 신호 · 막 돌파 (🎯 트래킹 탭에서 옮김)</span></h2><div id="chartTrk"><div class="empty">불러오는 중…</div></div>`
+    + fold("🗺 시장·업종 흐름", "시장 그룹판 (한국·미국·AI 인프라 200일선) · 🪜 와인스타인 4단계", boardHTML())
+    + fold("📈 주봉 정배열", "코스피·코스닥 시총 3,000억 이상 · 4주 > 13주 > 26주 > 52주", `<p class="sub">주봉 이동평균이 4주 &gt; 13주 &gt; 26주 &gt; 52주로 줄 선(정배열) 종목 — 매주 금요일 종가 기준, 평일 아침·장 마감 뒤 갱신. 종목을 누르면 주봉 차트가 열려요. 사고팔라는 신호가 아님.</p>` + (ALIGN ? alignHTML(ALIGN) : `<div class="empty">⏳ 다음 차트 스캔(평일 아침·장 마감 뒤) 때 채워져요.</div>`))
+    + fold("✏️ 선 그은 차트", "컵위드핸들 · 200일선 · 지지·저항 채널 (자동 선)", drawHTML(BOARD.draw, BOARD.updated_at))
+    + fold("📚 차트 원칙·공부", "추세는 고점·저점으로 · 형님 차트 원칙 · 돌파 vs 눌림목", hlTrendHTML() + chartRulesHTML() + pbHTML());
+  await renderTrack();
+}// 🧩 패턴 탭 (사용자 11/16: "증안펀드 넣으면 반등·선거 뒤 전쟁 확대 같은 패턴 — 글 대신 핵심 키워드·문장만, 닫아 두기") ← keychart.yaml pattern: [{t 키워드, rule 한 줄, hit 적중, cases [[시기, 무엇, 결과]], now, src, d}], 최신이 위
 async function loadPattern() {
   const L = (await keyLoad()).pattern || [];
   $("#patBody").innerHTML = L.map((p) => `<details class="card" style="margin-top:8px"><summary><b>${esc(p.t)}</b>${p.hit ? ` <span class="pill">${esc(p.hit)}</span>` : ""}<div style="margin-top:4px">${esc(p.rule || "")}</div><span class="src">${esc(p.d || "")}</span></summary>
@@ -7740,7 +7813,7 @@ function pbHTML() {
       <li>🚀 <b>전고점 돌파</b> (13주 넘게 못 넘던 큰 고점을 주봉 종가로 넘음): ${has("brk")}</li>
       <li>🧪 <b>전고점 지지 시험</b> (넘었던 전고점까지 다시 내려옴 = 눌림목 자리): ${has("test")}</li>
       <li>🧲 <b>일봉 눌림</b> (12/13 그림 '눌림매매(지지매매)': 박스 윗선 돌파 → 그 자리로 첫 되돌림 · 오르는 20일선·50일선까지 되돌림 · 일봉 종가): <a href="#masig">📡 신호 탭 📶 차트 신호의 노란 🧲 칸</a> — 우리 종목에 새로 생기면 🔔 새 소식에도 노란 칸</li>
-      <li>🪜 <b>주도 업종 후보</b> (와인스타인 2단계 업종): ${s2} · 🔭 차트 스캔 칸은 돌파 쪽 조건(30주선·12주 고점·10개월선 돌파, 갭 상승)이에요</li></ul>
+      <li>🪜 <b>주도 업종 후보</b> (와인스타인 2단계 업종): ${s2}</li></ul>
       <div class="src">📚 와인스타인 책도 두 자리를 같이 다뤄요 — 1단계 → 2단계로 넘어가며 저항선을 거래량과 함께 뚫는 돌파가 첫 자리, 돌파한 뒤 그 선 근처로 되돌아오는 눌림이 두 번째 자리예요.</div></div>
     <div class="note src">공부용 요약이에요 · 모양이 맞아도 실패가 많아요 · 사고팔라는 신호가 아니에요</div>${leadSecHTML(s2)}${nulHTML()}`;
 }
