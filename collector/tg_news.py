@@ -26,6 +26,8 @@ CH = {"auto_revolution": "다올 자동차·2차전지 유지웅", "kmj_retailco
       "kyobofnbcosmetic": "교보 음식료·화장품 권우정",
       "sjpark_sobi": "키움 음식료·유통 박상준",  # 12/14 사용자 "음식료 채널, 매일 뉴스 올림 — 여기도 참고" (공개 미리보기 됨)
       "HI_GS": "다올 조선·기계·방산 최광식 (GS 채널)"}  # 12/15 사용자 "여기 채널 추가 · 영어는 한국어로" — 데일리뉴스 + 기사 한 개짜리 글 '[제목]\n• 요약\nURL: …'
+HEAD = {"w_compass": "부의 나침반 (2차전지 많이)"}  # 12/15 사용자 "2차전지 기사 많이 올림 — 네가 찾는 기사와 거의 겹칠 것 → 크로스체크 용도" · 글 하나 = 기사 하나 ('제목\n본문', 주소 거의 없음)
+CH.update(HEAD)
 ONE = {"HI_GS": "조선·방산"}  # 기사 한 개짜리 글·주소 없는 영어 제목(TradeWinds·Upstream)도 받는 채널 → 내 종목 말이 없어도 이 업종으로 둠 (채널 전체가 내 업종)
 HANGUL = re.compile(r"[가-힣]")
 KEEP, SHOW = 14, 3  # 14일 쌓고 화면엔 3일
@@ -86,6 +88,15 @@ def one_item(text):
     if not (m and u):
         return None
     return {"t": clean(m[1]), "u": u[1], "x": [clean(b) for b in re.findall(r"^•\s*(.+)$", text, re.M)][:3]}
+
+
+def head_item(text):
+    """'제목\\n본문 문단…' 글 → {t, u, x} — 첫 줄이 기사 제목처럼 생겼을 때만 (8~80자, '.'·'요'로 안 끝남, '1)' 로 시작 안 함 → 개인 의견·시황 메모는 뺌)."""
+    L = [clean(s) for s in text.splitlines() if s.strip() and not URL.fullmatch(s.strip())]
+    u = URL.search(text)
+    if not L or not 8 <= len(L[0]) <= 80 or L[0].endswith((".", "요")) or re.match(r"\d+\)", L[0]):
+        return None
+    return {"t": L[0], "u": u[0] if u and "t.me/" not in u[0] else "", "x": [s[:150] for s in L[1:3]]}
 
 
 def terms():
@@ -183,8 +194,9 @@ def collect(today=None):
             d = ts.strftime("%Y-%m-%d")
             txt = msg_text(m[1])
             its = split_items(txt, en=ch in ONE)
-            if len(its) < 2:  # 기사 2개 넘는 글 = 데일리 뉴스 모음 (리포트·잡담 글은 뺌) · ONE 채널은 '[제목] … URL:' 한 개짜리 글도
-                its = [o] if ch in ONE and (o := one_item(txt)) else []
+            if len(its) < 2:  # 기사 2개 넘는 글 = 데일리 뉴스 모음 (리포트·잡담 글은 뺌) · ONE 채널은 '[제목] … URL:', HEAD 채널은 '제목\n본문' 한 개짜리 글도
+                f = one_item if ch in ONE else head_item if ch in HEAD else None
+                its = [o] if f and (o := f(txt)) else []
             if not its or d < (today - timedelta(days=SHOW)).isoformat():
                 continue
             for it in its:
@@ -302,6 +314,10 @@ def test():
     o = one_item("[Papua LNG FID Rescheduled to 17 December]\n• 파푸아뉴기니 정부, 지분 25% 확보\n• 당초 12월 15일 예정\n\n❗️ 건설 단계 임박\n출처: [The PNG Bulletin]\nURL: https://thepngbulletin.com/x/\n───\n📈 텔레그램 공개 채널 https://t.me/HI_GS")
     assert o == {"t": "Papua LNG FID Rescheduled to 17 December", "u": "https://thepngbulletin.com/x/", "x": ["파푸아뉴기니 정부, 지분 25% 확보", "당초 12월 15일 예정"]}, o
     assert one_item("[GS🎴 조선·방산·건기] 수급 브리핑\n· 현대힘스 +0.1%") is None
+    w = head_item("삼성SDI, 3조원대 ESS 배터리 프로젝트 본격화\n삼성SDI가 3조원대 에너지저장장치(ESS)용 배터리 공급 계약을 체결했다.\n고객사는 글로벌 SI 기업이다.")
+    assert w["t"] == "삼성SDI, 3조원대 ESS 배터리 프로젝트 본격화" and w["u"] == "" and len(w["x"]) == 2, w
+    assert head_item("李대통령 \"지금이 韓증시 가장 싸\"…증안펀드 확대\nhttps://news.einfomax.co.kr/x")["u"] == "https://news.einfomax.co.kr/x"
+    assert [head_item(s) for s in ("시장 반등 중.", "가스터빈 슬롯 계약 취소가 또 나왔네요\n지멘스", "1) 국내 증시는 대형주와 중소형주 수급이 상충\n2) …")] == [None, None, None]
     assert hit("두산", "두산, 자사주 소각") and not hit("두산", "두산에너빌리티 수주") and hit("현대차", "현대차그룹, 美 조지아") and hit("불닭", "불닭볶음면 수출")
     assert not hit("AMD", "XAMDX") and hit("AMD", "AMD 신제품")
     td = date(2026, 12, 7)
