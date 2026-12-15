@@ -270,7 +270,8 @@
 3-15. ⏱ 리드타임 · 📰 트렌드포스 새 소식 (config/keychart.yaml leadtime — 화면: 📡 신호 탭 추세판 바로 아래 + 산업 탭·종목 상세 반도체/기판 키팩터 · 사용자 11/18 "트렌드포스가 소식을 내면 신호 탭에 딱 띄워 줘"):
    - 매일 https://www.trendforce.com/news/ 와 https://www.trendforce.com/presscenter/news 의 새 글 제목을 보고, 우리 업종(메모리·D램·낸드·HBM·MLCC·기판·AI 서버·AI 칩·배터리) 글만 본문 앞부분을 읽어 leadtime.news 에 한 줄: {d, k: 부품·주제, t: 쉬운 한국어 80자 안, u}. 좋은 소식만 고르지 말고 값 내림·수요 약함도 그대로. 7일 지난 줄은 지운다.
    - 리드타임 주간 표(트렌드포스 5단계: Very Tight·Tight·Tightening·Balanced·Easing + 주 수)가 기사·증권사 글로 새로 나오면 leadtime.weeks 맨 아래에 한 줄 (모르는 부품은 지난주 값을 옮기지 말고 빼기). 상태가 한 단계라도 풀리거나 주 수가 줄면 화면이 ⚠ 를 스스로 띄우니 숫자만 정확히.
-   - 원본 = 트렌드포스 'Weekly Radar NNN' (매주 월요일, 공개 RSS https://insights.trendforce.com/feed · 12/7 = 013). 새 호가 weeks 마지막 날짜보다 뒤면 무료 요약('This Week in 30 Seconds')을 leadtime.news 에 한 줄 (u = 글 주소, 어떤 부품이 풀렸는지·그대로인지). 표는 그림뿐이라 사용자가 그림 받기를 허락하기 전에는 weeks 숫자를 요약 글로 짐작해 넣지 말 것 — 메리츠 양승수 글·그림을 받으면 넣는다 (12/8).
+   - 원본 = 트렌드포스 'Weekly Radar NNN' (매주 월요일, 공개 RSS https://insights.trendforce.com/feed · 12/7 = 013). 새 호가 weeks 마지막 날짜보다 뒤면 무료 요약('This Week in 30 Seconds')을 leadtime.news 에 한 줄 (u = 글 주소, 어떤 부품이 풀렸는지·그대로인지). 표는 그림뿐이라 그림은 받지 않는다 (사용자 허락 전).
+     사용자 12/15 "트렌드포스 자료는 네가 알아서 트래킹 · 내가 또 올려 주면 그건 크로스체크": 요약 글이 **바뀐 부품과 숫자를 콕 집어 말하고 나머지는 그대로라고 할 때만** (예: 014 'statuses hold steady, only DRAM lead times edging down to 15 weeks') 지난주 줄을 옮기고 말한 것만 바꿔 weeks 에 한 줄 — note 에 "자동: 트렌드포스 요약 글 기준 (표 그림 확인 전)". 숫자 없이 '네 부품이 짧아짐' 처럼 흐리면 weeks 는 비우고 news 만. 사용자가 메리츠 글·표 그림을 보내면 그 주 줄과 맞춰 보고 note 를 "✅ 크로스체크: 사용자 전달 표와 같음 (M/D)" 로, 다르면 표 숫자로 고치고 "정정 (M/D)".
    - 📦 leadtime.more.기판 (사용자 11/20 "리드타임 트래킹 · 보유재고도"): 삼성전기·MLCC 리포트에 TTI 종류별(범용·고용량·고전압) 리드타임 그림이나 삼성전기 MLCC 보유재고(일) 가 새로 나오면 그 그림의 q·v 맨 끝에 한 칸 (TTI 화면은 자동으로 안 열림 — 리포트 숫자만, 눈으로 읽은 값이면 why 에 그렇게). 삼성전기 실적·부문별 추정이 바뀌면 keychart 기판 카드 semco-seg 도 고친다.
    - 표·그림에 이미 있는 숫자를 memo 에 또 적지 않는다. 전망·해석은 누가 한 말인지 적고, 기사에서 확인 못 한 말은 '확인 못 함'이라고 쓴다. 매수·매도 추천 문구 금지.
 4. (tools/ir_live.ps1 이 부른 경우엔 파일 수정까지만 — 확인·올리기는 스크립트가 함)
