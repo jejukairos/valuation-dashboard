@@ -9367,7 +9367,7 @@ function repRow(x, mkt, code) {
   const li = (L) => ((L || []).length ? `<ul class="irl">${L.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : "");
   const sec = (h, body) => (body ? `<div style="margin-top:6px"><b>${h}</b>${body}</div>` : "");
   const links = [x.u ? `<a href="${esc(x.u)}" target="_blank" rel="noopener">📄 원문 PDF</a>` : "", ...(x.links || []).filter((y, i, a) => a.findIndex((z) => tgLab(z) === tgLab(y)) === i).map((y) => `<a href="${esc(y.u)}" target="_blank" rel="noopener">${tgLab(y)}</a>`),  // 같은 리포트를 여러 채널이 올리면 종류마다 하나만
-    x.tu ? `<a href="${esc(x.tu)}" target="_blank" rel="noopener">🔗 텔레그램 글</a>` : "", nt.u && nt.u !== x.u ? `<a href="${esc(nt.u)}" target="_blank" rel="noopener">원문</a>` : ""].filter(Boolean);
+    x.tu ? `<a href="${esc(x.tu)}" target="_blank" rel="noopener">${/stockeasy/.test(x.tu) ? "🔁 스탁이지 요약" : "🔗 텔레그램 글"}</a>` : "", nt.u && nt.u !== x.u ? `<a href="${esc(nt.u)}" target="_blank" rel="noopener">원문</a>` : ""].filter(Boolean);
   const restS = (g.sched || []).filter((s) => !S2.includes(s)), restP = pts.filter((t) => !P2.includes(t));  // 위에 보인 줄은 안쪽에서 또 안 씀
   const body = has ? [sec("📐 왜 그 배수인지", g.val_why ? ` ${esc(g.val_why)}` : ""),
     sec("📅 다른 일정·촉매", restS.length ? `<ul class="irl">${restS.map((s) => `<li><span class="qtag ${KIND_CLS[s.kind] ?? "warn"}">${esc(s.kind || "?")}</span> <b>${esc(s.when || "")}</b> ${esc(s.what || "")}</li>`).join("")}</ul>` : ""),

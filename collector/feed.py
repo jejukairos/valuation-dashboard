@@ -213,6 +213,12 @@ def build(today=None, days=DAYS, git=True):
                     rs = BY.setdefault(code, {}).setdefault(x["d"], [])
                     if not any(fk(r.get("firm")) == fk(x["firm"]) for r in rs):
                         rs.append({"d": x["d"], "firm": x["firm"], "tp": x.get("tp"), "tp_prev": x.get("tp_prev")})
+    for code, v in (_j("rep_digest").get("stocks") or {}).items():  # 한경·텔레그램에 없고 요약에만 있는 리포트 (스탁이지 화면 등, 사용자 12/15) 목표가도
+        for x in v.get("reps") or []:
+            if x.get("tp") and (x.get("d") or "") >= cut:
+                rs = BY.setdefault(code, {}).setdefault(x["d"], [])
+                if not any(fk(r.get("firm")) == fk(x.get("firm")) for r in rs):
+                    rs.append({"d": x["d"], "firm": x.get("firm", ""), "tp": x["tp"], "tp_prev": x.get("tp_prev")})
     for code, by in BY.items():
         if code not in S:
             continue
