@@ -205,6 +205,9 @@ if ($slot -and -not (Test-Path $stamp)) {
 $rstamp = Join-Path $td ".rep_$(Get-Date -Format yyyyMMddHH)"
 if (($now.Hour -ge 7 -or $now.Hour -le 1) -and -not (Test-Path $rstamp)) {
     New-Item $rstamp -ItemType File -Force | Out-Null
+    # 📚 오늘 리포트 모음 (사용자 12/15): DOC_POOL·리포트 갤러리·영타이거·에테르·에픽 + '리폿 현모'·'인뎁스 리폿' → 같은 리포트 하나로 → 새 소식 맨 위
+    & $py -X utf8 tools\tg_day_reports.py --hours 30 2>&1 | Out-File -Append -FilePath $log -Encoding utf8
+    if (git status --porcelain site/data/rep_day.json) { if (Publish "📚 오늘 리포트 모음" @("site/data/rep_day.json")) { Log "오늘 리포트 모음 올림" } }
     $rf = @(& $py -X utf8 tools\rep_digest.py todo --days 3 --max 8 | Where-Object { $_ -like "transcripts/*" })
     if ($rf.Count) {
         $nd = "transcripts/reports/new_digest.yaml"; Remove-Item $nd -ErrorAction SilentlyContinue

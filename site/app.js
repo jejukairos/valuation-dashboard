@@ -4895,8 +4895,61 @@ let FEED_PX = new Map();  // 시장·업종 줄의 종목 이름 → 오늘 종�
 const feedT = (x, noName) => { const a = x.k === "⏰ 6개월 앞 일정" && x.t.match(/^(.*?) — (.*)$/s);  // 일정 날짜 크게 (12/6) · 늦게 넣은 꼬리는 회색
   return a ? `${upDate(a[1])} — ${esc(a[2]).replace(/ (\(늦게 넣은 일정[^)]*\))$/, ' <span class="src">$1</span>')}` : feedT0(x, noName); };
 const feedT0 = (x, noName) => (!noName && x.cap && x.nm && x.t.includes(x.nm) ? esc(x.t).replace(esc(x.nm), `<b>${esc(x.nm)}</b>${capPx(srCap(x.cap), FEED_PX.has(x.nm) ? `${n(FEED_PX.get(x.nm))}원` : "")}`) : esc(x.t));
-const feedRow = (x, noName) => `<div class="note" style="margin:6px 0;line-height:1.55${x.bad ? ";color:var(--bad-ink)" : ""}${x.hl ? ";background:var(--warn-bg);border-left:3px solid var(--warn);padding:4px 8px;border-radius:6px" : ""}"><span class="pill">${esc(x.k)}</span> ${x.name && !noName ? `<a href="${esc(x.go || "#")}"><b>${esc(x.name)}</b></a>${x.cap ? "" : feedCap(x.code)} ` : ""}${feedT(x, noName)}${!x.name && x.go ? ` <a href="${esc(x.go)}">보기</a>` : ""}${x.u ? ` <a href="${esc(x.u)}" target="_blank" rel="noopener">원문</a>` : ""}${x.hm ? ` <span class="src">${esc(x.hm)}</span>` : ""}</div>`
+const FCH_K = /🧲|📶|📐|🪜|차트|눌림|돌파|정배열/;  // 차트 얘기 줄 = 누르면 그 아래에 차트 (사용자 12/15 "차트 관련 내용이면 클릭했을 때 차트")
+const fchOn = (x) => x.code && FCH_K.test(x.k);
+const feedRow = (x, noName) => `<div class="note"${fchOn(x) ? ` data-fch="${esc(x.code)}" data-nm="${esc(x.name || "")}" title="누르면 차트"` : ""} style="margin:6px 0;line-height:1.55${fchOn(x) ? ";cursor:pointer" : ""}${x.bad ? ";color:var(--bad-ink)" : ""}${x.hl ? ";background:var(--warn-bg);border-left:3px solid var(--warn);padding:4px 8px;border-radius:6px" : ""}"><span class="pill">${esc(x.k)}</span>${fchOn(x) ? ' <span class="pill green">📈 누르면 차트</span>' : ""}${x.name && !noName ? `<a href="${esc(x.go || "#")}"><b>${esc(x.name)}</b></a>${x.cap ? "" : feedCap(x.code)} ` : ""}${feedT(x, noName)}${!x.name && x.go ? ` <a href="${esc(x.go)}">보기</a>` : ""}${x.u ? ` <a href="${esc(x.u)}" target="_blank" rel="noopener">원문</a>` : ""}${x.hm ? ` <span class="src">${esc(x.hm)}</span>` : ""}</div>`
   + ((x.x || []).length ? `<ul class="irl" style="margin:-2px 0 8px">${x.x.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>` : "");
+// 📈 새 소식 차트 줄을 누르면 그 줄 바로 아래에 핀비즈식 차트 (📶 차트 신호 작은 차트와 같은 묶음을 빌림) · 또 누르면 닫음
+document.addEventListener("click", async (e) => {
+  const row = e.target.closest("#feedBody [data-fch]");
+  if (!row || e.target.closest("a")) return;
+  let host = $("#feedCh");
+  if (!host) { host = document.createElement("div"); host.id = "feedCh"; host.className = "card"; host.style.margin = "4px 0 10px"; host.innerHTML = '<div class="src" id="feedChLk" style="margin-top:6px"></div>'; }
+  const same = host.isConnected && !host.hidden && host.previousElementSibling === row, code = row.dataset.fch;
+  host.hidden = same;
+  if (same) return;
+  row.after(host);
+  if (!MAS_D) MAS_D = await fetch("data/ma_signals.json?t=" + Date.now(), { cache: "no-store" }).then((r) => r.json()).catch(() => ({}));
+  const r = (MAS_D?.rows || []).find((x) => x.code === code), us = mktOf(code) === "US";
+  fvOpen(code, [{ code, name: row.dataset.nm || r?.name || code, us }], r ? masOpt(r, host) : { host, tf: "d" });
+  $("#feedChLk").innerHTML = `${r ? "파란 번호 = 신호가 생긴 날 · " : ""}선 색: 초록 5일 · 빨강 20일 · 분홍 50일 · 주황 100일 · 검정 200일 · 옆으로 끌면 옛날 구간 · 줄을 다시 누르면 닫힘 · <a href="#draw/${esc(code)}/full">✏️ 내 차트에서 열기</a>`;
+  host.scrollIntoView({ block: "nearest", behavior: "smooth" });
+});
+// 🏁 시장·업종 시총 줄: 오른 곳 · 빠진 곳을 나눠서, 많이 움직인 곳은 크게 (사용자 12/15 "내용이 복잡 — 오른 것·빠진 것 나누고 많이 오르거나 빠진 건 강조")
+const CAP_K = /시총/;
+const capP = (x) => ({ p: +(x.t.match(/시총 ([+-]?\d+(?:\.\d+)?)%/)?.[1] ?? 0), per: x.t.match(/\((1주|1개월|3개월|6개월)/)?.[1] || "" });
+const capBig = (x) => { const { p, per } = capP(x); return Math.abs(p) >= (per === "1주" ? 10 : 25); };  // 1주 10% · 1개월 넘게 25% 넘게 움직임
+function capRow(x) {
+  const { p, per } = capP(x), up = p > 0, big = capBig(x), [, sec0, rest] = x.t.match(/^([^:]+):\s*(.*)$/s) || [null, "", x.t];
+  const nm = x.nm || rest.split(/\s/)[0], med = x.t.match(/업종 가운데 ([+-]?\d+(?:\.\d+)?)%/)?.[1];
+  const sec = sec0.replace(/\s*시총 순위 계속 (오름|내림)/, " 순위");
+  const det = rest.replace(nm, "").replace(/업종보다 많이 빠짐 — /, "").replace(/\s*\((?:1주|1개월|3개월|6개월)[^()]*(?:\([^()]*\))?[^()]*\)/, "").replace(/^\s*[—·]\s*/, "").trim();
+  const col = up ? "good" : "bad";
+  return `<div class="note" style="margin:5px 0;line-height:1.5${big ? `;background:var(--${col}-bg);border-left:4px solid var(--${col}-ink);padding:5px 8px;border-radius:6px` : ""}">
+    <b style="font-size:${big ? 18 : 15}px;color:var(--${col}-ink);display:inline-block;min-width:52px">${Math.round(p) === 0 ? "0" : `${p > 0 ? "+" : ""}${n(p, 0)}`}%</b>${big ? (up ? " 🔥" : " ⚠️") : ""} <b${big ? ' style="font-size:16px"' : ""}>${esc(nm)}</b>${x.cap ? ` <span class="src">시총 ${srCap(x.cap)}</span>` : ""}
+    <span class="src">· ${esc(per)} · ${esc(sec)} ${esc(det)}${med != null ? ` · 업종 가운데 ${+med > 0 && med[0] !== "+" ? "+" : ""}${esc(med)}%` : ""}</span>${x.go ? ` <a href="${esc(x.go)}">보기</a>` : ""}</div>`;
+}
+function capBoxes(L) {
+  if (!L.length) return "";
+  const U = L.filter((x) => capP(x).p > 0).sort((a, b) => capP(b).p - capP(a).p), D = L.filter((x) => capP(x).p <= 0).sort((a, b) => capP(a).p - capP(b).p);
+  const box = (xs, up) => (xs.length ? `<div style="flex:1 1 300px;border:1px solid var(--border);border-radius:10px;padding:6px 10px"><b style="font-size:15px;color:var(--${up ? "good" : "bad"}-ink)">${up ? "📈 시총 오른 곳" : "📉 시총 빠진 곳"} ${xs.length}곳</b>${xs.some(capBig) ? ` <span class="src">· 🔥⚠️ = 1주 10%·1개월 25% 넘게</span>` : ""}${xs.map(capRow).join("")}</div>` : "");
+  return `<div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0">${box(U, true)}${box(D, false)}</div>`;
+}
+// 📚 오늘 리포트 모음 (사용자 12/15 "DOC_POOL·리포트 갤러리·영타이거·에테르·에픽 + 리폿 현모를 크로스체크 · 중복 빼고 · 보유·관심·공동 + 그 외 꼭 읽을 것 · 인뎁스·이닛 산업 리포트 강조")
+//   ← data/rep_day.json (PC tools/tg_day_reports.py, 매시간) · 제목·증권사·링크만 (본문은 안 올림)
+const RD_G = { 보유: "💼 보유", "보유 산업": "💼 보유 종목 업종", 관심: "⭐ 관심", "관심 산업": "⭐ 관심 종목 업종", 공동: "🤝 공동자산", "공동 산업": "🤝 공동자산 업종", "그 외": "🌐 그 외 — 인뎁스·이닛만" };
+function repDayHTML(J) {
+  if (!J?.groups?.length) return "";
+  const tag = (t) => (t === "인뎁스" ? '<span class="pill yellow" style="font-weight:700;border:1px solid var(--warn-ink)">🔬 인뎁스</span>' : '<span class="pill" style="font-weight:700;border:1px solid var(--good-ink);color:var(--good-ink)">🆕 이닛</span>');
+  const tp = (x) => (x.tp ? ` · 목표가 ${x.tp_prev && x.tp_prev !== x.tp ? `${n(x.tp_prev)} → ` : ""}<b${x.tp_prev ? ` class="${x.tp > x.tp_prev ? "up" : x.tp < x.tp_prev ? "dn" : ""}"` : ""}>${n(x.tp)}원</b>` : "");
+  const li = (x) => `<li style="margin:3px 0${x.tags ? ";background:var(--warn-bg);border-radius:6px;padding:2px 6px" : ""}">${(x.tags || []).map(tag).join(" ")} ${x.code ? `<a href="#reports/${esc(x.code)}"><b>${esc(x.co)}</b></a>` : x.co ? `<b>${esc(x.co)}</b>` : `<b>[${esc(x.ind || "산업")}]</b>`}
+    “${esc(x.t)}” — ${esc(x.firm)}${x.who && x.who !== x.firm ? ` <span class="src">${esc(x.who)}</span>` : ""}${tp(x)}${x.my?.length ? ` <span class="src">· 내 종목: ${x.my.map(esc).join("·")}</span>` : ""}
+    <span class="src">· ${esc(x.d.slice(11) || "")}${x.mb ? ` · PDF ${x.mb}MB` : ""} · ${x.srcs.length > 1 ? `<b>${x.srcs.length}곳</b>에 올라옴` : esc(x.srcs[0])}</span>${x.u ? ` <a href="${esc(x.u)}" target="_blank" rel="noopener">원문</a>` : ""}</li>`;
+  const tot = J.groups.reduce((s, g) => s + g.items.length, 0), deep = J.groups.reduce((s, g) => s + g.items.filter((x) => x.tags).length, 0);
+  return `<details class="card" open style="margin-bottom:10px"><summary class="chart-title" style="cursor:pointer"><b>📚 오늘 꼭 볼 리포트 ${tot}개</b>${deep ? ` <span class="pill yellow">🔬🆕 인뎁스·이닛 ${deep}</span>` : ""} <span class="src">${esc(J.day.slice(5))} · 채널 ${Object.keys(J.chs).length}곳 글을 맞춰 보고 같은 리포트는 하나로 (중복 뺀 ${J.n}개 중) · ${esc(J.updated_at.slice(11))} 기준</span></summary>
+    ${J.groups.map((g) => `<div style="margin-top:8px"><b>${RD_G[g.g] || esc(g.g)}</b> <span class="src">${g.items.length}개</span><ul class="irl" style="margin:2px 0 0">${g.items.map(li).join("")}</ul></div>`).join("")}
+    <div class="src" style="margin-top:6px">본 곳: ${Object.entries(J.chs).map(([k, v]) => `${esc(k)} ${v}`).join(" · ")} · 🔬 인뎁스 = 제목(전망·밸류체인·톺아보기 등)·사용자 파일 이름 '인뎁스'·PDF 3MB 넘음 · 🆕 이닛 = 신규·커버리지 개시 · '그 외'는 인뎁스·이닛만 · 시장 전체(채권·환율·시황)는 뺌</div></details>`;
+}
 // 사용자 11/13 "상세 화면이 아니라 오늘 있었던 일 그대로 · 실적발표면 내용 모두" → 실적은 🧾 실적 탭 카드 그대로, 리포트는 리포트 탭 줄 그대로 펼쳐서
 const feedOpen = (h) => h.replace(/<details class="(fvt|rpd)"/g, '<details open class="$1"');
 function feedMore(x, seen) {
@@ -4966,7 +5019,8 @@ async function feedFind(q) {
       <div class="note src">${L[0].code && !many ? `<a href="#stock/${esc(L[0].code)}">종목 상세 →</a> · <a href="#reports/${esc(L[0].code)}">리포트 모두 →</a> · ` : ""}지난 소식은 ${esc((all.at(-1) || {}).d || "")} 부터 쌓였고, 앞으로 계속 쌓여요 (지우지 않음, 400일) · 검색 칸을 지우면 최근 7일로</div></div>`;
 }
 async function renderFeed() {
-  const [F, , , , SRd] = await Promise.all([feedGet(), tgGet().catch(() => null), repGet().catch(() => null), dgGet(), srGet().catch(() => null)]), it = (F.items || []).filter((x) => !FEED_NEWS || x.k.startsWith("📰")), today = kstVDay();
+  const [F, , , , SRd, RD] = await Promise.all([feedGet(), tgGet().catch(() => null), repGet().catch(() => null), dgGet(), srGet().catch(() => null),
+    fetch("data/rep_day.json?t=" + Date.now(), { cache: "no-store" }).then((r) => r.json()).catch(() => null)]), it = (F.items || []).filter((x) => !FEED_NEWS || x.k.startsWith("📰")), today = kstVDay();
   feedBadge();
   const SEC = SRd?.sec || [], mine = new Set(DASH.stocks.map((c) => c.code));
   FEED_PX = new Map(SEC.flatMap((s) => s.rows.filter((r) => r.k).map((r) => [r.name, r.k[4]])));
@@ -4994,9 +5048,10 @@ async function renderFeed() {
     const pri = (x) => (x.k === "🧾 실적" ? 0 : /대주주 매도|유상증자|공급계약|인수/.test(x.k) ? 1 : x.k.startsWith("📢") ? 2 : REPK.includes(x.k) ? (/상향|하향|신규|의견/.test(x.t) ? 2 : 3)
       : x.k === "📈 추정치" ? (Math.abs(+(x.t.match(/1주 ([+-]?[\d.]+)%/)?.[1] ?? 0)) >= 10 ? 2 : 5) : /📦|🏦|📊/.test(x.k) ? 3 : /🏁|⛰|🧭/.test(x.k) ? 6 : 7);
     const blk = [...codes.map((c) => { const ys = oth.filter((x) => x.code === c); return [Math.min(...ys.map(pri)), stock(ys)]; })];
-    return blk.sort((a, b) => a[0] - b[0]).map((b) => b[1]).join("") + loose.filter((x) => !far.includes(x)).map(row).join("")
+    const near = loose.filter((x) => !far.includes(x));
+    return blk.sort((a, b) => a[0] - b[0]).map((b) => b[1]).join("") + capBoxes(near.filter((x) => CAP_K.test(x.k))) + near.filter((x) => !CAP_K.test(x.k)).map(row).join("")
       + (nw.length ? `<details class="fvt" style="margin-top:6px"${FEED_NEWS ? " open" : ""}><summary class="src" style="cursor:pointer;font-size:14px">▸ 📰 그 외 업종 뉴스 ${nw.length}개 <span class="src">(내 종목 이름은 없지만 내 종목 업종 말이 든 기사 · 같은 기사는 하나로) — 눌러서 보기</span></summary>${nw.map(row).join("")}</details>` : "")
-      + (far.length ? `<details class="fvt" style="margin-top:6px"><summary class="src" style="cursor:pointer;font-size:14px">▸ 내 종목이 없는 업종 소식 ${far.length}개 <span class="src">(${[...new Set(far.map(secOf))].map(esc).join(" · ")}) — 눌러서 보기</span></summary>${far.map(row).join("")}</details>` : ""); };
+      + (far.length ? `<details class="fvt" style="margin-top:6px"><summary class="src" style="cursor:pointer;font-size:14px">▸ 내 종목이 없는 업종 소식 ${far.length}개 <span class="src">(${[...new Set(far.map(secOf))].map(esc).join(" · ")}) — 눌러서 보기</span></summary>${capBoxes(far.filter((x) => CAP_K.test(x.k)))}${far.filter((x) => !CAP_K.test(x.k)).map(row).join("")}</details>` : ""); };
   // 맨 위 = 오늘 (사용자 11/13 "당일 올라온 게 제일 위") — 예전 '💼 보유 최근 2일' 칸은 어제 것이 오늘보다 위에 와서 지움
   // 📰 뉴스만 단추는 12/8 지움 (사용자 "뉴스는 다 빼고, 뉴스는 빠진 일정 찾는 데만") → 뉴스 속 일정 = 📡 신호 탭 📅 일정 모음 '🔎 뉴스에서 찾음'
   const head = `<div class="kidbox" style="margin-bottom:10px${FEED_NEWS ? ";display:none" : ""}">🐣 최근 7일 바뀐 것 ${it.filter(isData).length}개 (${cnt(it.filter(isData))}) · 오늘 것이 맨 위 · 같은 날 안에서는 보유 → 관심 → 공동 → 시장·업종 순서<br>
@@ -5025,7 +5080,7 @@ async function renderFeed() {
     return `<details class="fvt"${i < 2 ? " open" : ""}><summary class="chart-title" style="margin-top:12px"><b>${dl(d)}</b> <span class="src">${data.length}개${data.length ? ` (${cnt(data)})` : ""}${site.length ? ` · 🛠 반영 ${site.length}` : ""}</span></summary>
       <div class="card">${grp || '<div class="note">데이터 변화 없음</div>'}${site.length ? `<details class="fvt"><summary class="chart-title">🛠 사이트에 반영한 것 ${site.length}개 <span class="src">전달받은 글 반영 · 화면·계산 고침 · 자동 정리 기록 (Claude)</span></summary>${site.map((x) => feedRow(x)).join("")}</details>` : ""}</div></details>`;
   };
-  $("#feedBody").innerHTML = head + [...new Set(it.map((x) => x.d))].map(day).join("")
+  $("#feedBody").innerHTML = head + (FEED_NEWS || RD?.day < kstDay(2) ? "" : repDayHTML(RD)) + [...new Set(it.map((x) => x.d))].map(day).join("")
     + `<div class="note src" style="margin-top:10px">자동 갱신 ${esc(F.updated_at || "")} (하루 여러 번) · 🧾 실적 = 잠정실적 숫자·IR 요약·컨콜 정리 · 📑 리포트 = 한경 목표가 · 🌏 증권사 요약 = 리포트 탭 한 장 요약 · 📢 공시 = 중요 공시 · 📦 수출 = 채널 1~10일 잠정·관세청 확정 · 📈 추정치 = 1주 3% 넘게 바뀐 이익 추정 · 🤖 자동 정리 = PC 예약 작업이 스스로 정리 · 사고팔라는 신호가 아님</div>`;
 }
 /* ---------- 🌐 전체 탭 (사용자 11/20 "보유·관심·공동 모든 종목을 표로 — 무엇이 가장 저평가되고 성장률이 높은지 + 신호 탭·변화 중 가장 중요한 것만 매일")
@@ -7002,6 +7057,11 @@ function maSpark(r) {
 }
 // 큰 차트 이름표: 200일선 위로 · 데드크로스 (50·200일선) · 역배열 시작 …
 const maMk = (e) => (e.k === "w200" ? `200주선 ${e.up ? "위로" : "아래로"}` : /^p\d/.test(e.k) ? `${e.k.slice(1)}일선 ${e.up ? "위로" : "아래로"}` : /^x/.test(e.k) ? `${e.up ? "골든" : "데드"}크로스 (${e.k.slice(1).replace("_", "·")}일선)` : MA_K[e.k] || e.k);
+function masOpt(r, host) {  // 신호 줄 → 큰 차트 옵션 (📶 차트 신호 · 🔔 새 소식 같이 씀)
+  const P = { p200: 200, p100: 100, x50_200: 50, x20_50: 20, x5_20: 5, turn50: 50, turn20: 20, w200: 200, w200t: 200, pb20: 20, pb50: 50 };  // 동그라미를 그릴 선 (없으면 종가) · w200 = 주봉에서 200주선
+  const L = r.ev.filter((v) => v.k !== "near"), tf = L[0]?.tf || "d";  // 가장 큰 신호가 주봉·월봉 신호면 그 봉으로 엶 (12/5)
+  return { host, tf, mk: { d: r.d.slice(2), L: L.map((v) => ({ d: v.d, up: v.up, p: P[v.k], t: maMk(v), pts: v.pts, ln: v.ln, rsi: /^rdiv/.test(v.k), tf: v.tf, on: v.on })) } };
+}
 document.addEventListener("click", (e) => {  // 작은 차트를 누르면 그 줄 바로 아래에 큰 차트 (핀비즈식 묶음을 빌려 옴) — 같은 것을 또 누르면 닫음
   const b = e.target.closest("#masigBody .msp"); if (!b) return;
   const row = b.closest(".msrow"), host = $("#masigCh"), r = (MAS_D?.rows || []).find((x) => x.code === b.dataset.code), same = !host.hidden && host.previousElementSibling === row;
@@ -7009,9 +7069,8 @@ document.addEventListener("click", (e) => {  // 작은 차트를 누르면 그 �
   host.hidden = same;
   if (same || !r) return;
   row.classList.add("on"); row.after(host);
-  const P = { p200: 200, p100: 100, x50_200: 50, x20_50: 20, x5_20: 5, turn50: 50, turn20: 20, w200: 200, w200t: 200, pb20: 20, pb50: 50 };  // 동그라미를 그릴 선 (없으면 종가) · w200 = 주봉에서 200주선
-  const L = r.ev.filter((v) => v.k !== "near"), tf = L[0]?.tf || "d";  // 가장 큰 신호가 주봉·월봉 신호면 그 봉으로 엶 (12/5)
-  fvOpen(r.code, [{ code: r.code, name: r.name, us: r.mkt === "US" }], { host, tf, mk: { d: r.d.slice(2), L: L.map((v) => ({ d: v.d, up: v.up, p: P[v.k], t: maMk(v), pts: v.pts, ln: v.ln, rsi: /^rdiv/.test(v.k), tf: v.tf, on: v.on })) } });
+  const o = masOpt(r, host), tf = o.tf;
+  fvOpen(r.code, [{ code: r.code, name: r.name, us: r.mkt === "US" }], o);
   $("#masigLk").innerHTML = `${tf === "d" ? "" : `<b>${tf === "w" ? "주봉" : "월봉"}으로 열었어요</b> (가장 큰 신호가 ${tf === "w" ? "주봉" : "월봉"} 신호라서 · 위 단추로 바꿀 수 있어요) · `}파란 번호 = 신호가 생긴 날 (차트 위 칩의 번호와 같아요 · 일봉 신호는 일봉에서만, 주봉·월봉 신호는 어느 봉에서나)${r.ev.some((v) => v.pts) ? " · <b>파란 굵은 선</b> = 차트 모양 (어깨·머리·컵·둥근 바닥을 이은 선 · 고점을 이은 하락 추세선 · 저점을 이은 상승 추세선 · 전고점 가로선 · 다이버전스의 두 저점 — 아래 RSI 칸에도 같은 선), 파란 점선 = 목선·손잡이 고점·쐐기(채널) 아랫선" : ""} · 선 색: 초록 5일 · 빨강 20일 · 분홍 50일 · 주황 100일 · 검정 200일 · 옆으로 끌면 옛날 구간, 두 손가락으로 벌리고 오므리면 기간 조절, 두 번 누르면 오늘로 · <b>⤢ 전체 화면</b> 단추 = 화면 가득${r.g !== "업종" && r.g !== "차트" ? ` · <a href="#draw/${esc(r.code)}/full"><b>✏️ 내 차트에서 열기</b></a> (선 긋기)` : ""}`;
   host.scrollIntoView({ block: "nearest", behavior: "smooth" });
 });
