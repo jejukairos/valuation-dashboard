@@ -7238,9 +7238,11 @@ async function ipoWatch(mk) {
   $("#ipoWatch").innerHTML = "";
   if (mk !== "US") return;
   const L = (await keyLoad()).ipo || [];
+  // 🤖 AI 3사 ARR·토큰 (나쁜양파 추정, collector/ai_arr.py 자동) — 사용자 12/15 "이게 핵심" → 오픈AI 카드 바로 위
+  const AI = await fetch("data/ai_arr.json?t=" + Date.now(), { cache: "no-store" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   if (location.hash !== "#uswatch") return;  // 기다리는 사이 다른 탭으로 갔으면 그리지 않음
   $("#ipoWatch").innerHTML = L.length ? `<h3>🆕 상장 준비 중 <span class="src">아직 주식이 없어 적정주가·비교표는 상장 뒤에 · 공시·보도 숫자로 그림 · 사고팔라는 신호가 아님</span></h3>
-    ${L.map((c) => `${(c.top || []).length ? `<div class="kidbox" style="margin-top:8px">📌 <b>${esc(c.name || "")} 핵심</b><ul class="irl">${c.top.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}${keyCard(c, true)}`).join("")}` : "";
+    ${AI?.card ? keyCard(AI.card, true) : ""}${L.map((c) => `${(c.top || []).length ? `<div class="kidbox" style="margin-top:8px">📌 <b>${esc(c.name || "")} 핵심</b><ul class="irl">${c.top.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}${keyCard(c, true)}`).join("")}` : "";
 }
 // 보유 말고도 보유종목처럼 다 추적하는 묶음 (stocks.yaml 의 watchlist = 관심, joint = 공동자산) — 매력적인 순 · mkt 를 주면 그 시장만
 function renderGroup(g, el, mkt) {

@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["collector/tg_reports.py", "collector/exp_ten.py", "collector/feed.py", "collector/tg_news.py", ".github/workflows/tg.yml", "config/scenario.yaml", "config/timeline.yaml"]
+    paths: ["collector/tg_reports.py", "collector/ai_arr.py", "collector/exp_ten.py", "collector/feed.py", "collector/tg_news.py", ".github/workflows/tg.yml", "config/scenario.yaml", "config/timeline.yaml"]
 
 permissions:
   contents: write
@@ -37,6 +37,11 @@ jobs:
           PYTHONIOENCODING: utf-8
           DART_KEY: ${{ secrets.DART_KEY }}
         run: cd collector && python -u tg_reports.py
+      - name: 🤖 AI 3사 ARR·토큰 (나쁜양파 텔레그램 → ai_arr.json, 사용자 12/15)
+        if: always()
+        env:
+          PYTHONIOENCODING: utf-8
+        run: cd collector && python -u ai_arr.py --test && python -u ai_arr.py
       - name: 📦 수출 1~10일·1~20일 잠정 (교보·다올·TRASS-BF 글 → exp_ten.json, 사용자 11/11)
         if: always()
         env:
@@ -69,7 +74,7 @@ jobs:
         run: |
           git config user.name "valuation-bot"
           git config user.email "valuation-bot@users.noreply.github.com"
-          git add site/data/tg_reports.json site/data/exp_ten.json site/data/feed.json site/data/feed_all.json site/data/timeline.json site/data/scenario.json site/data/reports.json site/data/news.json cache/news.json site/data/tg_news.json cache/tg_news.json cache/reports_pdf.json site/data/rep_all.json cache/ind_pages.json site/data/gpm_est.json cache/gpm_pdf.json 2>/dev/null || true
+          git add site/data/tg_reports.json site/data/ai_arr.json cache/ai_arr.json site/data/exp_ten.json site/data/feed.json site/data/feed_all.json site/data/timeline.json site/data/scenario.json site/data/reports.json site/data/news.json cache/news.json site/data/tg_news.json cache/tg_news.json cache/reports_pdf.json site/data/rep_all.json cache/ind_pages.json site/data/gpm_est.json cache/gpm_pdf.json 2>/dev/null || true
           if git diff --cached --quiet; then echo "변경 없음"; exit 0; fi
           git commit -m "리포트·뉴스 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')"
           for i in 1 2 3; do git push && exit 0; git pull --rebase -X theirs -q || exit 1; done
