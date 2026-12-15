@@ -9690,7 +9690,7 @@ async function loadReports() {
     : all.filter((r) => r.market === REP_MKT && (REP_GRP === "전체" || r.group === REP_GRP)).sort((a, b) => (REP_GRP === "전체" ? (GRP_ORD[a.group] ?? 9) - (GRP_ORD[b.group] ?? 9) : 0) || latest(b).localeCompare(latest(a)));
   const find = `<input id="repQ" class="sel" type="search" value="${esc(REP_Q)}" placeholder="🔎 기업명·종목코드로 리포트 찾기 (예: 에코프로, 005930)" aria-label="기업명으로 리포트 찾기" autocomplete="off" style="width:100%;box-sizing:border-box;margin-bottom:6px"><div id="repFind">${repFindHTML()}</div>`;
   $("#reportsBody").innerHTML = find + (REP_CODE ? `<div class="note"><a href="#reports">← 전체 종목 리포트</a></div>` : `<div class="seg repmk" style="margin-bottom:8px"><button data-mk="KR" class="${REP_MKT === "KR" ? "on" : ""}">🇰🇷 한국 리포트</button><button data-mk="US" class="${REP_MKT === "US" ? "on" : ""}">🇺🇸 미국 리포트</button></div>
-    <div class="chips repgrp" style="margin-bottom:10px">${grps.map((g) => `<button data-g="${esc(g)}" class="chip ${g === REP_GRP ? "on" : ""}">${g === "산업" ? "🏭 " : ""}${esc(g)}</button>`).join("")}</div>${REP_GRP === "산업" ? "" : baTopHTML(REP_MKT, REP_GRP) + repTopHTML(REP_MKT, REP_GRP) + tgWeekHTML(REP_MKT, REP_GRP)}`)
+    <div class="chips repgrp" style="margin-bottom:10px">${grps.map((g) => `<button data-g="${esc(g)}" class="chip ${g === REP_GRP ? "on" : ""}">${g === "산업" ? "🏭 " : ""}${esc(g)}</button>`).join("")}</div>${REP_GRP === "산업" ? "" : baTopHTML(REP_MKT, REP_GRP) + ibTopHTML(REP_MKT, REP_GRP) + repTopHTML(REP_MKT, REP_GRP) + tgWeekHTML(REP_MKT, REP_GRP)}`)
     + (REP_GRP === "산업" && !REP_CODE ? indRepHTML() : `<div class="grid g2">${list.map((r) => { const tg = tgHTML(r.code, 15); return `<div class="card" id="rep-${esc(r.code)}"><div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><a href="#stock/${esc(r.code)}" style="color:inherit;text-decoration:none" title="상세 화면으로"><b style="font-size:17px">${esc(r.name)}</b></a>
       <span class="src">${esc(r.group)} · <a href="#stock/${esc(r.code)}">상세 화면</a></span></div>${repSum(r)}${repFlowHTML(r.code)}${repRowsHTML(r.code, r, REP_CODE ? 8 : 3)}${repFirmHTML(r.code, r)}
       ${tg ? `<details style="margin-top:6px"><summary class="src">📨 텔레그램 채널의 이 회사 리포트 글</summary>${tg}</details>` : ""}${ibHTML(r.code)}</div>`; }).join("") || `<div class="empty">리포트가 없어요.</div>`}</div>`);
@@ -9761,7 +9761,26 @@ async function repBlock(code) {
     <div class="note"><a href="#reports/${esc(code)}">📑 ${esc(r?.name || "")} 리포트 전체 (요약·목표가 변화) 보기 →</a></div></div>`;
 }
 // 🌍 해외 증권사(골드만·JP모건·모건스탠리 등)가 한국 종목에 낸 리포트 — 원문이 비공개라 그걸 다룬 기사 (news.json ib)
-const IB_FIRM = /골드만|JP모건|제이피모건|모건\s?스탠리|맥쿼리|씨티|노무라|UBS|CLSA|HSBC|번스타인|BofA|뱅크오브아메리카|메릴린치|도이치|바클레이즈|제프리스/i;
+const IB_FIRM = /골드만|JP모건|제이피모건|모건\s?스탠리|맥쿼리|씨티|노무라|UBS|CLSA|HSBC|번스타인|BofA|뱅크오브아메리카|메릴린치|도이치|바클레이즈|제프리스|다이와|미즈호|BNP/i;
+// 🌏 리포트 탭 맨 위: 해외 증권사가 본 내 한국 종목 한곳에 (사용자 12/15 "해외 증권사까지 트래킹해서 정리 + 어디서 가져오는지 출처 꼭")
+function ibTopHTML(mkt, sel) {
+  if (mkt !== "KR") return "";
+  const S = DASH.stocks.filter((c) => mktOf(c.code) === "KR" && (sel === "전체" || [grp(c), ...(c.also || [])].includes(sel)) && !/우$/.test(c.name)), d90 = kstDay(89), d30 = kstDay(29);
+  const reps = S.flatMap((c) => repMerge(c.code, REPS?.stocks?.find((r) => r.code === c.code)).filter((x) => x.d >= d90 && IB_FIRM.test(x.firm || "")).map((x) => ({ ...x, code: c.code, name: c.name, go: GRP_ORD[grp(c)] ?? 9 })))
+    .sort((a, b) => a.go - b.go || b.d.localeCompare(a.d));
+  const arts = S.flatMap((c) => (NEWS?.stocks?.find((x) => x.code === c.code)?.ib || []).filter((x) => x.d >= d30).map((x) => ({ ...x, t: `${c.name} · ${x.t}` }))).sort((a, b) => b.d.localeCompare(a.d));
+  if (!reps.length && !arts.length) return "";
+  const row = (x) => {
+    const u = x.u || x.tu || x.links?.[0]?.u;
+    const btn = u ? `<a href="${esc(u)}" target="_blank" rel="noopener" class="chip" style="float:right;margin-left:6px">🔗 출처</a>` : `<span class="chip" style="float:right;margin-left:6px">✉️ 사용자 전달</span>`;
+    return repRow(x, "KR", x.code).replace("<summary>", `<summary>${btn}<a href="#reports/${esc(x.code)}"><b>${esc(x.name)}</b></a> · `);
+  };
+  const ch = (u, t) => `<a href="https://t.me/${u}" target="_blank" rel="noopener">${t}</a>`, firms = [...new Set(reps.map((x) => x.firm))].join("·");
+  return `<details class="card" open style="margin-bottom:10px"><summary><b>🌏 해외 증권사가 본 내 종목 — 최근 90일</b> <span class="src">리포트 ${reps.length}개${firms ? ` (${esc(firms)})` : ""} · 기사 ${arts.length}개 · 보유 → 관심 → 공동, 최신 순</span></summary>
+    <div class="src" style="margin-top:4px">어디서 가져오나: ① 텔레그램 해외 증권사 요약 채널 ${ch("bumgore", "bumgore")}·${ch("bornlupin", "본루팡")}·${ch("aethersemiconductor", "에테르")} ② 사용자가 보내 준 요약 글 ③ 구글 뉴스 — 제목에 내 종목과 해외 증권사 이름이 같이 있는 기사 (30일) · 원문 리포트는 그 증권사 고객만 받아서 직접 못 봐요 · 줄을 누르면 근거</div>
+    ${reps.slice(0, 5).map(row).join("")}${reps.length > 5 ? `<details><summary class="src">${reps.length - 5}개 더</summary>${reps.slice(5).map(row).join("")}</details>` : ""}
+    ${arts.length ? `<div style="margin-top:8px"><b>📰 해외 증권사 리포트를 다룬 기사 (30일)</b></div>${newsList(arts)}` : ""}</details>`;
+}
 function ibHTML(code) {
   const L = (NEWS?.stocks?.find((x) => x.code === code)?.ib || []).slice(0, 5);
   return L.length ? `<div class="news-h" style="margin-top:10px">🌍 해외 증권사 리포트 (기사로 알려진 것 · 원문은 비공개)</div>${newsList(L)}` : "";
