@@ -9678,12 +9678,16 @@ function baTopHTML(mkt, sel) {
   const d30 = kstDay(29), by = (a, b) => a.ba.r - b.ba.r || b.d.localeCompare(a.d);
   const co = (REPS?.stocks || []).filter((r) => r.market === "KR" && (sel === "전체" || r.group === sel)).flatMap((r) => repMerge(r.code, r).filter((x) => x.d >= d30).map((x) => ({ ...x, code: r.code, name: r.name, ba: baOf(x.who || x.dg?.who, x.firm) }))).filter((x) => x.ba).sort(by);
   const ind = indUniq((REPS?.industry || []).filter((x) => x.d >= d30).map((x) => ({ ...x, ba: baOf(x.who, x.firm) })).filter((x) => x.ba)).sort(by);
-  if (!co.length && !ind.length) return "";
+  // 📮 하나증권 리서치 채널: 베스트 1~3위가 쓴 새 리포트는 내 종목이 아니어도 (사용자 12/15 "링크·출처·내려받기 링크 꼭 · 내 종목이면 언급") ← tg_reports.py hana
+  const hn = (TGR?.hana || []).filter((x) => x.d >= d30).map((x) => ({ ...x, my: (REPS?.stocks || []).find((r) => r.market === "KR" && x.t.includes(r.name)) })).filter((x) => sel === "전체" || x.my?.group === sel);
+  if (!co.length && !ind.length && !hn.length) return "";
+  const hnRow = (x) => `<li>${mdDay(x.d)} ${x.r === 1 ? "🏆" : "🏅"} <b>${esc(x.who)}</b> <span class="src">${esc(x.s)} ${x.r}위</span> · ${x.my ? `<a href="#reports/${esc(x.my.code)}" class="pill yellow">⭐ ${esc(x.my.group)} ${esc(x.my.name)}</a> ` : ""}${esc(x.t)} · <a href="${esc(x.u)}" target="_blank" rel="noopener">텔레그램 원문</a>${x.src ? ` · <a href="${esc(x.src)}" target="_blank" rel="noopener">📥 리포트 받기</a>` : ""}</li>`;
+  const hnH = hn.length ? `<div style="margin-top:8px"><b>📮 하나증권 리서치 — 베스트 1~3위 새 리포트</b> <span class="src">${hn.length}개 · 내 종목 ${hn.filter((x) => x.my).length}개 · 출처 t.me/HanaResearch</span></div><ul class="irl" style="list-style:none;padding-left:2px">${hn.slice(0, 8).map(hnRow).join("")}</ul>${hn.length > 8 ? `<details><summary class="src">${hn.length - 8}개 더</summary><ul class="irl" style="list-style:none;padding-left:2px">${hn.slice(8).map(hnRow).join("")}</ul></details>` : ""}` : "";
   const row = (x) => repRow(x, "KR", x.code).replace("<summary>", `<summary><a href="#reports/${esc(x.code)}"><b>${esc(x.name)}</b></a> · `), n1 = co.filter((x) => x.ba.r === 1).length;
   return `<details class="card" open style="margin-bottom:10px"><summary><b>🏆 베스트 애널리스트 리포트 — 최근 30일</b> <span class="src">내 종목 ${co.length}개 (1위 ${n1}개) · 내 업종 산업 ${ind.length}개 · 1위 먼저</span></summary>
     <div class="src" style="margin-top:4px">${esc(BA_SRC)} — 펀드매니저가 뽑은 순위라 1위 말은 더 무겁게 봐요 · 🏆 1위 = 노란 칸 · 🏅 2~10위 · 표에 없는 부문도 있어요</div>
     ${co.slice(0, 6).map(row).join("")}${co.length > 6 ? `<details><summary class="src">${co.length - 6}개 더</summary>${co.slice(6).map(row).join("")}</details>` : ""}
-    ${ind.length ? `<div style="margin-top:8px"><b>🏭 내 업종 산업 리포트</b></div><ul class="irl" style="list-style:none;padding-left:2px">${ind.slice(0, 10).map((x) => indRow(x).replace("</li>", ` <span class="qtag">${esc(x.inds.join("·"))}</span></li>`)).join("")}</ul>` : ""}</details>`;
+    ${ind.length ? `<div style="margin-top:8px"><b>🏭 내 업종 산업 리포트</b></div><ul class="irl" style="list-style:none;padding-left:2px">${ind.slice(0, 10).map((x) => indRow(x).replace("</li>", ` <span class="qtag">${esc(x.inds.join("·"))}</span></li>`)).join("")}</ul>` : ""}${hnH}</details>`;
 }
 // 📥 최근 7일 리포트 (리포트 탭 맨 위): 보유·관심·공동 종목, 날짜별 — 링크만 (PDF 는 텔레그램에 있어 사이트 용량을 안 씀, 7일 지나면 저절로 빠짐)
 function tgWeekHTML(mkt, grp = "전체") {  // 보유·관심·공동 칩을 누르면 그 묶음 종목만, 전체는 보유 → 공동 → 관심 순 (사용자 11/6)

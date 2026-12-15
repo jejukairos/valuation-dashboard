@@ -16,7 +16,8 @@ AICA = "aicorporateanalysisdeepdive"  # 기사 요약(원문 링크) + '종목 3
 # 공개 미리보기가 열려 있음 · 시황·데스크 코멘트도 많아 제목(첫 두 줄)에 종목이 있을 때만
 AETHER = "aethersemiconductor"
 LUPIN = "bornlupin"  # 루팡 — 해외 증권사 리포트·목표가 요약 + 뉴스 (사용자 12/5 "미국 종목에도 — 목표가랑 리포트 요약해서 올려") · 미국은 뉴스가 섞여 제목(첫 두 줄)에 종목이 있을 때만
-KR_CH = ["report_figure_by_offset", "ked_epic_ai", "maddingStock", AICA, "bumgore", LUPIN, AETHER]  # bumgore·본루팡 = 한국 종목 해외 증권사 리포트 요약 (사용자 2026-11-03)
+HANA = "HanaResearch"  # 하나증권 리서치 — 매경 베스트 1위 많음 (박종대 유통·김현수 2차전지 …), 글 머리말 '[하나증권 유통/화장품 박종대]' + 리포트 내려받기 링크 (사용자 12/15)
+KR_CH = ["report_figure_by_offset", "ked_epic_ai", "maddingStock", AICA, "bumgore", LUPIN, AETHER, HANA]  # bumgore·본루팡 = 한국 종목 해외 증권사 리포트 요약 (사용자 2026-11-03)
 INSIDER = "insidertracking"  # 미국 주식 인사이더 — '(티커) Q3 어닝콜 요약'·'실적 요약' (사용자 2026-11-03: 경쟁사 실적·콜은 여기 참고) · 뉴스도 많아 제목에 종목이 있을 때만
 US_CH = ["Fundeasyearnings", "fundeasy_choi", INSIDER, AETHER, LUPIN]
 # 🎙 경쟁사(미국) 새 실적 요약 알림: peer_calls 의 미국 경쟁사 → 그 회사 이름이 제목에 있고 '실적·어닝·콜' 글
@@ -38,7 +39,7 @@ def search(ch, q, cut):
             pid, dt, t = b.split('"', 1)[0], re.search(r'datetime="([^"]+)"', b), _text(b)
             if t and dt:
                 ts = pd.Timestamp(dt.group(1)).tz_convert("Asia/Seoul")
-                src = re.search(r'href="(https?://(?!t\.me/)[^"]+)"', b)  # 글에 붙은 원문(기사·리포트) 첫 링크
+                src = re.search(r'href="(https?://(?!t\.me/)[^"/]+/[^"]+)"', b)  # 주소 뒤가 빈 링크('MT.NA' 티커가 자동 링크된 것)는 빼고  # 글에 붙은 원문(기사·리포트) 첫 링크
                 out.append({"id": pid, "d": ts.strftime("%Y-%m-%d"), "hm": ts.strftime("%H:%M"), "text": t, **({"src": unescape(src.group(1))} if src else {})})
         oldest = min((x["d"] for x in out), default=cut)
         before = min(int(b.split('"', 1)[0].rsplit("/", 1)[-1]) for b in blocks)
@@ -70,7 +71,12 @@ def aica_ok(text, names):
 
 def parse(text, names):
     """글 → {t 제목, s 종목이 나온 줄, tp 목표주가, firm 증권사, dir 상향·하향·유지, est_w 12M Fwd 영업이익 1주 변화 %}."""
-    lines = [x.strip() for x in text.split("\n") if x.strip()]
+    lines = [x.replace("\xa0", " ").strip() for x in text.split("\n") if x.strip()]
+    hd = re.match(r"\[[^\]]*?(하나증권)\s[^\]]*?\s([가-힣]{2,4}(?:/[가-힣]{2,4})*)\]", lines[0]) if len(lines) > 1 else None  # '[하나증권 유통/화장품 박종대]' 머리말 → 다음 줄이 제목
+    if hd:
+        co = re.match(r"\[([^,\]]+?)\s*리포트\s*,", text.strip())  # '[삼성에스디에스 리포트, 하나증권 … 이준호]' → 제목 앞에 회사
+        lines = lines[1:]
+        lines[0] = f"{co.group(1)}: {lines[0]}" if co else lines[0]
     title = lines[0][:140] if lines else ""
     i = next((k for k, x in enumerate(lines) if any(n in x for n in names)), None)
     out = {"t": title, "s": " ".join(lines[i:i + 2])[:160] if i is not None and i > 0 else ""}
@@ -89,6 +95,9 @@ def parse(text, names):
             out["firm"] = f
     if own and "firm" not in out and (m := re.search(IB_RE, " ".join(lines[:2]))):
         out.update(firm=IB[m.group(0)], ib=True)
+    if hd:
+        out.setdefault("firm", hd.group(1))
+        out["who"] = hd.group(2)
     if own and (d := re.search(r"목표\s*주?가\s*(상향|하향|유지)", title)):
         out["dir"] = d.group(1)
     if (r := revision(text, names)):
@@ -237,6 +246,22 @@ def collect():
     except Exception as e:  # noqa: BLE001
         fails.append(f"maddingStock 주간 리비전: {str(e)[:50]}")
     prev = read_json(DATA / "tg_reports.json", {}) or {}
+    hana = []
+    try:  # 📮 하나증권 리서치 — 매경 베스트 1~3위가 쓴 새 리포트는 내 종목이 아니어도 (사용자 12/15 "링크·출처·내려받기 링크 꼭"), 30일
+        top = {}
+        for sec, L in ((load_yaml("best_analyst.yaml") or {}).get("sec") or {}).items():
+            for r, nm, f in (str(e).split(" ")[:3] for e in L):
+                if f == "하나" and int(r) <= 3 and int(r) < top.get(nm, (9,))[0]:
+                    top[nm] = (int(r), sec)
+        c30 = (now_kst() - pd.Timedelta(days=30)).strftime("%Y-%m-%d")
+        for x in search(HANA, "", c30):
+            p, head = parse(x["text"], ["\0"]), " ".join(x["text"].split("\n")[:2])
+            if (nm := next((n for n in top if n in head), None)):  # 머리말 모양이 제각각 ('[Battery Weekly 이배속 - 하나증권 2차전지 김현수/김희제]') → 이름으로 찾음
+                hana.append({"d": x["d"], "hm": x["hm"], "u": f"https://t.me/{x['id']}", **({"src": x["src"]} if x.get("src") else {}),
+                             "t": p["t"] if not re.fullmatch(r"\[.*\]", p["t"]) else (x["text"].strip().split("\n") + [""])[1].strip()[:140] or p["t"], "who": nm, "r": top[nm][0], "s": top[nm][1]})
+        hana = sorted({x["u"]: x for x in (prev.get("hana") or []) + hana if x["d"] >= c30}.values(), key=lambda x: (x["d"], x["hm"]), reverse=True)[:40]
+    except Exception as e:  # noqa: BLE001
+        fails.append(f"{HANA} 베스트: {str(e)[:50]}")
     wk5 = lambda old, new: sorted({x["wk"]: x for x in old + new}.values(), key=lambda p: p["d"], reverse=True)[:5]  # noqa: E731 — 지난 주들과 합침 (검색에 안 걸린 주·사용자가 준 글을 손으로 넣은 주도 남게, 같은 주는 새것)
     revw = wk5(prev.get("revw") or [], revw)
     revw = wk5(revw, (read_json(DATA / "rev_week.json", {}) or {}).get("weeks") or [])  # 12/7 부터 채널 글이 비어서 우리가 직접 센 주 (rev_week.py, gpe.yml 주 1번)
@@ -262,7 +287,7 @@ def collect():
     except Exception as e:  # noqa: BLE001
         fails.append(f"DART 대량보유: {str(e)[:50]}")
     return {"updated_at": now_kst().strftime("%Y-%m-%d %H:%M"), "days": DAYS, "kr": KR_CH, "us": US_CH, "off": OFF,
-            "fails": fails[:30], "stocks": out, "peers": peers, "revw": revw, "b5w": b5w}
+            "fails": fails[:30], "stocks": out, "peers": peers, "revw": revw, "b5w": b5w, "hana": hana}
 
 
 def peer_hit(text, q):
@@ -283,6 +308,10 @@ if __name__ == "__main__":
         assert not about("[✨ 리서치 요약] 에이피알 목표주가 하향\n목표주가 460,000원 | 키움증권", ["키움증권", "039490"])
         assert about("[키움증권 / 증권]\n3분기 순이익 증가", ["키움증권", "039490"]) and about("에이피알 | 키움증권", ["에이피알", "278470"])
         assert parse("[키움증권 / 증권]\n목표주가 370,000원\n한국투자증권", ["키움증권", "039490"])["firm"] == "한국투자증권"
+        p = parse("[하나증권\xa0유통/화장품 박종대]\n롯데쇼핑(023530.KS/매수): 업황 부진(26.12.15)\n목표주가 120,000원", ["롯데쇼핑", "023530"])
+        assert (p["t"][:4], p["tp"], p["firm"], p["who"]) == ("롯데쇼핑", 120000, "하나증권", "박종대"), p
+        p = parse("[삼성에스디에스 리포트, 하나증권 AI/인터넷/게임 이준호]\n'보안은 단순 테마가 아니다'\n리포트: https://x.y/z", ["삼성에스디에스"])
+        assert p["t"].startswith("삼성에스디에스: ") and p["who"] == "이준호", p
         rv = ("주간 EPS 컨센서스 리비전\n10/26 → 11/01 · 연간 추정 · 784종목\n\n▲ 상향 TOP\n대한항공 +21.5%/+12.1%  영익 -6.8%  주가 +5.8%\n외 23종목\n"
               "▼ 하향 TOP\n대한전선 -77.6%/-6.3%  영익 -8.1%  주가 -3.2%\n▌ 적자·저EPS 종목의 영업이익 변화\n엘앤에프  영익 -3.7%  주가 -1.4%\n"
               "▌ 참고\n저PER 상향  HDC현대산업개발 3.0배 · 티앤엘 5.2배\n목표주가 상향  이노와이어리스 +23.1% · 디아이 +11.8%")

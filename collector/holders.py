@@ -119,8 +119,9 @@ def company(code):
 
 # 🏦 시장 전체 운용사 5% 보고 (사용자 12/14 "매일 서칭해서 최신화" — maddingStock 월요일 글이 12/7 부터 빈 글이라 DART 에서 직접)
 REF5 = re.compile(r"연금|공제회|증권|Securities|Morgan\s*Stanley|Goldman|UBS|Citi|Merrill|Nomura|BofA", re.I)  # 참고 = 연기금·증권사
-MGR5 = re.compile(r"자산운용|투자신탁|투자자문|투자일임|운용|Asset|Management|Capital|Invest|Advis|Fund|FIL\b|FIL ?LIMITED|Fidelity|BlackRock|Vanguard|Templeton|Wellington|Norges|Schroder|Lazard|Baillie|GIC|Temasek", re.I)
-FOR5 = re.compile(r"제이피모간|JP모간|JP모건|피델리티|블랙록|골드만|모건스탠리|맥쿼리|씨티|노무라|UBS|뱅가드|슈로더|블랙스톤")  # 한글로 낸 외국 운용사
+MGR5 = re.compile(r"자산운용|투자신탁|투자자문|투자일임|운용|Asset|Management|Capital|Invest|Advis|Fund|FIL\b|FIL ?LIMITED|Fidelity|BlackRock|Vanguard|Templeton|Wellington|Norges|Schroder|Lazard|Baillie|GIC|Temasek"
+                  r"|매니지먼트|캐피탈|인베스트|어드바이저|피델리티|블랙록|뱅가드|템플턴|슈로더", re.I)  # 12/15 DART 가 '피델리티매니지먼트앤리서치컴퍼니엘엘씨' 처럼 한글로 낸 외국 운용사를 빼먹던 것 (채널 크로스체크로 4줄 발견)
+FOR5 = re.compile(r"제이피모간|JP모간|JP모건|피델리티|블랙록|골드만|모건스탠리|맥쿼리|씨티|노무라|UBS|뱅가드|슈로더|블랙스톤|템플턴|엘엘씨|엘엘피|엘피$|리미티드|피엘씨|인크$")  # 한글로 낸 외국 운용사
 
 
 def side5(nm):
@@ -198,7 +199,8 @@ def collect():
 
 def _test():
     """python holders.py --test — DART 없이 가짜 응답으로 market5 · side5 확인."""
-    assert [side5(x) for x in ("미래에셋자산운용", "FIL LIMITED", "국민연금공단", "J.P.Morgan Securities plc", "제이피모간자산운용코리아", "홍길동", "삼성전자")] == ["국내", "해외", "참고", "참고", "해외", None, None]
+    assert [side5(x) for x in ("미래에셋자산운용", "FIL LIMITED", "국민연금공단", "J.P.Morgan Securities plc", "제이피모간자산운용코리아", "홍길동", "삼성전자", "피델리티매니지먼트앤리서치컴퍼니엘엘씨", "미리캐피탈매니지먼트엘엘씨")] == [
+        "국내", "해외", "참고", "참고", "해외", None, None, "해외", "해외"]
     import os
     os.environ.setdefault("DART_KEY", "test")
 
