@@ -531,9 +531,11 @@ function dwSideCalc(c, d, bars, peers) {  // 숫자만 (아래 dwSideTest 가 �
 async function dwSide(code) {
   const el = $("#dwSide"); if (!el) return;
   const own = DASH.stocks.find((x) => x.code === code), bars = DW.src[code]?.d, v = encodeURIComponent(DASH.updated_at), ixc = /^(\.|KOSPI$|KOSDAQ$|BTC$)/.test(code);  // ixc = 지수·비트코인 (회사 숫자 없음)
-  const [d0, peers, x] = ixc ? [] : await Promise.all([own ? fetch(`data/stocks/${code}.json?v=${v}`).then((r) => r.json()).catch(() => null) : null,
+  const [d0, peers, x, t0] = ixc ? [] : await Promise.all([own ? fetch(`data/stocks/${code}.json?v=${v}`).then((r) => r.json()).catch(() => null) : null,
     PEERS || fetch(`data/peers.json?t=${v}`).then((r) => r.json()).catch(() => null),
-    own ? null : fetch("/pxi/" + encodeURIComponent(code)).then((r) => (r.ok ? r.json() : null)).catch(() => null)]);  // 내 종목이 아니면 서버가 네이버·와이즈리포트에서 바로 받음 (사용자 12/14 "차트에서 조회할 수 있는 종목은 다")
+    own ? null : fetch("/pxi/" + encodeURIComponent(code)).then((r) => (r.ok ? r.json() : null)).catch(() => null),  // 내 종목이 아니면 서버가 네이버·와이즈리포트에서 바로 받음 (사용자 12/14 "차트에서 조회할 수 있는 종목은 다")
+    own?.market === "KR" ? fetch(`/pxi/${code}?q=tsy`).then((r) => (r.ok ? r.json() : null)).catch(() => null) : null]);  // 🏦 자사주 비중 (사용자 12/15) — 내 종목도 서버에서 그때그때
+  const tsy = (own ? t0 : x)?.tsy;
   if (DW.code !== code) return;  // 그 사이 다른 종목을 누름
   if (peers) PEERS = peers;
   const px0 = bars?.c.at(-1), pv = (x?.peers || []).filter((r) => r.per != null || r.pbr != null), m3 = (a) => (a.filter((v) => v > 0).length >= 3 ? dwMed(a) : null);  // 값이 3곳 안 되면 가운데 값을 안 씀 (2곳이면 평균이라 한 곳에 휘둘림)
@@ -556,7 +558,9 @@ async function dwSide(code) {
       + `</div><div class="kv kv3"><div></div><div class="v src">확정${y2 ? ` ${y2}` : ""}</div><div class="v src">12MF</div>`
       + k3("PER", X(o.perA), X(o.perF)) + k3("PBR", X(o.pbrA, 2), X(o.pbrF, 2)) + k3("BPS", M(o.fb?.bps), M(o.bpsF)) + k3("EPS", M(o.fe?.eps), M(o.epsF))
       + k3("주당 배당금", M(o.dpsA), M(o.dpsF)) + k3("배당 수익률", P(o.dyA), P(o.dyF)) + k3("배당성향", P(o.payA, 1), P(o.payF, 1))
-      + (o.dpsN != null && o.dpsN !== o.dpsA ? `<div class="src" style="grid-column:1/-1;text-align:right">최근 배당금 ${M(o.dpsN)}${o.dyN != null ? ` · ${pct(o.dyN, 2)}` : ""} (네이버)</div>` : "");
+      + (o.dpsN != null && o.dpsN !== o.dpsA ? `<div class="src" style="grid-column:1/-1;text-align:right">최근 배당금 ${M(o.dpsN)}${o.dyN != null ? ` · ${pct(o.dyN, 2)}` : ""} (네이버)</div>` : "")
+      // 배당 바로 밑 = 주주환원 한 묶음 (사용자 12/15 "자사주 비중 꼭 · 배당성향 아래") — 한 값이라 두 칸을 합침
+      + (usd ? "" : `<div class="k">자사주 비중</div><div class="v" style="grid-column:2/-1">${tsy == null ? "–" : tsy === 0 ? "없음" : pct(tsy, 2)}</div>`);
     const s = o.sec, a = o.nav;
     if (s) h += `<div class="k kgrp">같은 업종 — ${esc(s.name.replace(/\s*[(—].*$/, ""))} <span class="src">${s.rows.length}곳 가운데 값 · ${String(s.y).slice(2)}년</span></div>`
       + k3("PER", X(s.perA), X(s.perF)) + k3("PBR", X(s.pbrA, 2), X(s.pbrF, 2), `한국 ${s.nk}곳`);
@@ -567,7 +571,7 @@ async function dwSide(code) {
     if (s) h += `<div class="src" style="margin-top:6px">넣은 회사: ${s.rows.map((r) => `${FLAG[r.market] || ""}${r.code === code ? `<b>${esc(r.name)}</b>` : esc(r.name)}`).join(" · ")}</div>
       <div style="margin-top:6px"><a href="#compare" data-secgo="${s.gi}">비교 탭 🏷 업종별 주요 지표에서 보기 →</a></div>`;
     else if (a) h += `<div class="src" style="margin-top:6px">넣은 회사 (네이버가 고름): ${a.names.map(esc).join(" · ")}</div>`;
-    h += `<div class="src" style="margin-top:6px">확정 = 마지막으로 확정된 연간 실적${o.fe?.fy_end ? ` (${yy(o.fe)})` : ""} · 주가 ÷ 그해 EPS·연말 BPS — 다음 해 실적이 나오면 저절로 바뀜 · 12MF = 앞으로 12개월 예상 (12M Fwd 와 같은 말) · 배당성향 = 주당 배당금 ÷ EPS · 52주 = 최근 1년 장중${usd ? " · 미국 종목은 BPS·확정 배당 자료가 없고, 12MF 배당 = 지금 배당 1년치" : ""}${s && new Date().getMonth() < 3 ? " · ⚠ 1~3월엔 업종 '확정' 칸에 아직 발표 전 숫자가 섞여요" : ""}${own ? "" : " · 내 종목이 아니라 지금 받은 값: 확정·12MF = 와이즈리포트 연간 표 (실적 + 추정 3년, 추정이 없으면 –) · 시총·외인·배당 = 네이버"}</div>`;
+    h += `<div class="src" style="margin-top:6px">확정 = 마지막으로 확정된 연간 실적${o.fe?.fy_end ? ` (${yy(o.fe)})` : ""} · 주가 ÷ 그해 EPS·연말 BPS — 다음 해 실적이 나오면 저절로 바뀜 · 12MF = 앞으로 12개월 예상 (12M Fwd 와 같은 말) · 배당성향 = 주당 배당금 ÷ EPS${usd ? "" : " · 자사주 비중 = 회사가 가진 자기 주식 ÷ 발행주식 (와이즈리포트 주요주주 표)"} · 52주 = 최근 1년 장중${usd ? " · 미국 종목은 BPS·확정 배당 자료가 없고, 12MF 배당 = 지금 배당 1년치" : ""}${s && new Date().getMonth() < 3 ? " · ⚠ 1~3월엔 업종 '확정' 칸에 아직 발표 전 숫자가 섞여요" : ""}${own ? "" : " · 내 종목이 아니라 지금 받은 값: 확정·12MF = 와이즈리포트 연간 표 (실적 + 추정 3년, 추정이 없으면 –) · 시총·외인·배당 = 네이버"}</div>`;
   } else if (x?.fx) {  // 해외 (내 종목 아님) = 네이버 해외 종목 기본 — 지난 실적 기준, 예상치 없음
     const F = (v) => (v == null ? "–" : x.cur === "USD" ? "$" + n(v, 2) : `${n(v, 2)} ${esc(x.cur)}`);
     h += kv("PER", X(x.per), "최근 4분기") + kv("EPS", F(x.eps)) + kv("PBR", X(x.pbr, 2)) + kv("BPS", F(x.bps)) + kv("주당 배당금", F(x.dps)) + kv("배당 수익률", x.dy == null ? "–" : pct(x.dy, 2)) + (x.ind ? kv("업종", esc(x.ind)) : "")

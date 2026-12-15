@@ -89,11 +89,17 @@ async function pxq(q) {
 const WISE = "https://navercomp.wisereport.co.kr/v2/company";
 const nNum = (s) => { const v = parseFloat(String(s ?? "").replace(/[^\d.-]/g, "")); return Number.isFinite(v) ? v : null; };
 const nTi = (L) => Object.fromEntries((L || []).map((x) => [x.code, x.value]));
-export async function pxi(code) {
+// 자사주 비중 (사용자 12/15) = 와이즈리포트 '주요주주' 표의 '자사주' 줄 (주식 수 · %) — 줄이 없으면 주주 표가 있을 때만 0
+export const tsyOf = (page) => {
+  const m = page.match(/title="자사주"[\s\S]{0,600}?>([\d,]+)<\/td>\s*<td[^>]*>([\d.]+)<\/td>/);
+  return m ? { tsy: nNum(m[2]), tsyN: nNum(m[1]) } : { tsy: /p_sJJ\d/.test(page) ? 0 : null };
+};
+export async function pxi(code, only) {
   if (/^[A-Z0-9]{6}$/.test(code)) {
     const pg = `${WISE}/c1010001.aspx?cmp_cd=${code}`;
+    if (only === "tsy") return J(tsyOf(await fetch(pg, NV).then((r) => r.text()).catch(() => "")), 200, 600);  // 내 종목은 나머지를 이미 갖고 있어 자사주만
     const [ig, page] = await Promise.all([fetch(`https://m.stock.naver.com/api/stock/${code}/integration`, NV).then((r) => r.json()), fetch(pg, NV).then((r) => r.text()).catch(() => "")]);
-    const t = nTi(ig.totalInfos), o = { kr: 1, capT: t.marketValue, frgn: nNum(t.foreignRate), hi: nNum(t.highPriceOf52Weeks), lo: nNum(t.lowPriceOf52Weeks), dps: nNum(t.dividend), dy: nNum(t.dividendYieldRatio),
+    const t = nTi(ig.totalInfos), o = { kr: 1, ...tsyOf(page), capT: t.marketValue, frgn: nNum(t.foreignRate), hi: nNum(t.highPriceOf52Weeks), lo: nNum(t.lowPriceOf52Weeks), dps: nNum(t.dividend), dy: nNum(t.dividendYieldRatio),
       wics: page.match(/WICS\s*:\s*([^<]+)/)?.[1].trim() || "", secPer: nNum(page.match(/업종PER\s*<b[^>]*>([^<]+)/)?.[1]), ann: [] };
     const enc = page.match(/encparam\s*:\s*'([^']+)'/)?.[1];
     if (enc) {
@@ -205,7 +211,7 @@ s+='쿠키 사용: '+navigator.cookieEnabled+'\\n';o.textContent=s;})();</script
     const out = [];
     // ✏️ 내 차트: 이 서버에서 네이버가 열리는지 (공개 시세의 개수만 — 로그인 없이 확인하려고)
     for (const [label, f] of [["/px 한국 일봉", () => px("005930")], ["/px 해외 일봉", () => px("NVDA.O")], ["/px 해외 지수", () => px(".INX")], ["/pxq 검색", () => pxq("삼성전자")], ["/pxi 투자정보", () => pxi("006110")]]) {
-      try { const r = await f(), d = await r.json(); out.push(`${label} → ${r.status} (${d.t ? d.t.length + "봉" : Array.isArray(d) ? d.length + "개" : d.ann ? `${d.ann.length}년 · 같은 업종 ${d.peers?.length}곳` : d.err})`); } catch (_) { out.push(`${label} → 네이버 응답 없음`); }
+      try { const r = await f(), d = await r.json(); out.push(`${label} → ${r.status} (${d.t ? d.t.length + "봉" : Array.isArray(d) ? d.length + "개" : d.ann ? `${d.ann.length}년 · 같은 업종 ${d.peers?.length}곳 · 자사주 ${d.tsy}%` : d.err})`); } catch (_) { out.push(`${label} → 네이버 응답 없음`); }
     }
     for (const p of ["/", "/icon.svg", "/style.css", "/app.js", "/draw.js", "/fv.js"]) {  // app.js 는 글자 수만 (배포가 됐는지 Claude 가 로그인 없이 확인)
       const fake = { ...ctx, request: new Request(new URL(p, ctx.request.url), { method: "GET" }),
@@ -236,7 +242,7 @@ s+='쿠키 사용: '+navigator.cookieEnabled+'\\n';o.textContent=s;})();</script
     try {
       if (path.startsWith("/px/")) return await px(path.slice(4));
       if (path === "/pxq") return await pxq(new URL(ctx.request.url).searchParams.get("q") || "");
-      if (path.startsWith("/pxi/")) return await pxi(decodeURIComponent(path.slice(5)));
+      if (path.startsWith("/pxi/")) return await pxi(decodeURIComponent(path.slice(5)), new URL(ctx.request.url).searchParams.get("q"));
     } catch { return J({ err: "네이버 응답 없음" }, 502); }
     const res = await serveSite(ctx);
     const out = new Response(res.body, res);
