@@ -6979,8 +6979,8 @@ const MA_K = { align: "정배열 시작", rev: "역배열 시작", p200: "200일
   athf: "🌕 올타임하이 바로 아래", ath: "🌕 올타임하이 돌파",
   wbot: "W 바닥 목선 돌파 (주봉)", wbotf: "W 바닥 만드는 중 (주봉)", mcup: "컵앤핸들 돌파 (월봉)", mcupf: "컵앤핸들 만드는 중 (월봉)", mres: "월봉 저항선 돌파", mresf: "월봉 저항선 바로 아래",
   whs: "헤드앤숄더 이탈 (주봉)", wihs: "역헤드앤숄더 돌파 (주봉)", whsf: "헤드앤숄더 만드는 중 (주봉)", wihsf: "역헤드앤숄더 만드는 중 (주봉)", turnp: "🌱 흑자 전환",
-  dpb: "🧲 돌파 뒤 눌림", pb20: "🧲 20일선 눌림", pb50: "🧲 50일선 눌림" };  // 사용자 12/13 그림 '눌림매매(지지매매)' "일봉 기준 눌림 나오면 꼭 언급 · 강조 음영" ← ma_signal.py ⑧ _dpb·_mapb  // 사용자 12/11 캐터필러 주봉 (가로 목선) · 유니티 '상장 후 첫 흑자 (턴어라운드)' ← ma_signal.py ⑦·_turnp  // 사용자 12/10 🐒 그림 4장 (로블록스 W · 유니티 가로 저항선 · 에어비앤비 3년 컵) ← patterns.py _wbot · ma_signal.py ⑥  // 사용자 12/5 지니언스 월봉 글 "월봉 저항선 미리 체크 제일 중요 · 뚫기 전 · 미리 신호" ← ma_signal.py _ath
-const MA_PB = ["dpb", "pb20", "pb50"], maPb = (r) => r.ev.find((e) => MA_PB.includes(e.k));  // 🧲 눌림 = 노란 음영 (사용자 12/13)
+  dpb: "🧲 돌파 뒤 눌림", pb20: "🧲 20일선 눌림", pb50: "🧲 50일선 눌림", kbar: "🧲 기준봉 중심선 눌림" };  // 사용자 12/13 그림 '눌림매매(지지매매)' "일봉 기준 눌림 나오면 꼭 언급 · 강조 음영" ← ma_signal.py ⑧ _dpb·_mapb  // 사용자 12/11 캐터필러 주봉 (가로 목선) · 유니티 '상장 후 첫 흑자 (턴어라운드)' ← ma_signal.py ⑦·_turnp  // 사용자 12/10 🐒 그림 4장 (로블록스 W · 유니티 가로 저항선 · 에어비앤비 3년 컵) ← patterns.py _wbot · ma_signal.py ⑥  // 사용자 12/5 지니언스 월봉 글 "월봉 저항선 미리 체크 제일 중요 · 뚫기 전 · 미리 신호" ← ma_signal.py _ath
+const MA_PB = ["dpb", "kbar", "pb20", "pb50"], maPb = (r) => r.ev.find((e) => MA_PB.includes(e.k));  // 🧲 눌림 = 노란 음영 (사용자 12/13)
 const MA_G = { 보유: "💼", 관심: "⭐", 공동: "🤝", 업종: "🏁", 지수: "📈", 차트: "🖼" };  // 차트 = 차트만 보는 종목 (ma_signal.py EXTRA — 종목 상세·내 차트 없음)
 // 줄 오른쪽 작은 차트 (사용자 12/3 "차트 모양을 작게 · 직관적으로 · 누르면 밑에 크게"): 검정 = 종가 80일 · 보라 = 50일선 · 검정 점선 = 200일선 · 동그라미 = 가장 큰 신호가 생긴 날 ← ma_signal.py spark
 function maSpark(r) {
@@ -7104,8 +7104,8 @@ async function renderMaSig() {
     ${AT.map((r) => `<div class="msrow"><div><div>${MA_G[r.g]} ${nm(r)} ${pill(atE(r), true)}${news(r)}</div><div style="margin-top:3px;font-size:14.5px"><b>${esc(atE(r).t)}</b></div><div style="margin-top:4px">${chips(r.st)}</div></div>${maSpark(r)}</div>`).join("") || `<div class="note">지금은 15% 안까지 온 종목이 없어요.</div>`}</div>`;
   // 🧲 일봉 눌림 (사용자 12/13 "직장인이라 일봉 기준 눌림 나오면 꼭 언급 · 강조 음영"): 돌파 뒤 눌림 먼저 · 우리 종목 → 업종 종목 · 점수 큰 순
   const PBL = R.filter(maPb).sort((a, b) => (maPb(b).k === "dpb") - (maPb(a).k === "dpb") || (a.g === "업종") - (b.g === "업종") || maPb(b).s - maPb(a).s);
-  const pbBox = `<div class="card" style="margin-top:10px;border:2px solid var(--warn);background:var(--warn-bg)"><div class="chart-title"><b>🧲 일봉 눌림 — 오른 뒤 지지선까지 되돌아온 자리</b> <span class="src">돌파 뒤 눌림 (10일 안) · 20일선·50일선 눌림 (5일 안) · 우리 종목 + 업종 시총판 종목 ${PBL.length}곳 · ${esc((MAS_D.date?.KR || "").slice(5))} 종가</span></div>
-    <div class="kidbox" style="margin:6px 0">🐣 12/13 전달 그림 '눌림매매(지지매매)': 박스 안에서 힘을 모으다(매집) → 윗선을 뚫고(돌파) → 조금 더 오른 뒤 → <b>뚫었던 그 자리까지 다시 내려와(첫 번째 눌림)</b> 버티면 → 다시 올라가요(상승). 같이 온 책 구절은 지표의 성배를 오래 찾다가 '추세에 올라타는 가장 좋은 길은 조정(되돌림) 뒤'라는 걸 알았다는 이야기예요. 글쓴이: 애매한 장에선 눌림, 뜨거운 장에선 돌파. <b>눌림이 늘 버티는 건 아니에요</b> — 윗선(지지선) 아래로 종가가 내려가면 돌파 실패로 봐요.</div>
+  const pbBox = `<div class="card" style="margin-top:10px;border:2px solid var(--warn);background:var(--warn-bg)"><div class="chart-title"><b>🧲 일봉 눌림 — 오른 뒤 지지선까지 되돌아온 자리</b> <span class="src">돌파 뒤 눌림 (10일 안) · 기준봉 중심선·20일선·50일선 눌림 (5일 안) · 우리 종목 + 업종 시총판 종목 ${PBL.length}곳 · ${esc((MAS_D.date?.KR || "").slice(5))} 종가</span></div>
+    <div class="kidbox" style="margin:6px 0">🐣 12/13 전달 그림 '눌림매매(지지매매)': 박스 안에서 힘을 모으다(매집) → 윗선을 뚫고(돌파) → 조금 더 오른 뒤 → <b>뚫었던 그 자리까지 다시 내려와(첫 번째 눌림)</b> 버티면 → 다시 올라가요(상승). 같이 온 책 구절은 지표의 성배를 오래 찾다가 '추세에 올라타는 가장 좋은 길은 조정(되돌림) 뒤'라는 걸 알았다는 이야기예요. 글쓴이: 애매한 장에선 눌림, 뜨거운 장에선 돌파. <b>눌림이 늘 버티는 건 아니에요</b> — 윗선(지지선) 아래로 종가가 내려가면 돌파 실패로 봐요.<br>12/15 그림 '눌림매매 잘하는 방법' ④⑦: <b>기준봉</b> = 거래량이 20일 평균의 3배 넘게 터진 장대양봉 (+7% 넘게, 미국 +5%) → 그 뒤 거래량이 절반 아래로 줄며 <b>몸통 가운데</b>(시가와 종가의 중간)까지 내려온 자리 · 종가가 기준봉 시가 아래로 가면 기준봉이 깨진 것 · 원칙 정리는 <a href="#chart">📈 차트 탭 맨 아래 📚</a></div>
     ${PBL.map((r) => `<div class="msrow"><div><div>${MA_G[r.g]} ${nm(r)} ${pill(maPb(r), true)}${news(r)}</div><div style="margin-top:3px;font-size:14.5px"><b>${esc(maPb(r).t)}</b></div><div style="margin-top:4px">${chips(r.st)}</div></div>${maSpark(r)}</div>`).join("") || `<div class="note">지금은 눌림 자리에 온 종목이 없어요 (요즘처럼 크게 빠지는 장에선 '오른 뒤 되돌림'이 드물어요).</div>`}</div>`;
   const SH = ["ihs", "hs", "cup", "wihs", "whs"];  // ← ma_signal.py SHAPE
   const oa = hot(by(["업종"])).filter((r) => r.score >= 92 || r.ev.some((e) => SH.includes(e.k))), others = [...oa.slice(0, 20), ...oa.slice(20).filter((r) => r.ev.some((e) => SH.includes(e.k))).slice(0, 8)], D = MAS_D.date || {};  // 업종: 큰 선 신호 20곳 + 차트 모양 돌파·이탈은 점수가 낮아도 (8곳까지)
@@ -7680,7 +7680,35 @@ function pbHTML() {
       <li>🧲 <b>일봉 눌림</b> (12/13 그림 '눌림매매(지지매매)': 박스 윗선 돌파 → 그 자리로 첫 되돌림 · 오르는 20일선·50일선까지 되돌림 · 일봉 종가): <a href="#masig">📡 신호 탭 📶 차트 신호의 노란 🧲 칸</a> — 우리 종목에 새로 생기면 🔔 새 소식에도 노란 칸</li>
       <li>🪜 <b>주도 업종 후보</b> (와인스타인 2단계 업종): ${s2} · 🔭 차트 스캔 칸은 돌파 쪽 조건(30주선·12주 고점·10개월선 돌파, 갭 상승)이에요</li></ul>
       <div class="src">📚 와인스타인 책도 두 자리를 같이 다뤄요 — 1단계 → 2단계로 넘어가며 저항선을 거래량과 함께 뚫는 돌파가 첫 자리, 돌파한 뒤 그 선 근처로 되돌아오는 눌림이 두 번째 자리예요.</div></div>
-    <div class="note src">공부용 요약이에요 · 모양이 맞아도 실패가 많아요 · 사고팔라는 신호가 아니에요</div>${leadSecHTML(s2)}`;
+    <div class="note src">공부용 요약이에요 · 모양이 맞아도 실패가 많아요 · 사고팔라는 신호가 아니에요</div>${leadSecHTML(s2)}${nulHTML()}`;
+}
+// 📚 눌림매매 원칙 — 직장인용 (사용자 12/15 그림 '주식 눌림매매 잘하는 방법' @going_tothe_moon + "눌림매매 하는 사람들 거 다 봐서 원칙·마인드·지표 정리 · 신호 있으면 언급")
+function nulHTML() {
+  const a = (u, t) => `<a href="${u}" target="_blank" rel="noopener">${t}</a>`;
+  const N8 = [["① 직장인에게 맞는 매매", "장중을 못 봐도 일봉 종가로 판단 — 장 끝난 뒤 신호를 보고, 다음 날 가격을 미리 정해 두기"],
+    ["② 음봉과 기다림", "눌림은 내리는 날(음봉)에 생겨요 — 오르는 날 따라가지 않고 기다리기"],
+    ["③ 음봉 조정 땐 다들 관심을 끔", "그때가 볼 때 — 🧲 칸이 대신 매일 지켜봐요"],
+    ["④ 기대감 남은, 거래대금 터진 종목", "🧲 <b>기준봉</b> = 거래량 20일 평균 3배 넘은 장대양봉 · 그 뒤 기준봉 시가를 안 깨면 '기대감 유지'로 봐요"],
+    ["⑤ 일봉 20일선 근처 = 자주 지지", "🧲 <b>20일선 눌림</b> (20일선이 올라가는 중 · 50일선이 200일선 위일 때만)"],
+    ["⑥ 바닥은 모르니 나눠서", "한 자리에 다 걸지 않기 — 몸통 가운데·20일선·기준봉 시가처럼 자리를 나눠 미리 정해 두기 (글쓴이 원칙)"],
+    ["⑦ 기준봉 몸통 가운데 = 무난한 자리", "🧲 <b>기준봉 중심선 눌림</b> (시가와 종가의 중간 ±3%, 거래량이 기준봉 날의 절반 아래로 줄었을 때)"],
+    ["⑧ ★ 차트보다 '더 오를 힘' 있는 종목 고르기", "차트는 자리만 알려 줘요 — 🚀 이익 가속 · 적정주가 여유 · 주도 업종(🪜 2단계)과 겹치는지 먼저"]];
+  const C = [["🔇 조용히 내려와야 눌림", `거래량이 줄며 내려와야 쉬는 것 · 거래량이 늘며 빠지면 큰손이 파는 중(분산)일 수 있어요 · 블로그 힌트: 거래량이 20일 평균의 0.6배 아래면 '휴식' (검증된 숫자는 아님)`, `${a("https://www.tradingsim.com/day-trading/healthy-pullback", "TradingSim")} · ${a("https://www.ebc.com/kr/forex/272006.html", "EBC 글")}`],
+    ["1️⃣ 첫 번째 눌림이 가장 좋아요", "두세 번째로 갈수록 힘이 빠져요 — 🧲 돌파 뒤 눌림도 두 번째부터 점수를 깎아요", `${a("https://therighttrader.com/learn/trend-analysis/first-pullback", "The Right Trader")} · 12/13 그림`],
+    ["📏 지지 자리 후보", "뚫었던 전고점 (저항이 지지로 바뀜) · 올라가는 20일선·50일선 · 기준봉 몸통 가운데 · 오른 폭의 38~62% 되돌림 (피보나치)", `${a("https://morpheustrading.com/blog/pullback-trading-breakouts", "Morpheus")} · 형님 원칙 (피보 50%)`],
+    ["🔁 크게 터진 돌파는 한 번 되돌아오는 일이 많아요", "거래량 많은 돌파 뒤 되돌림 약 66~70% (자료마다 숫자가 달라요) — 돌파하고 바로 안 따라가도 기회가 또 오는 편", a("https://www.thepatternsite.com/pullbacks.html", "Bulkowski")],
+    ["✂️ 틀렸을 때 기준을 먼저", "기준봉 시가 · 20일선 아래 종가 · 뚫었던 윗선 −3% 아래 종가 — 지지선만 믿고 미루지 않기 · 글마다 −7~10% 처럼 숫자로 정하기도", `${a("https://ebook-product.kyobobook.co.kr/dig/epd/ebook/E000013152763", "교보 eBook 소개")} · 우리 🧲 규칙`],
+    ["🌦 장세를 먼저", "지수가 200일선 위·정배열일 때 잘 맞고, 크게 빠지는 장에선 눌림이 '떨어지는 칼날'이 되기 쉬워요 (형님: 상승장 = 돌파 뒤 되돌림, 하락장 = 50% 되돌림)", "형님 원칙 · 11/4 '요약하는 고잉'"],
+    ["🇰🇷 국장 메모", "시총 1조 미만은 피하기 · 업종 1등·거래대금 많은 종목 · 재료가 살아 있는 주도주의 10·20일선 · 짧게 6~10배 오른 종목은 1~2년 쉬는 경우가 많음", `형님 원칙 · ${a("https://eureka.hankyung.com/insight/detail/8998", "한경 유레카")}`]];
+  const M = ["본전 생각 버리기 (형님 원칙 1번) — 내가 산 값은 시장이 몰라요", "사기 전에 '어디서 틀렸다고 볼지' 먼저 적기 → <a href=\"#check\">📝 체크 탭</a> 질문", "장중엔 안 보기 — 종가로만 판단하면 덜 흔들려요", "기다리는 것도 매매 — 자리가 안 오면 안 하는 날", "모양이 맞아도 실패가 많아요 — 한 번에 크게 걸지 않기"];
+  const td = (x) => `<td style="text-align:left;white-space:normal">${x}</td>`;
+  return `<h2 data-jump="nul" data-jname="📚 눌림매매 원칙">📚 눌림매매 원칙 — 직장인용 <span class="src">12/15 그림 '주식 눌림매매 잘하는 방법' (@going_tothe_moon) 8가지 + 여러 글 공통 · 12/15</span></h2>
+    <div class="kidbox">🐣 한 칸 올라간 공이 살짝 굴러 내려와 멈추는 자리를 기다리는 방법이에요. 멈출지는 <b>조용히(거래량 적게) 내려왔는지</b>로 짐작하고, 정해 둔 선 아래로 가면 '멈춘 게 아니었다'고 바로 인정해요.</div>
+    <div class="tbl-wrap"><table class="compact" style="width:100%"><thead><tr><th style="text-align:left">그림 8가지</th><th style="text-align:left">우리 사이트에서는</th></tr></thead><tbody>${N8.map(([x, y]) => `<tr>${td(`<b>${x}</b>`)}${td(y)}</tr>`).join("")}</tbody></table></div>
+    <div class="tbl-wrap" style="margin-top:8px"><table class="compact" style="width:100%"><thead><tr><th style="text-align:left">여러 글 공통 원칙</th><th style="text-align:left">내용</th><th style="text-align:left">출처</th></tr></thead><tbody>${C.map(([x, y, z]) => `<tr>${td(`<b>${x}</b>`)}${td(y)}${td(`<span class="src">${z}</span>`)}</tr>`).join("")}</tbody></table></div>
+    <div class="card" style="margin-top:8px"><b>🧘 마음가짐</b><ul class="irl">${M.map((x) => `<li>${x}</li>`).join("")}</ul></div>
+    <div class="card" style="margin-top:8px"><b>📍 지금 눌림 자리에 온 내 종목</b> — <a href="#masig">📡 신호 탭 📶 차트 신호의 노란 🧲 칸</a> (돌파 뒤 눌림 · 기준봉 중심선 · 20일선 · 50일선, 매일 장 마감 뒤) · 우리 종목에 새로 생기면 🔔 새 소식에도 노란 줄</div>
+    <div class="note src">출처 글들은 검색 요약으로 확인했고 원문을 다 읽진 않았어요 · 공부용 정리예요 · 사고팔라는 신호가 아니에요</div>`;
 }
 // 📚 주도 섹터 3가지 + 역사적 신고가 (사용자 12/7 그림 2장: '그달의 주도 섹터 = 스토리 · 이익 성장성 기대 · 전고점 돌파가 계속' + 지니언스 월봉 올타임하이 예시)
 function leadSecHTML(s2) {

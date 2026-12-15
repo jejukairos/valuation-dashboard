@@ -55,12 +55,14 @@ def industries(ses, cfg=None):
     return out
 
 
-def closes(ses, code, days=130, tf="day"):
-    """네이버 일봉 (날짜, 종가, 시가, 고가, 저가) — 오래된 것 → 최근. [1] = 종가 (순위 계산), 나머지는 시총판 작은 캔들. tf="month" = 월봉 (⛰ 비중 옛날 값)."""
+def closes(ses, code, days=130, tf="day", vol=False):
+    """네이버 일봉 (날짜, 종가, 시가, 고가, 저가) — 오래된 것 → 최근. [1] = 종가 (순위 계산), 나머지는 시총판 작은 캔들. tf="month" = 월봉 (⛰ 비중 옛날 값).
+    vol=True 면 끝에 거래량 (🧲 기준봉 눌림, ma_signal) — 시총판 파일이 커지지 않게 기본은 뺌."""
     end, start = now_kst(), now_kst() - timedelta(days=days)
     t = ses.get(f"https://api.finance.naver.com/siseJson.naver?symbol={code}&requestType=1&startTime={start:%Y%m%d}&endTime={end:%Y%m%d}&timeframe={tf}",
                 headers=UA, timeout=20).text
-    return [(d, float(c), float(o), float(h), float(lo)) for d, o, h, lo, c in re.findall(r'\["(\d{8})",\s*([\d.]+),\s*([\d.]+),\s*([\d.]+),\s*([\d.]+)', t) if float(c) > 0]
+    rows = re.findall(r'\["(\d{8})",\s*([\d.]+),\s*([\d.]+),\s*([\d.]+),\s*([\d.]+)(?:,\s*([\d.]+))?', t)
+    return [(d, float(c), float(o), float(h), float(lo), *((float(v or 0),) if vol else ())) for d, o, h, lo, c, v in rows if float(c) > 0]
 
 
 def ours():

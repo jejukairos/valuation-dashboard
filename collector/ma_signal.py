@@ -37,8 +37,10 @@ RULE = {"align": (100, 4, 5), "rev": (100, 4, 5), "p200": (96, 4, 5), "x50_200":
         "whs": (90, 0.4, 8), "wihs": (90, 0.4, 8), "whsf": (58, 0, 0), "wihsf": (58, 0, 0), "turnp": (86, 0.25, 65),
         # 🧲 일봉 눌림 (사용자 12/13 그림 '눌림매매(지지매매)' + 책 '추세에 올라타는 가장 좋은 길 = 되돌림 뒤' — "직장인이라 일봉 기준 눌림 나오면 꼭 언급 · 강조 음영"):
         #   dpb = 박스 윗선 돌파 → 더 오름 → 그 윗선으로 되돌아옴 (10일 안) · pb20·pb50 = 오르는 추세 속 20일선·50일선까지 되돌림 (5일 안)
-        "dpb": (88, 1, 10), "pb20": (72, 2, 5), "pb50": (76, 2, 5)}
-PB = ("dpb", "pb20", "pb50")
+        "dpb": (88, 1, 10), "pb20": (72, 2, 5), "pb50": (76, 2, 5),
+        # 사용자 12/15 그림 '눌림매매 잘하는 방법' (@going_tothe_moon) ④ 기대감 유지되는 거래대금 터진 종목 ⑦ 기준봉(장대양봉) 중심선 = 무난한 자리 — 닿은 지 5일 안
+        "kbar": (80, 2, 5)}
+PB = ("dpb", "pb20", "pb50", "kbar")
 # 차트만 보는 종목 (보유·관심·공동이 아니라 실적·적정주가 카드는 없고 📶 차트 신호 탭에만) — 그림을 또 받으면 여기에 한 줄 추가 (티커, 이름, 시장, 전달받은 글·그림 메모)
 EXTRA = [("RBLX", "로블록스", "US", "12/10 전달 그림 (주봉): 바닥을 세 번 찍고(W) 200주선 위로 올라선 자리에 동그라미 — '10대 대표 게임 · AI로 비용 절감 + 광고' · 12/12 일봉: 200일선·240일선 위로 올라선 자리에 동그라미"),
          ("U", "유니티", "US", "12/10 전달 그림 (월봉): 4년 둥근 바닥 뒤 가로 저항선(약 51.7) 위로 올라선 자리에 동그라미 — '게임엔진 + 광고 · AI발 비용 절감'"),
@@ -103,6 +105,26 @@ def _mapb(v, m, T, look=RULE["pb20"][2]):
     return None
 
 
+def _kbar(df, T, us=False, look=15):
+    """🧲 기준봉 중심선 눌림 (12/15 그림 ④·⑦ + ② 음봉·기다림) — df = 일봉 {o 시가, c 종가, v 거래량}, c 와 같은 날짜.
+    기준봉 = 최근 look 일 안 · 전날보다 +7% (미국 +5%) 넘게 오른 양봉 · 거래량 20일 평균의 3배 넘음 → 그 뒤 종가가 기준봉 시가 아래로 간 적 없음 (기대감 유지) ·
+    지금 종가가 몸통 가운데 (시가+종가)/2 의 ±3% · 최근 3일 평균 거래량이 기준봉 날의 절반 아래 (조용한 눌림). 가장 최근 기준봉만 → (b, 가운데, 닿은 날 e, 3일 거래량 ÷ 기준봉, 그 뒤 최고 종가) | None"""
+    o, c, v = df["o"].values, df["c"].values, df["v"].values
+    for b in range(T - 2, max(T - look, 21) - 1, -1):
+        avg = v[b - 20:b].mean()
+        if not (c[b] > o[b] and c[b] >= c[b - 1] * (1.05 if us else 1.07) and avg > 0 and v[b] >= 3 * avg):
+            continue
+        mid, q = (o[b] + c[b]) / 2, v[T - 2:T + 1].mean() / v[b]
+        near = lambda i: mid * 0.97 <= c[i] <= mid * 1.03  # noqa: E731
+        if c[b + 1:T + 1].min() < o[b] or not near(T) or q > 0.5:  # 가장 최근 기준봉이 깨졌거나 아직 그 자리가 아니면 옛날 것은 안 봄
+            return None
+        e = T
+        while e > b + 1 and near(e - 1):
+            e -= 1
+        return b, mid, e, q, float(c[b:T + 1].max())
+    return None
+
+
 def _when(d):
     return "오늘" if d == 0 else f"{d}일 전"
 
@@ -133,8 +155,9 @@ def _turn_up(ma, look, need):
     return up if (before < 0).sum() >= need else None
 
 
-def signals(close, us=False, mb=None):
-    """종가 Series (날짜 순) → {st 지금 상태, ev 신호 목록 (점수 큰 순)} · mb = 월봉 고가·저가 (🌕 올타임하이, 없으면 그 신호만 안 셈)."""
+def signals(close, us=False, mb=None, ohlcv=None):
+    """종가 Series (날짜 순) → {st 지금 상태, ev 신호 목록 (점수 큰 순)} · mb = 월봉 고가·저가 (🌕 올타임하이, 없으면 그 신호만 안 셈) ·
+    ohlcv = 일봉 {o, c, v} (🧲 기준봉 눌림, 없으면 그 신호만 안 셈)."""
     c = close.dropna().astype(float)
     m = {n: c.rolling(n).mean() for n in MAS if len(c) >= n + 2}
     ev, st = [], {"px": round(float(c.iloc[-1]), 2)}
@@ -383,6 +406,14 @@ def signals(close, us=False, mb=None):
         t = (f"오르는 추세 속 {n}일선 눌림 ({_when(T - e)} 닿음) — {ymd(h)} 종가 {f(v[h])} 에서 {(1 - v[T] / v[h]) * 100:.0f}% 내려와 올라가는 {n}일선 {f(a)} 근처 "
              f"(지금 {(v[T] / a - 1) * 100:+.1f}%) · 50일선이 200일선 위 · {n}일선 아래로 종가가 내려가면 눌림이 길어지는 신호")
         add(f"pb{n}", T - e, True, t, on=D(e))
+    df = ohlcv.reindex(c.index) if ohlcv is not None and T >= 60 else None
+    g = _kbar(df.fillna({"v": 0}), T, us) if df is not None and not df[["o", "c"]].iloc[-40:].isna().any().any() else None
+    if g and T - g[2] <= RULE["kbar"][2]:
+        b_, mid, e, q, top = g
+        ob, vx = float(df["o"].iloc[b_]), float(df["v"].iloc[b_] / df["v"].iloc[b_ - 20:b_].mean())
+        t = (f"기준봉 중심선 눌림 ({_when(T - e)} 닿음) — {ymd(b_)} 장대양봉 (+{(v[b_] / v[b_ - 1] - 1) * 100:.0f}%, 거래량 20일 평균의 {vx:.1f}배) 뒤 {f(top)} 까지 갔다가 "
+             f"몸통 가운데 {f(mid)} 근처로 내려옴 (지금 {(v[T] / mid - 1) * 100:+.1f}%) · 최근 3일 거래량은 기준봉 날의 {q * 100:.0f}% (조용한 눌림) · 종가가 기준봉 시가 {f(ob)} 아래로 가면 기준봉이 깨진 것")
+        add("kbar", T - e, True, t, on=D(e), pts=[dp(b_, mid), dp(T, mid)], ln=[])
     ev.sort(key=lambda e: -e["s"])
     return {"st": st, "ev": ev}
 
@@ -454,10 +485,10 @@ def build():
     kr = [u for u in U if u["mkt"] == "KR"]
     ses = requests.Session()
 
-    def kr_close(u):
+    def kr_close(u):  # 일봉 {c 종가, o 시가, v 거래량}
         try:
-            cl = closes(ses, u["code"], days=800 if u["g"] == "업종" else 3700)  # 업종 종목 = 약 545 거래일 (200일선 + 주봉 컵앤핸들) · 우리 종목·지수 = 10년 (200주선 · 월봉 추세선, 12/5)
-            return pd.Series([x[1] for x in cl], index=pd.to_datetime([x[0] for x in cl]))
+            cl = closes(ses, u["code"], days=800 if u["g"] == "업종" else 3700, vol=True)  # 업종 종목 = 약 545 거래일 (200일선 + 주봉 컵앤핸들) · 우리 종목·지수 = 10년 (200주선 · 월봉 추세선, 12/5)
+            return pd.DataFrame({"c": [x[1] for x in cl], "o": [x[2] for x in cl], "v": [x[5] for x in cl]}, index=pd.to_datetime([x[0] for x in cl]))
         except Exception:  # noqa: BLE001 — 한 종목 실패는 빠짐
             return None
 
@@ -468,10 +499,11 @@ def build():
         except Exception:  # noqa: BLE001 — 없으면 그 신호만 빠짐
             return None
     with ThreadPoolExecutor(8) as ex:
-        px = dict(zip([u["code"] for u in kr], ex.map(kr_close, kr)))
+        ohl = {k: d for k, d in zip([u["code"] for u in kr], ex.map(kr_close, kr)) if d is not None and len(d)}
         mbs = dict(zip([u["code"] for u in kr], ex.map(kr_month, kr)))
     usd = us_ohlcv([u["code"] for u in U if u["mkt"] == "US"], period="10y")
-    px.update({t: d["Close"] for t, d in usd.items()})
+    ohl.update({t: pd.DataFrame({"c": d["Close"], "o": d["Open"], "v": d["Volume"]}) for t, d in usd.items()})
+    px = {k: d["c"] for k, d in ohl.items()}
     for t, d in usd.items():  # 미국 = 야후 10년 일봉으로 월봉 (그래서 '○○년부터 가장 높음' 으로 적음)
         g = d.groupby(d.index.to_period("M"))
         mbs[t] = pd.DataFrame({"h": g["High"].max(), "l": g["Low"].min()}).set_axis(g.size().index.to_timestamp())
@@ -480,7 +512,7 @@ def build():
         s = px.get(u["code"])
         if s is None or len(s.dropna()) < 60:
             continue
-        r = signals(s, us=u["mkt"] == "US", mb=mbs.get(u["code"]))
+        r = signals(s, us=u["mkt"] == "US", mb=mbs.get(u["code"]), ohlcv=ohl.get(u["code"]))
         if u["g"] not in ("업종", "지수"):
             try:
                 tp = _turnp(*_qrows(u), s.dropna(), u["mkt"] == "US")
@@ -608,6 +640,15 @@ def _test():
     up = seg(50, 100, 220) + seg(100, 125, 15) + seg(125, 116, 5) + [114.0]
     e = next(x for x in signals(bi(up))["ev"] if x["k"] == "pb20")
     assert e["d"] == 0 and "20일선 눌림" in e["t"] and "9% 내려와" in e["t"], e
+    # 🧲 기준봉 중심선 (12/15): 100 언저리 → 시가 100·종가 112 장대양봉 (거래량 5배) → 118 까지 → 조용히 106 (몸통 가운데) · 99 = 기준봉 시가 아래 = 깨짐
+    cc = [100.0] * 80 + [112.0, 115, 118, 114, 110, 107, 106]
+    oo = cc[:80] + [100.0] + cc[80:-1]
+    vv = [1000.0] * 80 + [5000.0, 3000, 2000, 1500, 900, 800, 700]
+    ob = lambda C, O, V: pd.DataFrame({"c": C, "o": O, "v": V}, index=pd.bdate_range("2025-01-01", periods=len(C)))  # noqa: E731
+    e = next(x for x in signals(bi(cc), ohlcv=ob(cc, oo, vv))["ev"] if x["k"] == "kbar")
+    assert e["d"] == 1 and "장대양봉 (+12%, 거래량 20일 평균의 5.0배)" in e["t"] and "몸통 가운데 106" in e["t"] and "기준봉 시가 100 아래로" in e["t"], e
+    assert "kbar" not in {x["k"] for x in signals(bi(cc[:-1] + [99.0]), ohlcv=ob(cc[:-1] + [99.0], oo, vv))["ev"]}  # 시가 아래 = 깨짐
+    assert "kbar" not in {x["k"] for x in signals(bi(cc), ohlcv=ob(cc, oo, vv[:-3] + [4000.0] * 3))["ev"]}  # 거래량이 안 줄면 조용한 눌림 아님
     # 🌱 흑자 전환 (12/11 유니티: 26.3Q 영업이익 1.01억 달러 · 11/5 발표) · 대한항공처럼 한 분기 적자 뒤 · 65거래일 지나면 없음 · 전 분기도 흑자면 없음
     ci = pd.Series(range(40), index=pd.bdate_range("2026-10-01", periods=40), dtype=float)
     e = _turnp([("26.1Q", -3.51e8, -3.48e8), ("26.2Q", -3.2e7, -2.4e7), ("26.3Q", 1.01e8, 1.21e8)], "2026-11-05", ci, True)
