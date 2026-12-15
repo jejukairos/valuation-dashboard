@@ -432,6 +432,27 @@ groups:
       - {name: 아반자(스웨덴), market: EU, code: AZA.ST}
       - {name: SBI홀딩스, market: JP, code: 8473.T}
 
+  # 👓 사용자 12/15 "삼성·구글 / 메타·레이밴 스마트 글라스 납품 업체까지 섹터 하나로 · 15개 이내 시가총액별" — 12/15 시총 순 (역할·근거 = keychart.yaml 'AI 글라스' 표)
+  - name: 👓 AI 글라스
+    holdings: [GOOG, META, "005930", QCOM, "035420", "035720", WRBY, "171090", "090460", "452430", "051370", "418420", "085670"]
+    why: 삼성·구글 '인텔리전트 아이웨어'와 메타·레이밴 안경을 만들고 부품·앱을 대는 회사 — 시가총액 순
+    peers:
+      - {name: 알파벳, market: US, code: GOOG}
+      - {name: 메타, market: US, code: META}
+      - {name: 삼성전자, market: KR, code: "005930"}
+      - {name: 퀄컴, market: US, code: QCOM}
+      - {name: 에실로룩소티카, market: EU, code: EL.PA}
+      - {name: NAVER, market: KR, code: "035420"}
+      - {name: 고어텍, market: CN, code: 002241.SZ}
+      - {name: 카카오, market: KR, code: "035720"}
+      - {name: 워비파커, market: US, code: WRBY}
+      - {name: 선익시스템, market: KR, code: "171090"}
+      - {name: 비에이치, market: KR, code: "090460"}
+      - {name: 사피엔반도체, market: KR, code: "452430"}
+      - {name: 인터플렉스, market: KR, code: "051370"}
+      - {name: 라온텍, market: KR, code: "418420"}
+      - {name: 뉴프렉스, market: KR, code: "085670"}
+
   - name: 🔌 전력·가스
     holdings: ["015760"]
     peers:

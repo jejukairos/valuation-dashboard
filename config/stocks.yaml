@@ -270,6 +270,15 @@ watchlist:
   - {name: RFHIC, market: KR, code: "218410", industry: 방산, methods: [PER], sector: 방산}
   # 🌬 풍력 타워 세계 1위 (미국·베트남·포르투갈 등 생산 법인 6곳, 미국 타워 점유율 약 60%) — 2026-11-25 사용자: "씨에스윈드 관심종목 추가하고 컨콜내용 넣어줘" (노다지 IR노트 11/24) · 미국 AMPC 는 27년 말 끝남
   - {name: 씨에스윈드, market: KR, code: "112610", industry: 풍력, methods: [PER]}
+  # 👓 AI 글라스 — 2026-12-15 사용자: "삼성·구글 스마트 글라스랑 메타·레이밴 스마트 글라스 납품 업체 다 파악 → 섹터 하나로 15개 이내 시가총액별 · 관련 종목은 관심에 · 특이사항·일정 트래킹" (한경 12/15 기사 + 트렌드포스·메리츠)
+  #   섹터 15곳 시총 순 = 알파벳·메타·삼성전자·퀄컴·에실로룩소티카(유럽)·NAVER·고어텍(중국)·카카오·워비파커·선익시스템·비에이치·사피엔반도체·인터플렉스·라온텍·뉴프렉스 — 유럽·중국 2곳은 여기 못 넣어서 비교표(peers.yaml)에만
+  - {name: 카카오, market: KR, code: "035720", industry: 인터넷, methods: [PER], tag: "👓 AI 글라스에 카카오톡"}
+  - {name: 선익시스템, market: KR, code: "171090", industry: 디스플레이 장비, methods: [PER], tag: "👓 OLEDoS 증착 장비"}
+  - {name: 비에이치, market: KR, code: "090460", industry: 기판·전자부품, methods: [PER], tag: "👓 FPCB (웨어러블)"}
+  - {name: 사피엔반도체, market: KR, code: "452430", industry: 반도체, methods: [PER], tag: "👓 마이크로LED 구동 칩"}
+  - {name: 인터플렉스, market: KR, code: "051370", industry: 기판·전자부품, methods: [PER], tag: "👓 FPCB (웨어러블)"}
+  - {name: 라온텍, market: KR, code: "418420", industry: 반도체, methods: [PER], tag: "👓 LCoS 마이크로디스플레이"}
+  - {name: 뉴프렉스, market: KR, code: "085670", industry: 기판·전자부품, methods: [PER], tag: "👓 메타 안경 FPCB"}
   # M7 빅테크 — 보유·공동자산에 있는 종목은 한 번만 계산하고 ⭐ 관심 탭에도 같이 보여요
   - {name: 애플, market: US, code: AAPL, industry: 하드웨어, methods: [PER]}
   - {name: 마이크로소프트, market: US, code: MSFT, industry: 소프트웨어, methods: [PER]}
@@ -328,6 +337,9 @@ watchlist:
   - {name: 씨티그룹, market: US, code: C, industry: 은행, methods: [PER, DIV], fair_methods: [PER], div_track: true}
   - {name: 모건스탠리, market: US, code: MS, industry: 증권, methods: [PER, DIV], fair_methods: [PER], div_track: true, tag: "투자은행·자산관리"}
   - {name: 골드만삭스, market: US, code: GS, industry: 증권, methods: [PER, DIV], fair_methods: [PER], div_track: true, tag: "투자은행 1위"}
+  # 👓 AI 글라스 (위 한국 칸과 같은 요청 12/15)
+  - {name: 퀄컴, market: US, code: QCOM, industry: 반도체, methods: [PER], tag: "👓 AI 글라스 칩 점유율 86%"}
+  - {name: 워비파커, market: US, code: WRBY, industry: 안경, methods: [PER], tag: "👓 구글·삼성 안경 디자인"}
 
 # ---------- 공동자산 — 🤝 공동자산 탭 ----------
 # 형식은 holdings 와 같아요 (예: - {name: 삼성전자, market: KR, code: "005930", industry: 반도체, methods: [PBR, PER], fair_methods: [PBR]})

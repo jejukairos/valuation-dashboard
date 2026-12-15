@@ -139,3 +139,13 @@ WFC: {own: [웰스파고], not: [목표가, 목표주가, 투자의견, 전망],
 C: {own: [씨티그룹], not: [목표가, 목표주가, 투자의견, 전망], rivals: [JP모건, 뱅크오브아메리카, 웰스파고], en: [Citigroup]}
 MS: {own: [모건스탠리, 모간스탠리], not: [목표가, 목표주가, 투자의견, 리포트, 보고서, 전망, 분석, MSCI], rivals: [골드만삭스, JP모건], en: [Morgan Stanley]}
 GS: {own: [골드만삭스], not: [목표가, 목표주가, 투자의견, 리포트, 보고서, 전망, 분석], rivals: [모건스탠리, JP모건], en: [Goldman Sachs]}
+# 👓 AI 글라스 (사용자 12/15 관심 추가) — rivals 에 안경 이름을 넣어 '그 회사 + 안경' 소식도 잡음
+"035720": {own: [카카오, 카카오톡], not: [카카오뱅크, 카카오페이, 카카오게임즈, 카카오모빌리티, 카카오엔터], rivals: [네이버, AI 글라스, 스마트 글라스], en: [Kakao]}
+"171090": {own: [선익시스템], rivals: [OLEDoS, 올레도스, 마이크로디스플레이], en: [Sunic System]}
+"090460": {own: [비에이치], rivals: [인터플렉스, 뉴프렉스, FPCB], en: [BH Co]}
+"452430": {own: [사피엔반도체], rivals: [라온텍, 마이크로LED, AR 글라스], en: [Sapien Semiconductors]}
+"051370": {own: [인터플렉스], rivals: [비에이치, 뉴프렉스, FPCB], en: [Interflex]}
+"418420": {own: [라온텍], rivals: [사피엔반도체, LCoS, AR 글라스], en: [Raontech]}
+"085670": {own: [뉴프렉스], rivals: [비에이치, 인터플렉스, 메타 글라스], en: [Newflex]}
+QCOM: {own: [퀄컴], not: [목표가, 목표주가, 투자의견], rivals: [미디어텍, 스냅드래곤, AI 글라스], en: [Qualcomm]}
+WRBY: {own: [워비파커, 와비파커], rivals: [에실로룩소티카, 젠틀몬스터, AI 글라스], en: [Warby Parker]}
