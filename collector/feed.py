@@ -155,7 +155,7 @@ def alarms(today=None):
             s = max(al, ad)
             if s >= cut:
                 out.append({k: v for k, v in {"code": code if code in S else "", "name": S[code][0] if code in S else code, "g": S[code][1] if code in S else "공통",
-                                              "d": d, "dl": dl, "k": r.get("k", "🗓 일정"), "t": r["t"], "u": r.get("u"), "src": r.get("src"), "imp": r.get("imp"),
+                                              "d": d, "dl": dl, "k": r.get("k", "🗓 일정"), "t": r["t"], "u": r.get("u"), "src": r.get("src"), "imp": r.get("imp"), "grp": r.get("grp"),
                                               "d0": d0, "al": al, "s": s, "late": int(ad > al)}.items() if v})
     return sorted(out, key=lambda a: (a["s"], PRI.get(a["g"], 3), a["d"]))
 
@@ -428,7 +428,7 @@ def timeline(today=None):
     for code, rows in tl_yaml(today).items():
         for r in rows or []:
             put(str(code), {"d": str(r["d"]), "k": r.get("k", "🗞 주요 일"), "t": r["t"], "u": r.get("u"), "dl": r.get("dl"), "src": r.get("src"),
-                            "bad": int(bool(r.get("bad"))), "good": int(bool(r.get("good"))), "up": int(str(r["d"]) >= td), "add": r.get("add"), "chk": r.get("chk")})  # chk = 뉴스 확인 (정정·거짓뉴스) → 일정 칸 맨 위
+                            "bad": int(bool(r.get("bad"))), "good": int(bool(r.get("good"))), "up": int(str(r["d"]) >= td), "add": r.get("add"), "chk": r.get("chk"), "imp": r.get("imp"), "grp": r.get("grp")})  # chk = 뉴스 확인 (정정·거짓뉴스) → 일정 칸 맨 위 · imp = 손으로 정한 별 (12/15 전엔 여기서 빠져 화면 규칙 별만 보였음)
     for code, fs in (_j("filings").get("companies") or {}).items():
         by = {}
         for f in fs or []:  # 국민연금 같은 기관 대주주의 매일 사고팖은 뺌 (임원·최대주주 매매가 아님)
@@ -478,7 +478,7 @@ def timeline(today=None):
     # 📅 앞으로 1년 일정 모음 (사용자 12/3 "1년 뒤까지 일정을 수합해서 정리") — 손으로·주간 점검·캘린더·텔레그램 줄 + 실적 예정, 우리 종목이 아닌 열쇠(회사·업종)도
     yr, seen = (today + timedelta(days=365)).isoformat(), set()
     cal = [{k: v for k, v in {"code": c if c in S else "", "name": S[c][0] if c in S else c, "g": S[c][1] if c in S else "공통", "d": r["d"], "dl": r.get("dl"), "k": r["k"],
-                              "t": r["t"], "u": r.get("u"), "src": r.get("src"), "add": r.get("add"), "imp": r.get("imp")}.items() if v}  # imp = 손으로 정한 중요도 1~3 (없으면 화면이 규칙으로)
+                              "t": r["t"], "u": r.get("u"), "src": r.get("src"), "add": r.get("add"), "imp": r.get("imp"), "grp": r.get("grp")}.items() if v}  # grp = 같은 일 묶음 (화면이 한 줄로) · imp = 손으로 정한 중요도 1~3 (없으면 화면이 규칙으로)
            for c, rows in tl.items() for r in rows if r.get("up") and td <= r["d"] <= yr and "날짜 없음" not in (r.get("dl") or "") and not (seen & {(c, r["d"], r["t"])} or seen.add((c, r["d"], r["t"])))]
     cal.sort(key=lambda a: (a["d"], PRI.get(a["g"], 3)))
     # 🔎 뉴스에서 찾은 일정 (사용자 12/8) — 내 종목 기사 속 앞으로의 일정 (tg_news sch, PC Claude 가 원문에서 뽑음) 가운데 손으로 적은 일정에 없는 것

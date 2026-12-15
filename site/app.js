@@ -9591,9 +9591,24 @@ async function cat6HTML() {
   const TN = ["💼 보유 종목", "🏭 보유 종목의 산업", "⭐ 관심 종목", "🏭 관심 종목의 산업", "🤝 공동자산 종목", "🌐 그 외"];
   // 사용자 12/5 "관심·공동도 보유랑 합쳐서 · 중요도는 별 3개가 최고 · 가장 가까운 일정부터 · 보유/관심/공동/나머지는 구분 · 1년까지, 6개월~1년에 기회가 많을 것
   //   — 찾고 싶은 건 사람들이 관심 없어 주가에 반영 안 된 일정" → 묶음 꼬리표 + ★ 1~3 + 3개월 주가 (±5% 안 = 🤫 조용) · 날짜 순
-  const ymd = (d) => `${d.slice(2, 4)}/${+d.slice(5, 7)}/${+d.slice(8, 10)}`, isNew = (a) => a.add && a.add >= w0;
+  // 사용자 12/15 "봤던 걸 또 보고 또 보는 것 같다 — 새로 추가된 일정은 표시하고 강조" → 🆕 = 지난번 이 탭을 연 날 뒤에 들어온 일정 (처음이면 7일 · 브라우저마다 따로 기억)
+  let prevV = "";
+  try { const last = localStorage.getItem("cal_last") || "";
+    if (last && last < td) localStorage.setItem("cal_prev", last);
+    prevV = localStorage.getItem("cal_prev") || ""; localStorage.setItem("cal_last", td); } catch (_) {}
+  const ymd = (d) => `${d.slice(2, 4)}/${+d.slice(5, 7)}/${+d.slice(8, 10)}`, isNew = (a) => a.add && (prevV ? a.add > prevV : a.add >= w0);
   const nm = (a) => (a.code ? `<a href="#stock/${esc(a.code)}"><b>${esc(a.name)}</b></a>` : `<b>${esc(a.name)}</b>`);
   const star = calStar;
+  // 사용자 12/15 "항목도 중복되지 않게" → 같은 일 = timeline.yaml grp 가 같음 · 또는 같은 날 + 글 낱말 7개 넘게 반 넘게 겹침 (같은 날 실적 발표 여러 곳도) → 한 줄 + '같은 일: 다른 칸'
+  const wdS = (t) => new Set(t.replace(/\(.*?\)/g, " ").match(/[가-힣A-Za-z0-9]{2,}/g) || []);
+  const same = (a, b) => { if (a.grp && a.grp === b.grp) return true; if (a.d !== b.d) return false; if (a.t === b.t) return true;
+    const A = wdS(a.t), B = wdS(b.t), k = [...A].filter((w) => B.has(w)).length; return k >= 7 && k / Math.min(A.size, B.size) >= 0.5; };
+  const merge = (L) => { const out = [];
+    for (const a of [...L].sort((x, y) => tier(x) - tier(y) || star(y) - star(x))) { const m = out.find((b) => same(a, b));
+      if (m) { (m.also ||= []).push(a); m.imp = Math.max(star(m), star(a)); m.add = [m.add, a.add].filter(Boolean).sort().pop(); } else out.push({ ...a }); }
+    return out; };
+  const KY = (a) => `${a.code || a.name}|${a.t}`, ONK = new Set(A.filter((a) => a.s <= td && a.s >= w0 && !a.late).map(KY));  // 📣 = 진짜 6개월 앞 (늦게 넣은 줄은 🆕 가 대신)
+  const onNow = (a) => [a, ...(a.also || [])].some((x) => ONK.has(KY(x)));
   const stars = (s) => `<b style="color:#d03b3b;letter-spacing:-1px" title="중요도 ${s}/3">${"★".repeat(s)}</b><span style="color:var(--border);letter-spacing:-1px">${"★".repeat(3 - s)}</span>`;
   const GP = { 보유: ["💼 보유", "#d6e6ff", "#0f3a78"], 관심: ["⭐ 관심", "#fff0bd", "#5a4300"], 공동: ["🤝 공동", "#daf2d6", "#1b561b"], 공통: ["🌐 그 밖", "#e8e8e8", "#404040"] };
   const gp = (a) => { const k = tier(a), [t, bg, fg] = k === 1 ? ["🏭 보유 산업", GP.보유[1], GP.보유[2]] : k === 3 ? ["🏭 관심 산업", GP.관심[1], GP.관심[2]] : GP[a.g] || GP.공통; return `<span style="background:${bg};color:${fg};border-radius:6px;padding:0 5px;font-size:12px;font-weight:700;white-space:nowrap">${t}</span>`; };
@@ -9608,35 +9623,40 @@ async function cat6HTML() {
     if (i < 1) return ""; const C = s.close, b = C[i - 1], aft = (C[C.length - 1] / b - 1) * 100, pre = i > 20 ? (b / C[i - 21] - 1) * 100 : null;
     const tag = /^⭐/.test(a.k || "") && aft <= 0 ? ' <b style="color:var(--bad-ink)">🥱 기대 일정이 지났는데 주가 안 오름 — 끝물일 수도</b>' : /^⚠/.test(a.k || "") && aft >= 0 ? ' <b style="color:var(--good-ink)">🧐 걱정 일정이 지났는데 주가 안 빠짐 — 힌트일 수도</b>' : "";
     return `<div class="src" style="margin-left:1.4em">📈 주가 ${pre != null ? `일정 앞 1개월 <span class="${kcol(pre)}">${sg(pre, 0)}</span> → ` : ""}일정 뒤 <span class="${kcol(aft)}"><b>${sg(aft, 1)}</b></span> (일정 전날 종가 → 지금)${tag}</div>`; };
-  const head = (a, hot) => `${stars(star(a))} ${gp(a)} ${/^⚠/.test(a.k || "") ? "⚠ " : ""}${nm(a)} <span${hot ? ` style="${upHl(a)}"` : ""}>${upFix(a)} ${upDate(a.dl || ymd(a.d))} ${esc(a.t)}</span>${quiet(a)}${isNew(a) ? ' <span class="pill green" style="font-size:11px">🆕</span>' : ""}`;
+  const head = (a, hot) => `${isNew(a) ? `<b class="pill red" style="font-size:12px">🆕 새로 들어옴 ${+a.add.slice(5, 7)}/${+a.add.slice(8, 10)}</b> ` : ""}${onNow(a) ? '<b class="pill yellow" style="font-size:12px" title="일정 6개월 앞 — 이번 주에 알림이 뜬 줄">📣 6개월 앞 알림</b> ' : ""}${stars(star(a))} ${gp(a)} ${/^⚠/.test(a.k || "") ? "⚠ " : ""}${nm(a)}${a.also ? ` <span class="src">+ ${a.also.every((x) => x.t === a.t) ? "같은 날" : "같은 일"}: ${[...new Set(a.also.map((x) => x.name))].filter((x) => x !== a.name).map((x) => esc(x)).join(" · ")}</span>` : ""} <span${hot ? ` style="${upHl(a)}"` : ""}>${upFix(a)} ${upDate(a.dl || ymd(a.d))} ${esc(a.t)}</span>${quiet(a)}`;
+  const NEWBG = ";background:color-mix(in srgb, #ffd84d 28%, transparent);border-left:4px solid #d03b3b;padding:2px 6px;border-radius:6px";
   const srcH = (a) => `${a.src ? esc(a.src) : ""}${a.u ? ` · <a href="${esc(a.u)}" target="_blank" rel="noopener">원문</a>` : ""}`;
-  const row = (a, hot) => `<li style="margin:6px 0">${head(a, hot)}<div class="src">기준일 ${ymd(a.d0)} − 6개월 = 알림 ${ymd(a.al)}${a.late ? " · 🆕 새로 넣은 일정 (6개월 전 알림일은 이미 지남)" : ""}${a.src || a.u ? ` · ${srcH(a)}` : ""}</div></li>`;
-  const crow = (a) => `<li style="margin:6px 0">${head(a)}${a.src || a.u ? `<div class="src">${srcH(a)}</div>` : ""}</li>`;
+  const row = (a, hot) => `<li style="margin:6px 0${isNew(a) ? NEWBG : ""}">${head(a, hot)}<div class="src">기준일 ${ymd(a.d0)} − 6개월 = 알림 ${ymd(a.al)}${a.src || a.u ? ` · ${srcH(a)}` : ""}</div></li>`;
+  const crow = (a) => `<li style="margin:6px 0${isNew(a) ? NEWBG : ""}">${head(a)}${a.src || a.u ? `<div class="src">${srcH(a)}</div>` : ""}</li>`;
   const byDay = (a, b) => tier(a) - tier(b) || a.d.localeCompare(b.d) || star(b) - star(a);
-  const list = (L, f) => TN.map((h, t) => { const T = L.filter((a) => tier(a) === t), vis = T.filter((a) => star(a) >= (t ? 3 : 2)).slice(0, 6), rest = T.filter((a) => !vis.includes(a));
+  // 사용자 12/15 "별 3개 일정 우선으로" → 묶음 안 = 별 많은 것 → 가까운 날짜
+  const list = (L, f) => TN.map((h, t) => { const T = L.filter((a) => tier(a) === t).sort((a, b) => star(b) - star(a) || a.d.localeCompare(b.d)), vis = T.filter((a) => star(a) >= (t ? 3 : 2)).slice(0, 6), rest = T.filter((a) => !vis.includes(a));
     return T.length ? `<div style="margin-top:8px"><b>${h}</b> <span class="src">${T.length}개${!rest.length ? "" : vis.length ? ` · 중요한 ${vis.length}개 먼저` : " · 별 많은 일정 없음 — 접어 둠"}</span>${vis.length ? `<ul class="irl">${vis.map(f).join("")}</ul>` : ""}${rest.length ? `<details class="fvt"><summary class="src" style="cursor:pointer">나머지 ${rest.length}개 더 보기 (별이 적거나 더 먼 일정)</summary><ul class="irl">${rest.map(f).join("")}</ul></details>` : ""}</div>` : ""; }).join("");
-  const on = A.filter((a) => a.s <= td && a.s >= w0).sort(byDay), nx = A.filter((a) => a.s > td);
+  // 사용자 12/15 "위 내용과 너무 겹친다" → 이번 주 알림은 아래 일정 목록 줄에 📣 꼬리표로만 · 목록에 없는 줄(1년 넘게 남음·기간만 아는 것)만 따로
+  const CM = merge(C), CK = new Set([...C.map(KY), ...C.filter((a) => a.grp).map((a) => `grp:${a.grp}`)]);
+  const onAll = A.filter((a) => a.s <= td && a.s >= w0), on = merge(onAll.filter((a) => !CK.has(KY(a)) && !CK.has(`grp:${a.grp}`))).sort(byDay), nx = A.filter((a) => a.s > td);
   // 📅 앞으로 1년 (구글 캘린더·텔레그램 '일정 현모'·주 1회 뉴스 검색·리포트 일정 칸·실적 발표 예정일) — 1개월 안 · 1~6개월 · 6개월~1년 (기회 구간, 굵은 테두리)
   const dd = (a) => Math.round((Date.parse(a.d) - Date.parse(td)) / 864e5), cnt = (L) => [3, 2].map((s) => `${"★".repeat(s)} ${L.filter((a) => star(a) === s).length}`).join(" · ");
-  const HZ = [["🔜 1개월 안 — 곧 닥침", 0, 31, true], ["📆 1~6개월", 32, 183, false], ["🎯 6개월~1년 — 기회 구간 (아직 관심 밖일 때가 많음)", 184, 400, true]];
-  const calA = HZ.map(([h, lo, hi, open], i) => { const L = C.filter((a) => dd(a) >= lo && dd(a) <= hi).sort(byDay);
+  const HZ = [["🔜 1개월 안 — 곧 닥침", 0, 31, true], ["📆 1~6개월", 32, 183, true], ["🎯 6개월~1년 — 기회 구간 (아직 관심 밖일 때가 많음)", 184, 400, true]];  // 1~6개월도 펼쳐 둠 (사용자 12/15 "열어놔줘")
+  const calA = HZ.map(([h, lo, hi, open], i) => { const L = CM.filter((a) => dd(a) >= lo && dd(a) <= hi).sort(byDay);
     return L.length ? `<details class="fvt"${open ? " open" : ""} style="margin-top:8px${i === 2 ? ";border:2px solid #e0a800;border-radius:10px;padding:2px 8px 6px" : ""}"><summary class="chart-title"><b>${h}</b> <span class="src">${L.length}개 · ${cnt(L)} · 🤫 ${L.filter((a) => a.code && Math.abs(mv(a.code) ?? 99) < 5).length}${L.some(isNew) ? ` · 🆕 ${L.filter(isNew).length}` : ""}</span></summary>${list(L, crow)}</details>` : ""; });
   const calH = calA.slice(2).join("");  // 🔜 1개월 안 → 📆 1~6개월은 칸 맨 위 1·2번째로 (사용자 12/14 "곧 닥칠 일정을 젤 위에 · 1~6개월은 두 번째로")
-  const days = [...new Set(nx.map((a) => a.s))];
+  const days = [...new Set(nx.map((a) => a.s))], nNew = CM.filter(isNew).length + on.filter(isNew).length;
   // ✅ 막 끝난 일정 14일 (사용자 12/10 "일정이 끝나면 끝났다고 음영 처리해 주고 알림·언급") ← timeline.json done (feed.py done_rows) · 결과 = PC 매일 점검이 timeline.yaml res 에 적은 한 줄
   const D = (TL.done || []).filter((a) => a.d < td).sort((a, b) => tier(a) - tier(b) || b.d.localeCompare(a.d));
   const doneH = D.length ? `<details class="fvt" open style="margin-top:8px;padding:2px 10px 4px;border-radius:10px;background:color-mix(in srgb, var(--border) 40%, transparent)"><summary class="chart-title"><b>✅ 막 끝난 일정 ${D.length}개</b> <span class="src">지난 14일 · 회색 = 끝남 · 결과는 PC 매일 점검(17시)이 기사·공시로 찾아 적어요</span></summary><ul class="irl">${D.map((a) => `<li style="margin:6px 0"><span style="opacity:.6">✅ <b>끝남 · ${Math.round((Date.parse(td) - Date.parse(a.d)) / 864e5)}일 전</b> ${gp(a)} ${nm(a)} ${esc(a.dl || ymd(a.d))} ${esc(a.t)}</span><div style="margin-left:1.4em">${a.res ? `→ 결과: <b>${esc(a.res)}</b>` : `<span class="src">결과 확인 중</span>`}${a.u ? ` · <a class="src" href="${esc(a.u)}" target="_blank" rel="noopener">원문</a>` : ""}</div>${react(a)}</li>`).join("")}</ul></details>` : "";
-  return `<div class="card" style="margin-bottom:10px${on.length ? ";border:2px solid #e0a800" : ""}"><div class="chart-title"><b>⏰ 일정 — 이번 주 알림 · 앞으로 1년</b> <span class="src">💼 보유 → 🏭 보유 산업 → ⭐ 관심 → 🏭 관심 산업 → 🤝 공동 → 🌐 그 외 순서 · 묶음마다 중요한 것(보유 ★★ 넘게 · 나머지 ★★★) 6개 먼저, 나머지는 접음 · 묶음 안은 가까운 날짜부터 · ${on.length ? `이번 주 알림 ${on.length}개` : "이번 주 새 알림 없음"}${nx.length ? ` · 다음 알림 = ${ymd(nx[0].s)}` : ""}${D.length ? ` · ✅ 막 끝남 ${D.length}개` : ""}</span></div>
+  return `<div class="card" style="margin-bottom:10px${ONK.size ? ";border:2px solid #e0a800" : ""}"><div class="chart-title"><b>⏰ 일정 — 앞으로 1년</b> <span class="src">💼 보유 → 🏭 보유 산업 → ⭐ 관심 → 🏭 관심 산업 → 🤝 공동 → 🌐 그 외 순서 · 묶음마다 중요한 것(보유 ★★ 넘게 · 나머지 ★★★) 6개 먼저, 나머지는 접음 · 묶음 안은 <b>별 많은 것 → 가까운 날짜</b> · 같은 일은 한 줄로 · ${ONK.size ? `📣 이번 주 6개월 앞 알림 ${ONK.size}개 (줄에 꼬리표)` : "이번 주 6개월 앞 알림 없음"}${nx.length ? ` · 다음 알림 = ${ymd(nx[0].s)}` : ""}${D.length ? ` · ✅ 막 끝남 ${D.length}개` : ""}</span></div>
+    ${nNew ? `<div style="margin:6px 0;padding:6px 10px;border-radius:8px${NEWBG}"><b>🆕 ${prevV ? `지난번(${ymd(prevV)}) 이 탭을 본 뒤` : "최근 7일"} 새로 들어온 일정 ${nNew}개</b> <span class="src">아래 목록에서 노란 칸·빨간 🆕 꼬리표 · 다음에 열면 그때부터 들어온 것만 🆕</span></div>` : `<div class="src" style="margin:6px 0">🆕 ${prevV ? `지난번(${ymd(prevV)}) 본 뒤` : "최근 7일"} 새로 들어온 일정 없음</div>`}
     ${calA[0]}${calA[1]}
-    <div class="kidbox" style="margin:4px 0;font-size:13px">🐣 찾는 것 = <b>다가오는데 사람들이 관심이 없어 주가가 조용한 일정</b>. 주가는 일정보다 <b>6개월쯤 먼저</b> 움직인다고 보고, 일정 6개월 전에 '이번 주 알림'으로 띄워요. 그래서 <b>🎯 6개월~1년</b> 칸이 아직 덜 알려진 일정을 찾기 좋은 곳이에요.<br>
+    <div class="kidbox" style="margin:4px 0;font-size:13px">🐣 찾는 것 = <b>다가오는데 사람들이 관심이 없어 주가가 조용한 일정</b>. 주가는 일정보다 <b>6개월쯤 먼저</b> 움직인다고 보고, 일정 6개월 전이 되면 그 줄에 <b>📣 6개월 앞 알림</b> 꼬리표를 7일 동안 달아요. 그래서 <b>🎯 6개월~1년</b> 칸이 아직 덜 알려진 일정을 찾기 좋은 곳이에요.<br>
       <b style="color:#d03b3b">★★★</b> 중요도 (3개가 최고) · <b>주가 1·3·6개월·1년</b> = 일정이 주가에 이미 들어갔는지 보기 · <b>MDD</b> = 고점보다 지금 몇 % 아래 (−30% 넘으면 파랑) · <b>🤫 3개월 주가 ±5% 안</b> = 그동안 주가가 조용했다는 뜻 (일정이 좋다는 뜻은 아니에요) · 📌 날짜 확정 · ⏳ 예상(쯤)<br>
       ✅ 막 끝난 일정은 <b>일정 뒤 주가</b>도 봐요: ⚠ 걱정 일정이 지났는데 안 빠지면 <b>🧐 힌트일 수도</b>, ⭐ 기대 일정이 지났는데 안 오르면 <b>🥱 끝물일 수도</b></div>
     ${doneH}
-    ${N.length ? `<div style="margin-top:8px;padding:6px 10px 2px;border:2px dashed #e0a800;border-radius:10px"><b style="font-size:16px">🔎 뉴스에서 찾은 일정 ${N.length}개</b> <span class="src">내 종목 기사 속 앞으로의 일정 가운데 손으로 적은 일정(아래 목록)에 없던 것 · 기사에 적힌 날짜 그대로라 확인 전 · 맞으면 타임라인에 옮겨 적어요</span>${list(N.filter((a) => a.d >= td).sort(byDay), crow)}</div>` : ""}
-    ${on.length ? `<div style="margin-top:6px"><b>📣 이번 주 알림</b> <span class="src">6개월 앞으로 다가온 일정 · 7일 동안 떠 있어요</span>${list(on, (a) => row(a, true))}</div>` : ""}
+    ${N.length ? `<div style="margin-top:8px;padding:6px 10px 2px;border:2px dashed #e0a800;border-radius:10px"><b style="font-size:16px">🔎 뉴스에서 찾은 일정 ${N.length}개</b> <span class="src">내 종목 기사 속 앞으로의 일정 가운데 손으로 적은 일정(아래 목록)에 없던 것 · 기사에 적힌 날짜 그대로라 확인 전 · 맞으면 타임라인에 옮겨 적어요</span>${list(merge(N.filter((a) => a.d >= td)).sort(byDay), crow)}</div>` : ""}
+    ${on.length ? `<div style="margin-top:6px"><b>📣 이번 주 알림 — 아래 목록에 없는 것만</b> <span class="src">1년 넘게 남았거나 기간만 아는 일정 · 7일 동안 떠 있어요</span>${list(on, (a) => row(a, true))}</div>` : ""}
     ${nx.length ? `<details class="fvt"><summary class="chart-title">다음에 뜰 알림 ${nx.length}개 — 눌러서 보기</summary>${days.map((d) => `<div style="margin-top:8px"><b>${ymd(d)}에 뜸</b> <span class="src">${nx.filter((a) => a.s === d).length}개</span><ul class="irl">${nx.filter((a) => a.s === d).sort(byDay).map((a) => row(a)).join("")}</ul></div>`).join("")}</details>` : ""}
-    ${C.length ? `<div style="margin-top:12px;padding-top:8px;border-top:2px solid var(--border)"><b style="font-size:16px">📅 앞으로 1년 일정 ${C.length}개</b> <span class="src">${cnt(C)} · 🔜 1개월 안·📆 1~6개월은 이 칸 맨 위 · 가까운 날짜부터 · 기간만 아는 일정(⏳)은 그 기간 마지막 날 자리</span>${calH}</div>` : ""}
-    <div class="note src">일정은 종목 카드의 ⭐ 앞으로 일정과 같은 자료 (config/timeline.yaml) · 중요도 규칙: <b>★★★</b> = 재료·위험 가운데 돈(조 원·억 달러)·수주·계약·승인·양산·출시·착공·인수·규제·소송 같은 말이 있는 것 · <b>★★</b> = 다른 재료·위험 · <b>★</b> = 보통 일정 (실적 발표일 등) · 손으로 바꾼 별은 그대로 둠 · 🤫 = 우리 주가 자료 60거래일 변화 · 일정이 늦어지거나 바뀌면 알림도 같이 바뀌어요 · 사고팔 판단이 아니라 살펴볼 목록이에요</div></div>`;
+    ${C.length ? `<div style="margin-top:12px;padding-top:8px;border-top:2px solid var(--border)"><b style="font-size:16px">📅 앞으로 1년 일정 ${CM.length}개</b> <span class="src">${cnt(CM)} · 🔜 1개월 안·📆 1~6개월은 이 칸 맨 위 · 별 많은 것부터 · 기간만 아는 일정(⏳)은 그 기간 마지막 날 자리</span>${calH}</div>` : ""}
+    <div class="note src">일정은 종목 카드의 ⭐ 앞으로 일정과 같은 자료 (config/timeline.yaml) · 중요도: 줄마다 사람이 회사 크기에 비춰 매김 (12/15 다시 매김) — <b>★★★</b> = 결과가 실적·몸값을 크게 바꾸는 날 (큰 수주·계약·선정, 인수·합병 승인·종결, 판결·규제 결정, 조 원 단위 주주환원, 그 종목 이야기의 중심인 공장·제품, 지수 편입·큰 락업, 업종을 움직이는 숫자) · <b>★★</b> = 영향은 있지만 작거나 과정 (변론·법안 진행·일회성 비용·흐릿한 기대) · <b>★</b> = 보통 일정 (행사·실적 발표일·배당 지급일) · 별을 안 매긴 줄만 낱말 규칙 · 🤫 = 우리 주가 자료 60거래일 변화 · 일정이 늦어지거나 바뀌면 알림도 같이 바뀌어요 · 사고팔 판단이 아니라 살펴볼 목록이에요</div></div>`;
 }
 // 📅 월간 = 최근 4주 주간 글 모음 (사용자 12/3 "월간도 넣어줘") — 채널에 월간 글은 없어서 주간 글 4개를 모음: 한 달 누적 변화율이 아니라 '그 달에 한 주라도 기준 넘게 바뀐 회사'
 //   내 종목 줄만 우리 매일 기록의 1개월 변화 (카드 est 1개월, est_track.py) · 주간 글은 tg_reports.py 가 5개까지 보관
