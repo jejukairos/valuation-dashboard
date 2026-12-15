@@ -124,3 +124,18 @@ O: {own: [리얼티인컴, 리얼티 인컴], en: [Realty Income]}
 "041510": {own: [에스엠, SM엔터], not: [에스엠코어, 에스엠벡셀, 에스엠씨지, 에스엠라이프], rivals: [하이브, JYP, YG엔터], en: [SM Entertainment]}
 "035900": {own: [JYP], rivals: [하이브, SM엔터, YG엔터], en: [JYP Entertainment]}
 "213420": {own: [덕산네오룩스], rivals: [삼성SDI, 솔루스첨단소재, 피엔에이치테크, 유니버설디스플레이], en: [Duksan Neolux]}
+# 🏦 은행·증권 (사용자 12/15 관심 추가) — 미국 투자은행·은행 이름은 한국 기사에선 '그 회사 분석가 의견'(목표가·투자의견)으로 많이 나와서 not 으로 뺌
+"105560": {own: [KB금융, KB금융지주, KB국민은행], rivals: [신한금융, 하나금융, 우리금융], en: [KB Financial]}
+"055550": {own: [신한지주, 신한금융, 신한은행], rivals: [KB금융, 하나금융, 우리금융], en: [Shinhan Financial]}
+"086790": {own: [하나금융지주, 하나금융, 하나은행], rivals: [KB금융, 신한금융, 우리금융], en: [Hana Financial]}
+"316140": {own: [우리금융지주, 우리금융, 우리은행], rivals: [KB금융, 신한금융, 하나금융], en: [Woori Financial]}
+"006800": {own: [미래에셋증권], rivals: [한국투자증권, NH투자증권, 삼성증권, 키움증권], en: [Mirae Asset Securities]}
+"005940": {own: [NH투자증권], rivals: [미래에셋증권, 한국투자증권, 삼성증권], en: [NH Investment & Securities]}
+"071050": {own: [한국금융지주, 한국투자증권], not: [한국투자증권은, 한국투자증권에 따르면, 목표가, 목표주가], rivals: [미래에셋증권, NH투자증권, 삼성증권], en: [Korea Investment Holdings]}
+"016360": {own: [삼성증권], not: [삼성증권은, 삼성증권에 따르면, 목표가, 목표주가], rivals: [미래에셋증권, 한국투자증권, NH투자증권], en: [Samsung Securities]}
+JPM: {own: [JP모건, 제이피모건, JP모간], not: [목표가, 목표주가, 투자의견, 리포트, 보고서, 전망, 분석], rivals: [뱅크오브아메리카, 웰스파고, 씨티], en: [JPMorgan Chase]}
+BAC: {own: [뱅크오브아메리카, BofA], not: [목표가, 목표주가, 투자의견, 리포트, 설문, 전망], rivals: [JP모건, 웰스파고, 씨티], en: [Bank of America]}
+WFC: {own: [웰스파고], not: [목표가, 목표주가, 투자의견, 전망], rivals: [JP모건, 뱅크오브아메리카, 씨티], en: [Wells Fargo]}
+C: {own: [씨티그룹], not: [목표가, 목표주가, 투자의견, 전망], rivals: [JP모건, 뱅크오브아메리카, 웰스파고], en: [Citigroup]}
+MS: {own: [모건스탠리, 모간스탠리], not: [목표가, 목표주가, 투자의견, 리포트, 보고서, 전망, 분석, MSCI], rivals: [골드만삭스, JP모건], en: [Morgan Stanley]}
+GS: {own: [골드만삭스], not: [목표가, 목표주가, 투자의견, 리포트, 보고서, 전망, 분석], rivals: [모건스탠리, JP모건], en: [Goldman Sachs]}

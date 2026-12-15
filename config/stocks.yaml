@@ -209,7 +209,17 @@ watchlist:
   - {name: 대한항공, market: KR, code: "003490", industry: 항공, methods: [PBR, PER], fair_methods: [PBR]}
   - {name: LIG디펜스앤에어로스페이스, market: KR, code: "079550", industry: 방산, methods: [PER], sector: 방산}
   - {name: 한국항공우주, market: KR, code: "047810", industry: 방산, methods: [PER], sector: 방산}
-  - {name: 키움증권, market: KR, code: "039490", industry: 증권, methods: [PBR, PER], fair_methods: [PBR]}
+  # 🏦 은행 지주·증권 — 2026-12-15 사용자: "은행주 급락 → 가격과 가치의 괴리가 벌어지면 기회일 수도 · 은행 지주사 시총 순으로 관심 + 팔로우업 · 증권도 · 배당·배당성향·이익 유지가 중요" (한국·미국 둘 다)
+  #   12/15 시총 순 (KB 46.9조 · 신한 36.3조 · 하나 27.5조 · 우리 20.5조 / 미래에셋 12.4조 · NH 8.5조 · 한국금융 7.7조 · 삼성 6.7조 · 키움 5.8조) · 은행은 자본으로 보는 업종이라 적정가 = PBR · DIV = 배당수익률 밴드
+  - {name: KB금융, market: KR, code: "105560", industry: 은행, methods: [PBR, PER, DIV], fair_methods: [PBR]}
+  - {name: 신한지주, market: KR, code: "055550", industry: 은행, methods: [PBR, PER, DIV], fair_methods: [PBR]}
+  - {name: 하나금융지주, market: KR, code: "086790", industry: 은행, methods: [PBR, PER, DIV], fair_methods: [PBR]}
+  - {name: 우리금융지주, market: KR, code: "316140", industry: 은행, methods: [PBR, PER, DIV], fair_methods: [PBR]}
+  - {name: 미래에셋증권, market: KR, code: "006800", industry: 증권, methods: [PBR, PER, DIV], fair_methods: [PBR]}
+  - {name: NH투자증권, market: KR, code: "005940", industry: 증권, methods: [PBR, PER, DIV], fair_methods: [PBR]}
+  - {name: 한국금융지주, market: KR, code: "071050", industry: 증권, methods: [PBR, PER, DIV], fair_methods: [PBR]}
+  - {name: 삼성증권, market: KR, code: "016360", industry: 증권, methods: [PBR, PER, DIV], fair_methods: [PBR]}
+  - {name: 키움증권, market: KR, code: "039490", industry: 증권, methods: [PBR, PER, DIV], fair_methods: [PBR]}
   - {name: 두산에너빌리티, market: KR, code: "034020", industry: 원자력·전력기기, methods: [PER]}
   - {name: 현대건설, market: KR, code: "000720", industry: 건설·원전, methods: [PBR, PER], fair_methods: [PBR]}
   - {name: 씨어스, market: KR, code: "458870", industry: 의료기기, methods: [PER]}
@@ -310,6 +320,14 @@ watchlist:
   - {name: 스포티파이, market: US, code: SPOT, industry: 음악 스트리밍, methods: [PER], tag: "광고·음악 스트리밍 1위"}   # 실적은 유로 → us_stock.history 가 달러로 바꿈 · 야후에 지난 EPS 가 없어 PER 밴드는 못 그림
   - {name: 라이브네이션, market: US, code: LYV, industry: 공연, methods: [PER], tag: "콘서트 1위 (티켓마스터)"}
   - {name: 옴니콤, market: US, code: OMC, industry: 광고, methods: [PER], tag: "광고대행사 1위"}
+  # 🏦 미국 대형 은행·투자은행 — 2026-12-15 사용자 (위 한국 은행 지주·증권과 같은 요청, 전달 글: 사이버보안·AI 비용 · 연준 금리 · 금리차 축소로 급락) · 시총 순 (JPM 7,810억$ · BAC 3,054억$ · WFC 2,220억$ · C 1,760억$ / MS 2,508억$ · GS 2,245억$)
+  #   미국은 연도별 BPS 가 없어 PBR 밴드를 못 그림 → PER 로 적정가 · DIV + div_track = 야후 배당 내역 (배당 끊김·인상 추적)
+  - {name: JP모건, market: US, code: JPM, industry: 은행, methods: [PER, DIV], fair_methods: [PER], div_track: true, tag: "미국 은행 1위"}
+  - {name: 뱅크오브아메리카, market: US, code: BAC, industry: 은행, methods: [PER, DIV], fair_methods: [PER], div_track: true}
+  - {name: 웰스파고, market: US, code: WFC, industry: 은행, methods: [PER, DIV], fair_methods: [PER], div_track: true}
+  - {name: 씨티그룹, market: US, code: C, industry: 은행, methods: [PER, DIV], fair_methods: [PER], div_track: true}
+  - {name: 모건스탠리, market: US, code: MS, industry: 증권, methods: [PER, DIV], fair_methods: [PER], div_track: true, tag: "투자은행·자산관리"}
+  - {name: 골드만삭스, market: US, code: GS, industry: 증권, methods: [PER, DIV], fair_methods: [PER], div_track: true, tag: "투자은행 1위"}
 
 # ---------- 공동자산 — 🤝 공동자산 탭 ----------
 # 형식은 holdings 와 같아요 (예: - {name: 삼성전자, market: KR, code: "005930", industry: 반도체, methods: [PBR, PER], fair_methods: [PBR]})

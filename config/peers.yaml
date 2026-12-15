@@ -399,13 +399,33 @@ groups:
       - {name: 뱅시, market: EU, code: DG.PA}
       - {name: ACS, market: EU, code: ACS.MC}
 
-  - name: 💹 증권
-    holdings: ["039490"]
+  # 🏦 사용자 12/15 "은행 지주사 시총 순 관심 + 팔로우업 · 배당·배당성향·이익 유지" — 한국 4대 금융지주 + 기업은행 · 미국 대형 은행 4곳 · 유럽·일본 1곳씩
+  - name: 🏦 은행
+    holdings: ["105560", "055550", "086790", "316140", JPM, BAC, WFC, C]
+    why: 예금·대출 이자로 버는 은행 (한국은 은행을 거느린 금융지주) — 시가총액 순
     peers:
-      - {name: 키움증권, market: KR, code: "039490"}
+      - {name: KB금융, market: KR, code: "105560"}
+      - {name: 신한지주, market: KR, code: "055550"}
+      - {name: 하나금융지주, market: KR, code: "086790"}
+      - {name: 우리금융지주, market: KR, code: "316140"}
+      - {name: 기업은행, market: KR, code: "024110"}
+      - {name: JP모건, market: US, code: JPM}
+      - {name: 뱅크오브아메리카, market: US, code: BAC}
+      - {name: 웰스파고, market: US, code: WFC}
+      - {name: 씨티그룹, market: US, code: C}
+      - {name: HSBC, market: EU, code: HSBA.L}
+      - {name: 미쓰비시UFJ, market: JP, code: 8306.T}
+
+  - name: 💹 증권
+    holdings: ["039490", "006800", "005940", "071050", "016360", MS, GS]
+    peers:
       - {name: 미래에셋증권, market: KR, code: "006800"}
+      - {name: NH투자증권, market: KR, code: "005940"}
       - {name: 한국금융지주, market: KR, code: "071050"}
       - {name: 삼성증권, market: KR, code: "016360"}
+      - {name: 키움증권, market: KR, code: "039490"}
+      - {name: 모건스탠리, market: US, code: MS}
+      - {name: 골드만삭스, market: US, code: GS}
       - {name: 찰스슈왑, market: US, code: SCHW}
       - {name: 인터랙티브브로커스, market: US, code: IBKR}
       - {name: 로빈후드, market: US, code: HOOD}
