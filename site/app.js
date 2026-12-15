@@ -4744,9 +4744,17 @@ function xpItem(k) {
     ${k === "cosmetics" ? cosHeroHTML() : ""}<div class="card">${body}<div class="note src">${esc(K.hs)} · 1개월 = 채널 글 자동 (교보 음식료·화장품 · 다올 의료기기·화장품 · TRASS-BF) · 3개월~전체 = 관세청 월별 확정치 (다음 달 중순)</div></div>${extra}</section>`;
 }
 // 🏙 내 종목 시군구 수출 (사용자 11/16 "클래시스·파마리서치·실리콘투만 트래킹") ← exp_ten.json sgg (다올 '★ YYYY.M월 수출데이터 확정치' 글, 매달 15일쯤 자동)
-const SGG_W = { 클래시스: "강남구 미용 의료기기", 파마리서치: "강릉시 필러", 실리콘투: "성남시+강남구+중구 화장품" };
+// 사용자 12/15 "트래킹하고 싶은 건 화장품이랑 의료기기" → 미용 의료기기 세 지역 다 + 합계 (루트로닉 = 비상장 경쟁사, 원텍 = 관심 밖)
+const SGG_W = { 실리콘투: "성남시+강남구+중구 화장품", "미용 의료기기 3곳": "강남구+고양시+유성구 합계", 클래시스: "강남구 미용 의료기기", 루트로닉: "고양시 미용 의료기기 · 비상장", 원텍: "유성구 미용 의료기기", 파마리서치: "강릉시 필러" };
+const MED3 = ["클래시스", "루트로닉", "원텍"];
+function sgg3(x) {  // 세 곳 합 · 1년 전·지난달 값은 각 줄의 % 로 거꾸로 계산 → 합의 %
+  const R = MED3.map((c) => x.rows[c]);
+  if (R.some((r) => !r)) return x;
+  const s = (f) => R.reduce((a, r) => a + f(r), 0), now = s((r) => r[0]);
+  return { ...x, rows: { ...x.rows, "미용 의료기기 3곳": [now, (now / s((r) => r[0] / (1 + r[1] / 100)) - 1) * 100, (now / s((r) => r[0] / (1 + r[2] / 100)) - 1) * 100] } };
+}
 function sggHTML() {
-  const L = XT?.sgg || [];
+  const L = (XT?.sgg || []).map(sgg3);
   if (!L.length) return "";
   const last = L.at(-1), lab = L.map((x) => x.ym), cos = Object.keys(SGG_W), isNew = kDays(last.d) >= -1 && kDays(last.d) <= 7;
   const tbl = chgChart({ t: `${last.ym.slice(2, 4)}년 ${+last.ym.slice(5)}월 확정치`, qh: "지난달보다",
@@ -4754,7 +4762,7 @@ function sggHTML() {
   const ch = cos.map((c) => { const r = last.rows[c];
     return lineChart({ t: `${c} — ${SGG_W[c]}`, why: `막대 = 백만$${r ? ` · 예) ${n(r[0], 1)}백만$ = ${last.ym.slice(2, 4)}년 ${+last.ym.slice(5)}월` : ""}`, labels: lab, zero: true, tick: (i) => `${lab[i].slice(2, 4)}.${+lab[i].slice(5)}`,
       fl: (v) => n(v, 1), fr: (v) => `${n(v, 0)}%`, s: [{ n: "수출 (백만$)", v: L.map((x) => x.rows[c]?.[0] ?? null), bar: true, col: "var(--s1)" }, { n: "1년 전보다 %", v: L.map((x) => x.rows[c]?.[1] ?? null), right: true, col: "#e8692f" }] }); });
-  return `<section data-jump="🏙 내 종목 시군구" data-jname="🏙 내 종목 시군구 수출" style="margin-top:8px"><h2 style="border-bottom:2px solid var(--border);padding-bottom:4px">🏙 내 종목 시군구 수출 ${isNew ? `<span class="pill red">‼️ ${+last.ym.slice(5)}월 확정치 새로 나옴</span>` : ""}</h2>
+  return `<section data-jump="🏙 내 종목 시군구" data-jname="🏙 내 종목 시군구 수출" style="margin-top:8px"><h2 style="border-bottom:2px solid var(--border);padding-bottom:4px">🏙 시군구 수출 — 화장품·미용 의료기기 ${isNew ? `<span class="pill red">‼️ ${+last.ym.slice(5)}월 확정치 새로 나옴</span>` : ""}</h2>
     <div class="card">${tbl}<div class="qgrid">${ch.join("")}</div><div class="note src">${esc(last.src)} · <a href="${esc(last.u)}" target="_blank" rel="noopener">원문</a> · 시군구 수출 = 그 지역 회사들 합계라 회사 매출과 딱 맞진 않아요 (증권가가 회사 신호로 보는 칸) · 관세청 시군구 API 승인 전이라 다올 글로 채움</div></div></section>`;
 }
 // 🇰🇷 전체 수출입 (산업통상부 매달 1일 · exports.yaml kr_all — 사용자 12/1 "시장 예상치도 앞으로 · 나오면 계속 보내줄게") — 달마다 한 줄씩 쌓임
