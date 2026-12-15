@@ -129,8 +129,8 @@ def build(raw, day=None):
             y["srcs"].append(lab)
         if x.get("size"):
             y["mb"] = max(y["mb"], round(x["size"] / 1e6, 1))
-            if x["ch"] == "DOC_POOL" and "t.me/c/" in y["u"]:
-                y["u"] = f"https://t.me/DOC_POOL/{x['id']}"
+        if x.get("pdf") and (not y.get("pdf") or ("t.me/c/" in y["u"] and not x["ch"].startswith("c/"))):  # 링크 = PDF 가 붙은 글 (사용자 12/15 "보거나 내려받게") · 공개 채널 먼저
+            y["u"], y["pdf"] = f"https://t.me/{x['ch']}/{x['id']}", 1
         y["fn"] = y["fn"] or x.get("fn", "")
         y.setdefault("body", x["text"])
         chs[lab] = chs.get(lab, 0) + 1
@@ -145,7 +145,7 @@ def build(raw, day=None):
                     y.setdefault("tp", r.get("tp"))
                 else:
                     reps[fk(r.get("firm")) + "|" + nk(r["t"])] = {"co": st.get("name"), "t": re.sub(r"^[^(]*\(\w{6}\)\s*", "", r["t"]), "firm": r.get("firm", ""), "tp": int(r["tp"]) if r.get("tp") else None, "tp_prev": int(r["tp_prev"]) if r.get("tp_prev") else None,
-                                                                    "rating": r.get("rating", ""), "d": day, "u": r.get("u", ""), "srcs": ["한경"], "mb": 0, "fn": ""}
+                                                                    "rating": r.get("rating", ""), "d": day, "u": r.get("u", ""), "pdf": 1 if "downpdf" in (r.get("u") or "") else 0, "srcs": ["한경"], "mb": 0, "fn": ""}
                 chs["한경"] = chs.get("한경", 0) + 1
     except (OSError, ValueError):
         pass
@@ -172,7 +172,7 @@ def build(raw, day=None):
             g = "그 외"
         else:
             continue
-        G[g].append({k: y[k] for k in ("d", "co", "ind", "t", "firm", "who", "tp", "tp_prev", "rating", "u", "srcs", "mb") if y.get(k)}
+        G[g].append({k: y[k] for k in ("d", "co", "ind", "t", "firm", "who", "tp", "tp_prev", "rating", "u", "pdf", "srcs", "mb") if y.get(k)}
                     | ({"code": mine[0]} if mine else {}) | ({"tags": tags} if tags else {}) | ({"my": rel[:6]} if rel else {}))
     for L in G.values():
         L.sort(key=lambda z: (-len(z.get("tags", [])), z["d"]), reverse=False)
