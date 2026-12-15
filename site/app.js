@@ -6613,9 +6613,9 @@ function ySpark(ms, lab) {  // 오른쪽 작은 막대 12칸 (위 빨강 = 1년 
 }
 function trendRow(r, isNew) {
   const s = r.s, [ic, lab] = TR_L[s.k], spark = ySpark(Array.from({ length: 12 }, (_, i) => s.yoys(ymAdd(s.L, i - 11))), "최근 12개월 전년 대비");
-  const ch = trChg(s), big = Math.abs(ch) >= 10, chP = big ? ` <span class="pill ${ch > 0 ? "kup b5u" : "kdn b5d"}" style="font-weight:700">${ch > 0 ? "📈 빨라짐" : "📉 느려짐"} ${sg(ch, 0).replace("%", "%p")}</span>` : "";
+  const ch = trChg(s), big = Math.abs(ch) >= 10, chP = big ? ` <span class="pill ${ch > 0 ? "kup b5u" : "kdn b5d"}" style="font-weight:700">${ch > 0 ? "📈 빨라짐" : "📉 느려짐"}</span>` : "";  // %p 숫자는 뺌 (사용자 12/15 "%p 가 뭔지 모르겠다") — 앞 → 지금 두 숫자를 밑 줄에
   return `<details class="fvt" style="border-top:1px solid var(--border);padding:8px ${big ? "6px" : "0"}${big ? `;background:${ch > 0 ? "rgba(214,59,59,.08)" : "rgba(47,111,219,.09)"};border-left:4px solid ${ch > 0 ? "var(--bad-ink)" : "#2a5fb0"}` : ""}"><summary style="cursor:pointer">${spark}<b>${ic} ${esc(r.t)}</b>${chP}${r.pill || ""}${r.g ? ` <span class="src">${FG[r.g]}</span>` : ""}${isNew ? ` <span class="pill red">🆕 ${+r.day.slice(5, 7)}/${+r.day.slice(8)} 나옴</span>` : r.day ? ` <span class="src">· ${+r.day.slice(5, 7)}/${+r.day.slice(8)} 나옴</span>` : ""}
-    <div class="src" style="margin-top:2px">${s.L.slice(2, 4)}년 ${+s.L.slice(5)}월 <b>${n(s.v, r.d ?? trDec(s.v))}${esc(r.u)}</b> · 1년 전보다 <b class="${kcol(s.yoy)}">${sg(s.yoy)}</b> · 최근 3개월 <b class="${kcol(s.g3)}">${sg(s.g3)}</b>${s.g3p != null ? ` (그 앞 3개월 ${sg(s.g3p)})` : ""} → <b>${lab}</b></div></summary>
+    <div class="src" style="margin-top:2px">${s.L.slice(2, 4)}년 ${+s.L.slice(5)}월 <b>${n(s.v, r.d ?? trDec(s.v))}${esc(r.u)}</b> · 1년 전보다 <b class="${kcol(s.yoy)}">${sg(s.yoy)}</b></div><div class="src">3개월씩 묶어 1년 전보다: ${s.g3p != null ? `그 앞 3개월 ${sg(s.g3p)} → ` : ""}최근 3개월 <b class="${kcol(s.g3)}">${sg(s.g3)}</b> → <b>${lab}</b></div></summary>
     ${r.k === "in" ? tourDash() : ""}${trendChart(r)}${r.extra || ""}${r.long ? trendLong(r) : ""}<div class="note src">출처: ${esc(r.src)}${r.day ? ` · ${esc(r.day)} 나옴` : ""} · <a href="${r.go[0]}" ${r.go[1] === "expw" ? `onclick="GOTO='expw'"` : `data-kc="${esc(r.go[1])}"`}>자세한 그림 →</a></div></details>`;
 }
 async function trendBoardHTML(onlyNew = false) {  // (trendHTML 은 종목 상세의 다른 함수 — 이름 겹치지 않게) · onlyNew = 🌐 전체 탭: 최근 7일 새 숫자 줄만
@@ -6631,7 +6631,7 @@ async function trendBoardHTML(onlyNew = false) {  // (trendHTML 은 종목 상�
   if (onlyNew) return nw.length ? `<h3>📊 새로 나온 달별 숫자 <span class="src">최근 7일 · 📡 신호 탭 추세판에서 · 줄을 누르면 막대</span></h3><div class="card" style="margin-bottom:14px">${nw.map((r) => trendRow(r, true)).join("")}</div>` : "";
   if (!rows.length) return leadHTML(null, true) + bbHTML(null);
   return `<h3 style="margin-top:0">📊 데이터 추세판 <span class="src">달마다 나오는 숫자 ${rows.length}개 — 추세가 살았나, 꺾였나</span></h3><div class="card" style="margin-bottom:14px">
-    <div class="kidbox" style="margin-top:0">🐣 🟢 살아있음 ${cnt("g")}개 · 🟡 완만해짐 ${cnt("y")}개 · 🔴 꺾임 ${cnt("r")}개 · ${nw.length ? `🆕 최근 7일에 새로 나온 숫자 ${nw.length}개가 맨 위 (${nw.map((r) => esc(r.t)).join(", ")})` : "최근 7일에 새로 나온 숫자는 없어요"}. <b>흐름이 가장 크게 바뀐 숫자가 맨 위</b>예요 (최근 3개월 증가율과 그 앞 3개월의 차이 · 10%p 넘게 바뀌면 칸 색칠: <b class="kup b5u">📈 빨강 = 빨라짐</b> · <b class="kdn b5d">📉 파랑 = 느려짐</b>). 줄을 누르면 막대 그림이 열려요.</div>
+    <div class="kidbox" style="margin-top:0">🐣 🟢 살아있음 ${cnt("g")}개 · 🟡 완만해짐 ${cnt("y")}개 · 🔴 꺾임 ${cnt("r")}개 · ${nw.length ? `🆕 최근 7일에 새로 나온 숫자 ${nw.length}개가 맨 위 (${nw.map((r) => esc(r.t)).join(", ")})` : "최근 7일에 새로 나온 숫자는 없어요"}. <b>흐름이 가장 크게 바뀐 숫자가 맨 위</b>예요 (3개월씩 묶어 1년 전보다 몇 % 늘었나를 바로 앞 3개월과 비교 — 예: <b class="kup b5u">📈 +20% → +35%</b> 처럼 10 넘게 커지면 빨강 · <b class="kdn b5d">📉 +98% → 0%</b> 처럼 10 넘게 작아지면 파랑). 줄을 누르면 막대 그림이 열려요.</div>
     <div class="src" style="text-align:right;margin:4px 0">오른쪽 작은 막대 = <b>최근 12개월, 달마다 1년 전 같은 달보다 얼마나 늘었나</b> · <b class="kup">위 빨강 = 늘음</b> · <b class="kdn">아래 파랑 = 줄음</b> · 맨 오른쪽이 가장 최근 달 · 막대가 점점 낮아지면 힘이 빠지는 중</div>
     ${rows.map((r) => trendRow(r, isNew(r))).join("")}
     <div class="note src">신호 규칙: 최근 3개월을 더한 값이 1년 전 같은 3개월보다 얼마나 늘었는지(A)와, 그 앞 3개월은 얼마나 늘었었는지(B)를 봐요. A 가 0 아래 = 🔴 꺾임 · A 가 B 보다 눈에 띄게 낮아짐(5%p 넘게, 그리고 B 의 20% 넘게) = 🟡 완만해짐 · 그 밖 = 🟢 살아있음.
@@ -6658,24 +6658,29 @@ async function xpFlashHTML() {
   const row = (r) => {
     const K = EXPW_K[r.k], run = r.M.how === "run", big = Math.abs(r.ch) >= 10, dy = (p, base) => ((1 + p / 100) * base / r.D.this - 1) * 100;
     const flow = r.S.slice(0, 3).reverse().map((t) => `${esc(t.p.replace(" 한 달", ""))} ${sg(t[r.k][r.c][1], 0)}`).join(" → ");
-    // 사용자 12/14 "1년 전·1개월 전만 비교 — 3개월(분기)·6개월 전도" → 같은 기간(1~10일·1~20일·한 달) 금액끼리 · 잠정 기록이 26년 7월부터라 없으면 '기록 없음'
+    // 사용자 12/15 "글자가 조잡하고 이해하기 어렵다 — 직관적이고 쉽게" → 결론 한 줄 + 작은 표 (잠정·확정 × 1년·지난달·3개월·6개월 전보다, 12/14 요청 칸 그대로) · 흐름·하루 평균은 누르면
     const vAt = (dm) => { const [Y, Mo] = r.M.ym.split("-").map(Number), t = new Date(Y, Mo - 1 - dm, 1), ym = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}`;
       const z = xTen().find((u) => u.ym === ym && u.how === r.M.how && (u.upto === r.M.upto || (u.upto >= 28 && r.M.upto >= 28)) && u[r.k]?.[r.c]?.[0] != null); return z ? z[r.k][r.c][0] : null; };
-    const qq = r.v == null ? "" : [[3, "3개월 전"], [6, "6개월 전"]].map(([dm, t]) => { const b = vAt(dm), p = b ? (r.v / b - 1) * 100 : null; return p == null ? "" : `${t} 같은 기간보다 <b class="${kcol(p)}">${sg(p, 0)}</b>`; }).filter(Boolean).join(" · ");
-    // 잠정 기록이 짧아 3·6개월 전 같은 기간이 없을 때가 많아서 → 관세청 한 달 확정치로 1·3·6개월·1년 전 달과 나란히 (같은 길이끼리)
-    const ms = K.s?.()?.[K.m], mk = ms ? Object.keys(ms).sort() : [], last = mk.at(-1), atM = (dm) => { const [Y, Mo] = last.split("-").map(Number), t = new Date(Y, Mo - 1 - dm, 1); return ms[`${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}`]; };
-    const mon = last && ms[last] ? `<div class="src">한 달 확정 (관세청) ${+last.slice(5)}월 ${K.m === "전체" ? "" : `${esc(K.m.replace(/\s*\(.*\)$/, ""))} `}<b>${esc(wonize(usd(ms[last])))}</b> · ${[[1, "1개월"], [3, "3개월"], [6, "6개월"], [12, "1년"]].map(([dm, t]) => { const b = atM(dm), p = b ? (ms[last] / b - 1) * 100 : null; return `${t} 전 달보다 ${p == null ? "–" : `<b class="${kcol(p)}">${sg(p, 0)}</b>`}`; }).join(" · ")}</div>` : "";
-    const chP = big ? ` <span class="pill ${r.ch > 0 ? "kup b5u" : "kdn b5d"}" style="font-weight:700">${r.ch > 0 ? "📈 빨라짐" : "📉 느려짐"} ${sg(r.ch, 0).replace("%", "%p")}</span>` : "";
+    const ms = K.s?.()?.[K.m], last = ms ? Object.keys(ms).sort().at(-1) : null, atM = (dm) => { const [Y, Mo] = last.split("-").map(Number), t = new Date(Y, Mo - 1 - dm, 1); return ms[`${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}`]; };
+    const vs = (a, b) => (a != null && b ? (a / b - 1) * 100 : null), cell = (p) => `<td>${p == null ? '<span class="src">–</span>' : `<b class="${kcol(p)}">${sg(p, 0)}</b>`}</td>`;
+    const P0 = r.P ? r.P[r.k][r.c][1] : null;
+    const say = P0 == null ? "" : !big ? (r.y >= 0 ? "➖ 지난번과 비슷하게 늘었어요" : "➖ 지난번과 비슷하게 줄었어요")
+      : r.ch > 0 ? (r.y > 0 ? "📈 지난번보다 더 빨리 늘었어요" : "📈 아직 줄었지만 지난번보다 나아졌어요") : r.y > 0 ? "📉 늘긴 했지만 지난번보다 덜 늘었어요" : "📉 줄었고, 지난번보다 더 나빠졌어요";
+    const nm = (s) => (s === "전체" ? "" : ` · ${esc(s.replace(/\s*\(.*\)$/, ""))}`);
+    const tb = `<div class="tbl-wrap"><table class="compact" style="width:auto;margin-top:4px;font-size:13px"><thead><tr><th style="text-align:left">언제 숫자</th><th>1년 전보다</th><th>지난달보다</th><th>3개월 전보다</th><th>6개월 전보다</th></tr></thead><tbody>
+      <tr><td style="text-align:left">${esc(r.M.p)} 잠정${nm(r.c)}${r.v == null ? "" : `<br><span class="src">${esc(wonize(usd(r.v)))}${run ? " · 한 달로 늘린 값" : ""}</span>`}</td>${cell(r.y)}${cell(r.m)}${cell(vs(r.v, vAt(3)))}${cell(vs(r.v, vAt(6)))}</tr>
+      ${last && ms[last] ? `<tr><td style="text-align:left">${+last.slice(5)}월 한 달 확정${nm(K.m)}<br><span class="src">${esc(wonize(usd(ms[last])))} · 관세청</span></td>${[12, 1, 3, 6].map((dm) => cell(vs(ms[last], atM(dm)))).join("")}</tr>` : ""}</tbody></table></div>`;
     return `<details class="fvt" style="border-top:1px solid var(--border);padding:8px ${big ? "6px" : "0"}${big ? `;background:${r.ch > 0 ? "rgba(214,59,59,.08)" : "rgba(47,111,219,.09)"};border-left:4px solid ${r.ch > 0 ? "var(--bad-ink)" : "#2a5fb0"}` : ""}">
-      <summary style="cursor:pointer">${ySpark(r.S.slice(0, 12).reverse().map((t) => t[r.k][r.c][1]), "지난 잠정 발표들의 1년 전보다 %")}<b>${esc(K.t)}</b>${chP}${r.g ? ` <span class="src">${FG[r.g]}</span>` : ""}${r.isNew ? ` <span class="pill red">🆕 ${+r.d.slice(5, 7)}/${+r.d.slice(8)} 나옴</span>` : ` <span class="src">· ${+r.d.slice(5, 7)}/${+r.d.slice(8)} 나옴</span>`}
-      <div class="src" style="margin-top:2px">${esc(r.M.p)} ${r.c === "전체" ? "" : `${esc(r.c)} `}${r.v == null ? "" : `<b>${esc(wonize(usd(r.v)))}</b>${run ? " (한 달로 늘린 값)" : ""} · `}1년 전보다 <b class="${kcol(r.y)}">${sg(r.y, 0)}</b> · 지난달${/1~/.test(r.M.p) && !run ? " 같은 기간" : ""}보다 <b class="${kcol(r.m)}">${sg(r.m, 0)}</b>${qq ? ` · ${qq}` : ""}${r.D ? ` · 하루 평균으로 1년 전 <b class="${kcol(dy(r.y, r.D.ly))}">${sg(dy(r.y, r.D.ly), 0)}</b> · 지난달 <b class="${kcol(dy(r.m, r.D.prev))}">${sg(dy(r.m, r.D.prev), 0)}</b> (영업일 ${r.D.this}일)` : ""}</div>
-      ${r.P ? `<div class="src">흐름 (1년 전보다): ${flow}</div>` : ""}${mon}</summary>
+      <summary style="cursor:pointer">${ySpark(r.S.slice(0, 12).reverse().map((t) => t[r.k][r.c][1]), "지난 잠정 발표들의 1년 전보다 %")}<b>${esc(K.t)}</b>${r.g ? ` <span class="src">${FG[r.g]}</span>` : ""}${r.isNew ? ` <span class="pill red">🆕 ${+r.d.slice(5, 7)}/${+r.d.slice(8)} 나옴</span>` : ` <span class="src">· ${+r.d.slice(5, 7)}/${+r.d.slice(8)} 나옴</span>`}
+      <div style="margin-top:3px;font-size:15px">1년 전보다 <b class="${kcol(r.y)}" style="font-size:17px">${sg(r.y, 0)}</b>${P0 == null ? "" : ` <span class="src">(지난번 ${sg(P0, 0)})</span> · <b class="${big ? (r.ch > 0 ? "kup" : "kdn") : ""}">${say}</b>`}</div>
+      ${tb}</summary>
+      ${r.P ? `<div class="note src">최근 3번 발표 (1년 전보다): ${flow}</div>` : ""}${r.D ? `<div class="note src">영업일 ${r.D.this}일 · 하루 평균으로 맞추면 1년 전보다 <b class="${kcol(dy(r.y, r.D.ly))}">${sg(dy(r.y, r.D.ly), 0)}</b> · 지난달보다 <b class="${kcol(dy(r.m, r.D.prev))}">${sg(dy(r.m, r.D.prev), 0)}</b></div>` : ""}
       <div class="qgrid">${r.k === "tech" ? `<div style="grid-column:1/-1">${skSemiHTML()}</div>` : ""}${xpTen(r.k, true)}</div>
       <div class="note src">출처: ${esc(r.M.who)} 텔레그램 (자동) · <a href="#exports" data-kc="xp-${r.k}">📦 수출입 탭에서 3개월~전체 월별 그림 →</a></div></details>`;
   };
   const nw = rows.filter((r) => r.isNew);
   return `<h3 style="margin-top:0">⚡ 수출 속보 <span class="src">10일·20일·한 달 잠정 ${rows.length}개 — 바로 전 발표보다 빨라졌나, 느려졌나</span></h3><div class="card" style="margin-bottom:14px">
-    <div class="kidbox" style="margin-top:0">🐣 관세청 잠정 수출은 매달 <b>11일(1~10일) · 21일(1~20일) · 1일(지난달 한 달)</b>에 나와요. 줄마다 '1년 전보다 몇 %'가 <b>같은 채널의 바로 전 발표보다</b> 10%p 넘게 오르면 <b class="kup b5u">📈 빨라짐</b>, 내리면 <b class="kdn b5d">📉 느려짐</b>으로 칠해요. ${nw.length ? `🆕 최근 7일 새 숫자: ${nw.map((r) => esc(EXPW_K[r.k].t.replace(/ 수출$/, ""))).join(" · ")}` : "최근 7일에 새로 나온 숫자는 없어요"}. 줄을 누르면 그림이 열려요.</div>
+    <div class="kidbox" style="margin-top:0">🐣 관세청 잠정 수출은 매달 <b>11일(1~10일) · 21일(1~20일) · 1일(지난달 한 달)</b>에 나와요. 줄마다 <b>맨 위 한 줄이 결론</b>이에요 — 1년 전보다 몇 % 늘었는지, 그리고 지난번 발표보다 <b class="kup">📈 더 빨리</b> 늘었나 <b class="kdn">📉 덜</b> 늘었나 (예: 지난번 +32% → 이번 +13% 처럼 10 넘게 바뀌면 색칠). 그 밑 작은 표는 <b>같은 길이 기간끼리</b> 1년 전·지난달·3개월·6개월 전과 비교한 거예요. ${nw.length ? `🆕 최근 7일 새 숫자: ${nw.map((r) => esc(EXPW_K[r.k].t.replace(/ 수출$/, ""))).join(" · ")}` : "최근 7일에 새로 나온 숫자는 없어요"}. 줄을 누르면 그림·하루 평균이 열려요.</div>
     <div class="src" style="text-align:right;margin:4px 0">오른쪽 작은 막대 = <b>지난 잠정 발표 12번</b>의 1년 전보다 % (10일·20일·한 달 차례) · 맨 오른쪽이 이번</div>
     ${rows.map(row).join("")}
     <div class="note src">10일 숫자는 영업일이 하루만 달라도 크게 흔들려서, 영업일수가 적힌 글(교보)은 하루 평균으로도 맞춰 봐요 · 1~10일 → 1~20일 → 한 달은 기간이 달라 흐름만 봐요 · 다올 의료기기는 1~10일을 한 달로 늘린 값 · 한 달 확정치는 다음 달 중순 관세청 숫자로 바뀌어요 (📊 데이터 추세판) · 사고팔라는 신호가 아님</div></div>`;
