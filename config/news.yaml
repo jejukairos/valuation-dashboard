@@ -46,20 +46,21 @@
 "023530": {own: [롯데쇼핑, 롯데백화점, 롯데마트], rivals: [신세계, 현대백화점, 쿠팡], en: [Lotte Shopping]}
 "005380": {own: [현대차, 현대자동차], rivals: [도요타, 폭스바겐, BYD, GM], en: [Hyundai Motor]}
 "000270": {own: [기아], rivals: [도요타, 폭스바겐, BYD], en: [Kia]}
-"005930": {own: [삼성전자], rivals: [마이크론, TSMC, CXMT], en: [Samsung Electronics]}
-"000660": {own: [SK하이닉스], rivals: [마이크론, 키옥시아, CXMT, 샌디스크], en: [SK Hynix]}
+# 🏢 room = 회사 뉴스룸 공개 RSS (사용자 12/16 "뉴스룸에 중요한 게 있으면 꼭 언급") — MS(news.microsoft.com)·테슬라·마이크론 IR 은 403 으로 막혀 뺌 (우회 안 함)
+"005930": {own: [삼성전자], rivals: [마이크론, TSMC, CXMT], en: [Samsung Electronics], room: ["https://news.samsung.com/kr/feed"]}
+"000660": {own: [SK하이닉스], rivals: [마이크론, 키옥시아, CXMT, 샌디스크], en: [SK Hynix], room: ["https://news.skhynix.co.kr/feed/"]}
 "035420": {own: [네이버, NAVER], rivals: [카카오, 쿠팡], en: [Naver]}
 "036620": {own: [감성코퍼레이션, 스노우피크], rivals: [F&F, 더네이쳐홀딩스, 영원무역]}
-META: {own: [메타, 저커버그], not: [메타버스], rivals: [틱톡, 오픈AI, 스냅], en: [Meta Platforms, Zuckerberg]}
+META: {own: [메타, 저커버그], not: [메타버스], rivals: [틱톡, 오픈AI, 스냅], en: [Meta Platforms, Zuckerberg], room: ["https://about.fb.com/feed/"]}
 GOOG:
-  {own: [구글, 알파벳], rivals: [오픈AI, 퍼플렉시티, 앤트로픽], en: [Alphabet, Google],
+  {own: [구글, 알파벳], rivals: [오픈AI, 퍼플렉시티, 앤트로픽], en: [Alphabet, Google], room: ["https://blog.google/rss/"],
    issues: [{d: "10/29", t: "3분기 발표 뒤 주가 12% 넘게 하락 — 클라우드는 고성장인데 검색 매출 둔화·기대 미달, 설비투자 급증으로 FCF 악화 (사용자 전달 요약)"},
             {d: "10/28", t: "올해 전 세계 채권 발행 기업 2위 (1위 아마존, 블룸버그 집계)", u: "https://www.sedaily.com/article/20107820"}]}
 MSFT:
   {own: [마이크로소프트], rivals: [아마존 AWS, 오라클, 구글 클라우드], en: [Microsoft],
    issues: [{d: "10/29", t: "9년 만에 미국 회사채 발행 — 최소 250억$, 주문 1,150억$+ · 설비투자 등에 씀", u: "https://en.sedaily.com/international/2026/10/30/microsoft-taps-bond-market-first-time-in-9-years-raising-25"},
             {d: "10/28", t: "FY27 1분기: 애저 +48%, 26년 CapEx 1,750억 → 1,700억$ 하향 (외부 용량 인도 지연으로 내년 이연)"}]}
-NVDA: {own: [엔비디아, 젠슨 황], rivals: [AMD, 브로드컴, 구글 TPU], en: [Nvidia]}
+NVDA: {own: [엔비디아, 젠슨 황], rivals: [AMD, 브로드컴, 구글 TPU], en: [Nvidia], room: ["https://nvidianews.nvidia.com/releases.xml"]}
 TSLA: {own: [테슬라], rivals: [BYD, 웨이모, 리비안], en: [Tesla]}
 AAPL: {own: [애플, 아이폰], not: [애플망고], rivals: [삼성 갤럭시, 화웨이, 샤오미], en: [Apple, iPhone]}
 MU: {own: [마이크론], rivals: [SK하이닉스, 삼성전자 메모리], en: [Micron]}

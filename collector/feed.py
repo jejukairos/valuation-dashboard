@@ -440,6 +440,10 @@ def timeline(today=None):
             put(code, {"d": d, "k": f"📢 {k}", "t": x[0] + (f" 외 {len(x) - 1}건" if len(x) > 1 else ""), "x": x if len(x) > 1 else None,
                        "u": fl[0].get("u"), "bad": int("bad" in lv), "good": int("good" in lv and "bad" not in lv)})
     news = {str(s["code"]): s for s in _j("news").get("stocks") or []}
+    for code, st in news.items():  # 🏢 회사 뉴스룸 ⭐ 글 (사용자 12/16 "뉴스룸에 중요한 게 있으면 꼭 언급")
+        for x in st.get("room") or []:
+            if x.get("imp") and x["d"][:10] >= cut and code in S:
+                put(code, {"d": x["d"][:10], "k": "🏢 뉴스룸", "t": x["t"], "u": x["u"]})
     for code, st in news.items():
         for i in st.get("issues") or []:  # 📰 핵심 이슈 (사용자 전달·손으로 고정한 줄) — 날짜가 '10/3' 꼴
             m = re.fullmatch(r"(\d{1,2})/(\d{1,2})", i.get("d", ""))

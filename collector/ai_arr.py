@@ -55,6 +55,13 @@ def parse(t, d_post):
         out.append(("px", ymd(m.groups()[:3]), {"d": ymd(m.groups()[:3]), "v": f(m[4]), "wow": f(m[5])}))
     if "Token Expenditure Index" in t and (m := re.search(DAY + r"[\s|-]*WoW\s*([+-][\d.]+)%", t)):
         out.append(("spend", ymd(m.groups()[:3]), {"d": ymd(m.groups()[:3]), "wow": f(m[4])}))
+    # 🏦 12/16 사용자 "무료로 푸는 것 다 최신화": 빅테크·네오클라우드 회사채 신용스프레드 평균 (AI 자금줄 경고 지표)
+    if (m := re.search(r"(하이퍼스케일러 4사|네오클라우드·DC 7개) 평균 × SOX.*?신용 (\d{4}-\d{2}-\d{2}).*?평균 신용스프레드:\s*([\d.]+)\s*bp(?:.*?최초 관측 대비:\s*([+-][\d.]+)\s*bp)?", t, re.S)):
+        g = "하이퍼스케일러" if m[1].startswith("하이퍼") else "네오클라우드"
+        out.append(("cred", f"{m[2]}|{g}", {"d": m[2], "g": g, "v": f(m[3]), **({"dv": f(m[4])} if m[4] else {})}))
+    # 🔍 제미나이 지출 비중 (기업 결제 · 개발자 API) — 알파벳
+    if (m := re.search(DAY + r".{0,40}?Gemini.{0,30}?기업 결제(?: 지출 비중)?:\s*([\d.]+)%.{0,10}?개발자 API(?: 지출 비중)?:\s*([\d.]+)%", t, re.S)):
+        out.append(("gem", ymd(m.groups()[:3]), {"d": ymd(m.groups()[:3]), "ent": f(m[4]), "api": f(m[5])}))
     return out
 
 
@@ -93,6 +100,17 @@ def card(H):
     if P or S:
         L.append("💲 " + " · ".join(([f"토큰 단가 지수 {P[-1]['v']:g} (전주 {P[-1]['wow']:+g}%, {P[-1]['d'][5:].replace('-', '/')})"] if P else [])
                                     + ([f"LLM 토큰 지출 지수 전주 대비 {S[-1]['wow']:+g}% ({S[-1]['d'][5:].replace('-', '/')})"] if S else [])))
+    for g in ("하이퍼스케일러", "네오클라우드"):  # 🏦 회사채 신용스프레드 평균 — 넓어질수록 돈 빌리기 어려움
+        C = sorted((x for x in H.get("cred", {}).values() if x["g"] == g), key=lambda x: x["d"])
+        if C:
+            c, p = C[-1], (C[-2] if len(C) > 1 else None)
+            L.append(f"🏦 {g}{' 4사' if g.startswith('하이퍼') else '·DC 7곳'} 회사채 신용스프레드 평균 {c['v']:g}bp ({c['d'][5:].replace('-', '/')})"
+                     + (f" · 앞 글 {p['v']:g}bp ({p['d'][5:].replace('-', '/')}) → 지금 {c['v']:g}bp" if p else "") + (f" · 처음 잰 날보다 {c['dv']:+g}bp" if "dv" in c else "")
+                     + " — 넓어질수록 돈 빌리기 어려움 (🏭 AI 자금줄 경고 지표)")
+    E = sorted(H.get("gem", {}).values(), key=lambda x: x["d"])
+    if E:
+        e = E[-1]
+        L.append(f"🔍 제미나이 지출 비중 ({e['d'][5:].replace('-', '/')} 주): 기업 결제 {e['ent']:g}% · 개발자 API {e['api']:g}%" + (f" (앞 주 {E[-2]['ent']:g}% · {E[-2]['api']:g}%)" if len(E) > 1 else "") + " — 💼 알파벳")
     L.append("⚠ 나쁜양파 자체 모형 추정이라 회사 공식 숫자가 아니에요 (모형에 WSJ 같은 보도 숫자도 들어가 완전히 따로 잰 값은 아님) · 토큰은 OpenRouter 를 거친 양만이라 크기보다 방향으로 · 사고팔라는 신호가 아님")
     charts = []
     ds = sorted({x["d"] for x in A})[-40:]
@@ -122,11 +140,11 @@ def card(H):
 
 def collect():
     H = read_json(CACHE / "ai_arr.json", {}) or {}
-    for k in ("arr", "tok", "agents", "px", "spend"):
+    for k in ("arr", "tok", "agents", "px", "spend", "cred", "gem"):
         H.setdefault(k, {})
     cut, n = (now_kst() - pd.Timedelta(days=60)).strftime("%Y-%m-%d"), 0
-    for q in ("", "ARR", "Token Usage", "Expenditure", "토큰"):  # 채널 검색은 글 낱말로만 걸려서 글 종류마다 따로
-        for x in search(CH, q, cut):
+    for q in ("", "ARR", "Token Usage", "Expenditure", "토큰", "신용스프레드", "Gemini"):  # 채널 검색은 글 낱말로만 걸려서 글 종류마다 따로
+        for x in sorted(search(CH, q, cut), key=lambda x: x["id"]):  # 같은 날 숫자를 고친 글이 또 오면 뒤 글이 이김 (제미나이 11/28 18.09 → 16.45)
             for kind, key, v in parse(x["text"], x["d"]):
                 v["u"] = f"https://t.me/{x['id']}"
                 n += key not in H[kind]
@@ -149,8 +167,15 @@ def _test():
     assert parse("26년 12월 4일 토큰 단가 지수: 32.62 전주 대비: +0.60%", "2026-12-11")[0][2] == {"d": "2026-12-04", "v": 32.62, "wow": 0.6}
     assert parse("LLM Token Expenditure Index\n26년 12월 12일\n\n- WoW +21.09%", "2026-12-14")[0][2] == {"d": "2026-12-12", "wow": 21.09}
     assert parse("1월 2일 토큰 글 (12/28 주)", "2027-01-02") == [] and parse("AI 에이전트 주간 토큰 (OpenRouter, 12/27 주)\nClaude Code 21조 (+5%)", "2027-01-02")[0][1] == "2026-12-27"
+    cr = parse("하이퍼스케일러 4사 평균 × SOX\nSOX 2026-12-09 · 신용 2026-12-08\n\n평균 신용스프레드: 51.12 bp\n최초 관측 대비: +16.50 bp\nhttps://badonion.co.kr/credit", "2026-12-11")
+    assert cr == [("cred", "2026-12-08|하이퍼스케일러", {"d": "2026-12-08", "g": "하이퍼스케일러", "v": 51.12, "dv": 16.5})], cr
+    assert parse("네오클라우드·DC 7개 평균 × SOX SOX 2026-12-08 · 신용 2026-12-07  평균 신용스프레드: 388.13 bp 최초 관측 대비: +134.90 bp", "2026-12-10")[0][2]["v"] == 388.13
+    assert parse("네오클라우드·DC 7개 평균 × SOX\nSOX 2026-12-14 · 신용 2026-12-11", "2026-12-15") == []  # 숫자 없는 그림 글
+    assert parse("😎26년 11월 28일\nGemini 기업 결제: 2.31% · 개발자 API: 16.45%", "2026-12-13")[0][2] == {"d": "2026-11-28", "ent": 2.31, "api": 16.45}
+    assert parse("😎 26년 12월 5일 Google · Gemini\n\n기업 결제 지출 비중: 2.50%\n개발자 API 지출 비중: 11.64%", "2026-12-15")[0][2] == {"d": "2026-12-05", "ent": 2.5, "api": 11.64}
     c = card({"arr": {"a": {"d": "2026-12-13", "co": "합산", "v": 164.12}, "b": {"d": "2026-12-14", "co": "합산", "v": 164.49, "g4": 9.44}},
-              "tok": {}, "agents": {}, "px": {}, "spend": {}})
+              "tok": {}, "agents": {}, "px": {}, "spend": {}, "cred": {"x": cr[0][2]}, "gem": {}})
+    assert any("51.12bp" in x for x in c["lines"]), c["lines"]
     assert c["charts"][0]["lines"][0] == {"n": "합산", "v": [1641, 1645]} and "164.49B$" in c["lines"][0], c
     print("ok")
 

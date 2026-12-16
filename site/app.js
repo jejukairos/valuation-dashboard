@@ -2894,7 +2894,7 @@ function earningsHTML(code, inline = false) {  // inline = 요약이 아직 없�
       ${callDiffHTML(e, e.diff_from || list[i + 1]?.quarter)}
       ${keysHTML(e)}
       ${e.transcript ? `<div class="note">📜 <a href="${esc(e.transcript)}" target="_blank" rel="noopener">발표 자막 원문 보기 (발표·질의응답 전체)</a></div>` : ""}
-      ${i === 0 ? `<div class="note">📎 다른 곳 컨콜 정리: ${[...(e.links || []), IR_NOTE].map((l) => `<a href="${esc(l.u)}" target="_blank" rel="noopener">${esc(l.t)}</a>`).join(" · ")} <span class="src">(원문은 그곳에서 · 여기엔 우리 말로 짧게만)</span></div>` : ""}
+      ${i === 0 ? `<div class="note">📎 다른 곳 컨콜 정리: ${[...(mktOf(code) === "US" ? [{ t: "🔁 스탁이지 컨콜 전문 (한글 번역)", u: `https://stockeasy.intellio.kr/us/stock-info/${encodeURIComponent(code)}/earnings/transcripts` }] : []), ...(e.links || []), IR_NOTE].map((l) => `<a href="${esc(l.u)}" target="_blank" rel="noopener">${esc(l.t)}</a>`).join(" · ")} <span class="src">(원문은 그곳에서 · 여기엔 우리 말로 짧게만)</span></div>` : ""}
       ${(e.short || []).length ? `<div class="warnbox" style="margin-top:6px"><b>⚡ 핵심만</b><ul class="irl">${e.short.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}
       <details class="fvt"><summary class="chart-title">📄 자세히 보기</summary><div class="note" style="white-space:pre-wrap;line-height:1.7">${esc(e.body || "")}</div></details>
     </details>`;
@@ -10099,7 +10099,7 @@ async function filingsBlock(code) {
 async function loadNews() {
   try { await newsGet(); }
   catch (e) { $("#newsCards").innerHTML = `<div class="empty">뉴스를 아직 못 받았어요. 다음 데이터 갱신 뒤에 보여요.</div>`; return; }
-  const nNew = (r) => ["own", "rivals", "en"].reduce((a, k) => a + (r[k] || []).filter((x) => x.new).length, 0);
+  const nNew = (r) => ["own", "rivals", "en", "room"].reduce((a, k) => a + (r[k] || []).filter((x) => x.new).length, 0);
   const grps = ["전체", ...new Set(NEWS.stocks.flatMap((r) => [r.group, ...(r.also || [])])), "🆕 새 기사"];
   $("#newsIntro").innerHTML = `${NEWS.stocks.length}개 종목 · 갱신 ${esc(NEWS.updated_at)} · 🆕 = 지난 갱신 뒤 새 기사 · 같은 기사를 여러 언론사가 쓰면 하나로 묶어 '외 N곳'<br><span class="src">${esc(NEWS.source)}</span>`;
   $("#newsGrp").innerHTML = grps.map((g) => `<button data-g="${esc(g)}" class="chip ${g === NEWS_GRP ? "on" : ""}">${esc(g)}</button>`).join("");
@@ -10120,6 +10120,7 @@ function newsCard(r, nNew) {
       <span class="src">${esc(r.group)}${nNew ? ` · 🆕 ${nNew}건` : ""} · <a href="#stock/${esc(r.code)}">상세 화면</a></span></div>
     ${(r.issues || []).length ? `<ul class="irl">${r.issues.map((x) => `<li>${x.d ? `<span class="src">${esc(x.d)}</span> ` : ""}<b>${esc(x.t || x)}</b></li>`).join("")}</ul>` : ""}
     ${r.pins.length ? `<ul class="news">${r.pins.map(pin).join("")}</ul>` : ""}
+    ${(r.room || []).length ? `<div class="news-h">🏢 회사 뉴스룸 <span class="src">회사가 직접 낸 글 · ⭐ = 계약·투자·인수·실적 같은 판이 바뀌는 말</span></div>${newsList(r.room.map((x) => ({ ...x, t: (x.imp ? "⭐ " : "") + x.t })))}` : ""}
     <div class="news-h">📰 내 종목</div>${newsList(r.own)}
     ${r.rival_terms.length ? `<div class="news-h">⚔️ 경쟁사 <span class="src">${esc(r.rival_terms.join(" · "))}</span></div>${newsList(r.rivals, true)}` : ""}
     ${r.en.length ? `<div class="news-h">🌍 외신 (영어)</div>${newsList(r.en)}` : ""}

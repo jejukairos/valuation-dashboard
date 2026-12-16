@@ -9,7 +9,7 @@ from email.utils import parsedate_to_datetime
 from common import CACHE, HTTP, KST, REPORT, load_yaml, now_kst, read_json, write_json
 
 KEEP_DAYS = 30
-CAP = {"own": 15, "rivals": 10, "en": 10, "ib": 10}  # 기사 주소가 길어서 종목당 이 정도만 (뉴스 파일 크기)
+CAP = {"own": 15, "rivals": 10, "en": 10, "ib": 10, "room": 12}  # 기사 주소가 길어서 종목당 이 정도만 (뉴스 파일 크기)
 EDITION = {"ko": {"hl": "ko", "gl": "KR", "ceid": "KR:ko"}, "en": {"hl": "en-US", "gl": "US", "ceid": "US:en"}}
 # 🌍 해외 증권사가 한국 종목에 낸 리포트는 원문이 공개되지 않아서, 그 리포트를 다룬 기사만 모은다 (제목에 종목 + 증권사)
 IB = ["골드만", "JP모건", "제이피모건", "모건스탠리", "모건 스탠리", "맥쿼리", "씨티", "노무라", "UBS", "CLSA", "HSBC", "번스타인", "BofA",
@@ -53,6 +53,24 @@ def search(terms, nots=(), lang="ko", ib=False):
     return out
 
 
+# 🏢 회사 뉴스룸 (사용자 12/16 "삼성·하이닉스·미국 회사 뉴스룸에 중요한 게 있으면 꼭 언급 — 판을 읽어야") — news.yaml room: [공개 RSS 주소]
+#   ⭐ = 계약·투자·양산·실적처럼 판이 바뀌는 말 (새 소식 탭엔 ⭐ 만) · 403 으로 막힌 곳(MS·테슬라·마이크론)은 안 넣음
+ROOM_IMP = re.compile(r"계약|공급|양산|출하|투자|인수|합병|협약|MOU|파트너십|증설|공장|가격|실적|배당|자사주|세계 최초|업계 최초|HBM|개발 완료"
+                      r"|acqui|agreement|partnership|supply|earnings|financial results|dividend|buyback|repurchase|first-ever|industry-first|gigawatt|\bGW\b", re.I)
+
+
+def room(urls, label):
+    out, cut = [], (now_kst() - timedelta(days=14)).strftime("%Y-%m-%d")
+    for u in urls:
+        r = HTTP.get(u, headers={"User-Agent": "Mozilla/5.0"})
+        for it in ET.fromstring(r.content).iter("item"):
+            d = parsedate_to_datetime(it.findtext("pubDate")).astimezone(KST).strftime("%Y-%m-%d %H:%M")
+            t = (it.findtext("title") or "").strip()
+            if t and d >= cut:
+                out.append({"t": t, "s": label, "u": (it.findtext("link") or "").strip(), "k": "⭐" if ROOM_IMP.search(t) else "", "d": d})
+    return out
+
+
 def merge(old, new, now, cap):
     """새 기사를 쌓아 둔 목록에 합친다: 같은 기사면 언론사(ss)만 늘리고, 30일 지난 건 버린다.
     f = 처음 본 갱신 시각 (now 와 같으면 🆕). 처음 모으는 날(old 가 None)은 🆕 를 달지 않는다."""
@@ -93,6 +111,12 @@ def collect(todo):
                     fails.append(f"{h['name']} {kind}: {str(e)[:60]}")
             row[kind] = [{"t": x["t"], "s": x["s"], "u": x["u"], "d": x["d"], "k": x.get("k"), "n": len(x["ss"]),
                           "new": x["f"] == now} for x in mine.get(kind) or []]
+        if c.get("room"):
+            try:
+                mine["room"] = merge(mine.get("room"), room(c["room"], f"{h['name']} 뉴스룸"), now, CAP["room"])
+            except Exception as e:  # noqa: BLE001 - 못 받으면 쌓아 둔 글을 그대로
+                fails.append(f"{h['name']} 뉴스룸: {str(e)[:60]}")
+            row["room"] = [{"t": x["t"], "s": x["s"], "u": x["u"], "d": x["d"], "imp": x.get("k") == "⭐", "n": 1, "new": x["f"] == now} for x in mine.get("room") or []]
         rows.append(row)
     write_json(CACHE / "news.json", cache)
     if fails:
