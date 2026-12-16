@@ -280,7 +280,7 @@ watchlist:
   - {name: 라온텍, market: KR, code: "418420", industry: 반도체, methods: [PER], tag: "👓 LCoS 마이크로디스플레이"}
   - {name: 뉴프렉스, market: KR, code: "085670", industry: 기판·전자부품, methods: [PER], tag: "👓 메타 안경 FPCB"}
   # 🤖 에이전트 AI 결제 인프라 — 2026-12-16 사용자: "요새 결제 인프라는 에이전트 AI 쪽으로 묶임 → 에이전트 AI 섹터로 · 섹터는 15개 이내 · 시가총액 순" (전달 표 'AI 에이전트 관련주' + 그림 '결제 인프라 관련주' 6갈래 + 오르는 논리·스테이블코인·지역화폐 글)
-  #   섹터 15곳 = 12/16 네이버 시총 순: NAVER(보유)·카카오페이·코나아이·NHN KCP·쿠콘·헥토파이낸셜·다날·KG이니시스·갤럭시아머니트리·KG파이낸셜·웹케시·핑거·한네트·뱅크웨어글로벌·유라클 — 16위 케이씨티(224억)는 뺌 · 더존(비즈온)은 네이버 증권에 안 나옴
+  #   섹터 15곳 = 12/16 네이버 시총 순: NAVER(보유)·카카오페이·코나아이·NHN KCP·쿠콘·헥토파이낸셜·다날·KG이니시스·갤럭시아머니트리·KG파이낸셜·웹케시·핑거·한네트·뱅크웨어글로벌·유라클 — 16위 케이씨티(224억)는 뺌 · 12/16 사용자 "시총 1,000억 이하는 다 제외" → 한네트도 뺌 (14곳) · 더존(비즈온)은 네이버 증권에 안 나옴
   - {name: 카카오페이, market: KR, code: "377300", industry: 결제, methods: [PER], tag: "🤖 간편결제·플랫폼"}
   - {name: 코나아이, market: KR, code: "052400", industry: 결제, methods: [PER], tag: "🤖 간편결제·플랫폼 (지역화폐)"}
   - {name: NHN KCP, market: KR, code: "060250", industry: 결제, methods: [PER], tag: "🤖 PG (온라인 결제 대행)"}
@@ -294,7 +294,6 @@ watchlist:
   - {name: KG파이낸셜, market: KR, code: "046440", industry: 결제, methods: [PER], tag: "🤖 휴대폰결제·PG"}
   - {name: 웹케시, market: KR, code: "053580", industry: 결제, methods: [PER], tag: "🤖 금융 SW (결제·뱅킹 시스템)"}
   - {name: 핑거, market: KR, code: "163730", industry: 결제, methods: [PER], tag: "🤖 금융 SW (결제·뱅킹 시스템)"}
-  - {name: 한네트, market: KR, code: "052600", industry: 결제, methods: [PER], tag: "🤖 단말기·ATM 인프라"}
   # M7 빅테크 — 보유·공동자산에 있는 종목은 한 번만 계산하고 ⭐ 관심 탭에도 같이 보여요
   - {name: 애플, market: US, code: AAPL, industry: 하드웨어, methods: [PER]}
   - {name: 마이크로소프트, market: US, code: MSFT, industry: 소프트웨어, methods: [PER]}

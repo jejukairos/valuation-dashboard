@@ -131,6 +131,13 @@ def _kbar(df, T, us=False, look=15):
     return None
 
 
+def _rsi_app(c, n=14):
+    """증권사 앱 RSI — 14일 오른 폭·내린 폭의 단순 평균 (와일더보다 더 출렁임: 한국피아이엠 26.07 앱식 15 ↔ 와일더 30). 사용자 12/16 "RSI 이렇게 쓰는 게 맞나"."""
+    d = c.diff()
+    u, w = d.clip(lower=0).rolling(n).mean(), (-d.clip(upper=0)).rolling(n).mean()
+    return (100 * u / (u + w)).tolist()
+
+
 def _r200(v, vol, a, r, T, look=RULE["r200"][2]):
     """🔁 200일선 재도전 — v 종가 · vol 거래량 (없으면 None) · a 200일선 · r RSI 14 (None 섞임), 모두 같은 길이 → dict | None.
     밑판 = 돌파 전날(돌파가 없으면 오늘)부터 거슬러 종가가 200일선 아래였던 구간 (위로 11일 넘게 이어지면 끝) · 60거래일 넘게 ·
@@ -166,7 +173,7 @@ def _r200(v, vol, a, r, T, look=RULE["r200"][2]):
     r1 = float(rr[j1]) if j1 is not None else None
     rest = rr[max(j1 + 10, L - 25):] if j1 is not None else rr[:0]  # 밑판 끝 25일 안의 가장 최근 저점 (가장 낮았던 날보다 10일 넘게 뒤)
     r2 = float(np.nanmin(rest)) if np.isfinite(rest).any() else None
-    rsi_up = r1 is not None and r1 <= 32 and r2 is not None and r1 + 4 <= r2 <= 50  # 와일더 RSI 는 증권사 앱 RSI 보다 덜 출렁여서 32·+4 (한국피아이엠: 앱 7월 20 아래 → 11월 35 ↔ 우리 29.6 → 34.5)
+    rsi_up = r1 is not None and r1 <= 30 and r2 is not None and r1 + 5 <= r2 <= 50  # 앱식 RSI (_rsi_app): 30 밑 공포 → 최근 저점이 5 넘게 높음
     cut = st + (L * 2) // 3
     lo3 = float(v[cut:e + 1].min())
     px_up = lo_i < cut and lo3 >= lo * 1.08
@@ -497,33 +504,32 @@ def signals(close, us=False, mb=None, ohlcv=None):
         add("kbar", T - e, True, t, on=D(e), pts=[dp(b_, mid), dp(T, mid)], ln=[])
     # ⑨ 🔁 200일선 재도전 (사용자 12/16 한국피아이엠) ← _r200 · 거래량 = 일봉 v (없으면 거래량 말만 빠짐)
     vv = ohlcv["v"].reindex(c.index).fillna(0).values.astype(float) if ohlcv is not None and "v" in ohlcv else None
-    rs = rsi_s(c)
+    rs = _rsi_app(c)
     g = _r200(v, vv, m[200].values, rs, T) if 200 in m else None
     if g:
         st0, bo = g["st"], g["bo"]
-        x = f(g["hi"])
-        base = (f"{ymd(st0)} 부터 {g['L']}거래일 200일선 아래 · 앞 고점 {x} → 바닥 {f(g['lo'])} ({ymd(g['lo_i'])}, −{(1 - g['lo'] / g['hi']) * 100:.0f}%)"
-                + (f" · 200일선을 {len(g['tests'])}번 두들겼다 밀림 ({', '.join(ymd(i) for i in g['tests'][-3:])})" if g["tests"] else "")
-                + (f" · RSI 저점 {g['rsi'][0]:.0f} → {g['rsi'][1]:.0f} 로 높아짐" if g["rsi"] else "")
-                + (f" · 주가 저점도 {f(g['lo'])} → {f(g['lo3'])} 로 높아짐" if g["lo3"] else ""))
-        vtx = lambda q: "" if q is None else f" · 거래량 20일 평균의 {q:.1f}배" + (" 🔊 터짐" if q >= 2 else " (거래량이 안 붙음 — 힘이 약할 수 있어요)" if q < 1.2 else "")  # noqa: E731
-        rn = rs[T] or 0
-        rt = f" · 지금 RSI {rn:.0f}" + (" (70 넘음 = 힘이 붙음, 과열도 같이)" if rn >= 70 else "")
+        # 사용자 12/16 "글이 너무 많아 무슨 말인지 모르겠어" → 숫자 몇 개만: 어디까지 남았나 · 거래량 · RSI · 실패선 · 바닥 모양
+        mo = f"{g['L'] / 21:.0f}달" if g["L"] >= 42 else f"{g['L']}일"
+        base = " · ".join([f"고점 −{(1 - g['lo'] / g['hi']) * 100:.0f}% 폭락 뒤 {mo} 바닥"]
+                          + ([f"200일선에 {len(g['tests'])}번 막힘"] if g["tests"] else [])
+                          + ([f"RSI 바닥 {g['rsi'][0]:.0f} → {g['rsi'][1]:.0f}"] if g["rsi"] else ["주가 바닥 올림"] if g["lo3"] else []))
+        vtx = lambda q: "" if q is None else f"거래량 평소의 {q:.1f}배" + (" 🔊" if q >= 2 else " (약함)" if q < 1.2 else "")  # noqa: E731 — 평소 = 앞 20일 평균
+        rn = rs[T] if rs[T] == rs[T] else 0
+        rt = f"RSI {rn:.0f}" + (" 과열" if rn >= 70 else "")
+        fail = f"실패선 {f(m[200].iloc[-1] * 0.97)} (종가가 이 아래면 실패)"  # 200일선 −3%
         pts = [dp(i, v[i]) for i in sorted({st0, g["lo_i"], *g["tests"]})] + [dp(T, v[T])]
         if bo is None:
-            t = (f"200일선 재도전 준비 — {base} → 바닥에서 {(v[T] / g['lo'] - 1) * 100:.0f}% 올라와 200일선 {f(m[200].iloc[-1])} 까지 {-g['gap'] * 100:.1f}%"
-                 + (f" · 최근 20일 거래량이 그 앞 100일 평균의 {g['vr']:.1f}배" if g.get("vr") else "") + rt + " · 넘는 날 거래량이 터지는지 · 재료(뉴스)가 큰지 볼 자리")
-            add("r200f", 0, True, t, bonus=-round(-g["gap"] * 100), on=D(T), pts=pts, ln=[], gap=round(g["gap"] * 100, 1), vr=round(g.get("vr") or 0, 1))
+            vr = g.get("vr") or 0
+            t = f"200일선까지 {-g['gap'] * 100:.0f}% 남음 · {base} · " + (f"최근 거래량 평소의 {vr:.1f}배" if vr >= 1.3 else "거래량은 아직 조용")
+            add("r200f", 0, True, t, bonus=-round(-g["gap"] * 100), on=D(T), pts=pts, ln=[], gap=round(g["gap"] * 100, 1), vr=round(vr, 1))
         else:
             vx, vmx = g["vx"], g["vmax"]
-            vb = vtx(vx) + (f" · 그 뒤 {ymd(g['vmax_i'])} 거래량 {vmx:.1f}배 🔊" if vmx >= 2 and g["vmax_i"] != bo and vmx > (vx or 0) else "")
+            vb = vtx(max(vx or 0, vmx) or None)
             if g["pb"]:
-                t = (f"200일선 재도전 뒤 눌림 — {ymd(bo)} 돌파{vb} → {f(g['top'])} 까지 갔다가 200일선 {f(m[200].iloc[-1])} 근처로 (지금 {g['gap'] * 100:+.1f}%) · 두 번째 자리 · 종가가 200일선 −3% 아래로 가면 돌파 실패"
-                     + rt + f" · 밑판: {base}")
+                t = f"{ymd(bo)} 돌파 ({vb}) 뒤 200일선 근처로 내려옴 ({g['gap'] * 100:+.0f}%) · 두 번째 자리 · {fail} · {base}"
                 add("r200pb", 0, True, t, on=D(T), pts=pts, ln=[], vx=round(max(vx or 0, vmx), 1))
             else:
-                t = (f"200일선 재도전 돌파 ({_when(T - bo)}) — {base} → {ymd(bo)} 종가 {f(v[bo])} 가 200일선 위로{vb}{rt}"
-                     + (" · 돌파 뒤 RSI 70 넘음" if g["r70"] and rn < 70 else "") + " · 돌파 뒤 200일선 근처로 되돌아오면 두 번째 자리 · 재료(뉴스) 확인")
+                t = f"{_when(T - bo)} 200일선 위로 · {vb} · {rt} · {fail} · {base}"
                 add("r200", T - bo, True, t, bonus=3 if max(vx or 0, vmx) >= 3 else 0, on=D(bo), pts=pts, ln=[], vx=round(max(vx or 0, vmx), 1))
     # 일봉 돌파 신호엔 그날 거래량 (사용자 12/16 "차트 모양 보여줄 때 거래량 터졌는지도 체크")
     for e_ in ev if vv is not None else ():
@@ -531,7 +537,7 @@ def signals(close, us=False, mb=None, ohlcv=None):
         if e_["up"] and e_["k"] in VOLK and "vx" not in e_ and 20 <= i <= T and vv[i - 20:i].mean() > 0 and vv[i] > 0:
             q = float(vv[i] / vv[i - 20:i].mean())
             e_["vx"] = round(q, 1)
-            e_["t"] += f" · 그날 거래량 20일 평균의 {q:.1f}배" + (" 🔊 터짐" if q >= 2 else " (거래량이 안 붙음 — 힘이 약할 수 있어요)" if q < 1.2 else "")
+            e_["t"] += f" · 그날 거래량 평소의 {q:.1f}배" + (" 🔊" if q >= 2 else " (약함)" if q < 1.2 else "")
     ev.sort(key=lambda e: -e["s"])
     return {"st": st, "ev": ev}
 
@@ -649,7 +655,7 @@ def build():
     # 🧲 눌림 기록 (🔔 새 소식용): 우리 종목에 눌림 신호가 처음 보인 날 · 같은 (종목, 신호, 닿은 날) 은 한 번만 · 30일 · 기록이 처음 생기는 날은 seed (새 소식에 안 올림)
     prev = read_json(DATA / "ma_signals.json", {}) or {}
     cut = (now_kst() - timedelta(days=30)).strftime("%Y-%m-%d")
-    pbl = [x for x in prev.get("pbl") or [] if x["d"] >= cut]
+    pbl = [x for x in prev.get("pbl") or [] if x["d"] >= cut and not (x["k"] in R2 and "재도전" in x["t"])]  # 12/16 첫날 긴 글 ('재도전 …') 은 지우고 짧은 글로 다시 기록
     key = lambda c, k, on: (c, k, "" if k == "r200f" else on)  # noqa: E731 — 🔁 재도전 준비는 날마다 on 이 바뀌어서 30일에 한 번만
     seen = {key(x["code"], x["k"], x["on"]) for x in pbl}
     for r in rows:
@@ -744,11 +750,11 @@ def _test():
     px_ = pd.Series(np.array(rz) + z[:len(rz)], index=pd.bdate_range("2025-01-01", periods=len(rz)))
     vo = pd.DataFrame({"c": px_, "o": px_, "v": [1e5] * len(rz)}, index=px_.index)
     e = next(x for x in signals(px_, ohlcv=vo)["ev"] if x["k"] in R2)
-    assert e["k"] == "r200f" and -20 <= e["gap"] < 0 and "200일선 재도전 준비" in e["t"] and "RSI 저점" in e["t"], e
+    assert e["k"] == "r200f" and -20 <= e["gap"] < 0 and "200일선까지" in e["t"] and "RSI 바닥" in e["t"], e
     px2 = pd.concat([px_, pd.Series([95.0, 96.0], index=pd.bdate_range(px_.index[-1] + pd.Timedelta(days=1), periods=2))])
     vo2 = pd.DataFrame({"c": px2, "o": px2, "v": [1e5] * len(rz) + [8e5, 2e5]}, index=px2.index)
     e = next(x for x in signals(px2, ohlcv=vo2)["ev"] if x["k"] in R2)
-    assert e["k"] == "r200" and e["d"] == 1 and e["vx"] == 8.0 and "🔊 터짐" in e["t"], e
+    assert e["k"] == "r200" and e["d"] == 1 and e["vx"] == 8.0 and "🔊" in e["t"] and "실패선" in e["t"], e
     assert not any(x["k"] in R2 for x in signals(px2, ohlcv=vo2.assign(v=1e5))["ev"] if x["k"] == "r200f")  # 돌파했으면 준비는 안 뜸
     # 최근 4년 월봉 저항선 (12/10 유니티): 올타임하이 200 은 5년 전 · 최근 4년 고가 52 를 두 번 못 넘다가 54 로 넘음
     mi = pd.date_range("2021-01-31", periods=72, freq="ME")
