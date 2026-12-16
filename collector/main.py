@@ -965,7 +965,7 @@ def hot_sector(code):
     if _HOT is None:
         d = read_json(DATA / "sector_rank.json") or {}
         w = (d.get("wt") or {}).get("s") or {}
-        hot = {n for n, v in w.items() if len(v) > 12 and v[-1] is not None and v[-1] >= max(x for x in v[:-1] if x is not None)}
+        hot = {n for n, v in w.items() if len(v) > 12 and v[-1] is not None and v[-1] >= max((x for x in v[:-1] if x is not None), default=float("inf"))}  # 새로 만든 묶음(지난 값 없음)은 '핫' 아님
         _HOT = {r["code"]: s["n"] for s in d.get("sec") or [] if s.get("n") in hot for r in s.get("rows") or []}
     return _HOT.get(code)
 
