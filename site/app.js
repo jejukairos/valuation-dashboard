@@ -6800,6 +6800,46 @@ function tovHTML() {  // 🏭 산업 탭 🏦 증권 칸 맨 위
 document.addEventListener("toggle", (e) => {  // 접힌 채 그린 Chart.js 그림은 크기가 0 → 산업 탭 칸을 펼칠 때 다시 맞춤 (toggle 은 capture 로)
   if (e.target.matches?.(".indsec") && e.target.open) charts.forEach((c) => { if (e.target.contains(c.canvas)) c.resize(); });
 }, true);
+// 🛡🚀 약세장에서 강한 종목·업종 (사용자 12/16 "밀릴 때 덜 밀리고 오를 때 더 오르는 종목 — 산업 액션이면 그 산업도 · 학술자 말고 투자자")
+//   ← data/rs_bear.json (collector/rs_bear.py: 한국 = sector_rank.py 일봉 약 750곳, 미국 = board.scan S&P500) · 지수를 하락·상승 구간으로 나눠 구간마다 전 종목 중 몇 % 자리인지
+let RSB = null;
+const RSB_K = { both: ["🛡🚀", "덜 빠지고 더 오름", "var(--good-ink)"], def: ["🛡", "덜 빠짐 · 오를 땐 덜 오름", "var(--ink-2)"], att: ["🚀", "더 오름 · 빠질 땐 더 빠짐", "var(--ink-2)"], weak: ["⚠", "더 빠지고 덜 오름", "var(--bad-ink)"], "": ["➖", "보통", "var(--muted)"] };
+const RSB_O = { both: 0, def: 1, att: 2, "": 3, weak: 4 };
+const rsbMd = (d) => `${+d.slice(4, 6)}/${+d.slice(6)}`;
+const rsbTop = (p) => `상위 ${Math.max(1, 100 - p)}%`;
+const rsbHot = (s) => s.nb >= 2 && s.nb / s.nm >= 0.1;  // 🔥 업종째 강함 = 안에서 🛡🚀 2곳 이상 + 10% 넘게 (미국 큰 섹터는 수십 곳이라 2곳으론 부족)
+const rsbCell = (v, p) => `<td><b class="${kcol(v)}">${sg(v, 0)}</b><br><span class="src" style="color:${p >= 60 ? "var(--good-ink)" : p <= 40 ? "var(--bad-ink)" : "var(--muted)"}">${rsbTop(p)}</span></td>`;
+function rsbTable(rows, ix, us, secCol) {
+  const nl = (k) => (ix.legs || []).filter((x) => x[2] === k).length;
+  const head = `<tr><th style="text-align:left">${secCol ? "업종" : "종목"}</th><th>구분</th><th>📉 하락 구간 ${nl("dn")}번 합<br><span class="src">${esc(ix.nm)} ${sg(ix.dn, 0)}</span></th><th>📈 상승 구간 ${nl("up")}번 합<br><span class="src">${esc(ix.nm)} ${sg(ix.up, 0)}</span></th><th>고점→저점<br><span class="src">${sg(ix.fall, 0)}</span></th><th>저점→지금<br><span class="src">${sg(ix.reb, 0)}</span></th></tr>`;
+  const nm = (r) => (secCol ? `<b>${esc(r.n)}</b>${r.nb ? `<br><span class="src">🛡🚀 ${r.nb}/${r.nm}곳${rsbHot(r) ? " 🔥" : ""}: ${r.top.map(([t]) => esc(t)).join("·")}</span>` : ""}`
+    : `${DASH.stocks.some((c) => c.code === r.code) ? `<a href="#stock/${esc(r.code)}">${esc(r.name)}</a>` : `<a href="${us ? `https://finviz.com/quote.ashx?t=${esc(r.code)}` : `https://finance.naver.com/item/main.naver?code=${esc(r.code)}`}" target="_blank" rel="noopener">${esc(r.name)}</a>`}${r.sec ? `<br><span class="src">${esc(r.sec)}${r.cap ? ` · ${n(r.cap / 1e4, 1)}조` : ""}</span>` : ""}`);
+  return `<div class="tbl-wrap"><table class="compact" style="width:100%;font-size:12px">${head}${rows.map((r) => { const k = RSB_K[r.k || ""]; return `<tr${r.k === "both" ? ' style="background:var(--good-bg,rgba(46,160,67,.08))"' : r.k === "weak" ? ' style="background:var(--bad-bg,rgba(218,54,51,.06))"' : ""}><td style="text-align:left">${nm(r)}</td><td style="color:${k[2]};white-space:nowrap">${k[0]} ${k[1].split(" · ")[0]}</td>${rsbCell(r.dn, r.pd)}${rsbCell(r.up, r.pu)}<td class="${kcol(r.fall)}">${sg(r.fall, 0)}</td><td class="${kcol(r.reb)}">${sg(r.reb, 0)}</td></tr>`; }).join("")}</table></div>`;
+}
+function rsbMarket(X, us) {
+  const [nm, ix0] = Object.entries(X.idx)[0], ix = { ...ix0, nm: nm.split(" (")[0] }, legs = ix.legs || [];
+  const mine = DASH.stocks.filter((c) => (us ? c.market === "US" : c.market !== "US"));
+  const byG = (g) => X.rows.filter((r) => mine.some((c) => c.code === r.code && grp(c) === g)).sort((a, b) => RSB_O[a.k || ""] - RSB_O[b.k || ""] || b.pd + b.pu - a.pd - a.pu);
+  const oth = X.rows.filter((r) => !r.my);
+  const cnt = (rs) => ["both", "def", "att", "weak"].map((k) => (rs.filter((r) => r.k === k).length ? `${RSB_K[k][0]} ${rs.filter((r) => r.k === k).length}` : "")).filter(Boolean).join(" · ");
+  const hot = X.sec.filter(rsbHot), both = (g) => byG(g).filter((r) => r.k === "both").map((r) => r.name);
+  const grpBox = (g, ic, open) => { const rs = byG(g); return rs.length ? `<details class="fvt"${open ? " open" : ""} style="margin-top:6px"><summary class="chart-title"><b>${ic} ${g} ${rs.length}곳</b> <span class="src">${cnt(rs)}</span></summary>${rsbTable(rs, ix, us)}</details>` : ""; };
+  const ours = ["보유", "관심", "공동"].map((g) => [g, both(g)]).filter(([, b]) => b.length);
+  return `<div class="kidbox" style="margin:6px 0">🐣 ${esc(ix.nm)} ${rsbMd(ix.p)} 고점 ${n(ix.pv, 0)} → ${rsbMd(ix.l)} 저점 ${n(ix.lv, 0)} (<b class="kdn">${sg(ix.fall, 1)}</b>) → ${rsbMd(ix.d)} ${n(ix.v, 0)} (${sg(ix.reb, 1)})<br>
+    그 사이 지수가 크게 빠진 구간과 오른 구간을 나눠, 구간마다 <b>${n(X.n, 0)}곳 중 몇 등인지</b> 봤어요: ${legs.map(([a, z, k, v]) => `${k === "dn" ? "📉" : "📈"} ${rsbMd(a)}~${rsbMd(z)} ${sg(v, 0)}`).join(" · ")} (표의 '하락 구간 합' = 📉 구간들을 이어 붙인 수익률)<br>
+    <b>🛡🚀 = 하락 구간도 상승 구간도 상위 40%</b> — 다른 종목보다 덜 빠지고 더 오른 곳${ours.length ? `<br>👉 우리 종목 🛡🚀: ${ours.map(([g, b]) => `${g} ${b.map(esc).join("·")}`).join(" / ")}` : "<br>👉 우리 종목 중 🛡🚀 는 아직 없어요"}${hot.length ? `<br>🔥 업종째 강한 곳: ${hot.map((s) => `<b>${esc(s.n)}</b> (${s.top.map(([t]) => esc(t)).join("·")})`).join(" · ")}` : ""}</div>
+    ${grpBox("보유", "💼", true)}${grpBox("관심", "⭐", false)}${grpBox("공동", "🤝", false)}
+    ${oth.length ? `<details class="fvt" open style="margin-top:6px"><summary class="chart-title"><b>🔭 우리 종목 밖 🛡🚀 ${oth.length}곳</b> <span class="src">${us ? "S&P500" : "시총 1조 이상 (📚 1조 미만은 안 봄)"} · 두 구간 순위 합 큰 순</span></summary>${rsbTable(oth, ix, us)}</details>` : ""}
+    <details class="fvt" style="margin-top:6px"><summary class="chart-title"><b>🏭 업종 ${X.sec.length}곳</b> <span class="src">${us ? "SPDR 섹터 ETF" : "우리 업종 묶음 (시총 큰 30곳 가중)"} · 🔥 = 안에서 🛡🚀 2곳 이상 + 10% 넘게</span></summary>${rsbTable(X.sec, ix, us, true)}</details>`;
+}
+async function rsBearHTML() {
+  if (!RSB) { try { RSB = await (await fetch("data/rs_bear.json?t=" + Date.now(), { cache: "no-store" })).json(); } catch (_) { RSB = {}; } }
+  const mk = ["kr", "us"].filter((k) => RSB[k]?.rows);
+  if (!mk.length) return "";
+  return `<div class="card" style="margin-bottom:10px" id="rsBear" data-jump="rsb" data-jname="🛡🚀 약세장 강한 종목"><div class="chart-title"><b>🛡🚀 약세장에서 강한 종목·업종 — 밀릴 때 덜 밀리고 오를 때 더 오른 곳</b> <span class="src">${mk.map((k) => `${k === "kr" ? "🇰🇷" : "🇺🇸"} ${esc(RSB[k].at)}`).join(" · ")}</span></div>
+    ${mk.map((k) => `${mk.length > 1 ? `<h3 style="margin:10px 0 0">${k === "kr" ? "🇰🇷 한국" : "🇺🇸 미국"}</h3>` : ""}${rsbMarket(RSB[k], k === "us")}`).join("")}
+    <div class="note src">규칙: 지수 고점(최근 1년 안)부터 하락·상승 구간을 나눔 (고점→저점 낙폭의 35%만큼 되돌리면 꺾인 걸로 · 3~12% 안 — 지금 코스피 12%, S&amp;P500 4%) → 종목마다 하락 구간들 동안·상승 구간들 동안 수익률을 곱해 전 종목과 줄 세움 (${"한국 = 코스피 구간으로 코스피·코스닥 함께 · 미국 = S&P500 구간"}) · 🛡 = 하락 구간만 상위 40% · 🚀 = 상승 구간만 · ⚠ = 둘 다 하위 40% · 약세장엔 많이 빠진 종목이 반등 때 많이 올라서 🛡🚀 는 드물어요 · 평일 아침·장 마감 뒤 자동 · 지난 흐름일 뿐 앞으로를 보장하지 않아요 (사고팔라는 신호가 아님)</div></div>`;
+}
 // 🧭 신호 탭 바로가기 (사용자 12/5 "신호 탭 아래 항목 키워드를 만들어 누르면 바로 이동") — 칸들이 따로따로 늦게 그려져서 #sigMain 이 바뀔 때마다 다시 만듦
 let SIGNAV = [], SIGOBS = null;
 function sigNavBuild() {
@@ -6825,6 +6865,7 @@ async function loadPBR() {
   }
   signalHTML().then((h) => { $("#signalBody").innerHTML = h; }).catch(() => { $("#signalBody").innerHTML = `<div class="empty">신호 표를 못 그렸어요.</div>`; });
   quietHTML().then((h) => { $("#sigQuiet").innerHTML = h; }).catch(() => {});
+  rsBearHTML().then((h) => { $("#sigRS").innerHTML = h; }).catch(() => {});  // 🛡🚀 약세장 강한 종목 (12/16)
   srSigHTML().then((h) => { $("#sigBoard").innerHTML = h[0] || ""; $("#sigRank").innerHTML = h[1] || ""; }).catch(() => {});
   feedGet().then(async (F) => { await repGet().catch(() => {});  // 📈 내 종목 이익 추정치 (새 소식과 같은 칸 · 종목마다 가장 최근 것만)
     const E = (F.items || []).filter((x) => x.k === "📈 추정치").filter((x, i, a) => a.findIndex((y) => y.code === x.code) === i);

@@ -8,7 +8,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["collector/board.py", "collector/sector_rank.py", "collector/ma_signal.py", "config/sector_rank.yaml", ".github/workflows/scan.yml"]
+    paths: ["collector/board.py", "collector/sector_rank.py", "collector/ma_signal.py", "collector/rs_bear.py", "config/sector_rank.yaml", ".github/workflows/scan.yml"]
 
 permissions:
   contents: write
@@ -45,6 +45,7 @@ jobs:
           git add site/data/align.json 2>/dev/null || true
           git add site/data/sector_rank.json 2>/dev/null || true  # 🏁 업종 시총 순위
           git add site/data/ma_signals.json 2>/dev/null || true  # 📶 차트 신호
+          git add site/data/rs_bear.json 2>/dev/null || true  # 🛡🚀 약세장 강한 종목·업종 (rs_bear.py)
           git add site/data/us_big.json 2>/dev/null || true  # 🇺🇸 내 차트 미국 큰 회사 목록
           git add cache/wics.json cache/etf_hold.json 2>/dev/null || true  # 🪜 4단계 업종(WICS)·그룹판 ETF 구성 캐시
           if git diff --cached --quiet; then echo "변경 없음"; exit 0; fi

@@ -357,7 +357,7 @@ def build():
     mine = ours()
     need = sorted({c for _, mem in plan for c, _ in mem[:FETCH_TOP]} | {c for _, mem in plan for c, _ in mem if c in mine})
     with ThreadPoolExecutor(8) as ex:
-        px = dict(zip(need, ex.map(lambda c: _safe(closes, ses, c), need)))
+        px = dict(zip(need, ex.map(lambda c: _safe(closes, ses, c, 400), need)))  # 400일 = 🛡🚀 약세장 표가 지수 고점(1년 안)부터 보게 (12/16 · 전엔 130일)
     secs, log_new, allev, today = [], [], [], now_kst().strftime("%Y-%m-%d")
     days_all = sorted({d for cl in px.values() for d, *_ in cl})
     wk = weeks(days_all)
@@ -410,6 +410,19 @@ def build():
     log_new += wz_events(prev.get("wt"), wt, today)
     mk, mklog = _safe(mk_board, every, px, ses, mine, prev.get("mk")) or (prev.get("mk"), [])  # 실패하면 앞의 판 그대로
     log_new += mklog
+    try:  # 🛡🚀 약세장에서 강한 종목·업종 (사용자 12/16 "밀릴 때 덜 밀리고 오를 때 더 오르는") — 같은 일봉으로 · 실패해도 시총판은 그대로
+        import rs_bear
+        sec_of = {}
+        for s, mem in plan:
+            for c, _ in mem:
+                sec_of.setdefault(c, s["n"])
+        miss = [c for c in mine if c not in px]
+        with ThreadPoolExecutor(8) as ex:
+            px.update((c, v) for c, v in zip(miss, ex.map(lambda c: _safe(closes, ses, c, 400), miss)) if v)
+        bench = {m: closes(ses, sym, 400) for m, sym in (("코스피", "KOSPI"), ("코스닥", "KOSDAQ"))}
+        rs_bear.save("kr", rs_bear.kr(px, bench, MKT, every, plan, mine, sec_of))
+    except Exception as e:  # noqa: BLE001
+        print("  🛡🚀 약세장 강한 종목 실패:", str(e)[:200])
     key = lambda e: (e["sec"], e["code"], e["typ"], e["r0"] if e["typ"] != "down" else int((e.get("p") or 0) // 10))  # noqa: E731 시총 빠짐은 10%p 구간마다 한 번
     newt = {key(e): e["t"] for e in log_new if e.get("code")}
     old = [{**e, "t": newt.get(key(e), e["t"])} if e["d"] == today and e.get("code") else e for e in prev.get("log") or []]  # 오늘 이미 적힌 줄도 새 글(전체 순위 포함)로

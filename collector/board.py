@@ -583,6 +583,11 @@ def scan():
     px = us_ohlcv([t for t, *_ in uni])
     spy = yf.Ticker("SPY").history(period="10y")["Close"]
     spy.index = spy.index.tz_localize(None)
+    try:  # 🛡🚀 약세장에서 강한 미국 종목·섹터 (사용자 12/16) — 방금 받은 S&P500 일봉으로 (한국은 sector_rank 에서)
+        import rs_bear
+        rs_bear.save("us", rs_bear.us(px, spy, meta))
+    except Exception as e:  # noqa: BLE001
+        print("  🛡🚀 미국 약세장 강한 종목 실패:", str(e)[:200])
     # 한국 시총 상위 300
     kuni = kr_universe()
     kpx, kmeta = {}, {}
