@@ -572,6 +572,7 @@ function stockCard(c) {
   if (c.div_signal) pills.push(`<span class="pill ${c.div_signal === "na" ? "" : c.div_signal}" data-go="g-biz">${LIGHT[c.div_signal]?.emoji || ""} 배당 ${pct(c.div_yield, 2)}</span>`);
   if (c.short_history) pills.push(`<span class="pill" data-go="g-val">📅 PER·PBR 밴드가 ${esc((c.band_start || "").slice(0, 4))}년부터뿐 — 10년이 안 돼 밴드 위치·적정가는 참고만 (누르면 밴드 차트)</span>`);  // 사용자 12/5 "어떤 데이터인지 모르겠다 · 누르면 넘어가게"
   if (c.rerating_warning) pills.push(`<span class="pill yellow" data-go="g-val">⚠ 리레이팅 반영 가능성</span>`);
+  const fl = floorOf(c); if (fl) pills.push(`<span class="pill ${FLOOR_K[fl.k][2]}" data-go="g-val">${floorTxt(fl)} — ${esc(FLOOR_K[fl.k][3].split(" — ")[1] || FLOOR_K[fl.k][3])}</span>`);  // 🧱 바닥 버팀·뚫림 (윤지호 12/16)
   if (c.new_orders) pills.push(`<span class="pill green" data-go="g-flow">🆕 새 수주 공시 ${c.new_orders}건</span>`);
   if (c.insider?.major_sell) pills.push(`<span class="pill red" data-go="g-flow">⚠ 대주주 장내매도 ${eok(c.insider.major_sell)} (3개월)</span>`);
   if (c.insider?.exec_sellers) pills.push(`<span class="pill red" data-go="g-flow">⚠ ${c.insider.ceo_sell ? `대표이사 포함 ` : ""}임원 ${c.insider.exec_sellers}명 장내매도 ${eok(c.insider.exec_sell)} (3개월)</span>`);
@@ -615,6 +616,7 @@ function stockCard(c) {
   const ph = pegHow(c);  // 새 PEG 근거가 있으면 그 한 칸만 (예전 '참고 PEG' 줄은 출처별 표로 들어감 — 같은 숫자 두 번 안 나오게)
   const pg = ph || (c.tbl?.peg != null ? `📐 PEG <b>${n(c.tbl.peg, 2)}</b> <span class="src">= 예상 PER ÷ 이익 성장률</span>` : "") || (c.currency === "USD" ? `📐 PEG <b>-</b> <span class="src">앞으로 12개월 EPS 가 적자라 계산 안 됨</span>` : "");
   if (pg || seen.length) pe.unshift(`${pg}${seen.length && !ph ? `<div class="src">참고 PEG: ${seen.join(" · ")}</div>` : ""}${ph && sp ? `<div class="src">시킹알파 화면 PEG: ${[sp.ngaap != null ? `${n(sp.ngaap, 2)} (Non-GAAP 예상)` : "", sp.gaap != null ? `${n(sp.gaap, 2)} (GAAP 지난 1년)` : ""].filter(Boolean).join(" · ")}</div>` : ""}`);
+  const rg = rgOf(c); if (rg) pe.push(rgLine(rg));  // 🧮 PER = 1÷(r−g) 거꾸로 — 시장이 믿는 성장률 (사용자 12/16, 🧠 개념 탭)
   const xc = xcheckHTML(c); if (xc) pe.push(xc);
   return `<button class="card stock" data-code="${esc(c.code)}" data-jump="${esc(c.code)}" data-jname="${esc(c.name)}">
     <div class="row1"><span class="name">${esc(c.name)}</span><span class="price">${money(c.price, c.currency)}</span></div>
@@ -7313,7 +7315,7 @@ function showView() {
   NEWS_CODE = nc ? nc[1] : "";
   REP_CODE = rc ? rc[1] : "";
   // 처음 열면 🧾 실적 보유 탭 (사용자 11/5) — 🇰🇷 보유는 #kr · 🧾 실적 관심은 #earnw (11/8, 같은 화면을 관심 종목으로)
-  const view = { "": "feed", "#": "feed", "#scenario": "scenario", "#kr": "main", "#pbr": "pbr", "#signal": "pbr", "#watch": "watch", "#uswatch": "uswatch", "#joint": "joint", "#market": "market", "#us": "us", "#krus": "krus", "#earn": "earn", "#earnw": "earnw", "#earnj": "earnj", "#score": "score", "#news": "news", "#reports": "reports", "#industry": "industry", "#chart": "chart", "#compare": "compare", "#policy": "policy", "#pattern": "pattern", "#check": "check", "#track": "track", "#exports": "exports", "#feed": "feed", "#all": "all", "#draw": "draw", "#fv": "fv", "#masig": "pbr" }[nc ? "#news" : rc ? "#reports" : dc ? "#draw" : location.hash] || "main";
+  const view = { "": "feed", "#": "feed", "#scenario": "scenario", "#kr": "main", "#pbr": "pbr", "#signal": "pbr", "#watch": "watch", "#uswatch": "uswatch", "#joint": "joint", "#market": "market", "#us": "us", "#krus": "krus", "#earn": "earn", "#earnw": "earnw", "#earnj": "earnj", "#score": "score", "#news": "news", "#reports": "reports", "#industry": "industry", "#chart": "chart", "#compare": "compare", "#policy": "policy", "#pattern": "pattern", "#concept": "concept", "#check": "check", "#track": "track", "#exports": "exports", "#feed": "feed", "#all": "all", "#draw": "draw", "#fv": "fv", "#masig": "pbr" }[nc ? "#news" : rc ? "#reports" : dc ? "#draw" : location.hash] || "main";
   $("#drawView").hidden = view !== "draw";
   if (view === "draw") dwOpen(dc[1], !!dc[2]);
   $("#fvView").hidden = view !== "fv";  // 📊 핀비즈식 차트 (fv.js, 내 차트와 따로)
@@ -7325,6 +7327,8 @@ function showView() {
   if (view === "chart") loadAlign();
   $("#patternView").hidden = view !== "pattern";
   if (view === "pattern") loadPattern();
+  $("#conceptView").hidden = view !== "concept";
+  if (view === "concept") renderConcept();
   $("#scenarioView").hidden = view !== "scenario";
   if (view === "scenario") loadScenario();
   $("#checkView").hidden = view !== "check";
@@ -7815,6 +7819,166 @@ async function loadPattern() {
     ${(p.cases || []).length ? `<div class="tbl-wrap" style="margin-top:6px"><table class="compact" style="width:100%"><thead><tr><th>시기</th><th style="text-align:left">무슨 일</th><th style="text-align:left">그 뒤</th></tr></thead><tbody>${p.cases.map(([a, b, c]) => `<tr><td style="white-space:nowrap">${esc(a)}</td><td style="text-align:left;white-space:normal">${esc(b)}</td><td style="text-align:left;white-space:normal">${esc(c || "")}</td></tr>`).join("")}</tbody></table></div>` : ""}
     ${p.now ? `<div class="kidbox" style="margin-top:6px">👀 ${esc(p.now)}</div>` : ""}${p.src ? `<div class="note src">출처: ${esc(p.src)}</div>` : ""}</details>`).join("")
     || `<div class="empty">config/keychart.yaml 의 pattern 에 넣으면 여기에 보여요.</div>`;
+}
+// 🧠 개념·큰그림 탭 (사용자 12/16 윤지호 경제평론가 강의 그림 28장: "PER = 1÷(r−g) 를 이해하고 내 종목 PER 설명에 같이 · 개념 탭 · 큰 그림 탭 — 탭이 많으니 잘 고민")
+//   → 탭 하나(📚 자료 묶음): ① 지금 쓰는 신호 ② 바벨 ③ 이익 예상 ④ 내 종목 표 ⑤ 개념 카드(접힘) ⑥ 🌐 AI 돈 흐름 — 학술 말고 매매에 쓰는 순서 (investor-not-academic)
+const rgR = (c) => { const R = DASH.rates || {}, b = c.market === "US" ? R.us10y : R.kr3y; return b?.latest != null ? b.latest + (DASH.settings?.pbr?.risk_premium ?? 5) : null; };  // 요구수익률 = 국고채 3년(미국 10년) + 5% (PBR 적정값과 같은 r)
+function rgOf(c) {  // 시장이 믿는 성장률 g = r − 1÷12MF PER
+  const p = c.tbl?.per12 ?? c.fwd_per, r = rgR(c), h = c.tbl?.peg_how;
+  if (!(p > 0) || r == null) return null;
+  return { p, r, ey: 100 / p, g: r - 100 / p, ag: h?.g ?? c.tbl?.eps_cagr ?? null, agL: h ? `${h.by} ${h.srcs ? "3~5년" : "연평균"}` : "EPS 연평균" };
+}
+const rgSay = (x) => (x.g < 0 ? `😶 이익이 줄어든다고 보는 값${(x.ag ?? 0) > 10 ? " — 애널리스트와 거꾸로 (지금 이익을 고점으로 봄)" : ""}` : x.g < 3 ? "➖ 거의 안 큰다고 보는 값" : x.g < 6 ? "🙂 꾸준히 큰다고 보는 값" : "🔥 오래 크게 큰다고 보는 값 (기대가 커서 실망하면 PER 이 크게 줄 수 있음)");
+const rgLine = (x) => `🧮 PER 속 성장률 <b class="${kcol(x.g)}">${sg(x.g, 1)}</b> <span class="src">= 요구수익률 ${n(x.r, 1)}% − 1÷PER ${n(x.ey, 1)}% · ${rgSay(x)}${x.ag != null ? ` · 애널리스트 ${esc(x.agL)} ${sg(x.ag, 0)}` : ""}</span>`;
+const FLOOR_K = { break: ["🚫", "PER 바닥 뚫는 중", "red", "10년 밴드 아래 10% 선 밑으로 내려가 1년 중 최저 근처 — 낮은 PER 을 '싸다'로 믿지 말 것 (시장이 앞으로 이익을 안 믿음)"],
+  back: ["↩️", "PER 바닥 밑에서 되돌아옴", "yellow", "1년 안에 10년 바닥 선 밑으로 갔다가 10% 넘게 올라옴 — 바닥을 만드는지 보는 중"],
+  test: ["🟡", "PER 바닥 선 시험 중", "yellow", "10년 바닥 선 위 15% 안 — 여기서 버티고 오르면 믿을 만한 바닥"] };
+const floorOf = (c) => { const b = (c.band_info || []).find((x) => x.floor); return b ? { ...b.floor, kind: b.k } : null; };
+const floorTxt = (f) => `${FLOOR_K[f.k][0]} ${FLOOR_K[f.k][1].replace("PER", f.kind === "PBR" ? "PBR" : "PER")}`;
+function gcOf(c) {  // 🏢 좋은 기업 (윤지호): 내년 매출이 늘고 이익이 매출보다 빨리 늚 = 이익률이 오름 (영업레버리지)
+  const t = c.tbl || {}, i = (t.years || []).indexOf(`${String(new Date().getFullYear() + 1).slice(2)}E`) - 1, s = t.sales_g?.[i], o = t.op_g?.[i] ?? t.eps_g?.[i];
+  return i < 0 || s == null || o == null ? null : { s, o, ol: t.op_g?.[i] != null ? "영업이익" : "EPS", ok: s > 0 && o > s };
+}
+const gsOf = (c) => c.chart?.ma200_state?.gap ?? null;  // 📈 좋은 주식 = 200일선 위
+const px1m = (c) => { const a = c.chart?.close; return a?.length > 22 ? (a.at(-1) / a.at(-22) - 1) * 100 : null; };
+const rsOf = (c) => (RSB?.[c.market === "US" ? "us" : "kr"]?.rows || []).find((r) => r.code === c.code)?.k;
+const CPT_ORD = { 보유: 0, 관심: 1, 공동: 2 }, CPT_IC = { 보유: "💼", 관심: "⭐", 공동: "🤝" };
+const cptMine = () => [...DASH.stocks].sort((a, b) => CPT_ORD[grp(a)] - CPT_ORD[grp(b)] || (a.order ?? 0) - (b.order ?? 0));
+const cptA = (c) => `${CPT_IC[grp(c)] || ""}<a href="#stock/${esc(c.code)}">${esc(c.name)}</a>`;
+const BARBELL = [  // 윤지호 12/16 '바벨 전략' 표 · 우리 종목은 업종 이름으로 나눔 (한국만) · rx = 🛡🚀 업종 이름
+  ["L", "반도체", ["반도체", "반도체장비"], /^반도체/, "기판과 같이 감"], ["L", "IT하드웨어·기판", ["기판", "기판·전자부품", "디스플레이 장비", "OLED 소재"], /기판/, "반도체와 같이 감"],
+  ["L", "전력인프라", ["전력", "전력기기", "원자력·전력기기", "ESS·부품", "풍력"], /전력/, "😥 규제가 많아 쉽지 않을 수도"], ["L", "2차전지", ["2차전지", "정유·2차전지"], /2차전지/, "🤔 고민 많음"],
+  ["L", "방산·원전", ["방산", "방산·철도"], /방산|원전/, "🤔 고민 많음"], ["R", "바이오시밀러", ["바이오", "의료기기"], /바이오/, ""],
+  ["R", "건설·내수", ["건설·원전", "AIDC", "유통", "의류", "항공"], /건설|백화점|여행/, "⭐ 더 중요하게 봄"], ["R", "음식료·화장품", ["음식료", "화장품", "화장품 ODM", "화장품 용기", "화장품 유통"], /음식료|화장품/, "⭐ 더 중요하게 봄"],
+  ["R", "로봇·우주", [], /^로봇|우주/, "⭐ 더 중요하게 봄"], ["R", "증권·은행", ["증권", "은행"], /증권|은행/, "낮은 PBR"]];
+function barbellHTML() {
+  const kr = DASH.stocks.filter((c) => c.market !== "US"), sec = RSB?.kr?.sec || [];
+  const rows = BARBELL.map(([side, nm, inds, rx, say]) => {
+    const S = kr.filter((c) => inds.includes(c.industry)), Q = sec.filter((s) => rx.test(s.n));
+    return `<tr${side === "R" ? ' style="background:var(--good-bg,rgba(46,160,67,.06))"' : ""}><td style="white-space:nowrap">${side === "L" ? "🔩 왼쪽" : "🧺 오른쪽"}</td><td style="text-align:left"><b>${esc(nm)}</b>${say ? `<br><span class="src">${esc(say)}</span>` : ""}</td>
+      <td style="text-align:left;white-space:normal">${S.length ? S.map((c) => { const k = rsOf(c); return `${cptA(c)}${k && k !== "" ? ` <span style="color:${RSB_K[k][2]}">${RSB_K[k][0]}</span>` : ""}`; }).join(" · ") : '<span class="src">우리 종목 없음</span>'}</td>
+      <td style="text-align:left;white-space:normal">${Q.map((s) => `${esc(s.n)} <span style="color:${RSB_K[s.k || ""][2]}">${RSB_K[s.k || ""][0]}</span>${s.nb ? ` <span class="src">🛡🚀 ${s.nb}/${s.nm}${rsbHot(s) ? " 🔥" : ""}</span>` : ""}`).join("<br>") || "-"}</td></tr>`;
+  }).join("");
+  return `<div class="card" style="margin-top:10px"><div class="chart-title"><b>🏋 바벨 전략 — 반도체 하드웨어 말고 반대쪽도 같이</b> <span class="src">윤지호 12/16 · 우리 한국 종목 · 🛡🚀 = 신호 탭 약세장 순위</span></div>
+    <div class="tbl-wrap"><table class="compact" style="width:100%;font-size:12px"><tr><th></th><th style="text-align:left">묶음 · 윤지호 생각</th><th style="text-align:left">우리 종목 (🛡🚀 덜 빠지고 더 오름 · ⚠ 반대)</th><th style="text-align:left">업종 흐름 (약세장)</th></tr>${rows}</table></div>
+    <div class="note">🐣 바벨 = 역기 양쪽에 무게를 나눠 다는 것. 한쪽(AI·반도체 하드웨어)만 들면 그쪽 이익이 꺾일 때 같이 꺾여요 → 반대쪽(내수·음식료·화장품·로봇·저PBR 금융)도 같이 봐요.
+    <br>💱 원화: 지금 1달러 <b>${n(DASH.fx, 0)}원</b>. 윤지호 — 반도체 이익이 꺾이면 1,200원대로 더 강해지기보다 1,300원 후반~1,400원대로 돌아갈 가능성이 더 크다 → 그러면 수출 비중 큰 종목에 유리 (<a href="#exports">📦 수출입 탭</a>). 경기선행지수·환율 같은 시장 전체 흐름은 심리·매크로 사이트 몫이에요.</div></div>`;
+}
+function consIdx(C, keep, y) {  // 업종 합계 영업이익 예상을 날짜마다 더해 5월 말 = 100 (모든 업종에 값이 있는 날만)
+  const G = (C.groups || []).filter(keep), M = G.map((g) => new Map((g.op?.[y] || []).map(([d, v]) => [d, v])));
+  if (!M.length) return null;
+  const ds = [...M[0].keys()].filter((d) => M.every((m) => m.get(d) != null)).sort(), v = ds.map((d) => M.reduce((s, m) => s + m.get(d), 0));
+  const b = Math.max(0, ds.findLastIndex((d) => d <= `${new Date().getFullYear()}-05-31`)), P = ds.map((d, i) => [d, (v[i] / v[b]) * 100]).slice(b);
+  if (P.length < 2) return null;
+  const hi = P.reduce((a, x) => (x[1] > a[1] ? x : a)), now = P.at(-1);
+  return { b: P[0], hi, now, dd: (now[1] / hi[1] - 1) * 100, nst: G.reduce((s, g) => s + (g.codes || []).length, 0) };
+}
+async function consCutHTML() {
+  const C = await consGet(), ys = C.years || [], semi = (C.groups || []).find((g) => g.k === "반도체");
+  const md = (d) => `${+d.slice(5, 7)}/${+d.slice(8)}`;
+  const R = ys.flatMap((y) => [["반도체 빼고", (g) => g.k !== "반도체"], [`반도체 (${(semi?.names || []).join("·")})`, (g) => g.k === "반도체"]].map(([l, f]) => [y, l, consIdx(C, f, y)])).filter((r) => r[2]);
+  const cut = cptMine().filter((c) => (c.est?.["3개월"] ?? 0) <= -5).sort((a, b) => a.est["3개월"] - b.est["3개월"]), hint = (c) => (px1m(c) ?? -1) > 0 && rsOf(c) !== "weak";
+  return `<div class="card" style="margin-top:10px"><div class="chart-title"><b>✂️ 이익 예상 — 전자·닉스는 아직 오르고, 나머지는 먼저 꺾임</b> <span class="src">윤지호 12/16 '추정치 하향은 전자닉스 외에서 진행'</span></div>
+    ${R.length ? `<div class="tbl-wrap"><table class="compact" style="width:100%;font-size:12px"><tr><th>해</th><th style="text-align:left">우리 한국 종목 영업이익 예상 합</th><th>5월 말</th><th>고점</th><th>지금</th><th>고점 대비</th></tr>${R.map(([y, l, x]) => `<tr><td>${esc(y)}년</td><td style="text-align:left">${esc(l)}${l.startsWith("반도체 빼") ? ` <span class="src">${x.nst}곳</span>` : ""}</td><td>100</td><td>${n(x.hi[1], 1)} <span class="src">${md(x.hi[0])}</span></td><td><b>${n(x.now[1], 1)}</b></td><td class="${kcol(x.dd)}">${sg(x.dd, 1)}</td></tr>`).join("")}</table></div>` : ""}
+    <div class="note">🐣 윤지호: 시총 큰 73곳(전자·닉스 빼고) 27년 영업이익 예상이 8/21 고점보다 −4.1%, 하향은 27년에 몰림 · 전자·닉스는 아직 올라감 (닉스 27년 최저 예상 185조 → 358조, 전자 277조 → 439조, 11/20 FnGuide). 👉 전자·닉스 예상이 꺾이는 차례가 오면, <b>예상이 먼저 깎인(이미 반영된) 곳</b>을 먼저 봐요 — 깎였는데 주가가 더 안 빠지면 힌트 (📚 악재에 안 빠지면 힌트).</div>
+    ${cut.length ? `<details class="fvt" style="margin-top:8px"><summary class="chart-title"><b>우리 종목 중 이익 예상이 3개월 새 5% 넘게 깎인 곳 ${cut.length}곳</b> <span class="src">🧐 깎였는데 1개월 주가 오름 ${cut.filter(hint).length}곳 · 눌러서 열기</span></summary><div class="tbl-wrap"><table class="compact" style="width:100%;font-size:12px"><tr><th style="text-align:left">종목</th><th>예상 (3개월)</th><th>1개월 주가</th><th>약세장 순위</th></tr>${cut.map((c) => { const k = rsOf(c), p = px1m(c); return `<tr${hint(c) ? ' style="background:var(--good-bg,rgba(46,160,67,.08))"' : ""}><td style="text-align:left">${hint(c) ? "🧐 " : ""}${cptA(c)}</td><td class="${kcol(c.est["3개월"])}">${esc(c.est.y)}년 ${esc(c.est.what)} ${sg(c.est["3개월"], 1)}</td><td class="${kcol(p)}">${sg(p, 1)}</td><td>${k != null ? `${RSB_K[k][0]} ${esc(RSB_K[k][1].split(" · ")[0])}` : "-"}</td></tr>`; }).join("")}</table></div></details>` : ""}</div>`;
+}
+function rgTableHTML() {
+  const gs = ["보유", "관심", "공동"].map((g) => [g, cptMine().filter((c) => grp(c) === g)]).filter(([, L]) => L.length);
+  const tr = (c) => { const x = rgOf(c), f = floorOf(c), q = gcOf(c), m = gsOf(c), e = c.est?.["3개월"], k = rsOf(c);
+    return `<tr><td style="text-align:left">${cptA(c)}</td><td>${x ? n(x.p, 1) : "-"}</td><td>${x ? `${n(x.ey, 1)}%` : "-"}</td><td>${x ? `<b class="${kcol(x.g)}">${sg(x.g, 1)}</b>` : "-"}</td><td>${x?.ag != null ? sg(x.ag, 0) : "-"}</td>
+      <td style="white-space:nowrap" title="${f ? esc(FLOOR_K[f.k][3]) : ""}">${f ? floorTxt(f).replace(/ (PER|PBR) /, " ") : "-"}</td>
+      <td style="white-space:nowrap">${q ? `${q.ok ? "✅" : "➖"} ${sg(q.s, 0)}→${sg(q.o, 0)}` : "-"}</td><td class="${kcol(m)}">${m == null ? "-" : m > 0 ? `위 ${sg(m, 0)}` : `아래 ${sg(m, 0)}`}</td>
+      <td class="${kcol(e)}">${e == null ? "-" : sg(e, 1)}</td><td>${k != null ? RSB_K[k][0] : "-"}</td></tr>`; };
+  const head = `<tr><th style="text-align:left">종목</th><th>12MF PER</th><th>1÷PER</th><th>시장이 믿는 g</th><th>애널리스트 성장률</th><th>🧱 바닥</th><th>🏢 내년 매출→이익</th><th>📈 200일선</th><th>✂️ 예상 3개월</th><th>🛡🚀</th></tr>`;
+  return `<div class="card" style="margin-top:10px"><div class="chart-title"><b>🧮 내 종목 PER 속 성장률 · 바닥 · 좋은 기업/좋은 주식</b> <span class="src">보유 → 관심 → 공동 · r = 국고채 3년(미국 10년) + 5%</span></div>
+    <div class="kidbox">🐣 <b>시장이 믿는 g = r − 1÷PER</b>. 예) PER 10배 → 1÷PER 10%, r 8.5% → g = −1.5% = "이익이 해마다 1.5%씩 준다고 보는 값". 애널리스트가 +30% 를 말해도 g 가 마이너스면 시장은 그 숫자를 안 믿는 중이에요. 🧱 칸이 🚫 면 낮은 PER 을 싸다고 보지 마세요.</div>
+    ${gs.map(([g, L], i) => `<details class="fvt"${i ? "" : " open"} style="margin-top:6px"><summary class="chart-title"><b>${CPT_IC[g]} ${g} ${L.length}곳</b> <span class="src">🚫 ${L.filter((c) => floorOf(c)?.k === "break").length} · g<0 ${L.filter((c) => (rgOf(c)?.g ?? 1) < 0).length}</span></summary><div class="tbl-wrap"><table class="compact" style="width:100%;font-size:12px">${head}${L.map(tr).join("")}</table></div></details>`).join("")}
+    <div class="note src">🧱 바닥 = 10년 PER(PBR 종목은 PBR) 밴드 아래 10% 선 기준, 최근 52주 — 🚫 선 밑 1년 최저 근처 · ↩️ 선 밑에 갔다가 10% 넘게 되돌아옴 · 🟡 선 위 15% 안 · 🏢 = 내년 매출 증가율 → 이익(미국 EPS) 증가율, ✅ = 매출이 늘고 이익이 더 빨리 늚 · 📈 = 200일선 대비 · ✂️ = 내년 이익 예상 3개월 변화 · 애널리스트 성장률 = PEG 에 쓴 값 (한국 연평균 · 미국 3~5년) · g 는 '아주 길게 본 성장률'이라 2~3년 성장률보다 늘 작아요 — 숫자보다 부호·방향을 보세요 · 사고팔라는 신호가 아님</div></div>`;
+}
+function signalsTopHTML() {  // 👉 맨 위: 지금 바로 쓰는 것만
+  const L = cptMine(), nm = (A) => A.slice(0, 12).map(cptA).join(" · ") + (A.length > 12 ? ` <span class="src">외 ${A.length - 12}곳 (아래 표)</span>` : "");
+  const brk = L.filter((c) => floorOf(c)?.k === "break"), neg = L.filter((c) => { const x = rgOf(c); return x && x.g < 0 && (x.ag ?? 0) > 10; });
+  const gcBad = L.filter((c) => gcOf(c)?.ok && (gsOf(c) ?? 1) < 0 && (c.est?.["3개월"] ?? -1) >= 0), bcGood = L.filter((c) => { const q = gcOf(c); return q && !q.ok && q.o < 0 && (gsOf(c) ?? -1) > 0; });
+  const right = DASH.stocks.filter((c) => c.market !== "US" && BARBELL.some(([s, , inds]) => s === "R" && inds.includes(c.industry)) && rsOf(c) === "both");
+  const li = [[brk, "🚫 PER(PBR) 바닥을 뚫는 중 — 낮은 배수를 싸다고 보지 말 것"], [neg, "😶 시장이 믿는 성장률이 마이너스인데 애널리스트는 +10% 넘게 — 지금 이익을 고점으로 보는 중"],
+    [gcBad, "👀 좋은 기업(내년 이익이 매출보다 빨리 늚) · 이익 예상도 3개월 새 안 깎였는데 주가만 200일선 아래 — 좋은 기업 · 나쁜 주식 칸"],
+    [L.filter((c) => (c.est?.["3개월"] ?? 0) <= -5 && (px1m(c) ?? -1) > 0 && rsOf(c) !== "weak"), "🧐 이익 예상이 3개월 새 5% 넘게 깎였는데 1개월 주가는 오름 — 나쁜 소식이 이미 반영됐는지 (악재에 안 빠지면 힌트)"], [bcGood, "⚠ 내년 이익이 줄어드는데 주가는 200일선 위 — 나쁜 기업 · 좋은 주식 칸"],
+    [right, "🧺 바벨 오른쪽(내수·음식료·화장품·금융 등)에서 🛡🚀 — 약세장에 덜 빠지고 더 오름"]].filter(([A]) => A.length);
+  return `<div class="card"><div class="chart-title"><b>👉 지금 바로 쓰는 것</b> <span class="src">아래 표·개념에서 자동으로 뽑음 · 우리 종목만</span></div>${li.length ? `<ul class="irl">${li.map(([A, t]) => `<li><b>${t}</b><br>${nm(A)}</li>`).join("")}</ul>` : '<div class="empty">지금은 해당 종목이 없어요</div>'}</div>`;
+}
+const CPT_CARDS = [  // 📚 개념 카드 — 윤지호 12/16 강의 그림을 내 말로 줄임 (원문·그림은 안 올림) · 새 그림이 오면 여기에 한 칸
+  ["🧮 PER = 1 ÷ (r − g) — 낮은 PER 은 '싸다'가 아니라 '성장을 낮게 본다'일 수 있어요", () => `<ul class="irl">
+    <li><b>r (요구수익률·할인율·주주자본비용)</b> = 이 주식에 돈을 묶어 두는 대가로 1년에 바라는 수익률. 은행 이자(국고채) + 주식이라 더 받아야 하는 웃돈(보통 5%). 지금 🇰🇷 ${n(rgR({ market: "KR" }), 1)}% · 🇺🇸 ${n(rgR({ market: "US" }), 1)}%</li>
+    <li><b>g (성장률)</b> = 이익이 해마다 늘어나는 속도 (아주 길게 봤을 때)</li>
+    <li><b>교과서 PER = 1 ÷ r</b> (이익이 영원히 그대로라면) → r 8% 면 12.5배 · <b>투자자 PER = 1 ÷ (r − g)</b> → r 8%, g 3% 면 1 ÷ 5% = <b>20배</b> · g −2% 면 1 ÷ 10% = <b>10배</b></li>
+    <li><b>거꾸로 쓰는 게 핵심</b>: 1 ÷ PER = 이익수익률(주식의 기대수익률). <b>g = r − 1÷PER</b> → 지금 주가에 숨은 '시장이 믿는 성장률'. PER 10배 · r 8% 면 g = 8 − 10 = <b>−2%</b> → 시장은 이익이 해마다 2%씩 준다고 보는 중</li>
+    <li>그래서 낮은 PER 을 보면 "왜 낮지?"부터. r 을 1%만 바꿔도 g 가 1% 바뀌어요 → 정답이 아니라 '대략 어느 쪽을 믿나'를 보는 도구 (배당 정책도 영향)</li></ul>
+    <div class="kidbox">🧮 계산기 · 12MF PER <input id="rgP" type="number" value="10" step="0.1" style="width:64px" oninput="rgCalc()">배 · r <input id="rgRin" type="number" value="${n(rgR({ market: "KR" }), 1)}" step="0.1" style="width:56px" oninput="rgCalc()">% → <b id="rgOut"></b></div>`],
+  ["🧱 PER 바닥이 버티면 믿고, 확 꺼지면 못 믿어요", () => `<ul class="irl"><li>12MF PER 밴드는 <b>바닥에서 버티고 다시 오를 때만</b> 믿을 만한 자예요. 바닥을 뚫고 꺼지면 시장이 '앞으로 이익(E)'을 안 믿는다는 뜻 → 그 그림은 싸다·비싸다에 못 써요.</li>
+    <li>예 (윤지호 12/16): 코스피 12MF PER 이 −2SD(약 7배)를 뚫고 −4SD(3배대)까지 · M7 12MF PER 도 22~23배에서 버티다 20배 아래로 깨짐 → "PER 3배면 말이 안 된다"가 아니라 <b>"내후년·3년 뒤 이익을 안 믿는다"</b>.</li>
+    <li>내년 이익은 그럴듯해도 그다음 해 이익은 크게 틀릴 수 있어요 (메모리처럼 값이 출렁이는 업종일수록).</li><li>우리 표의 🧱 칸 · 종목 카드 꼬리표: 🚫 뚫는 중 · ↩️ 밑에서 되돌아옴 · 🟡 바닥 선 시험 중</li></ul>`],
+  ["📉 주가는 이익 예상보다 먼저 꺾여요 — 고점은 지나야 알아요", () => `<ul class="irl"><li>12개월 예상 이익(12MF EPS)은 보통 계속 올라가요 (볼 기간이 앞으로 밀리니까). <b>12MF 이익이 오른다 ≠ 이익이 더 좋아질 거란 기대</b>.</li>
+    <li>이익 예상은 주가를 뒤따르거나 같이 가는 지표 — 미리 알려 주지 않아요.</li>
+    <li>흔한 모양: 주가 큰 고점 → 주가는 빠지는데 이익 예상은 계속 오름 → 주가가 한 번 더 오르지만 앞 고점을 못 넘음 (이때 이익 예상이 고점 · 윤지호 그림의 '매도' 자리) → 둘 다 내려감.</li>
+    <li>그래서 미리 정한 기준(추세선·200일선·이익 예상 방향)과 주가를 계속 비교해요 → <a href="#reports">🔄 목표가 사이클</a> · 상세 📈 추정치 방향 · <a href="#signal">📡 신호 탭</a></li></ul>`],
+  ["🔗 성장률(g)과 할인율(r)은 '불확실성'으로 이어져 있어요", () => `<ul class="irl"><li>교과서에선 따로 놀지만 시장에선 아니에요: <b>고성장 → 불확실 → 웃돈↑ → r↑</b> (그래서 성장주가 금리·불안에 더 크게 흔들림) · 성숙·규제 업종은 g↓ r↓.</li>
+    <li>불확실성이 커지는 구간(지금 같은 약세장)엔 g 가 그대로여도 r 이 올라 PER 이 줄어요.</li><li>윤지호: 성장률이 떨어져야 할인율·금리가 내려오고, 그래야 현금흐름이 좋아질 수 있다.</li></ul>`],
+  ["🏢 좋은 기업 vs 좋은 주식 — 펀더멘털이 나빠지는 동안 머무는 게 가장 나쁜 선택", () => `<ul class="irl"><li>4칸: 좋은 기업·좋은 주식 / 좋은 기업·나쁜 주식 / 나쁜 기업·좋은 주식 / 나쁜 기업·나쁜 주식. 기업이 좋아지는 길은 직선처럼 보여도 주가는 그 위아래로 크게 출렁여요. 그리고 좋음·나쁨이 영원하진 않아요.</li>
+    <li><b>좋은 기업 (윤지호)</b>: 매출 증가율 &lt; 이익 증가율 → 이익률이 오름. 고정비(감가상각·광고·인건비)가 큰 회사는 손익분기점을 넘으면 이익이 확 늘어요 (영업레버리지) — 설비투자 뒤 매출이 느는지가 중요. 매출이 늘면 값이 올라서인지 많이 팔려서인지도.</li>
+    <li>변동비 = 매출 따라 움직임 (원재료·수수료·운반비) · 고정비 = 매출과 상관없음 → 상세 '고정비·변동비' 칸</li>
+    <li>어떤 경우든 <b>미리 정한 몇 개 기준과 주가를 꼭 비교</b> → 우리 표의 🏢(내년 매출→이익) · 📈(200일선) 칸</li></ul>`],
+  ["🧭 시장이 던지는 질문 — 3국면을 거쳐 4국면으로", () => `<ol class="irl"><li>① 지금까지 만든 가치 (숫자·재무제표) → <b>분석</b>: ② 그 가치를 만든 구조 (어떻게 벌었나)</li><li>② → <b>추론</b>: ③ 앞으로 가치가 생길 구조 (밸류 드라이버)</li><li>③ → <b>밸류에이션</b>: ④ 앞으로 만들 가치 — 투자자가 알고 싶은 건 ④</li></ol>
+    <div class="note">보통의 전망은 ①에서 ④로 바로 가요 (숫자만 늘려 그림) → 틀리기 쉬워요. 사이트에서: ① 실적 표·4칸 지표 · ② 제품별 비중·원가·마케팅비 · ③ 키팩터·변곡점·CAPA·수출 · ④ 적정주가·시나리오</div>`],
+  ["💵 이익은 의견, 현금흐름은 팩트", () => `<ul class="irl"><li><b>버핏 주주이익</b> = 순이익 + 감가상각 − 설비투자 − 운전자본 증가. 설비투자를 많이 안 해도 해자를 지키는 회사를 좋아함</li>
+    <li><b>FCF</b> = 영업이익 − 세금 + 감가상각 − 설비투자 − 운전자본 증가 · 감가상각 = 산 설비를 몇 년에 나눠 비용으로 (투자를 많이 했으면 그보다 더 벌어야 함)</li>
+    <li><b>운전자본</b> = 매출채권 + 재고 − 매입채무. 외상·재고가 늘면 현금이 묶이고, 매입채무가 늘면 숨통 → <b>매출 성장률 &lt; 운전자본 증가율 = 불안한 성장</b></li>
+    <li>사이트: 상세 💸 FCF · 📦 재고 vs 매출 · 엔비디아 외상 회수일 (🏭 산업 'AI 자금줄')</li></ul>`],
+  ["🏗 ROIC − WACC — 돈을 써서 가치가 생기나", () => `<ul class="irl"><li><b>ROIC</b> = 회사에 들어간 돈(빚 + 주주 돈 − 현금)으로 1년에 세후 영업이익을 몇 % 버나</li>
+    <li><b>WACC</b> = 그 돈의 값: 주주가 바라는 수익률(r = 금리 + 베타 × 5%)과 빚 이자를 비중대로 섞은 것</li>
+    <li><b>스프레드 = ROIC − WACC</b>: + 면 투자할수록 가치가 늘고, 0 근처면 투자해도 안 늘고, − 면 깎여요</li>
+    <li>왜 지금 중요: 하이퍼스케일러가 설비투자를 2배로 → 투자 자본이 커져 ROIC↓, 위험이 커져 WACC↑. 윤지호 그림: 스프레드 13% → 0% 근처 (WACC 10% → 15~20%). 우리 계산은 아래 🌐 표 — 방법이 달라 크기는 다르니 <b>해마다 ROIC 가 내려가는지</b>를 보세요</li></ul>`],
+  ["🧾 부채는 성격부터 — 이자가 나가나 안 나가나", () => `<ul class="irl"><li><b>이자부채(금융부채)</b>: 대출·회사채·리스 → 이자가 나감 (하이퍼스케일러가 늘리는 쪽)</li>
+    <li><b>영업부채</b>: 매입채무·선수금 → 이자 없음. 많으면 거래처에 '갑' (반도체처럼 돈을 먼저 받음)</li>
+    <li><b>리스부채</b>: 빌려 쓰는 권리 = 사실상 돈을 빌려 산 것 (감가상각 + 이자). 시작 전 계약은 장부에 없음</li>
+    <li><b>장부 밖 의무</b>: 아직 시작 안 한 리스 · 잔존가치 보증 → 아래 🌐 연준 보고서 · 메타 하이페리온</li></ul>`],
+  ["🛡 하워드 막스 '방어' (2003/7/1 메모, 윤지호 인용)", () => `<ul class="irl"><li>방어적으로 하면 홈런은 줄지만 삼진·병살도 줄어요.</li><li>방어 = 두려움을 갖고 하는 투자 — 손실·모르는 것·운 나쁜 일을 걱정하고 안전마진을 고집. 순조로우면 오를 건 알아서 올라요.</li>
+    <li>공격은 목표를 자주 못 채우고, 방어는 꾸준히 좋은 성과를 낸다는 게 신중한 투자자의 생각 → 바벨 오른쪽·🛡🚀 와 같은 결</li></ul>`]];
+window.rgCalc = () => { const p = +$("#rgP")?.value, r = +$("#rgRin")?.value, o = $("#rgOut"); if (o) o.textContent = p > 0 ? `이익수익률 ${n(100 / p, 1)}% · 시장이 믿는 성장률 g = ${sg(r - 100 / p, 1)}` : ""; };
+let ROIC = null;
+async function bigPicHTML() {
+  if (!ROIC) { try { ROIC = await (await fetch("data/roic.json?t=" + Date.now(), { cache: "no-store" })).json(); } catch (_) { ROIC = {}; } }
+  const R = ROIC.rows || [], fx = DASH.fx, won = (b) => (b == null || !fx ? "" : ` <span class="src">(약 ${n((b * fx) / 1e3, 0)}조원)</span>`), B = (b) => (b == null ? "-" : `${b < 0 ? "−" : ""}$${n(Math.abs(b), 0)}B`);
+  const GN = { 하이퍼: "하이퍼스케일러 5", 칩: "엔비디아+TSMC", 메모리: "메모리 3 (삼성은 회사 전체)" };
+  const yrs = [...new Set(R.flatMap((r) => Object.keys(r.fcf_y || {})))].sort().slice(-4);
+  const fsum = (g, f) => { const v = R.filter((r) => r.g === g).map(f); return v.length && v.every((x) => x != null) ? v.reduce((a, b) => a + b, 0) : null; };  // 한 곳이라도 그해가 비면 '-' (덜 더한 합이 꺾인 것처럼 보이지 않게)
+  const flow = [["자본·스폰서 (소프트뱅크·MGX)", "AI 모델 랩 (오픈AI·앤트로픽·xAI)", "투자"], ["AI 모델 랩", "하이퍼스케일러 (MS·구글·아마존)", "클라우드 계약 — 하이퍼스케일러는 랩에 투자도 (MS → 오픈AI)"],
+    ["AI 모델 랩", "네오클라우드 (코어위브·네비우스·엔스케일)", "컴퓨트 계약"], ["하이퍼스케일러 · 네오클라우드", "엔비디아(+AMD)", "GPU 구매 — 네오클라우드는 빚으로"],
+    ["엔비디아", "AI 모델 랩 · 네오클라우드", "지분 투자 → 돈이 다시 돌아옴 (순환)"], ["응용 기업 (커서·하비·피규어)", "AI 모델 랩", "진짜 바깥 매출 — 아직 작음"]];
+  return `<h2 style="margin-top:22px">🌐 큰 그림 — AI 생태계는 돈으로 서로 묶여 있어요</h2>
+    <div class="card"><div class="chart-title"><b>💸 돈이 도는 길</b> <span class="src">윤지호 12/16 그림을 표로</span></div><div class="tbl-wrap"><table class="compact" style="width:100%;font-size:12px"><tr><th style="text-align:left">누가</th><th style="text-align:left">→ 누구에게</th><th style="text-align:left">무엇</th></tr>${flow.map((r) => `<tr>${r.map((x) => `<td style="text-align:left;white-space:normal">${esc(x)}</td>`).join("")}</tr>`).join("")}</table></div>
+    <div class="note">🐣 바깥에서 들어오는 돈(응용 매출)은 작고 안에서 도는 돈이 커요 → 한 곳이 흔들리면 같이 흔들려요. 그래서 보는 것: 엔비디아 신용(CDS) · 하이퍼스케일러 FCF · 엔비디아 외상 회수일 · ROIC − WACC.</div></div>
+    ${R.length ? `<div class="card" style="margin-top:10px"><div class="chart-title"><b>🏗 ROIC − WACC · 부채 성격 · FCF</b> <span class="src">${esc(ROIC.updated_at || "")} · 주 1번 자동</span></div>
+    <div class="tbl-wrap"><table class="compact" style="width:100%;font-size:12px"><tr><th style="text-align:left">회사</th><th>ROIC<br><span class="src">최근 4분기</span></th><th>해마다 ROIC</th><th>WACC</th><th>스프레드</th><th>베타</th><th>이자부채</th><th>리스</th><th>영업부채</th><th>FCF 4분기</th></tr>
+    ${R.map((r) => `<tr><td style="text-align:left"><b>${esc(r.n)}</b><br><span class="src">${esc(GN[r.g] || "")}</span></td><td><b>${n(r.roic, 0)}%</b></td><td class="src" style="white-space:nowrap">${Object.entries(r.roic_y || {}).map(([y, v]) => `${y.slice(2)}: ${n(v, 0)}`).join(" → ")}</td><td>${n(r.wacc, 1)}%</td><td class="${kcol(r.spread)}"><b>${sg(r.spread, 0)}</b></td><td>${r.beta == null ? "1.0*" : n(r.beta, 1)}</td><td>${B(r.debt?.int)}</td><td>${B(r.debt?.lease)}</td><td>${B(r.debt?.op)}</td><td class="${kcol(r.fcf_ttm)}">${B(r.fcf_ttm)}${won(r.fcf_ttm)}</td></tr>`).join("")}</table></div>
+    <div class="chart-title" style="margin-top:8px"><b>FCF 묶음 — 한쪽의 설비투자 = 다른 쪽의 매출</b> <span class="src">회계연도 (끝나는 달이 회사마다 다름) · $B</span></div>
+    <div class="tbl-wrap"><table class="compact" style="width:100%;font-size:12px"><tr><th style="text-align:left">묶음</th>${yrs.map((y) => `<th>${y}</th>`).join("")}<th>최근 4분기</th></tr>${Object.keys(GN).map((g) => `<tr><td style="text-align:left">${esc(GN[g])}</td>${yrs.map((y) => { const v = fsum(g, (r) => r.fcf_y?.[y]); return `<td class="${kcol(v)}">${v == null ? "-" : n(v, 0)}</td>`; }).join("")}<td class="${kcol(fsum(g, (r) => r.fcf_ttm))}"><b>${n(fsum(g, (r) => r.fcf_ttm), 0)}</b>${won(fsum(g, (r) => r.fcf_ttm))}</td></tr>`).join("")}</table></div>
+    <div class="note src">ROIC = 세후 영업이익(최근 4분기) ÷ (빚 + 자기자본 − 현금, 지금과 1년 전 평균) · WACC = 주식 비중 × (무위험 금리 ${n(ROIC.rates?.us10y, 2)}%(한국 ${n(ROIC.rates?.kr3y, 2)}%) + 베타 × ${n(ROIC.erp, 0)}%) + 빚 비중 × 이자율 × (1 − 세율) · * 베타 없음 = 1 · 이자부채 = 대출·회사채 (리스 뺌) · 영업부채 = 매입채무 + 선수금 · ${esc(ROIC.src || "")} · 방송 그림(WACC 15~20%)과 방법이 달라 크기는 달라요 — 방향을 보세요</div></div>` : ""}
+    <div class="card" style="margin-top:10px"><div class="chart-title"><b>📝 손으로 적은 숫자</b> <span class="src">윤지호 12/16 방송 그림에서 읽은 값 · 새 숫자가 오면 고침</span></div><ul class="irl">
+      <li><b>하이퍼스케일러 ROIC − WACC</b>: 25년 말 약 13% → 26년 말 0% 근처 (WACC 약 10% → 15~20%, ROIC 평균 약 20% → 18%)</li>
+      <li><b>FCF 예상 (2028 우려)</b>: 하이퍼스케일러 5사 26년부터 마이너스 → 28년 조금 회복 · 메모리 3사 27년 약 1,800억$ 고점 뒤 28년 꺾임 · 엔비디아+TSMC 는 계속 오름 → 하이퍼스케일러 FCF 가 좋아지려면 엔비디아·메모리가 가져가는 몫이 줄어야 해요</li>
+      <li><b>연준 금융안정보고서 (26/11)</b>: 하이퍼스케일러 5 + 엔비디아·브로드컴 7곳 장부 부채 약 9,000억$ 보다 <b>아직 시작 안 한 리스 1조$+ · 잔존가치 보증·인수계약 2조$+</b> → 장부 밖 의무 3조$+. 연준 판단 ① 빅테크가 손실을 흡수해 금융 전체로 번지는 걸 줄임 ② 그 구조 때문에 진짜 위험이 장부보다 클 수 있음 · 결론은 '속도 조절이지 경기 침체 유도는 아님'</li>
+      <li><b>메타 하이페리온</b> (루이지애나 데이터센터 총 약 270억$): 메타 지분 20% (현물 43억$ 넣고 26억$ 배당 받음) · 블루아울 SPV 80% (현금 70억$) · 선순위 담보채 273억$ (S&amp;P A+, 핌코·블랙록) · 메타가 첫 4년(최장 20년) 빌려 쓰고 잔존가치 보증 (첫 16년, 최대 280억$) → 채권 신용 = 사실상 메타 신용인데 재무상태표 밖</li>
+      <li><b>엔비디아 5년 CDS</b> (부도 보험료): 25/11 약 35bp → 26/6 약 42 → 26/8 약 80 → 26/11 약 140 → 12월 약 138bp (1년 새 4배) — 순환 출자가 안정적인가의 잣대</li>
+      <li><b>한국 반도체 지수 ROE 예상</b>: 26년 약 69% · 27년 약 59% (27년이 더 낮음 = 이익률 정점을 26년으로 봄)</li></ul>
+    <div class="note src">시장 전체 매크로(경기선행지수·환율·금리·은행 자본비율)는 심리·매크로 사이트 · 빅테크 설비투자·감가상각·숨은 리스는 💼 보유 🇺🇸 '🔍 빅테크 숨은 숫자' · 회사채는 🏭 산업 'AI 자금줄'</div></div>`;
+}
+async function renderConcept() {
+  if (!RSB) { try { RSB = await (await fetch("data/rs_bear.json?t=" + Date.now(), { cache: "no-store" })).json(); } catch (_) { RSB = {}; } }
+  const cards = CPT_CARDS.map(([t, f], i) => `<details class="card" style="margin-top:8px"${i ? "" : " open"}><summary><b>${t}</b></summary><div style="margin-top:6px">${f()}</div></details>`).join("");
+  $("#cptBody").innerHTML = signalsTopHTML() + barbellHTML() + (await consCutHTML()) + rgTableHTML()
+    + `<h2 style="margin-top:22px">📚 개념 <span class="src">누르면 열려요 · 윤지호 12/16 강의를 내 말로 줄임</span></h2>${cards}` + (await bigPicHTML());
+  rgCalc();
 }
 // 🎬 시나리오 탭 (사용자 11/30 "오르든 내리든 누가 가장 이득인가 · 정책이 받쳐 주는가를 늘 묻고, 핵심 차트만으로 시나리오를 계속 그려 보자") ← config/scenario.yaml (feed.py 가 scenario.json 으로)
 //   핵심 차트 = 지수 일봉 13년(/px, 내 차트와 같은 dwLoad)으로 화면에서 매번 계산: dd 1년 고점 대비 · ev 사건일 앞뒤 n거래일 수익률 · yr 한 해 수익률

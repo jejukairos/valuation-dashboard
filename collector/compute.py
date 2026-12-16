@@ -99,6 +99,18 @@ def build_band(price_w, hist, key, invert=False, shift=0):
     return out
 
 
+def floor_state(mult, low, wk=52):
+    """PER·PBR 바닥이 버티나 뚫리나 (사용자 12/16 윤지호 '코스피 12MF PER — 바닥에서 버티고 오르면 믿을 만, 확 꺼지면 못 믿음')
+    low = 10년 밴드 아래 10% 선 · 최근 52주(주봉) 최저가 그 선 아래로 갔으면 break(10% 못 올라옴)·back(10% 넘게 되돌아옴), 안 갔는데 선 15% 안이면 test(시험 중)"""
+    m = [x for x in (mult or [])[-wk:] if x and x > 0]
+    if len(m) < 20 or not low:
+        return None
+    m1 = min(m)
+    w, reb = len(m) - 1 - max(i for i, x in enumerate(m) if x == m1), (m[-1] / m1 - 1) * 100
+    k = ("break" if reb < 10 else "back") if m1 < low else "test" if m[-1] <= low * 1.15 else None
+    return {"k": k, "m1": round(m1, 2), "w": w, "reb": round(reb, 1)} if k else None
+
+
 def fwd_years(hist):
     y = now_kst().year
     return [y, y + 1, y + 2]

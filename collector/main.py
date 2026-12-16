@@ -648,7 +648,8 @@ def stock_detail(h, rates_now, fx):
         "band_pos": rnd(band_pos, 1), "fwd_per": rnd(fwd_per), "bond_per": rnd(bond_per),
         # ② 밴드 위치 근거 (사용자 11/6: 무슨 PER 인지 눌러서 보게) — 주마다 배수, 10년(없으면 전체) 중 지금이 몇 % 자리인지
         "band_info": [{"k": k, "basis": bands[k].get("basis"), "cur": rnd(bands[k]["mult"][-1], 2), "date": bands[k]["dates"][-1],
-                       **{x: st.get(x) for x in ("from", "low", "avg", "high", "min", "max", "pos", "pos_cheap", "n")}}
+                       **{x: st.get(x) for x in ("from", "low", "avg", "high", "min", "max", "pos", "pos_cheap", "n")},
+                       "floor": C.floor_state(bands[k]["mult"], st.get("low")) if k != "DIV" else None}  # 🧱 바닥 버팀·뚫림 (🧠 개념 탭)
                       for k in ([k for k in ("PER", "PBR") if k in bands and k in methods] or ["DIV"]) if k in bands
                       for st in [bands[k]["periods"].get("10y") or bands[k]["periods"].get("all") or {}] if st.get("pos") is not None],
         "bond_ratio": rnd(ratio, 3), "bond_signal": C.bond_signal(ratio), "bond_label": bond_label,
@@ -1279,6 +1280,13 @@ def main():
         bigtech.collect()
     except Exception as e:  # noqa: BLE001 - 못 받으면 화면은 직전 값 그대로
         REPORT.block("🇺🇸 빅테크 고점 대비·올해 수익률", str(e)[:80])
+
+    print("■ 🏗 ROIC − WACC · 부채 성격 · FCF (AI 생태계 10곳, 주 1번 · 🧠 개념 탭)")
+    try:
+        import roic
+        roic.collect()
+    except Exception as e:  # noqa: BLE001 - 못 받으면 화면은 직전 값 그대로
+        REPORT.block("🏗 ROIC·WACC", str(e)[:80])
 
     sp = "S&P500 후행 PER (multpl)"  # 처음에 못 받았으면 끝에서 한 번 더 (사이트가 잠깐 끊긴 날, 사용자 12/5 '될 때까지')
     if any(f["item"] == sp for f in REPORT.failures):
