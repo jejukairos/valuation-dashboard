@@ -3332,7 +3332,7 @@ function perValHTML(d) {
       <h3>적정주가 시나리오 (EPS × PER)</h3>${matrixTable(p.matrix, cols, d.price, "PER ↓ · EPS →", null, d.currency)}
       ${p.rerating_warning ? `<div class="warnbox">${esc(p.rerating_warning)}</div>` : ""}</div>`;
   }
-  return h;
+  return h + mktHTML(d.card);  // 📣 화장품만 (사용자 12/16 "적정주가 계산하는 쪽에서도 마케팅비 효율")
 }
 function detailHTML(d) {
   const c = d.card;
@@ -3840,6 +3840,70 @@ function costCards(d, pts, dup) {  // dup = 맨 위 💸 비용 구조에 같은
   out.push(kpiChart({ t: "판관비 쪼개 보기 (매출 대비 %)", u: "%", s, col: ["var(--s1)", "var(--s2)", "var(--s3)", "var(--s4)", "var(--s7)", "var(--muted)", "var(--ink-2)"],
     why: d.sga ? `전자공시(DART) 연결 주석 판관비 표 · 손익계산서와 15% 넘게 안 맞는 분기는 뺌${grp ? ` · ${grp}` : ""}` : "야후 분기 실적 (회사가 나눈 연구개발·판매마케팅·일반관리비)" }));
   return out;
+}
+// 📣 화장품 마케팅비 효율 (사용자 12/16 닐슨 'K뷰티 해외 광고비 3년 새 23배' 글: "보유·관심 화장품 회사 마케팅비·매출 대비 비율을 3개년 + 추정 2년 · 효율화인지, 더 써서 영업 레버리지가 강해지는지")
+//   실제 = DART 판관비 주석 광고·판촉비 (main.py mkt_years, 억원) · 추정 = 컨센서스 매출 × 올해 비율 (우리 가정 — 증권사는 광고비 예상을 따로 안 냄)
+//   해가 바뀌면 저절로 한 칸씩 밀림: 실제는 최근 3개 연도, 추정은 card.tbl 연도 중 마지막 실제 연도보다 뒤
+function mktRows(c) {
+  const M = c.mkt || {}, Y = Object.keys(M).sort().slice(-3);
+  if (!Y.length) return null;
+  const A = Y.map((y) => { const m = M[y], p = m.p;
+    return { y, lab: m.n === 4 ? `${y}년` : `${y}년 1~${m.n}분기`, cl: m.n === 4 ? y : `${y} 1~${m.n}Q`, rev: m.rev, ad: m.ad, r: (m.ad / m.rev) * 100, opm: (m.op / m.rev) * 100, eff: m.ad > 0 ? m.rev / m.ad : null,
+      ag: p?.ad > 0 ? (m.ad / p.ad - 1) * 100 : null, rg: p?.rev > 0 ? (m.rev / p.rev - 1) * 100 : null, pr: p?.rev ? (p.ad / p.rev) * 100 : null, popm: p?.rev ? (p.op / p.rev) * 100 : null }; });
+  const T = c.tbl || {}, ys = T.years || [], b = M[ys[0]], last = A.at(-1), E = [];
+  if (b?.n === 4 && (T.sales_g || []).length) {  // years ['25','26E','27E','28E'] · sales_g = 26E 부터 · opm = 25 부터
+    let rv = b.rev;
+    ys.slice(1).forEach((k, i) => { rv = rv != null && T.sales_g[i] != null ? rv * (1 + T.sales_g[i] / 100) : null;
+      if (rv != null && +k.slice(0, 2) > +last.y) E.push({ y: k.slice(0, 2), lab: `${k.slice(0, 2)}년E`, cl: k, rev: rv, ad: (rv * last.r) / 100, r: last.r, opm: T.opm?.[i + 1], est: true }); });
+  }
+  return { A, E, last };
+}
+function mktVerdict(L) {  // 올해 누적 vs 1년 전 같은 기간: 광고비 비율과 영업이익률이 어느 쪽으로 갔나
+  if (L.pr == null) return null;
+  const dr = L.r - L.pr, dop = L.opm - L.popm, f = (v) => `${n(v, 1)}%`, rr = `광고비 비율 ${f(L.pr)} → ${f(L.r)}`, oo = `영업이익률 ${f(L.popm)} → ${f(L.opm)}`;
+  return dr <= -0.5 && L.rg > 0 ? ["✅", "효율화", `${rr}로 낮췄는데 매출은 ${sg(L.rg)}`, "good"]
+    : dr >= 0.5 && dop >= 0.5 ? ["🚀", "더 써서 이익도 커짐 (영업 레버리지)", `${rr}로 올렸고 ${oo}`, "good"]
+    : dr >= 0.5 && dop <= -0.5 ? ["⚠", "돈을 태우는 중", `${rr}로 올렸는데 ${oo}`, "bad"]
+    : dr >= 0.5 ? ["🟡", "더 써서 매출을 키우고 이익률은 지킴", `${rr} · 매출 ${sg(L.rg)} · ${oo}`, "warn"]
+    : dr <= -0.5 ? ["⚠", "광고를 줄이자 매출도 약해짐", `${rr} · 매출 ${sg(L.rg)}`, "bad"]
+    : ["➖", "비슷하게 유지", `${rr} · ${oo}`, "warn"];
+}
+const MKT_NOTE = "광고·판촉비 = 광고선전비 + 판매촉진비 + 견본비 (전자공시 연결 주석 판관비 표) · 플랫폼·인플루언서 수수료를 '지급수수료'로 따로 잡는 회사는 그만큼 빠져 있어요 · 예상 칸 광고비 = 컨센서스 매출 × 올해 비율 (우리 가정 — 증권사는 광고비 예상을 따로 안 냄)";
+function mktHTML(c) {
+  const R = c?.mkt && mktRows(c);
+  if (!R) return "";
+  const { A, E, last } = R, C = [...A, ...E], v = mktVerdict(last), eok = (x) => (x == null ? "-" : `${n(x, 0)}억`);
+  const row = (nm, f) => `<tr><td style="text-align:left">${nm}</td>${C.map((x) => `<td${x.est ? ' style="color:var(--ink-2)"' : ""}>${f(x)}</td>`).join("")}</tr>`;
+  const up = E.length && E.at(-1).opm != null ? E.at(-1).opm - last.opm : null;
+  const ch = kpiChart({ t: "매출 대비 광고·판촉비 vs 영업이익률", u: "%", s: [{ n: "광고·판촉비 비율", v: Object.fromEntries(A.map((x) => [x.cl, rnd1(x.r)])) }, { n: "영업이익률", v: Object.fromEntries(A.map((x) => [x.cl, rnd1(x.opm)])) },
+    ...(E.some((x) => x.opm != null) ? [{ n: "영업이익률 예상", dash: true, v: Object.fromEntries([last, ...E].filter((x) => x.opm != null).map((x) => [x.cl, rnd1(x.opm)])) }] : [])],
+    col: ["var(--s1)", "var(--s4)", "var(--s4)"], why: "광고비 비율이 내려가는데 이익률이 오르면 효율화 · 같이 오르면 영업 레버리지 · 비율만 오르면 돈을 태우는 중" });
+  return `<div class="card" id="mkt-${esc(c.code)}" style="margin-top:10px"><div class="chart-title" style="margin-top:0"><b>📣 마케팅비 효율 — 광고·판촉비가 매출의 몇 %?</b> <span class="src">실제 ${esc(A[0].y)}~${esc(last.y)}년 + 예상 ${E.length}년 · 억원</span></div>
+    ${v ? `<div class="note" style="border-left:3px solid var(--${v[3]}-ink);padding-left:8px">${v[0]} <b style="color:var(--${v[3]}-ink)">${v[1]}</b> — ${v[2]} <span class="src">(${esc(last.lab)} vs 1년 전 같은 기간)</span></div>` : ""}
+    ${up != null ? `<div class="note">📈 증권사 영업이익률 예상: 지금 ${n(last.opm, 1)}% → ${E.map((x) => `${esc(x.lab)} ${x.opm == null ? "-" : n(x.opm, 1) + "%"}`).join(" → ")} <span class="src">${up >= 0.5 ? "— 광고비 비율이 그대로라도 매출이 커지며 이익률이 오른다고 보는 것 (레버리지 기대)" : up <= -0.5 ? "— 이익률이 내려간다고 봄 (광고·원가 부담)" : "— 비슷하게 봄"}</span></div>` : ""}
+    <div class="tbl-wrap"><table class="compact"><thead><tr><th style="text-align:left">${esc(c.name)}</th>${C.map((x) => `<th>${esc(x.lab)}${x.est ? '<br><span class="src">예상·가정</span>' : ""}</th>`).join("")}</tr></thead><tbody>
+      ${row("매출", (x) => eok(x.rev))}${row("광고·판촉비", (x) => eok(x.ad))}${row("<b>매출 대비 광고·판촉비</b>", (x) => `<b>${n(x.r, 1)}%</b>`)}
+      ${row("광고비 증가율", (x) => sg(x.ag))}${row("매출 증가율", (x) => sg(x.rg))}${row("영업이익률", (x) => (x.opm == null ? "-" : `${n(x.opm, 1)}%`))}${row("광고비 1원당 매출", (x) => (x.eff == null ? "-" : `${n(x.eff, 1)}원`))}
+    </tbody></table></div>${ch ? `<div class="qgrid">${ch}</div>` : ""}
+    <div class="kidbox">🐣 100원어치 팔 때 광고·판촉에 몇 원 쓰는지예요. 비율이 내려가는데 매출이 늘면 광고를 잘 쓰는 것(효율화), 비율을 올렸는데 이익률도 오르면 광고가 매출을 크게 키워 이익이 남는 것(영업 레버리지), 비율만 오르고 이익률이 내려가면 돈을 태우는 중이에요.</div>
+    <div class="note src">${MKT_NOTE} · 증가율 = 1년 전 같은 기간 대비${/ODM|용기|유통/.test(c.industry || "") ? " · ODM·용기·유통은 회사끼리 거래라 광고비가 원래 작아요" : ""}</div></div>`;
+}
+// 🏭 산업 탭 💄 화장품: 우리 화장품 회사들 마케팅비 비율 한 표 + 그림 (보유 → 관심 순)
+function mktIndHTML() {
+  const R = DASH.stocks.filter((c) => c.mkt && /화장품/.test(c.industry || "")).map((c) => [c, mktRows(c)]).filter(([, r]) => r)
+    .sort(([a], [b]) => (GRP_ORD[grp(a)] ?? 9) - (GRP_ORD[grp(b)] ?? 9));
+  if (!R.length) return "";
+  const ys = [...new Set(R.flatMap(([, r]) => r.A.map((x) => x.y)))].sort().slice(-3);
+  const cell = (r, y) => { const x = r.A.find((a) => a.y === y); return x ? `${n(x.r, 1)}%${x.lab.includes("분기") ? ` <span class="src">(${esc(x.lab.slice(4))})</span>` : ""}` : "-"; };
+  const rows = R.map(([c, r]) => { const v = mktVerdict(r.last);
+    return `<tr><td style="text-align:left"><a href="#stock/${esc(c.code)}">${esc(c.name)}</a> <span class="src">${esc(grp(c))}</span></td>${ys.map((y) => `<td>${cell(r, y)}</td>`).join("")}
+      <td style="text-align:left">${v ? `${v[0]} <b style="color:var(--${v[3]}-ink)">${esc(v[1])}</b>` : "-"}</td><td>${[r.last, ...r.E].filter((x) => x.opm != null).map((x) => `${n(x.opm, 1)}%`).join(" → ")}</td></tr>`; }).join("");
+  const big = R.filter(([, r]) => r.last.r >= 3);  // 그림은 광고를 많이 쓰는 브랜드 회사만 (ODM·용기는 1% 안팎이라 선이 바닥에 붙음)
+  const ch = big.length ? kpiChart({ t: "매출 대비 광고·판촉비 — 브랜드 회사", u: "%", s: big.map(([c, r]) => ({ n: c.name, v: Object.fromEntries(r.A.map((x) => [x.y, rnd1(x.r)])) })), why: "연도 = 그해 1월부터 나온 분기까지 (올해는 1~3분기)" }) : "";
+  return `<div class="card" id="kc-mkt" style="margin-top:8px"><div class="chart-title"><b>📣 화장품 회사 마케팅비 효율</b> <span class="src">매출 대비 광고·판촉비 · 판정 = 올해 누적 vs 1년 전 같은 기간</span></div>
+    <div class="note">닐슨 (26/12): 한국 화장품 82개사 해외 광고비 22년 548만 달러 → 24년 3,460만 → 26년 1~9월 1억2,650만 달러 (3년 새 23배) · 미국은 소셜미디어 48.6% + 리테일미디어 46.5% — 이제는 매출 증가율보다 고객 얻는 비용·재구매·마케팅비 효율을 봐야 한다는 글 (사용자 전달 12/16) · <a href="https://www.nielsen.com/news-center/2026/latest-nielsen-data-shows-k-beautys-global-ad-investment-surges-23-fold-as-brands-accelerate-international-expansion/" target="_blank" rel="noopener">닐슨 원문</a></div>
+    <div class="tbl-wrap"><table class="compact"><thead><tr><th style="text-align:left">회사</th>${ys.map((y) => `<th>${esc(y)}년</th>`).join("")}<th style="text-align:left">판정</th><th>영업이익률 지금 → 예상</th></tr></thead><tbody>${rows}</tbody></table></div>
+    ${ch ? `<div class="qgrid">${ch}</div>` : ""}<div class="note src">${MKT_NOTE} · 회사 이름을 누르면 상세의 📣 칸 (연도별 금액·예상)</div></div>`;
 }
 function growAllHTML(code, d, k) {
   const G = GROWTH?.[code] || GROWTH?.[KPI_ALIAS[code]] || {}, st = new Set((G.star || []).map((s) => s.split(":")[0]));
@@ -7946,7 +8010,7 @@ async function loadIndustry() {
   // 업종별로 한 칸씩 (2026-11-01 사용자 요청) — 맨 위 이름 목록을 누르면 그 업종 칸으로 · 🗺 시장 그룹판·🔭 차트 스캔은 📈 차트 탭
   const K = KEYC?.industry || {}, used = new Set(), key = (k) => { if (!K[k]) return ""; used.add(k); return keyGroup(k, K[k]); };
   const xpL = (k, t) => `<div class="note" style="margin-top:8px"><a href="#exports" data-kc="xp-${k}">📦 ${t} (1~10일 잠정 · 월별 · 나라별, 1개월~전체) → 수출입 탭</a></div>`;  // 11/11 수출입 탭으로 옮김
-  const secs = [["📈 업종 컨센서스 한눈에", consIndHTML], ["🔗 밸류체인·티어 모음", vcIndex], ["💄 화장품", () => key("화장품") + consSec(["화장품"]) + xpL("cosmetics", "화장품 수출") + gpeCard("화장품") + amzHTML()],
+  const secs = [["📈 업종 컨센서스 한눈에", consIndHTML], ["🔗 밸류체인·티어 모음", vcIndex], ["💄 화장품", () => key("화장품") + mktIndHTML() + consSec(["화장품"]) + xpL("cosmetics", "화장품 수출") + gpeCard("화장품") + amzHTML()],
     ["🍜 라면·음식료", () => key("음식료") + consSec(["음식료"]) + xpL("ramen", "라면 수출") + expHTML("food")],
     ["💾 반도체", () => memIndHTML() + `<div class="note" style="margin-top:8px">💾 D램 칩·모듈 현물 가격은 <a href="#signal">📡 신호 탭</a>에서 매일 추적해요 (사용자 11/30).</div>` + `<div class="card" style="margin-top:8px">${cycHTML("005930")}${cycHTML("000660")}</div>` + idxPeCard("SOX") + consSec(["반도체"]) + expHTML("tech") + key("반도체")], ["🔧 전공정", () => idxPeCard("반도체장비") + febHTML() + key("전공정")], ["⚡ 전력기기", () => consSec(["전력기기"]) + expHTML("power") + bbHTML("전력기기")], ["🔋 2차전지·ESS", () => essHTML() + liHTML() + consSec(["2차전지", "ESS"]) + key("2차전지")], ["🧱 기판·CCL", () => cmp3HTML() + consSec(["기판"]) + key("기판") + gpeCard("CCL·기판")],
     ["🛡 방산", () => consSec(["방산"]) + key("방산") + gpeCard("방산") + defenseHTML()], ["🤖 AI·빅테크", () => gpeCard("M7") + key("AI 자금줄") + capexHTML()], ["👓 AI 글라스", () => key("AI 글라스")], ["🤖 에이전트 AI 결제", () => key("에이전트 AI 결제")],

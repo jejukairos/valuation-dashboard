@@ -31,6 +31,27 @@ SEG_US = load_yaml("segments.yaml") or {}  # 분기 제품·부문별 매출 (�
 SEGQ = read_json(CACHE / "segq.json") or {}  # 🧱 분기 제품군·지역 매출을 쌓아 둔 것 (collector/segq.py — 미국 stockanalysis)
 SEGL = {**(read_json(CACHE / "sec_seg.json") or {}), **(read_json(CACHE / "dart_seg.json") or {})}  # 🧱 10년: 미국 10-Q·10-K (tools/sec_segments.py) · 한국 DART 보고서
 SGA = read_json(CACHE / "dart_sga.json") or {}  # 💰 한국 분기 판관비 항목 (tools/dart_sga.py — DART 연결 주석, 억원)
+AD_RE = re.compile(r"광고|판매촉진|판촉|마케팅|홍보|견본")  # app.js SGA_CAT '광고·판촉비' 와 같게
+
+
+def mkt_years(sq, lq):
+    """📣 연도별 광고·판촉비·매출·영업이익 (억원) — 1분기부터 빈칸 없이 이어진 분기만 더함 · p = 1년 전 같은 분기 수 합 (올해 1~3분기 vs 작년 1~3분기)."""
+    ad = {lb: sum(v for k, v in it.items() if AD_RE.search(k)) for lb, it in sq.items()}
+
+    def tot(y, n):
+        qs = [f"{y}.{i}Q" for i in range(1, n + 1)]
+        if not all(q in ad and (lq.get(q) or {}).get("rev") for q in qs):
+            return None
+        return {"ad": round(sum(ad[q] for q in qs), 1), "rev": round(sum(lq[q]["rev"] for q in qs), 1), "op": round(sum(lq[q].get("op") or 0 for q in qs), 1)}
+    out = {}
+    for y in sorted({lb[:2] for lb in ad}):
+        n = next((k for k in (4, 3, 2, 1) if tot(y, k)), 0)
+        if n:
+            out[y] = {"n": n, **tot(y, n)}
+            p = tot(f"{int(y) - 1:02d}", n)
+            if p:
+                out[y]["p"] = p
+    return out
 KPI_CFG = load_yaml("kpi.yaml") or {}  # 🔑 핵심 지표 (fcf_add = 야후에 아직 없는 최신 분기 FCF, 보도자료)
 NOTES = load_yaml("notes.yaml") or {}  # 적정주가 칸 메모 (증권사 의견, 28E 칸 등)
 SEGC = load_yaml("seg_cons.yaml") or {}  # 🎯 사업부문별 컨센서스 vs 실적
@@ -684,6 +705,8 @@ def stock_detail(h, rates_now, fx):
     det["card"]["fcf"] = qf[-2:] if len(qf) >= 2 else None
     det["card"]["sa_div"] = ((SOMONG.get(code) or {}).get("my") or {}).get("sa_div")  # 배당주 점검 (시킹알파 숫자를 직접 적은 것)
     det["card"]["notes"] = NOTES.get(code)
+    if sg and "화장품" in (det["card"].get("industry") or ""):  # 📣 화장품 마케팅비 효율 (사용자 12/16) — 산업 탭 비교표 + 상세 적정주가 칸
+        det["card"]["mkt"] = mkt_years(sg["q"], det["longq"] or {})
     det["segc"] = SEGC.get(code)
     if mkt == "KR":  # 🚀 이익 증가율 표 '작년' 칸 = 마지막 실적 연도 영업이익 증가율 (사용자 11/5: 한국은 영업이익 기준)
         det["card"]["op_last"] = op_last_g(det["longq"], (tbl or {}).get("years"))
