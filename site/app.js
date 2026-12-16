@@ -9547,6 +9547,19 @@ function repSum(r) {
   const avg = last.length ? last.reduce((a, b) => a + b, 0) / last.length : null, c = DASH.stocks.find((s) => s.code === r.code);
   return L.length || avg ? `<div class="note">최근 1년 리포트 ${L.length}개 (30일 안 ${n30}개)${tg.length ? ` <span class="src">· 텔레그램 채널 목표가 ${tg.length}개 포함</span>` : ""} · 목표가 <b style="color:var(--good-ink)">올림 ${up}</b> · <b style="color:var(--bad-ink)">내림 ${dn}</b>${avg ? ` · 증권사 ${last.length}곳 최신 목표가 평균 <b>${tpTxt(avg, r.market)}</b>${c?.price ? ` (지금 주가 대비 ${pct((avg / c.price - 1) * 100, 0, true)})` : ""}` : ""}</div>` : "";
 }
+// 🔄 목표가 사이클 (사용자 12/16 "증권사 목표가는 후행지표 중에서도 후행지표"): 최근 30일 vs 그 전 60일의 목표가 올림·내림 수와 리포트 수
+//   ① 너도나도 올림 = 주가 고점일 확률 ↑ (소로스 재귀성) ② 올리다 멈추고 횡보 = 주가는 계속 밀리기 쉬움 ③ 다 같이 내림 = 낙폭이 줄며 바닥 다지기 ④ 더 내릴 것도 없이 횡보 + 리포트 수 줄어듦 = 반등이 시작되는 자리 (가격 < 가치)
+//   최근 30일 vs 그 전 60일 (60·120일로 넓히면 미국 종목은 4달 넘은 리포트가 거의 없어 비교가 틀어짐 — 텔레그램 글은 종목당 40개까지만 둠)
+//   shortcut: 실적 시즌 끝난 달(12·3·6·9월 중순 뒤)은 리포트가 원래 적어 🌱·⏸ 이 많이 켜짐 — 설명 칸에 적어 둠, 거짓 신호가 많으면 실적 일정으로 거르기
+function tpCyc(code, r) {
+  const L = repMerge(code, r).filter((x) => x.dg || !REP_MACRO.test(x.t || "")), a = kstDay(29), A = L.filter((x) => x.d >= a), B = L.filter((x) => x.d >= kstDay(89) && x.d < a);
+  const k = (X, d) => X.filter((x) => x.dir === d).length, ua = k(A, "상향"), da = k(A, "하향"), ub = k(B, "상향"), db = k(B, "하향"), calm = ua <= 1 && da <= 1;
+  const s = ua >= 3 && ua >= 3 * da && ub >= db ? ["🔥", "너도나도 목표가를 계속 올림 — 주가가 고점일 확률이 높은 자리 (조심)", "var(--bad-ink)"]
+    : da >= 3 && da >= 3 * ua ? ["🔻", "다 같이 목표가 내림 — 낙폭이 줄며 바닥을 잡아 가는 자리", "var(--warn-ink)"]
+    : calm && db >= 3 && db >= 2 * ub && A.length < (B.length / 2) * 0.7 ? ["🌱", "더 내릴 것도 없이 멈춤 + 리포트 수 줄어듦 — 주가가 반등을 시작하는 자리 (가격 < 가치일 수 있음)", "var(--good-ink)"]
+    : calm && ub >= 3 && ub >= 2 * db ? ["⏸", "올리던 목표가가 멈추고 횡보 — 주가는 계속 밀리기 쉬운 자리 (조심)", "var(--bad-ink)"] : null;
+  return s ? `<div class="note" style="border-left:3px solid ${s[2]};padding-left:8px">🔄 <b>목표가 사이클</b> ${s[0]} <b style="color:${s[2]}">${s[1]}</b> <span class="src">최근 30일 올림 ${ua} · 내림 ${da} · 리포트 ${A.length}개 ← 그 전 60일 올림 ${ub} · 내림 ${db} · 리포트 ${B.length}개 · 목표가는 주가를 뒤따라와요</span></div>` : "";
+}
 // 📨 텔레그램 리포트 채널 (data/tg_reports.json ← collector/tg_reports.py, 하루 두 번): 최근 7개월 글 — 제목·그 종목 줄·목표가만, 원문은 링크
 let TGR = null;
 const tgGet = async () => {
@@ -9878,7 +9891,8 @@ async function loadReports() {
   try { await tgGet(); } catch (_) { /* 텔레그램 채널 글만 빠짐 */ }
   await dgGet();
   const all = REPS.stocks || [], grps = ["전체", ...Object.keys(GRP_ORD).filter((g) => all.some((r) => r.group === g)), "산업"];  // 🏭 산업 = 우리 종목 업종 산업 리포트 6개월 (사용자 11/5)
-  $("#reportsIntro").innerHTML = `${esc(REPS.updated_at || "")} 갱신 · ${esc(REPS.src || "")}${DG?.updated_at ? ` · 한 장 요약 ${esc(DG.updated_at)}` : ""}<br><span class="src">맨 위 📌 = 보유 → 관심 → 공동 최근 7일 리포트 (▲상향 → 🆕신규 → ▼하향 → ➖유지, 📥 PDF 바로 받기) · 그 아래 종목 카드 줄 = 목표가 먼저 (최신 날짜가 위, 같은 날이면 목표가 올린 리포트가 위 — 약세장이라 상향을 먼저) · 줄을 누르면 근거·이익 추정·컨센서스·어조·일정(확정/예상/가정)·캐파·주주환원·리스크·🚨임원 매도 · 원문은 PDF·텔레그램 링크로 · 참고용 (사고팔라는 신호가 아님)</span>`;
+  $("#reportsIntro").innerHTML = `${esc(REPS.updated_at || "")} 갱신 · ${esc(REPS.src || "")}${DG?.updated_at ? ` · 한 장 요약 ${esc(DG.updated_at)}` : ""}<br><span class="src">맨 위 📌 = 보유 → 관심 → 공동 최근 7일 리포트 (▲상향 → 🆕신규 → ▼하향 → ➖유지, 📥 PDF 바로 받기) · 그 아래 종목 카드 줄 = 목표가 먼저 (최신 날짜가 위, 같은 날이면 목표가 올린 리포트가 위 — 약세장이라 상향을 먼저) · 줄을 누르면 근거·이익 추정·컨센서스·어조·일정(확정/예상/가정)·캐파·주주환원·리스크·🚨임원 매도 · 원문은 PDF·텔레그램 링크로 · 참고용 (사고팔라는 신호가 아님)</span>
+    <div class="kidbox" style="margin-top:6px">🔄 <b>목표가 사이클</b> (사용자 12/16) — 증권사 목표가는 <b>후행지표 중의 후행지표</b>예요. 🔥 너도나도 올릴 때 = 주가 고점일 확률이 높아요 (소로스의 재귀성) → ⏸ 올리다 멈추고 횡보하면 = 주가는 계속 밀려요 → 🔻 다 같이 내릴 때 = 낙폭이 줄며 바닥을 잡아 가요 → 🌱 더 내릴 것도 없이 횡보하고 리포트 수가 줄면 = 주가는 오히려 반등을 시작해요 (가격이 가치보다 싸진 자리). 종목 카드마다 지금 어느 칸인지 붙여요 (최근 30일 vs 그 전 60일 올림·내림 수 · 뚜렷하지 않으면 안 붙임). ⚠ 실적 시즌이 끝난 달(12·3·6·9월 중순 뒤)은 리포트가 원래 적어서 🌱·⏸ 이 많이 켜져요 — 그때는 다음 실적 시즌 첫 리포트들이 또 내리는지·올리는지로 확인해요.</div>`;
   const latest = (r) => repMerge(r.code, r)[0]?.d || "";
   const list = REP_CODE ? all.filter((r) => r.code === REP_CODE)
     : all.filter((r) => r.market === REP_MKT && (REP_GRP === "전체" || r.group === REP_GRP)).sort((a, b) => (REP_GRP === "전체" ? (GRP_ORD[a.group] ?? 9) - (GRP_ORD[b.group] ?? 9) : 0) || latest(b).localeCompare(latest(a)));
@@ -9886,7 +9900,7 @@ async function loadReports() {
   $("#reportsBody").innerHTML = find + (REP_CODE ? `<div class="note"><a href="#reports">← 전체 종목 리포트</a></div>` : `<div class="seg repmk" style="margin-bottom:8px"><button data-mk="KR" class="${REP_MKT === "KR" ? "on" : ""}">🇰🇷 한국 리포트</button><button data-mk="US" class="${REP_MKT === "US" ? "on" : ""}">🇺🇸 미국 리포트</button></div>
     <div class="chips repgrp" style="margin-bottom:10px">${grps.map((g) => `<button data-g="${esc(g)}" class="chip ${g === REP_GRP ? "on" : ""}">${g === "산업" ? "🏭 " : ""}${esc(g)}</button>`).join("")}</div>${REP_GRP === "산업" ? "" : baTopHTML(REP_MKT, REP_GRP) + ibTopHTML(REP_MKT, REP_GRP) + repTopHTML(REP_MKT, REP_GRP) + tgWeekHTML(REP_MKT, REP_GRP)}`)
     + (REP_GRP === "산업" && !REP_CODE ? indRepHTML() : `<div class="grid g2">${list.map((r) => { const tg = tgHTML(r.code, 15); return `<div class="card" id="rep-${esc(r.code)}"><div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><a href="#stock/${esc(r.code)}" style="color:inherit;text-decoration:none" title="상세 화면으로"><b style="font-size:17px">${esc(r.name)}</b></a>
-      <span class="src">${esc(r.group)} · <a href="#stock/${esc(r.code)}">상세 화면</a></span></div>${repSum(r)}${repFlowHTML(r.code)}${repRowsHTML(r.code, r, REP_CODE ? 8 : 3)}${repFirmHTML(r.code, r)}
+      <span class="src">${esc(r.group)} · <a href="#stock/${esc(r.code)}">상세 화면</a></span></div>${repSum(r)}${tpCyc(r.code, r)}${repFlowHTML(r.code)}${repRowsHTML(r.code, r, REP_CODE ? 8 : 3)}${repFirmHTML(r.code, r)}
       ${tg ? `<details style="margin-top:6px"><summary class="src">📨 텔레그램 채널의 이 회사 리포트 글</summary>${tg}</details>` : ""}${ibHTML(r.code)}</div>`; }).join("") || `<div class="empty">리포트가 없어요.</div>`}</div>`);
 }
 // 🏭 산업 리포트 (reports.json industry ← 한경 컨센서스 산업 리포트 6개월, 제목 낱말로 우리 업종에 짝지음) — ⭐ 인뎁스(20쪽+) 먼저
