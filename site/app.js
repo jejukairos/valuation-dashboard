@@ -7636,17 +7636,21 @@ function lvHTML() {
   const tr = (x) => (x.up200 == null ? "📏 200일선 없음 (상장 1년 안)" : x.px >= x.m200 && x.up200 >= 0 ? "↗ 오르는 추세" : x.px < x.m200 && x.up200 <= 0 ? "↘ 내리는 추세" : "↔ 방향 바뀌는 중");
   const pl = (cls, t, st = "") => ` <span class="pill ${cls}" style="font-size:11px;white-space:nowrap${st}">${t}</span>`;
   const pills = (x) => (lvNear(x, x.res[0]) ? pl("red", "🔥 저항 코앞") : "") + (lvNear(x, x.sup[0]) ? pl("", "🛡 지지 코앞", ";color:#2a5fb0") : "") + (x.res.length ? "" : pl("green", "🚀 1년 고점 자리")) + (x.vr >= 1.5 ? pl("yellow", `📢 거래 ${n(x.vr, 1)}배`) : "");
+  // 헤드앤숄더·상승 추세선 이탈 (사용자 12/16 KBWB·JP모건 그림 "깨지면 위험할 수 있다는 걸 꼭 알려 줘") ← ma_signals.json (📶 차트 신호 계산 그대로)
+  const SH = { hs: "red", whs: "red", wutl: "red", mutl: "red", ihs: "green", wihs: "green", hsf: "yellow", whsf: "yellow", ihsf: "yellow", wihsf: "yellow" }, SHI = { red: "⚠ ", green: "✅ ", yellow: "🔖 " };
+  const shEv = (c) => ((TRK_D?.[0]?.rows || []).find((r) => r.code === c.code)?.ev || []).filter((e) => SH[e.k]);
   const row = (c) => { const x = R[c.code], k = lvK(x);
     return `<div class="lvr" id="lv-${esc(c.code)}" data-lv="${esc(c.code)}" data-nm="${esc(c.name)}" title="누르면 차트 (매물대·자동 선)" style="display:flex;gap:10px;align-items:center;justify-content:space-between;border-top:1px solid var(--border);padding:8px 2px;cursor:pointer">
-      <div style="min-width:0"><b>${LV_K[k][0]} ${esc(c.name)}</b> <span class="src">${LV_K[k][1]} · ${tr(x)}</span>${pills(x)}
+      <div style="min-width:0"><b>${LV_K[k][0]} ${esc(c.name)}</b> <span class="src">${LV_K[k][1]} · ${tr(x)}</span>${pills(x)}${shEv(c).map((e) => pl(SH[e.k], SHI[SH[e.k]] + MA_K[e.k])).join("")}
         <div style="font-size:14px;margin-top:2px">${lvLvl(c, x, x.res[0], 1)} · ${lvLvl(c, x, x.sup[0], 0)}</div>
         <div class="src">지금 ${money(x.px, c.currency)} · 위 매물 <b>${n(x.over, 0)}%</b>${x.m200 ? ` · 200일선보다 ${sg((x.px / x.m200 - 1) * 100, 0)}` : ""}${x.ud != null && (x.ud >= 1.5 || x.ud <= 0.67) ? ` · ${x.ud >= 1.5 ? "오른" : "내린"} 날 거래가 더 많음` : ""}</div></div>${lvStrip(x)}</div>`; };
   // 🔭 오늘 볼 자리 — 세 묶음 전부에서 (보유 → 관심 → 공동)
   const by = (f) => ALL.filter((c) => f(R[c.code])).sort((a, b) => G.indexOf(grp(a)) - G.indexOf(grp(b)));
   const mine = (c) => grp(c) === "보유";  // 보유만 펼쳐 두고 관심·공동은 접음 (3% 안이 수십 곳이라)
   const chip = (c, t) => `<button class="chip" data-lvgo="${esc(c.code)}" data-lvg="${grp(c)}" style="margin:2px">${LV_G[grp(c)]} ${esc(c.name)} <span class="src">${t}</span></button>`;
-  const spot = (h, sub, A, f) => (A.length ? `<div style="margin-top:6px"><b>${h}</b> <span class="src">${sub} · ${A.length}곳</span><div>${A.filter(mine).map((c) => chip(c, f(R[c.code]))).join("") || `<span class="src">보유 종목은 없어요</span>`}</div>${A.some((c) => !mine(c)) ? `<details class="fvt"><summary class="src" style="cursor:pointer">⭐ 관심 · 🤝 공동 ${A.filter((c) => !mine(c)).length}곳 더</summary>${A.filter((c) => !mine(c)).map((c) => chip(c, f(R[c.code]))).join("")}</details>` : ""}</div>` : "");
-  const spots = spot("🔥 저항 코앞", "3% 안 — 뚫는지 볼 자리", by((x) => lvNear(x, x.res[0])), (x) => `${sg(lvPc(x, x.res[0][0]), 1)} ${esc(x.res[0][1])}`)
+  const spot = (h, sub, A, f) => (A.length ? `<div style="margin-top:6px"><b>${h}</b> <span class="src">${sub} · ${A.length}곳</span><div>${A.filter(mine).map((c) => chip(c, f(R[c.code], c))).join("") || `<span class="src">보유 종목은 없어요</span>`}</div>${A.some((c) => !mine(c)) ? `<details class="fvt"><summary class="src" style="cursor:pointer">⭐ 관심 · 🤝 공동 ${A.filter((c) => !mine(c)).length}곳 더</summary>${A.filter((c) => !mine(c)).map((c) => chip(c, f(R[c.code], c))).join("")}</details>` : ""}</div>` : "");
+  const spots = spot("⚠ 추세가 꺾인 자리", "상승 추세선·헤드앤숄더 목선 아래로 — 조심할 자리", ALL.filter((c) => shEv(c).some((e) => SH[e.k] === "red")).sort((a, b) => G.indexOf(grp(a)) - G.indexOf(grp(b))), (x, c) => shEv(c).filter((e) => SH[e.k] === "red").map((e) => esc(MA_K[e.k])).join(" · "))
+    + spot("🔥 저항 코앞", "3% 안 — 뚫는지 볼 자리", by((x) => lvNear(x, x.res[0])), (x) => `${sg(lvPc(x, x.res[0][0]), 1)} ${esc(x.res[0][1])}`)
     + spot("🛡 지지 코앞", "3% 안 — 버티는지 볼 자리", by((x) => lvNear(x, x.sup[0])), (x) => `${sg(lvPc(x, x.sup[0][0]), 1)} ${esc(x.sup[0][1])}`)
     + spot("🚀 1년 고점 자리", "위에 물린 물량이 거의 없음", by((x) => !x.res.length), (x) => `위 매물 ${n(x.over, 0)}%`);
   const cnt = (k) => inG.filter((c) => lvK(R[c.code]) === k).length, bt = (f, v, t, on) => `<button data-lvf="${f}" data-v="${v}" class="${on ? "on" : ""}">${t}</button>`;
@@ -7690,6 +7694,7 @@ async function loadAlign() {  // 📰 오늘 › 📈 차트 (사용자 12/15: �
   if (!BOARD) { try { BOARD = await (await fetch("data/board.json?t=" + Date.now(), { cache: "no-store" })).json(); } catch (_) { BOARD = {}; } }
   if (!ALIGN) { try { ALIGN = await (await fetch("data/align.json?t=" + Date.now(), { cache: "no-store" })).json(); } catch (_) { ALIGN = null; } }
   if (!LV) { try { LV = await (await fetch("data/levels.json?t=" + Date.now(), { cache: "no-store" })).json(); } catch (_) { LV = {}; } }
+  if (!TRK_D) TRK_D = await Promise.all(["ma_signals", "track"].map((f) => fetch(`data/${f}.json?t=${Date.now()}`, { cache: "no-store" }).then((r) => r.json()).catch(() => ({}))));  // 레벨 시트 ⚠·🔖 꼬리표도 씀
   fvSave($("#chartBody"));
   const fold = (t, sub, body) => (body ? `<details class="fvt" style="border-top:2px solid var(--border);padding:10px 0"><summary style="cursor:pointer;font-size:17px"><b>${t}</b> <span class="src">${sub} · 눌러서 열기</span></summary><div style="margin-top:8px">${body}</div></details>` : "");
   $("#chartBody").innerHTML = `<div id="lvBox">${lvHTML()}</div><h2 style="margin-top:22px">🎯 선·신호가 가까운 종목 <span class="src">내가 그은 선 · 곧 나올 차트 신호 · 막 돌파 (🎯 트래킹 탭에서 옮김)</span></h2><div id="chartTrk"><div class="empty">불러오는 중…</div></div>`

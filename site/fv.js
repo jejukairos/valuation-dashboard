@@ -95,13 +95,59 @@ function fvTwin(b, P, top, ext, dep) {
   for (let k = 1; k < near.length; k++) { let m = ext; for (let j = near[k - 1][0]; j <= near[k][0]; j++) m = top ? Math.min(m, b.l[j]) : Math.max(m, b.h[j]); if (Math.abs(m - ext) >= ext * dep) cnt++; }
   return cnt;
 }
+// 헤드앤숄더 (사용자 12/16 KBWB 주봉 그림 "LS·H·RS 표시 · 반대(역헤드앤숄더)도"): 꺾인 고점 가운데 머리(H)가 양쪽 어깨(LS·RS)보다 dep 넘게 높고, 두 어깨 높이 차가 머리 높이(목선 위)의 35% 안
+//   목선 = 어깨와 머리 사이 두 골(가장 낮은 저가)을 이은 선 · 오른쪽 어깨 뒤 종가가 목선 아래로 = 이탈 (top=false 면 저점으로 = 역헤드앤숄더, 목선 위로 = 돌파) · 그 뒤 머리를 넘어서면 깨진 모양이라 뺌
+//   오른쪽 어깨가 보이는 기간 뒤쪽 40% 안 · 모양 폭이 보이는 기간의 1/6 넘게 · 왼쪽 어깨 = 머리 앞 꺾인 자리 가운데 오른쪽 어깨와 높이가 가장 비슷한 것 (사이 작은 꺾임은 건너뜀)
+function fvHS(b, P, top, i0, i1, dep) {
+  const sg = top ? 1 : -1, ex = top ? b.l : b.h, ed = top ? b.h : b.l, nv = i1 - i0 + 1;
+  const far = (a, z) => { let k = a; for (let j = a; j <= z; j++) if (sg * (ex[j] - ex[k]) < 0) k = j; return [k, ex[k]]; };
+  let pk = ed[i0]; for (let j = i0; j <= i1; j++) if (sg * (ed[j] - pk) > 0) pk = ed[j];  // 머리 = 보이는 기간의 꼭대기(바닥) 자리 — 중간 작은 출렁임은 모양으로 안 봄
+  for (let y = P.length - 1; y >= 2; y--) {
+    const h = P[y - 1], rs = P[y];
+    if (rs[0] < i1 - nv * 0.4) break;
+    if (sg * (h[1] - rs[1]) <= h[1] * dep || sg * (pk - h[1]) > Math.abs(pk) * 0.01) continue;
+    let ls = null;
+    for (let x = y - 2; x >= 0 && sg * (P[x][1] - h[1]) < 0 && h[0] - P[x][0] <= 2.5 * (rs[0] - h[0]); x--)
+      if (sg * (h[1] - P[x][1]) > h[1] * dep && (!ls || Math.abs(P[x][1] - rs[1]) < Math.abs(ls[1] - rs[1]))) ls = P[x];
+    if (!ls || rs[0] - ls[0] < nv / 6 || rs[0] - h[0] > 2.5 * (h[0] - ls[0])) continue;  // 양쪽 폭이 2.5배 넘게 차이 나면 어깨로 안 봄
+    const t1 = far(ls[0], h[0]), t2 = far(h[0], rs[0]), nk = (j) => t1[1] + ((t2[1] - t1[1]) * (j - t1[0])) / (t2[0] - t1[0] || 1);
+    if (Math.abs(ls[1] - rs[1]) > Math.abs(h[1] - nk(h[0])) * 0.35 || sg * (ls[1] - nk(ls[0])) <= 0 || sg * (rs[1] - nk(rs[0])) <= 0) continue;
+    let out = -1, bad = false;
+    for (let j = rs[0] + 1; j <= i1 && !bad; j++) { if (sg * (ed[j] - h[1]) > 0) bad = true; else if (out < 0 && sg * (b.c[j] - nk(j)) < 0) out = j; }
+    if (!bad) return { top, ls, h, rs, t1, t2, nk, out };
+  }
+  return null;
+}
+// 깨진 상승 추세선·채널 (사용자 12/16 KBWB·JP모건 주봉 그림 "상승 채널이 깨지면 위험할 수 있다는 걸 꼭 알려 줘"): 저점 두 곳을 이은 오르는 선을 종가가 오래 지키다 tol 넘게 아래로 내려간 것
+//   이탈한 봉이 보이는 기간 뒤쪽 35% 안 · 이탈 전까지 지킨 기간이 보이는 기간의 30% 넘게 · 닿은 횟수 많은 것 → 오래 지킨 것 · 고점 2곳 넘게가 나란한 윗선에 닿으면 채널 (up = 윗선까지 거리)
+function fvBroken(b, H, L, i0, i1, tol) {
+  const nv = i1 - i0 + 1, gap = Math.max(8, Math.round(nv / 8));
+  let best = null;
+  for (let y = 1; y < L.length; y++) for (let x = 0; x < y; x++) {
+    const [ia, pa] = L[x], [ib, pb] = L[y], m = (pb - pa) / (ib - ia), at = (j) => pa + m * (j - ia);
+    if (m <= 0 || ib - ia < gap) continue;
+    let out = -1;
+    for (let j = ia; j <= i1 && out < 0; j++) if (b.c[j] < at(j) * (1 - tol)) out = j;
+    if (out <= ib || out < i1 - nv * 0.35 || out - ia < nv * 0.3 || m * (out - ia) < pa * 0.08) continue;  // 깨지기 전까지 8% 넘게 오른 선만 (거의 평평한 선 = 헤드앤숄더 목선·가로 지지 몫)
+    const t = L.filter(([j, p]) => j >= ia && j < out && Math.abs(p - at(j)) <= at(j) * tol).length, sc = t * 1e4 + (out - ia);
+    if (t >= 3 && (!best || sc > best.sc)) best = { ia, pa, m, t, sc, out, at };  // 세 번 넘게 닿아야 '지켜 온 선'
+  }
+  if (!best) return null;
+  const hs = H.filter(([j]) => j > best.ia && j < best.out), off = Math.max(0, ...hs.map(([j, p]) => p - best.at(j)));
+  best.up = hs.filter(([j, p]) => Math.abs(p - best.at(j) - off) <= best.at(j) * tol * 1.5).length >= 2 ? off : 0;
+  best.back = b.c[i1] > best.at(i1);  // 깨진 뒤 다시 선 위로 (회복)
+  return best;
+}
 function fvAuto(b, i0, i1) {
   let lo = Infinity, hi = -Infinity;
   for (let i = i0; i <= i1; i++) { lo = Math.min(lo, b.l[i]); hi = Math.max(hi, b.h[i]); }
   const { H, L } = fvPivots(b, i0, i1, Math.max(4, Math.min(12, Math.round((i1 - i0 + 1) / 25))));
-  const top = fvTrend(b, H, i0, i1, true, lo, hi), bot = fvTrend(b, L, i0, i1, false, lo, hi), dep = Math.max(0.06, 4 * fvTol(b, i0, i1)), tw = (c, a, z) => (c >= 3 ? a : c === 2 ? z : "");
-  const pat = [fvPattern(top, bot, i1 - i0 + 1, hi - lo || 1), tw(fvTwin(b, H, true, hi, dep), "여러 번 천정 (Multiple Top)", "쌍봉 (Double Top)"), tw(fvTwin(b, L, false, lo, dep), "여러 번 바닥 (Multiple Bottom)", "쌍바닥 (Double Bottom)")].filter(Boolean);
-  return { top, bot, pat, ...fvLevels(H, L, b.c[i1]) };
+  const tol = fvTol(b, i0, i1), brk = fvBroken(b, H, L, i0, i1, tol), b0 = fvTrend(b, L, i0, i1, false, lo, hi);
+  const top = fvTrend(b, H, i0, i1, true, lo, hi), bot = brk && b0 && b0.ia === brk.ia && b0.pa === brk.pa ? null : b0, dep = Math.max(0.06, 4 * tol), tw = (c, a, z) => (c >= 3 ? a : c === 2 ? z : "");  // 막 깨진 선은 '깨진 선'으로만
+  const hq = [fvHS(b, H, true, i0, i1, Math.max(0.03, 2 * tol)), fvHS(b, L, false, i0, i1, Math.max(0.03, 2 * tol))].filter(Boolean).sort((x, y) => y.rs[0] - x.rs[0]), hs = hq[0] || null;  // 둘 다면 더 최근 것 하나만
+  const pat = [hs && (hs.top ? "헤드앤숄더 (Head & Shoulders)" : "역헤드앤숄더 (Inverse H&S)"), brk && `${brk.back ? "✅ 깨졌던 " : "⚠ "}상승 ${brk.up ? "채널" : "추세선"} ${brk.back ? "다시 위로" : "이탈"}`,
+    fvPattern(top, bot, i1 - i0 + 1, hi - lo || 1), tw(fvTwin(b, H, true, hi, dep), "여러 번 천정 (Multiple Top)", "쌍봉 (Double Top)"), tw(fvTwin(b, L, false, lo, dep), "여러 번 바닥 (Multiple Bottom)", "쌍바닥 (Double Bottom)")].filter(Boolean);
+  return { top, bot, pat, hs, brk, ...fvLevels(H, L, b.c[i1]) };
 }
 
 // ── 화면
@@ -175,8 +221,21 @@ function fvRender() {
     c.strokeStyle = FV_HZ; c.setLineDash([6, 4]);
     for (const g of [...A.res, ...A.sup]) line(Math.max(0, X(g.i)), Y(g.p), pw, Y(g.p));  // 사용자 12/3 "저항 글씨가 방해" → 차트 안 글씨는 빼고 오른쪽 눈금에 회색 꼬리표만
     c.setLineDash([]);
+    if (A.brk) {  // 깨진 상승 추세선·채널: 이탈한 봉까지 실선 → 오늘까지 점선 (채널이면 나란한 윗선도)
+      const t = A.brk; c.strokeStyle = FV_TR; c.lineWidth = 2;
+      for (const o of t.up ? [0, t.up] : [0]) { line(X(t.ia), Y(t.at(t.ia) + o), X(t.out), Y(t.at(t.out) + o)); c.setLineDash([6, 4]); line(X(t.out), Y(t.at(t.out) + o), X(i1 + 3), Y(t.at(i1 + 3) + o)); c.setLineDash([]); }
+    }
+    if (A.hs) {  // 헤드앤숄더: 어깨·골·머리를 이은 굵은 선 + 목선 점선
+      const h = A.hs; c.strokeStyle = FV_MK; c.lineWidth = 2.2; c.globalAlpha = 0.85; c.lineJoin = "round"; c.beginPath();
+      [h.ls, h.t1, h.h, h.t2, h.rs].forEach(([i, p], k) => c[k ? "lineTo" : "moveTo"](X(i), Y(p))); c.stroke(); c.globalAlpha = 1;
+      c.lineWidth = 1.5; c.setLineDash([6, 4]); line(X(h.t1[0]), Y(h.nk(h.t1[0])), X(i1 + 3), Y(h.nk(i1 + 3))); c.setLineDash([]);
+    }
   });
   if (A) for (const g of [...A.res, ...A.sup]) if (Y(g.p) > top + 9 && Y(g.p) < top + ph - 9) tag(Y(g.p), fmt(g.p), FV_HZ, "#fff");
+  const badge = (x, y, t, fg) => { c.font = "bold 12px system-ui, sans-serif"; const w = c.measureText(t).width + 8, yy = Math.max(top + 9, Math.min(top + ph - 9, y)), xx = Math.max(0, Math.min(pw - w, x - w / 2));
+    c.globalAlpha = 0.85; c.fillStyle = K.bg; c.fillRect(xx, yy - 9, w, 18); c.globalAlpha = 1; c.fillStyle = fg; c.textAlign = "left"; c.fillText(t, xx + 4, yy + 0.5); c.font = "11px system-ui, sans-serif"; };
+  if (A?.hs) { const h = A.hs, d = h.top ? -14 : 14; [[h.ls, "LS"], [h.h, "H"], [h.rs, "RS"]].forEach(([[i, p], t]) => badge(X(i), Y(p) + d, t, FV_MK)); if (h.out >= 0) badge(X(h.out), Y(h.nk(h.out)) - d, h.top ? "⚠ 목선 이탈" : "목선 돌파", h.top ? FV_DN : FV_UP); }  // LS = 왼쪽 어깨 · H = 머리 · RS = 오른쪽 어깨
+  if (A?.brk) badge(X(A.brk.out), Y(A.brk.at(A.brk.out)) + 16, "⚠ 추세 이탈", FV_DN);
   // 지금 가격 꼬리표 (핀비즈처럼 노란 칸) · 이동평균 이름표 (왼쪽 위, 고른 날 값)
   const j = FV.cur >= i0 && FV.cur <= i1 ? FV.cur : i1;
   if (i1 === b.N - 1) tag(Y(b.c[i1]), fmt(b.c[i1]), "#ffe600", "#111");  // 옛날 구간으로 끌어 갔으면 지금 가격 꼬리표는 숨김
@@ -240,7 +299,12 @@ function fvRender() {
   if (head !== FV.head) { FV.head = head; $("#fvHead").innerHTML = head; }
   const pos = (t) => { const v = t.end, d = ((b.c[i1] - v) / v) * 100; return `지금 자리 ${fmt(v)} (종가가 그보다 ${n(Math.abs(d), 1)}% ${d >= 0 ? "위" : "아래"} · ${t.t}번 닿음)`; };
   const lv = (L) => L.map((g) => `${fmt(g.p)} (${g.n}번)`).join(" · ");
-  const note = !FV.al ? "" : `<b>📐 자동 선</b> (우리 규칙으로 계산 · 참고용)${A.pat.length ? ` · 🔖 모양: <b>${A.pat.join(" · ")}</b>` : ""}<br><span style="color:${FV_TR}">━</span> 고점 잇는 선: ${A.top ? pos(A.top) : "지금은 없음"}<br><span style="color:${FV_TR}">━</span> 저점 잇는 선: ${A.bot ? pos(A.bot) : "지금은 없음"}<br>
+  const dt = (i) => `${b.t[i].slice(0, 2)}년 ${+b.t[i].slice(3, 5)}월${FV.tf === "d" ? ` ${+b.t[i].slice(6, 8)}일` : ""}`, gp = (v) => { const d = (b.c[i1] / v - 1) * 100; return `종가가 ${n(Math.abs(d), 1)}% ${d >= 0 ? "위" : "아래"}`; };
+  const hsN = (h) => { const ht = Math.abs(h.h[1] - h.nk(h.h[0])), go = h.nk(h.out < 0 ? i1 : h.out) + (h.top ? -ht : ht);
+    return `<br><b style="color:${h.out >= 0 && h.top ? FV_DN : FV_MK}">${h.out < 0 ? "🔖" : h.top ? "⚠" : "✅"} ${h.top ? "헤드앤숄더 (천장 모양)" : "역헤드앤숄더 (바닥 모양)"}${h.out < 0 ? " 만드는 중" : ""}</b> — 왼쪽 어깨 <b>LS</b> ${fmt(h.ls[1])} · 머리 <b>H</b> ${fmt(h.h[1])} · 오른쪽 어깨 <b>RS</b> ${fmt(h.rs[1])} · 목선 지금 ${fmt(h.nk(i1))} (${gp(h.nk(i1))}) · `
+      + (h.out >= 0 ? `${dt(h.out)} 목선을 ${h.top ? "아래로 깸 — 더 내려갈 수 있어 조심하는 자리" : "위로 넘음 — 내리던 흐름이 바뀌었는지 보는 자리"}` : `목선을 ${h.top ? "아래로 깨면 조심" : "위로 넘으면 바닥 신호"}`) + ` · 교과서 계산 다음 자리 약 ${fmt(go)} (목선 ${h.top ? "−" : "+"} 머리 높이)`; };
+  const brN = (t) => `<br><b style="color:${t.back ? FV_UP : FV_DN}">${t.back ? "✅" : "⚠"} 상승 ${t.up ? "채널" : "추세선"} ${t.back ? "깨졌다가 다시 위로" : "이탈"}</b> — ${dt(t.ia)} 저점 ${fmt(t.pa)} 부터 ${t.t}번 닿으며 지킨 오르는 선을 ${dt(t.out)} 종가가 아래로 깸 · 선 자리 지금 ${fmt(t.at(i1))} (${gp(t.at(i1))}) · ${t.back ? "다시 선 위 = 오르던 흐름이 되살아나는지 보는 자리" : "오르던 흐름이 꺾였을 수 있어 조심 — 다시 선 위로 올라오면 회복"}`;
+  const note = !FV.al ? "" : `<b>📐 자동 선</b> (우리 규칙으로 계산 · 참고용)${A.pat.length ? ` · 🔖 모양: <b>${A.pat.join(" · ")}</b>` : ""}${A.hs ? hsN(A.hs) : ""}${A.brk ? brN(A.brk) : ""}<br><span style="color:${FV_TR}">━</span> 고점 잇는 선: ${A.top ? pos(A.top) : "지금은 없음"}<br><span style="color:${FV_TR}">━</span> 저점 잇는 선: ${A.bot ? pos(A.bot) + (A.bot.m > 0 ? " — 오르는 선이라 종가가 이 아래로 내려가면 조심" : "") : "지금은 없음"}<br>
     <span style="color:${FV_HZ}">┅</span> 가로 저항: ${lv(A.res) || "보이는 기간 안엔 없음"} · 가로 지지: ${lv(A.sup) || "보이는 기간 안엔 없음"}`;
   if (note !== FV.note) { FV.note = note; $("#fvAuto").innerHTML = note; $("#fvAuto").hidden = !note; }
   if (FV.full && boxTop() !== ot) fvAsk();  // 머리글·칩 줄 높이가 방금 바뀌었으면 한 번 더 (전체 화면에서 차트 아래가 화면 밖으로 안 나가게)
@@ -385,6 +449,19 @@ function fvTest() {
   ok(/Channel Up/.test(fvAuto(z, 0, N - 1).pat[0]) && /Channel Down/.test(pt(-0.5, -0.45)) && /\(Channel\)/.test(pt(0.05, -0.05)), "채널");
   ok(/Ascending/.test(pt(0, 0.5)) && /Descending/.test(pt(-0.5, 0)) && /Wedge Up/.test(pt(0.3, 0.8)) && /Wedge Down/.test(pt(-0.8, -0.3)) && /\(Wedge\)/.test(pt(-0.4, 0.4)) && /벌어/.test(pt(0.4, -0.4)), "삼각형·쐐기");
   ok(/TL Resistance/.test(pt(1, null)) && /TL Support/.test(pt(null, 1)) && pt(null, null) === "", "선 하나");
+  ok(!fvAuto(z, 0, N - 1).hs && !fvAuto(z, 0, N - 1).brk, "그냥 오르는 지그재그엔 모양·이탈 없음");
+  // 헤드앤숄더: 120 (LS) → 105 → 130 (H) → 106 → 121 (RS) → 100 (목선 아래로) · 역헤드앤숄더 = 위아래 뒤집음
+  const zz = (P) => { const c = [P[0]]; for (const [v, s] of P.slice(1)) { const a = c.at(-1); for (let j = 1; j <= s; j++) c.push(a + ((v - a) * j) / s); } return { o: c, c, h: c.map((x) => x + 1), l: c.map((x) => x - 1), v: c.map(() => 1) }; };
+  const hz = zz([100, [120, 10], [105, 8], [130, 10], [106, 10], [121, 8], [100, 10]]), ha = fvAuto(hz, 0, hz.c.length - 1);
+  ok(ha.hs?.top && ha.hs.ls[0] === 10 && ha.hs.h[0] === 28 && ha.hs.rs[0] === 46 && ha.hs.out === 54 && !ha.brk && /Head & Shoulders/.test(ha.pat[0]), "헤드앤숄더");
+  const ia = fvAuto(zz([200, [180, 10], [195, 8], [170, 10], [194, 10], [179, 8], [200, 10]]), 0, 56).hs;
+  ok(ia && !ia.top && ia.h[0] === 28 && ia.out === 54, "역헤드앤숄더");
+  ok(fvAuto(zz([100, [120, 10], [105, 8], [130, 10], [106, 10], [121, 8], [133, 10]]), 0, 56).hs == null, "머리를 넘으면 깨진 모양");
+  // 깨진 상승 채널: 위 지그재그 뒤 10봉 동안 183 → 150 (저점 잇는 선 아래로)
+  const zb = { o: [...z.o], h: [...z.h], l: [...z.l], c: [...z.c], v: [...z.v] };
+  for (let k = 1; k <= 10; k++) { const p = 183 - 3.3 * k; zb.o.push(p); zb.c.push(p); zb.h.push(p + 1); zb.l.push(p - 1); zb.v.push(10); }
+  const za = fvAuto(zb, 0, N + 9);
+  ok(za.brk && near(za.brk.m, 1) && za.brk.up > 0 && za.brk.out === N + 1 && !za.brk.back && za.pat.some((p) => /상승 채널 이탈/.test(p)), "깨진 상승 채널");
   // 쌍봉: 고점 110 두 번, 사이에 90 까지 꺼짐 → 2 · 사이가 얕으면(105) 1 · 지금 최고가가 120 이면(이미 넘어섬) 0
   const tb = (dip) => ({ l: [100, 108, dip, 108, 100], h: [102, 110, dip + 2, 110, 102] });
   ok(fvTwin(tb(90), [[1, 110], [3, 110]], true, 110, 0.06) === 2 && fvTwin(tb(105), [[1, 110], [3, 110]], true, 110, 0.06) === 1 && fvTwin(tb(90), [[1, 110], [3, 110]], true, 120, 0.06) === 0, "쌍봉");
