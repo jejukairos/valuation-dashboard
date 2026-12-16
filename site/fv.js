@@ -215,6 +215,7 @@ function fvRender() {
   clip(top, ph, () => { for (const [p, cl] of MAS) { c.strokeStyle = col(cl); c.lineWidth = p >= 50 ? 1.6 : 1.2; path(b.ma[p], Y); } });
   // 자동 선: 보라 = 추세선 (실선) · 주황 = 가로 지지·저항 (점선)
   const A = FV.al ? fvAuto(b, i0, i1) : null;
+  if (A && FV.mk && FV.sg && FV.mk.L.some((m) => /^w?i?hsf?$/.test(m.k || ""))) A.hs = null;  // 📶 신호의 헤드앤숄더를 그릴 땐 자동 선의 것은 빼서 LS·H·RS 가 두 벌 안 생기게
   if (A) clip(top, ph, () => {
     c.lineWidth = 1.6; c.strokeStyle = FV_TR;
     for (const t of [A.top, A.bot]) if (t) line(X(t.ia), Y(t.pa), X(i1 + 3), Y(t.pa + t.m * (i1 + 3 - t.ia)));
@@ -261,6 +262,7 @@ function fvRender() {
           c[on ? "lineTo" : "moveTo"](X(k < 0 ? b.N - 1 : k), Y(v)); on = true; }); c.stroke(); };
         c.save(); c.beginPath(); c.rect(0, top, pw, ph); c.clip(); c.strokeStyle = FV_MK; c.globalAlpha = 0.85; c.lineJoin = "round";
         c.lineWidth = 2.5; path(m.pts); c.lineWidth = 1.5; c.setLineDash([6, 4]); path(m.ln || []); c.restore();
+        if (/^w?i?hsf?$/.test(m.k || "")) [[0, "LS"], [2, "H"], [4, "RS"]].forEach(([q, t]) => { const p = m.pts[q], k = p ? mkI(p[0], ib) : -1; if (k >= i0 && k <= i1) badge(X(k), Y(p[1]) + (m.up ? 14 : -14), t, FV_MK); });  // 사용자 12/16 달바 "LS·RS 표시" ← pts = 왼쪽 어깨·골·머리·골·오른쪽 어깨·끝
       }
       const i = FV.tf === "d" ? ib - m.d : m.on ? mkI(m.on) : -1; if (i < i0 || i > i1) return;
       const x = X(i); let row = 0; while (put.some((p) => p[1] === row && Math.abs(p[0] - x) < 18)) row++;  // 같은 날·바로 옆 날 신호는 번호를 아래로 쌓음 (안 겹치게)

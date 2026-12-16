@@ -7162,7 +7162,7 @@ const maMk = (e) => (e.k === "w200" ? `200주선 ${e.up ? "위로" : "아래로"
 function masOpt(r, host) {  // 신호 줄 → 큰 차트 옵션 (📶 차트 신호 · 🔔 새 소식 같이 씀)
   const P = { p200: 200, p100: 100, x50_200: 50, x20_50: 20, x5_20: 5, turn50: 50, turn20: 20, w200: 200, w200t: 200, pb20: 20, pb50: 50, r200: 200, r200pb: 200, r200f: 200 };  // 동그라미를 그릴 선 (없으면 종가) · w200 = 주봉에서 200주선
   const L = r.ev.filter((v) => v.k !== "near"), tf = L[0]?.tf || "d";  // 가장 큰 신호가 주봉·월봉 신호면 그 봉으로 엶 (12/5)
-  return { host, tf, mk: { d: r.d.slice(2), L: L.map((v) => ({ d: v.d, up: v.up, p: P[v.k], t: maMk(v), pts: v.pts, ln: v.ln, rsi: /^rdiv/.test(v.k), tf: v.tf, on: v.on })) } };
+  return { host, tf, mk: { d: r.d.slice(2), L: L.map((v) => ({ k: v.k, d: v.d, up: v.up, p: P[v.k], t: maMk(v), pts: v.pts, ln: v.ln, rsi: /^rdiv/.test(v.k), tf: v.tf, on: v.on })) } };
 }
 document.addEventListener("click", (e) => {  // 작은 차트를 누르면 그 줄 바로 아래에 큰 차트 (핀비즈식 묶음을 빌려 옴) — 같은 것을 또 누르면 닫음
   const b = e.target.closest("#masigBody .msp"); if (!b) return;
@@ -7751,7 +7751,10 @@ const lvLvl = (c, x, L, up) => (L ? `${up ? "저항" : "지지"} <b class="${up 
 function lvHTML() {
   const R = LV?.rows; if (!R) return `<div class="empty">⏳ 다음 갱신 때 채워져요.</div>`;
   const ALL = DASH.stocks.filter((c) => R[c.code]), G = ["보유", "관심", "공동"], inG = ALL.filter((c) => grp(c) === LV_F.g), list = inG.filter((c) => !LV_F.k || lvK(R[c.code]) === LV_F.k);
-  const tr = (x) => (x.up200 == null ? "📏 200일선 없음 (상장 1년 안)" : x.px >= x.m200 && x.up200 >= 0 ? "↗ 오르는 추세" : x.px < x.m200 && x.up200 <= 0 ? "↘ 내리는 추세" : "↔ 방향 바뀌는 중");
+  // 추세 꼬리표 (사용자 12/16 "내리는 추세면 아이콘으로 구분 · 방향 바뀌는 것도 어떻게 바뀌는지") = 주가가 200일선 위·아래 + 200일선 기울기 (20일 전과 비교)
+  const tr = (x) => (x.up200 == null ? pl("", "📏 200일선 없음 (상장 1년 안)") : x.px >= x.m200 && x.up200 >= 0 ? pl("green", "📈 오르는 추세") : x.px < x.m200 && x.up200 <= 0 ? pl("red", "📉 내리는 추세")
+    : x.px >= x.m200 ? pl("yellow", "🔄 내림 → 오름으로 바뀌는 중") + ' <span class="src">주가는 200일선 위로 올라옴 · 200일선은 아직 내려가는 중</span>'
+    : pl("yellow", "🔄 오름 → 내림으로 바뀌는 중") + ' <span class="src">주가는 200일선 아래로 내려옴 · 200일선은 아직 오르는 중</span>');
   const pl = (cls, t, st = "") => ` <span class="pill ${cls}" style="font-size:11px;white-space:nowrap${st}">${t}</span>`;
   const pills = (x) => (lvNear(x, x.res[0]) ? pl("red", "🔥 저항 코앞") : "") + (lvNear(x, x.sup[0]) ? pl("", "🛡 지지 코앞", ";color:#2a5fb0") : "") + (x.res.length ? "" : pl("green", "🚀 1년 고점 자리")) + (x.vr >= 1.5 ? pl("yellow", `📢 거래 ${n(x.vr, 1)}배`) : "");
   // 헤드앤숄더·상승 추세선 이탈 (사용자 12/16 KBWB·JP모건 그림 "깨지면 위험할 수 있다는 걸 꼭 알려 줘") ← ma_signals.json (📶 차트 신호 계산 그대로)
@@ -7759,7 +7762,7 @@ function lvHTML() {
   const shEv = (c) => ((TRK_D?.[0]?.rows || []).find((r) => r.code === c.code)?.ev || []).filter((e) => SH[e.k]);
   const row = (c) => { const x = R[c.code], k = lvK(x);
     return `<div class="lvr" id="lv-${esc(c.code)}" data-lv="${esc(c.code)}" data-nm="${esc(c.name)}" title="누르면 차트 (매물대·자동 선)" style="display:flex;gap:10px;align-items:center;justify-content:space-between;border-top:1px solid var(--border);padding:8px 2px;cursor:pointer">
-      <div style="min-width:0"><b>${LV_K[k][0]} ${esc(c.name)}</b> <span class="src">${LV_K[k][1]} · ${tr(x)}</span>${pills(x)}${shEv(c).map((e) => pl(SH[e.k], SHI[SH[e.k]] + MA_K[e.k])).join("")}
+      <div style="min-width:0"><b>${LV_K[k][0]} ${esc(c.name)}</b> <span class="src">${LV_K[k][1]}</span>${tr(x)}${pills(x)}${shEv(c).map((e) => pl(SH[e.k], SHI[SH[e.k]] + MA_K[e.k])).join("")}
         <div style="font-size:14px;margin-top:2px">${lvLvl(c, x, x.res[0], 1)} · ${lvLvl(c, x, x.sup[0], 0)}</div>
         <div class="src">지금 ${money(x.px, c.currency)} · 위 매물 <b>${n(x.over, 0)}%</b>${x.m200 ? ` · 200일선보다 ${sg((x.px / x.m200 - 1) * 100, 0)}` : ""}${x.ud != null && (x.ud >= 1.5 || x.ud <= 0.67) ? ` · ${x.ud >= 1.5 ? "오른" : "내린"} 날 거래가 더 많음` : ""}</div></div>${lvStrip(x)}</div>`; };
   // 🔭 오늘 볼 자리 — 세 묶음 전부에서 (보유 → 관심 → 공동)
@@ -7787,9 +7790,11 @@ function lvOpen(row) {  // 줄 바로 아래에 핀비즈식 차트 (매물대·
   const same = host.isConnected && !host.hidden && host.previousElementSibling === row, code = row.dataset.lv, x = LV.rows[code], c = DASH.stocks.find((s) => s.code === code);
   host.hidden = same; if (same) return;
   row.after(host);
-  fvOpen(code, [{ code, name: row.dataset.nm, us: mktOf(code) === "US" }], { host, tf: "d" });
+  // 사용자 12/16 달바 "차트에 LS·H·RS 표시해 줘" — 줄의 ✅/⚠/🔖 꼬리표(헤드앤숄더·추세선 이탈)를 차트에도 그대로 그림 (fv.js 가 LS·H·RS 글씨)
+  const mr = (TRK_D?.[0]?.rows || []).find((v) => v.code === code), shL = (mr?.ev || []).filter((e) => e.pts && /^(w?i?hsf?|wutl|mutl)$/.test(e.k));
+  fvOpen(code, [{ code, name: row.dataset.nm, us: mktOf(code) === "US" }], shL.length ? masOpt({ ...mr, ev: shL }, host) : { host, tf: "d" });
   const ls = (L) => L.map((l) => `${money(l[0], c.currency)} <span class="src">(${esc(l[1])} · ${sg(lvPc(x, l[0]), 1)})</span>`).join(" · ") || "없음";
-  $("#lvChLk").innerHTML = `<b class="kup">저항</b> ${ls(x.res)}<br><b class="kdn">지지</b> ${ls(x.sup)}<br><span class="src">가장 많이 거래된 가격 ${money(x.poc, c.currency)} · 하루 평소 움직임 ±${n(x.atr, 1)}% · 거래량 20일 평균 = 60일 평균의 ${n(x.vr, 2)}배${x.ud == null ? "" : ` · 최근 50일 오른 날 거래 ÷ 내린 날 거래 = ${n(x.ud, 2)}`} · 차트 왼쪽 가로 막대 = 매물대 (▤ 단추로 켜고 끔) · <a href="#draw/${esc(code)}/full">✏️ 내 차트에서 열기</a> · <a href="#stock/${esc(code)}">종목 상세</a></span>`;
+  $("#lvChLk").innerHTML = `${shL.map((e) => `📐 <b>${esc(MA_K[e.k] || e.k)}</b> — ${esc(e.t)}<br>`).join("")}<b class="kup">저항</b> ${ls(x.res)}<br><b class="kdn">지지</b> ${ls(x.sup)}<br><span class="src">가장 많이 거래된 가격 ${money(x.poc, c.currency)} · 하루 평소 움직임 ±${n(x.atr, 1)}% · 거래량 20일 평균 = 60일 평균의 ${n(x.vr, 2)}배${x.ud == null ? "" : ` · 최근 50일 오른 날 거래 ÷ 내린 날 거래 = ${n(x.ud, 2)}`} · 차트 왼쪽 가로 막대 = 매물대 (▤ 단추로 켜고 끔) · <a href="#draw/${esc(code)}/full">✏️ 내 차트에서 열기</a> · <a href="#stock/${esc(code)}">종목 상세</a></span>`;
   host.scrollIntoView({ block: "nearest", behavior: "smooth" });
 }
 document.addEventListener("click", (e) => {
