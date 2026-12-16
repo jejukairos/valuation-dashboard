@@ -9433,7 +9433,32 @@ function repMerge(code, r) {
   rows.sort((a, b) => b.d.localeCompare(a.d) || (DIR_ORD[a.dir] ?? 3) - (DIR_ORD[b.dir] ?? 3) || (b.hm || "").localeCompare(a.hm || ""));
   // 같은 증권사 지난 리포트 (최신이 앞) — 사용자 11/28 "그 증권사·위원의 리포트 추이" · 12/14 "1년 전부터 목표주가·의견을 어떻게 바꿔 왔는지" → 1년 안 전부
   rows.forEach((x, i) => { const d1 = new Date(Date.parse(x.d) - 366 * 864e5).toISOString().slice(0, 10); x.prev = rows.slice(i + 1).filter((y) => fKey(y.firm) === fKey(x.firm) && y.d < x.d && y.d >= d1); });
+  rows.forEach((x) => { x.vnew = valNew(x, rows); });
   return rows;
+}
+// 🚨 새 밸류 논리 (사용자 12/16, 대신 유정현 "시장·기업 valuation 을 바꿔야 한다는 소리가 나오면 꼭지 — 반도체 PBR→PER, 21년 PDR, SOTP + 순현금")
+//   ① 요약의 val_new ② 같은 증권사 지난 리포트와 근거 방식이 다름 ③ 이 종목에 SOTP 가 처음 나옴 (지주사처럼 늘 SOTP 면 안 켜짐) ④ 'PBR → PER'·'밸류에이션 기준 변경'·'숨은 가치'·PDR 같은 말
+const VM_TOP = [["SOTP", /SOTP|\bNAV\b|사업\s*가치\s*(의\s*)?합|부문별\s*가치|sum\s*of\s*the\s*parts|×[^×+]*\+[^×]*×/i], ["PDR", /PDR/]];  // '상선 × 0.7배 + 해양 × PER 10배' 처럼 낱말 없이 더한 것도 SOTP
+const VM_ANY = [["PBR", /BPS|PBR|P\/B\b/i], ["PER", /EPS|PER\b|P\/E\b/i], ["EV/EBITDA", /EV\s*\/\s*EBITDA/i], ["DCF", /DCF|현금\s*흐름\s*할인/i], ["PSR", /PSR|P\/S\b/i]];
+const vMeth = (v) => (!v ? "" : VM_TOP.find(([, re]) => re.test(v))?.[0] || VM_ANY.map(([k, re]) => [k, v.search(re)]).filter(([, i]) => i >= 0).sort((a, b) => a[1] - b[1])[0]?.[0] || "");
+const VN_KW = /(PBR|BPS)[^.]{0,12}(→|에서|대신)[^.]{0,6}(PER|EPS)|밸류에이션\s*(기준|방식|잣대|틀)[^.]{0,8}(바꿔|바뀌|변경|전환)|hidden\s*value|숨(은|겨진)\s*가치|히든\s*밸류|PDR|새로운\s*밸류에이션/i;  // '새로운 밸류업'(정부 정책)은 빼기
+const vOfR = (y) => y.dg?.val || y.note?.val || y.val;
+function valNew(x, L) {
+  const g = x.dg || {}, v = vOfR(x), m = vMeth(v);
+  if (g.val_new) return g.val_new;
+  const p = (x.prev || []).find(vOfR), pm = p && vMeth(vOfR(p));
+  if (m && pm && m !== pm) return `같은 증권사 지난 리포트(${mdDay(p.d)}) ${pm} → 이번 ${m}`;
+  const d6 = new Date(Date.parse(x.d) - 183 * 864e5).toISOString().slice(0, 10), before = L.filter((y) => y !== x && y.d < x.d && y.d >= d6 && vOfR(y));  // 근거를 읽은 리포트가 3개도 안 되면 '처음'인지 알 수 없음 (요약은 26/10 부터 쌓임)
+  if (m === "SOTP" && before.length >= 3 && !before.some((y) => vMeth(vOfR(y)) === "SOTP")) return "이 종목에 SOTP(사업별 가치를 더하고 순현금을 얹는 방식)가 처음 나옴";
+  const kw = [g.t, x.t, v, g.val_why, g.val_chg, ...(g.pts || [])].filter(Boolean).join(" · ").match(VN_KW)?.[0];
+  return kw ? `‘${kw}’ — 새 밸류 논리` : "";
+}
+const VN_WHY = "대신 유정현 12/16: '밸류에이션을 바꿔야 한다'는 말이 나올 때가 꼭지였던 적이 많음 (반도체 PBR → PER · 21년 PDR · SOTP) · 이 논리가 퍼지면 재귀성으로 더 오를 수도 있어요 — 같이 탈지는 직접 판단";
+const vnBox = (t) => `<div class="rpt" style="background:var(--bad-bg);border:2px solid var(--bad);border-radius:8px;padding:5px 8px;margin:4px 0;font-size:15px">🚨⚠️🔔 <b style="color:var(--bad-ink)">새 밸류 논리 — 꼭지 경계</b> ${esc(t)}<div class="src">${VN_WHY}</div></div>`;
+// 종목 카드 맨 위: 최근 90일 새 밸류 논리 리포트 모음
+function vnHTML(code, r) {
+  const L = repMerge(code, r).filter((x) => x.vnew && x.d >= kstDay(89));
+  return L.length ? `<div class="warnbox" style="border:2px solid var(--bad)">🚨⚠️🔔 <b style="color:var(--bad-ink)">최근 90일 새 밸류 논리 ${L.length}건 — 꼭지 경계</b>${L.slice(0, 4).map((x) => `<div>· ${mdDay(x.d)} <b>${esc(x.firm || "")}</b> ${esc(x.vnew)}</div>`).join("")}<div class="src">${VN_WHY}</div></div>` : "";
 }
 // 🧭 같은 증권사·애널리스트의 이 종목 1년 흐름 → 이번: 목표가·의견 길 + 근거·쓴 사람이 바뀌었나
 //   사용자 12/14 "다른 종목 말고 박유악이 1년 전부터 목표주가·의견을 어떻게 바꿔 왔는지가 중요 · 모든 종목" → 30일 다른 내 종목 줄(firmLine) 지움
@@ -9489,7 +9514,7 @@ function repRow(x, mkt, code) {
   const tc = (t) => (t === "확신" ? "good" : t === "조심" ? "bad" : "warn"), pt0 = (x.prev || []).find((y) => y.dg?.tone)?.dg.tone, tmv = g.tone && pt0 && pt0 !== g.tone;
   const P2 = [pts[0], ...pts.slice(1).filter((t) => /\d/.test(t))].filter(Boolean).slice(0, 2), S2 = [...(g.sched || [])].sort((a, b) => (a.kind === "확정" ? 0 : 1) - (b.kind === "확정" ? 0 : 1)).slice(0, 2);
   const estH = g.est || nt.eps ? `${g.est_dir === "상향" ? "📈" : g.est_dir === "하향" ? "📉" : "📊"} <b style="color:var(${col(g.est_dir)})">이익 추정${g.est_dir ? ` ${esc(g.est_dir)}` : ""}</b> ${esc(g.est || nt.eps)}` : "";
-  const top = [val ? `<div class="rpt">📐 <b>근거</b> ${repImp(val, x.tp, mkt)}${g.val_at ? ` <span class="src">(원문 ${esc(g.val_at)})</span>` : ""}</div>` : "",
+  const top = [x.vnew ? vnBox(x.vnew) : "", val ? `<div class="rpt">📐 <b>근거</b> ${repImp(val, x.tp, mkt)}${g.val_at ? ` <span class="src">(원문 ${esc(g.val_at)})</span>` : ""}</div>` : "",
     g.tone ? `<div class="rpt" style="${tmv ? `font-size:15.5px;background:var(--${tc(g.tone)}-bg);border-radius:8px;padding:4px 8px;margin:4px 0` : ""}">💬 <b style="color:var(--${tc(g.tone)}-ink)">${tmv ? `어조 바뀜 ${esc(pt0)} → ${esc(g.tone)}` : `어조 ${esc(g.tone)}`}</b>${g.tone_why ? ` — ${esc(g.tone_why)}` : ""}</div>` : "",
     ...P2.map((t, i) => `<div class="rpt">💡 ${i ? "" : "<b>포인트</b> "}${esc(t)}</div>`),
     estH ? `<div class="rpt">${estH}</div>` : "", g.cons ? `<div class="rpt">${cons ? CONS_ICO[cons] : "🧾"} <b>실적 vs 컨센서스</b> ${esc(g.cons)}</div>` : "",
@@ -9900,7 +9925,7 @@ async function loadReports() {
   $("#reportsBody").innerHTML = find + (REP_CODE ? `<div class="note"><a href="#reports">← 전체 종목 리포트</a></div>` : `<div class="seg repmk" style="margin-bottom:8px"><button data-mk="KR" class="${REP_MKT === "KR" ? "on" : ""}">🇰🇷 한국 리포트</button><button data-mk="US" class="${REP_MKT === "US" ? "on" : ""}">🇺🇸 미국 리포트</button></div>
     <div class="chips repgrp" style="margin-bottom:10px">${grps.map((g) => `<button data-g="${esc(g)}" class="chip ${g === REP_GRP ? "on" : ""}">${g === "산업" ? "🏭 " : ""}${esc(g)}</button>`).join("")}</div>${REP_GRP === "산업" ? "" : baTopHTML(REP_MKT, REP_GRP) + ibTopHTML(REP_MKT, REP_GRP) + repTopHTML(REP_MKT, REP_GRP) + tgWeekHTML(REP_MKT, REP_GRP)}`)
     + (REP_GRP === "산업" && !REP_CODE ? indRepHTML() : `<div class="grid g2">${list.map((r) => { const tg = tgHTML(r.code, 15); return `<div class="card" id="rep-${esc(r.code)}"><div style="display:flex;justify-content:space-between;gap:8px;align-items:baseline"><a href="#stock/${esc(r.code)}" style="color:inherit;text-decoration:none" title="상세 화면으로"><b style="font-size:17px">${esc(r.name)}</b></a>
-      <span class="src">${esc(r.group)} · <a href="#stock/${esc(r.code)}">상세 화면</a></span></div>${repSum(r)}${tpCyc(r.code, r)}${repFlowHTML(r.code)}${repRowsHTML(r.code, r, REP_CODE ? 8 : 3)}${repFirmHTML(r.code, r)}
+      <span class="src">${esc(r.group)} · <a href="#stock/${esc(r.code)}">상세 화면</a></span></div>${vnHTML(r.code, r)}${repSum(r)}${tpCyc(r.code, r)}${repFlowHTML(r.code)}${repRowsHTML(r.code, r, REP_CODE ? 8 : 3)}${repFirmHTML(r.code, r)}
       ${tg ? `<details style="margin-top:6px"><summary class="src">📨 텔레그램 채널의 이 회사 리포트 글</summary>${tg}</details>` : ""}${ibHTML(r.code)}</div>`; }).join("") || `<div class="empty">리포트가 없어요.</div>`}</div>`);
 }
 // 🏭 산업 리포트 (reports.json industry ← 한경 컨센서스 산업 리포트 6개월, 제목 낱말로 우리 업종에 짝지음) — ⭐ 인뎁스(20쪽+) 먼저

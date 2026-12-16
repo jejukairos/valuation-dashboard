@@ -284,6 +284,7 @@ watchlist:
   - {name: 카카오페이, market: KR, code: "377300", industry: 결제, methods: [PER], tag: "🤖 간편결제·플랫폼"}
   - {name: 코나아이, market: KR, code: "052400", industry: 결제, methods: [PER], tag: "🤖 간편결제·플랫폼 (지역화폐)"}
   - {name: NHN KCP, market: KR, code: "060250", industry: 결제, methods: [PER], tag: "🤖 PG (온라인 결제 대행)"}
+  - {name: 카페24, market: KR, code: "042000", industry: 결제, methods: [PER], tag: "🤖 이커머스 플랫폼·PG (금융데이터)"}  # 12/16 사용자 MTS 테마 '금융데이터/결제인프라' 그림 → 시총 5,694억 = 5위로 들어오고 15위 유라클(315억)은 뺌
   - {name: 쿠콘, market: KR, code: "294570", industry: 결제, methods: [PER], tag: "🤖 결제망·펌뱅킹·API"}
   - {name: 헥토파이낸셜, market: KR, code: "234340", industry: 결제, methods: [PER], tag: "🤖 PG · 결제망·API"}
   - {name: 다날, market: KR, code: "064260", industry: 결제, methods: [PER], tag: "🤖 휴대폰결제·PG (스테이블코인)"}
@@ -294,7 +295,6 @@ watchlist:
   - {name: 핑거, market: KR, code: "163730", industry: 결제, methods: [PER], tag: "🤖 금융 SW (결제·뱅킹 시스템)"}
   - {name: 한네트, market: KR, code: "052600", industry: 결제, methods: [PER], tag: "🤖 단말기·ATM 인프라"}
   - {name: 뱅크웨어글로벌, market: KR, code: "199480", industry: 결제, methods: [PER], tag: "🤖 금융 SW (결제·뱅킹 시스템)"}
-  - {name: 유라클, market: KR, code: "088340", industry: 결제, methods: [PER], tag: "🤖 금융 SW (결제·뱅킹 시스템)"}
   # M7 빅테크 — 보유·공동자산에 있는 종목은 한 번만 계산하고 ⭐ 관심 탭에도 같이 보여요
   - {name: 애플, market: US, code: AAPL, industry: 하드웨어, methods: [PER]}
   - {name: 마이크로소프트, market: US, code: MSFT, industry: 소프트웨어, methods: [PER]}
