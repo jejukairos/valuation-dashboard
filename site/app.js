@@ -6808,15 +6808,14 @@ let RSB = null;
 const RSB_K = { both: ["🛡🚀", "덜 빠지고 더 오름", "var(--good-ink)"], def: ["🛡", "덜 빠짐 · 오를 땐 덜 오름", "var(--ink-2)"], att: ["🚀", "더 오름 · 빠질 땐 더 빠짐", "var(--ink-2)"], weak: ["⚠", "더 빠지고 덜 오름", "var(--bad-ink)"], "": ["➖", "보통", "var(--muted)"] };
 const RSB_O = { both: 0, def: 1, att: 2, "": 3, weak: 4 };
 const rsbMd = (d) => `${+d.slice(4, 6)}/${+d.slice(6)}`;
-const rsbTop = (p) => `상위 ${Math.max(1, 100 - p)}%`;
+const rsbTop = (p) => (p >= 50 ? `상위 ${Math.max(1, 100 - p)}%` : `하위 ${Math.max(1, p)}%`);  // '상위 99%' 대신 '하위 1%'
 const rsbHot = (s) => s.nb >= 2 && s.nb / s.nm >= 0.1;  // 🔥 업종째 강함 = 안에서 🛡🚀 2곳 이상 + 10% 넘게 (미국 큰 섹터는 수십 곳이라 2곳으론 부족)
-const rsbCell = (v, p) => `<td><b class="${kcol(v)}">${sg(v, 0)}</b><br><span class="src" style="color:${p >= 60 ? "var(--good-ink)" : p <= 40 ? "var(--bad-ink)" : "var(--muted)"}">${rsbTop(p)}</span></td>`;
+const rsbCell = (v, p) => `<td><b class="${kcol(v)}">${sg(v, 0)}</b><br><span class="src">${rsbTop(p)}</span></td>`;  // 12/16 사용자 "항목이 이해하기 어려워" → 순위 글자색 빼고 (빨강·파랑 숫자와 겹침)
 function rsbTable(rows, ix, us, secCol) {
-  const nl = (k) => (ix.legs || []).filter((x) => x[2] === k).length;
-  const head = `<tr><th style="text-align:left">${secCol ? "업종" : "종목"}</th><th>구분</th><th>📉 하락 구간 ${nl("dn")}번 합<br><span class="src">${esc(ix.nm)} ${sg(ix.dn, 0)}</span></th><th>📈 상승 구간 ${nl("up")}번 합<br><span class="src">${esc(ix.nm)} ${sg(ix.up, 0)}</span></th><th>고점→저점<br><span class="src">${sg(ix.fall, 0)}</span></th><th>저점→지금<br><span class="src">${sg(ix.reb, 0)}</span></th></tr>`;
+  const head = `<tr><th style="text-align:left">${secCol ? "업종" : "종목"}</th><th>한 줄로</th><th>📉 ${esc(ix.nm)} 빠질 때<br><span class="src">${esc(ix.nm)} ${sg(ix.dn, 0)}</span></th><th>📈 ${esc(ix.nm)} 오를 때<br><span class="src">${esc(ix.nm)} ${sg(ix.up, 0)}</span></th></tr>`;
   const nm = (r) => (secCol ? `<b>${esc(r.n)}</b>${r.nb ? `<br><span class="src">🛡🚀 ${r.nb}/${r.nm}곳${rsbHot(r) ? " 🔥" : ""}: ${r.top.map(([t]) => esc(t)).join("·")}</span>` : ""}`
     : `${DASH.stocks.some((c) => c.code === r.code) ? `<a href="#stock/${esc(r.code)}">${esc(r.name)}</a>` : `<a href="${us ? `https://finviz.com/quote.ashx?t=${esc(r.code)}` : `https://finance.naver.com/item/main.naver?code=${esc(r.code)}`}" target="_blank" rel="noopener">${esc(r.name)}</a>`}${r.sec ? `<br><span class="src">${esc(r.sec)}${r.cap ? ` · ${n(r.cap / 1e4, 1)}조` : ""}</span>` : ""}`);
-  return `<div class="tbl-wrap"><table class="compact" style="width:100%;font-size:12px">${head}${rows.map((r) => { const k = RSB_K[r.k || ""]; return `<tr${r.k === "both" ? ' style="background:var(--good-bg,rgba(46,160,67,.08))"' : r.k === "weak" ? ' style="background:var(--bad-bg,rgba(218,54,51,.06))"' : ""}><td style="text-align:left">${nm(r)}</td><td style="color:${k[2]};white-space:nowrap">${k[0]} ${k[1].split(" · ")[0]}</td>${rsbCell(r.dn, r.pd)}${rsbCell(r.up, r.pu)}<td class="${kcol(r.fall)}">${sg(r.fall, 0)}</td><td class="${kcol(r.reb)}">${sg(r.reb, 0)}</td></tr>`; }).join("")}</table></div>`;
+  return `<div class="tbl-wrap"><table class="compact" style="width:100%;font-size:12px">${head}${rows.map((r) => { const k = RSB_K[r.k || ""]; return `<tr${r.k === "both" ? ' style="background:var(--good-bg,rgba(46,160,67,.08))"' : r.k === "weak" ? ' style="background:var(--bad-bg,rgba(218,54,51,.06))"' : ""}><td style="text-align:left">${nm(r)}</td><td style="color:${k[2]};white-space:nowrap">${k[0]} ${k[1].split(" · ")[0]}</td>${rsbCell(r.dn, r.pd)}${rsbCell(r.up, r.pu)}</tr>`; }).join("")}</table></div>`;
 }
 function rsbMarket(X, us) {
   const [nm, ix0] = Object.entries(X.idx)[0], ix = { ...ix0, nm: nm.split(" (")[0] }, legs = ix.legs || [];
@@ -6827,9 +6826,8 @@ function rsbMarket(X, us) {
   const hot = X.sec.filter(rsbHot), both = (g) => byG(g).filter((r) => r.k === "both").map((r) => r.name);
   const grpBox = (g, ic, open) => { const rs = byG(g); return rs.length ? `<details class="fvt"${open ? " open" : ""} style="margin-top:6px"><summary class="chart-title"><b>${ic} ${g} ${rs.length}곳</b> <span class="src">${cnt(rs)}</span></summary>${rsbTable(rs, ix, us)}</details>` : ""; };
   const ours = ["보유", "관심", "공동"].map((g) => [g, both(g)]).filter(([, b]) => b.length);
-  return `<div class="kidbox" style="margin:6px 0">🐣 ${esc(ix.nm)} ${rsbMd(ix.p)} 고점 ${n(ix.pv, 0)} → ${rsbMd(ix.l)} 저점 ${n(ix.lv, 0)} (<b class="kdn">${sg(ix.fall, 1)}</b>) → ${rsbMd(ix.d)} ${n(ix.v, 0)} (${sg(ix.reb, 1)})<br>
-    그 사이 지수가 크게 빠진 구간과 오른 구간을 나눠, 구간마다 <b>${n(X.n, 0)}곳 중 몇 등인지</b> 봤어요: ${legs.map(([a, z, k, v]) => `${k === "dn" ? "📉" : "📈"} ${rsbMd(a)}~${rsbMd(z)} ${sg(v, 0)}`).join(" · ")} (표의 '하락 구간 합' = 📉 구간들을 이어 붙인 수익률)<br>
-    <b>🛡🚀 = 하락 구간도 상승 구간도 상위 40%</b> — 다른 종목보다 덜 빠지고 더 오른 곳${ours.length ? `<br>👉 우리 종목 🛡🚀: ${ours.map(([g, b]) => `${g} ${b.map(esc).join("·")}`).join(" / ")}` : "<br>👉 우리 종목 중 🛡🚀 는 아직 없어요"}${hot.length ? `<br>🔥 업종째 강한 곳: ${hot.map((s) => `<b>${esc(s.n)}</b> (${s.top.map(([t]) => esc(t)).join("·")})`).join(" · ")}` : ""}</div>
+  return `<div class="kidbox" style="margin:6px 0">🐣 ${esc(ix.nm)} ${rsbMd(ix.p)} 고점 뒤로, <b>지수가 빠질 때</b>와 <b>오를 때</b> 각 종목이 얼마나 움직였는지 ${n(X.n, 0)}곳과 비교했어요. 표의 숫자 = 그동안 이 종목 수익률 · \"상위 13%\" = ${n(X.n, 0)}곳 중 앞쪽 13% · \"하위 5%\" = 뒤쪽 5%.<br>
+    <b>🛡🚀 = 빠질 때도 오를 때도 상위 40%</b> — 다른 종목보다 덜 빠지고 더 오른 곳${ours.length ? `<br>👉 우리 종목 🛡🚀: ${ours.map(([g, b]) => `${g} ${b.map(esc).join("·")}`).join(" / ")}` : "<br>👉 우리 종목 중 🛡🚀 는 아직 없어요"}${hot.length ? `<br>🔥 업종째 강한 곳: ${hot.map((s) => `<b>${esc(s.n)}</b> (${s.top.map(([t]) => esc(t)).join("·")})`).join(" · ")}` : ""}<br><span class="src">빠질 때 = ${legs.filter((x) => x[2] === "dn").map(([a, z, , v]) => `${rsbMd(a)}~${rsbMd(z)} ${sg(v, 0)}`).join(" · ")} 을 이어 붙인 값 (중간 반등은 뺌) · 오를 때 = ${legs.filter((x) => x[2] === "up").map(([a, z, , v]) => `${rsbMd(a)}~${rsbMd(z)} ${sg(v, 0)}`).join(" · ")}</span></div>
     ${grpBox("보유", "💼", true)}${grpBox("관심", "⭐", false)}${grpBox("공동", "🤝", false)}
     ${oth.length ? `<details class="fvt" open style="margin-top:6px"><summary class="chart-title"><b>🔭 우리 종목 밖 🛡🚀 ${oth.length}곳</b> <span class="src">${us ? "S&P500" : "시총 1조 이상 (📚 1조 미만은 안 봄)"} · 두 구간 순위 합 큰 순</span></summary>${rsbTable(oth, ix, us)}</details>` : ""}
     <details class="fvt" style="margin-top:6px"><summary class="chart-title"><b>🏭 업종 ${X.sec.length}곳</b> <span class="src">${us ? "SPDR 섹터 ETF" : "우리 업종 묶음 (시총 큰 30곳 가중)"} · 🔥 = 안에서 🛡🚀 2곳 이상 + 10% 넘게</span></summary>${rsbTable(X.sec, ix, us, true)}</details>`;
@@ -6840,7 +6838,7 @@ async function rsBearHTML() {
   if (!mk.length) return "";
   return `<div class="card" style="margin-bottom:10px" id="rsBear" data-jump="rsb" data-jname="🛡🚀 약세장 강한 종목"><div class="chart-title"><b>🛡🚀 약세장에서 강한 종목·업종 — 밀릴 때 덜 밀리고 오를 때 더 오른 곳</b> <span class="src">${mk.map((k) => `${k === "kr" ? "🇰🇷" : "🇺🇸"} ${esc(RSB[k].at)}`).join(" · ")}</span></div>
     ${mk.map((k) => `${mk.length > 1 ? `<h3 style="margin:10px 0 0">${k === "kr" ? "🇰🇷 한국" : "🇺🇸 미국"}</h3>` : ""}${rsbMarket(RSB[k], k === "us")}`).join("")}
-    <div class="note src">규칙: 지수 고점(최근 1년 안)부터 하락·상승 구간을 나눔 (고점→저점 낙폭의 35%만큼 되돌리면 꺾인 걸로 · 3~12% 안 — 지금 코스피 12%, S&amp;P500 4%) → 종목마다 하락 구간들 동안·상승 구간들 동안 수익률을 곱해 전 종목과 줄 세움 (${"한국 = 코스피 구간으로 코스피·코스닥 함께 · 미국 = S&P500 구간"}) · 🛡 = 하락 구간만 상위 40% · 🚀 = 상승 구간만 · ⚠ = 둘 다 하위 40% · 약세장엔 많이 빠진 종목이 반등 때 많이 올라서 🛡🚀 는 드물어요 · 평일 아침·장 마감 뒤 자동 · 지난 흐름일 뿐 앞으로를 보장하지 않아요 (사고팔라는 신호가 아님)</div></div>`;
+    <div class="note src">규칙: 지수 고점(최근 1년 안)부터 하락·상승 구간을 나눔 (고점→저점 낙폭의 35%만큼 되돌리면 꺾인 걸로 · 3~12% 안 — 지금 코스피 12%, S&amp;P500 4%) → 종목마다 하락 구간들 동안·상승 구간들 동안 수익률을 곱해 전 종목과 줄 세움 (그래서 \"빠질 때\" 지수 숫자가 고점→저점보다 큼 — 중간 반등을 뺀 하락만 이어 붙임) (${"한국 = 코스피 구간으로 코스피·코스닥 함께 · 미국 = S&P500 구간"}) · 🛡 = 하락 구간만 상위 40% · 🚀 = 상승 구간만 · ⚠ = 둘 다 하위 40% · 약세장엔 많이 빠진 종목이 반등 때 많이 올라서 🛡🚀 는 드물어요 · 평일 아침·장 마감 뒤 자동 · 지난 흐름일 뿐 앞으로를 보장하지 않아요 (사고팔라는 신호가 아님)</div></div>`;
 }
 // 🧭 신호 탭 바로가기 (사용자 12/5 "신호 탭 아래 항목 키워드를 만들어 누르면 바로 이동") — 칸들이 따로따로 늦게 그려져서 #sigMain 이 바뀔 때마다 다시 만듦
 let SIGNAV = [], SIGOBS = null;
