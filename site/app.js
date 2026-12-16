@@ -10412,9 +10412,11 @@ let RUNST = null;
 function runAlertHTML(rs, s) {
   const st = s?.stale || [], fl = s?.failures || [];
   // 사용자 11/30 "갱신 안 된 것들은 지금처럼 제일 위에" → 못 받은 항목 이름도 모든 탭 맨 위에 (자세한 이유는 보유 탭 ⚠ 칸)
-  const fails = fl.length ? `<div class="warnbox" style="margin-top:8px">⚠ 이번 갱신에서 못 받은 항목 ${fl.length}개 (직전 값으로 보여 줘요): ${fl.map((f) => `<b>${esc(f.item)}</b>`).join(" · ")}</div>` : "";
-  if (rs && !rs.ok) return fails + `<div class="warnbox" style="margin-top:8px;border-color:var(--bad);background:var(--bad-bg)">🚨 <b>데이터 갱신이 끝까지 안 됐어요</b> <span class="src">(${esc(rs.at)} · ${rs.attempt}/${rs.max}번째 시도${rs.outcome === "cancelled" ? " · 시간 초과" : ""})</span><br>
-    화면 숫자는 <b>${esc(rs.data_at || "-")}</b> 갱신 기준이에요. ${rs.attempt < rs.max ? "자동으로 다시 시도하고 있어요." : `${rs.max}번 다 실패해서 다음 예약 갱신(평일 07:30·18:30) 때 다시 해요.`}${rs.last_ok ? ` · 마지막 성공 ${esc(rs.last_ok)}` : ""} · <a href="${esc(rs.url)}" target="_blank" rel="noopener">작업 기록</a></div>`;
+  // 12/16 사용자 "너무 조잡해 보이고 많아" (123개 이름이 다 펼쳐짐) → 한 줄 요약 (종목 N곳 + 나머지 3개) · 전체 목록은 눌러서
+  const stk = fl.filter((f) => / 종목$/.test(f.item)), etc = fl.filter((f) => !/ 종목$/.test(f.item));
+  const fails = fl.length ? `<details class="warnbox" style="margin-top:8px"><summary style="cursor:pointer">⚠ 이번 갱신에서 못 받은 것 <b>${fl.length}개</b> — ${[stk.length ? `종목 ${stk.length}곳` : "", ...etc.slice(0, 3).map((f) => esc(f.item))].filter(Boolean).join(" · ")}${etc.length > 3 ? ` 외 ${etc.length - 3}개` : ""} <span class="src">(직전 값으로 보여 줘요 · 눌러서 목록)</span></summary><div class="src" style="margin-top:4px">${fl.map((f) => esc(f.item.replace(/ 종목$/, ""))).join(" · ")}</div></details>` : "";
+  if (rs && !rs.ok) return `<div class="warnbox" style="margin-top:8px;border-color:var(--bad);background:var(--bad-bg)">🚨 <b>데이터 갱신이 끝까지 안 됐어요</b> <span class="src">(${esc(rs.at)} · ${rs.attempt}/${rs.max}번째 시도${rs.outcome === "cancelled" ? " · 시간 초과" : ""})</span><br>
+    화면 숫자는 <b>${esc(rs.data_at || "-")}</b> 갱신 기준이에요. ${rs.attempt < rs.max ? "자동으로 다시 시도하고 있어요." : `${rs.max}번 다 실패해서 다음 예약 갱신(평일 07:30·18:30) 때 다시 해요.`}${rs.last_ok ? ` · 마지막 성공 ${esc(rs.last_ok)}` : ""} · <a href="${esc(rs.url)}" target="_blank" rel="noopener">작업 기록</a></div>` + fails;  // 🚨 (더 중요) 먼저
   return fails + (st.length ? `<div class="warnbox" style="margin-top:8px">⏱ 이번 갱신은 시간이 모자라 ${st.length}종목(${st.map(esc).join("·")})을 직전 값으로 뒀어요 — 다음 갱신 때 다시 계산해요.</div>` : "");
 }
 // 🔑 PC 의 Claude 로그인 끝나는 날 (data/pc_login.json ← tools/ir_live.ps1 매시간) — 7일 전부터 모든 탭 맨 위에 (사용자 12/4)
