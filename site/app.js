@@ -1503,48 +1503,50 @@ function qSankey(q, usd, prev, segs) {
   // 영업이익 → 순이익·법인세·영업외 (App Economy Insights 그림처럼 한 칸 더). 영업외 이익이 커서 순이익 > 영업이익이면 그림 대신 한 줄
   const ni = q.ni, tax = q.tax > 0 ? q.tax : 0, net4 = q.op > 0 && ni > 0 && ni <= q.op;
   // 휴대폰에서 글자가 작아지지 않게 좁게 (부문이 있거나 순이익 칸까지 그리면 넓은 그림을 옆으로 밀어 보기)
-  const W = (sg ? 700 : 480) + (net4 ? 130 : 0), H = 240, T = (sg ? 46 : 20) + (net4 ? 34 : 0), k = H / rev, nw = 12;
+  const W = (sg ? 720 : 510) + (net4 ? 150 : 0), H = 240, T = 62, k = H / rev, nw = 13;  // T = 막대 위 글자 4줄 자리 (매출총이익·영업이익 글자는 막대 위 — 흐름 띠와 안 겹치게)
   const x = (sg ? [244, 374, 504] : [58, 178, 308]).concat(net4 ? [(sg ? 504 : 308) + 150] : []);
   const pct = (v) => `${n((v / rev) * 100, 1)}%`;
   const yo = (key, v) => (key && prev?.[key] > 0 && v != null ? (v / prev[key] - 1) * 100 : null);
-  const yoT = (g, tail = " YoY") => (g == null ? "" : g > 9900 ? "1년 전 거의 0" : `${g >= 0 ? "+" : ""}${n(g, 0)}%${tail}`);  // 100배 넘게 늘면 % 대신 (대덕전자 연구개발비 1년 전 47만 원 → +190,269% 로 보였음, 11/12)
-  const pp = (key, v) => (key && prev?.[key] != null && prev.rev ? (v / rev - prev[key] / prev.rev) * 100 : null);
-  const ppT = (d) => (d == null ? "" : `${d >= 0 ? "+" : ""}${n(d, 1)}%p`);
-  const tone = (d) => (d == null ? "var(--muted)" : d >= 0 ? "var(--good-ink)" : "var(--bad-ink)");
+  // 글자 = 롯데웰푸드 손익 그림 모양 (사용자 12/16 '이렇게 깔끔하게'): 이름 / 금액 / '이익률 · 전년비' 세 줄, 막대와 같은 색 · %p 대신 '앞 → 지금'
+  const yoT = (g) => (g == null ? "" : g > 9900 ? "1년 전 거의 0" : `전년비 ${g >= 0 ? "+" : ""}${n(g, 1)}%`);  // 100배 넘게 늘면 % 대신 (대덕전자 연구개발비 1년 전 47만 원 → +190,269% 로 보였음, 11/12)
+  const was = (key) => (key && prev?.[key] != null && prev.rev ? `${n((prev[key] / prev.rev) * 100, 1)}% → ` : "");  // 1년 전 이익률 → 지금
+  const j3 = (...a) => a.filter(Boolean).join(", ");
   let low = T + H;  // 그림·글자가 내려간 가장 아래 (잘리지 않게 높이를 여기에 맞춤)
   let flows = "", nodes = "", labels = "";
-  const band = (x1, a1, b1, x2, a2, b2, col) => { const m = (x1 + x2) / 2; flows += `<path d="M${x1},${a1} C${m},${a1} ${m},${a2} ${x2},${a2} L${x2},${b2} C${m},${b2} ${m},${b1} ${x1},${b1} Z" fill="${col}" opacity=".28"/>`; };
-  const node = (xx, y, h, col) => { nodes += `<rect x="${xx}" y="${y}" width="${nw}" height="${Math.max(h, 1.5)}" fill="${col}" rx="2"/>`; };
-  const lab = (xx, y, t1, t2, anchor = "start", col = "var(--ink)", t3 = "", c3 = "var(--muted)") => {
-    labels += `<text x="${xx}" y="${y}" text-anchor="${anchor}" class="sk"><tspan font-weight="700" fill="${col}">${esc(t1)}</tspan><tspan x="${xx}" dy="14" class="sk2">${esc(t2)}</tspan>`
-      + `${t3 ? `<tspan x="${xx}" dy="13" class="sk2" style="fill:${c3}">${esc(t3)}</tspan>` : ""}</text>`;
+  const band = (x1, a1, b1, x2, a2, b2, col) => { const m = (x1 + x2) / 2; flows += `<path d="M${x1},${a1} C${m},${a1} ${m},${a2} ${x2},${a2} L${x2},${b2} C${m},${b2} ${m},${b1} ${x1},${b1} Z" fill="${col}" opacity=".38"/>`; };
+  const node = (xx, y, h, col) => { nodes += `<rect x="${xx}" y="${y}" width="${nw}" height="${Math.max(h, 2)}" fill="${col}" rx="1.5"/>`; };
+  const lab = (xx, y, t1, sub, anchor = "start", col = "var(--ink)") => {  // sub = 아래 줄들 [금액, 이익률, 전년비 …]
+    const L = [].concat(sub).filter(Boolean);
+    labels += `<text x="${xx}" y="${y}" text-anchor="${anchor}" class="sk" style="fill:${col}"><tspan font-weight="700">${esc(t1)}</tspan>${L.map((t, i) => `<tspan x="${xx}" dy="${i ? 13 : 14}" class="sk2" style="fill:${col}">${esc(t)}</tspan>`).join("")}</text>`;
   };
-  const gapOf = (t3) => (t3 ? 46 : 32);  // 글자 줄 수만큼 다음 칸을 띄움
+  const nL = (sub) => [].concat(sub).filter(Boolean).length;
+  const above = (xx, top, t1, sub, col, anchor = "start") => lab(xx, top - 8 - 14 - 13 * Math.max(nL(sub) - 1, 0), t1, sub, anchor, col);  // 막대 위 (마지막 줄이 막대 8px 위)
+  const gapOf = (sub) => 18 + 13 * nL(sub);  // 글자 줄 수만큼 다음 칸을 띄움
   node(x[0], T, rev * k, "var(--ink-2)");
   const gR = yo("rev", rev);
+  above(x[0] + nw / 2, T, "매출액", [qMoney(rev, usd), yoT(gR)], "var(--ink-2)", "middle");
   if (sg) {  // 부문 → 매출: 왼쪽에 부문 막대를 띄엄띄엄, 매출 막대로는 붙여서 들어감
-    lab(x[0] + nw / 2, T - 26, "총매출", `${qMoney(rev, usd)}${gR != null ? " · " + yoT(gR) : ""}`, "middle");
     const xs = 124;
     let sy = T, ty = T;
     sg.forEach(([s, v, g, col, sh, est]) => {
-      const h = (sh / 100) * H, t3 = g != null ? yoT(g) : "";
+      const h = (sh / 100) * H, sub = [`${est ? "≈" : ""}${qMoney(v, usd)} · ${n(sh, 1)}%`, g != null ? yoT(g) : ""];
       band(xs + nw, ty, ty + h, x[0], sy, sy + h, col); node(xs, ty, h, col);
-      lab(xs - 6, ty + 12, cut(s, 10), `${est ? "≈" : ""}${qMoney(v, usd)} · ${n(sh, 1)}%`, "end", "var(--ink)", t3, tone(g));
-      low = Math.max(low, ty + h, ty + gapOf(t3));
-      sy += h; ty += Math.max(h, gapOf(t3)) + 6;
+      lab(xs - 6, ty + 12, cut(s, 10), sub, "end", col);
+      low = Math.max(low, ty + h, ty + gapOf(sub));
+      sy += h; ty += Math.max(h, gapOf(sub)) + 6;
     });
-  } else lab(x[0] - 6, T + rev * k / 2 - 10, "매출", qMoney(rev, usd), "end", "var(--ink)", yoT(gR, ""), tone(gR));
+  }
   const noCogs = !(cogs > rev * 0.01);  // 네이버처럼 매출원가를 따로 안 나누는 회사
   const gH = (noCogs ? rev : pos(gp)) * k, cH = noCogs ? 0 : pos(cogs) * k, gY = T, cY = T + gH + 14;
   node(x[1], gY, gH, "var(--good)");
   band(x[0] + nw, T, T + gH, x[1], gY, gY + gH, "var(--good)");
-  const dG = noCogs ? null : pp("gp", gp);
-  lab(x[1] + nw + 6, gY + 12, "매출총이익", `${qMoney(noCogs ? rev : gp, usd)} · 마진 ${pct(noCogs ? rev : gp)}`, "start", "var(--good-ink)", dG != null ? `${ppT(dG)} YoY` : "", tone(dG));
+  above(x[1], gY, "매출총이익", noCogs ? [qMoney(rev, usd)] : [qMoney(gp, usd), `이익률 ${was("gp")}${pct(gp)}`, yoT(yo("gp", gp))], "var(--good-ink)");
   if (!noCogs) {
     node(x[1], cY, cH, "var(--bad)");
     band(x[0] + nw, T + gH, T + gH + cH, x[1], cY, cY + cH, "var(--bad)");
-    lab(x[1] + nw + 6, cY + 12, "매출원가", `${qMoney(cogs, usd)} · 매출의 ${pct(cogs)}`, "start", "var(--bad-ink)", yoT(yo("cogs", cogs)));
-    low = Math.max(low, cY + cH, cY + 46);
+    const sub = [qMoney(cogs, usd), j3(`매출의 ${pct(cogs)}`, yoT(yo("cogs", cogs)))];
+    lab(x[1], cY + cH + 14, "매출원가", sub, "start", "var(--bad-ink)");  // 막대 아래 (오른쪽은 비용으로 가는 띠 자리)
+    low = Math.max(low, cY + cH + 14 + gapOf(sub));
   }
   // 매출총이익 → 영업이익(위) + 비용들(아래)
   const outs = (q.op > 0 ? [["영업이익", q.op, "var(--good)", "var(--good-ink)", "op"]] : []).concat(items.map(([l, v, key]) => [l, v, "var(--bad)", "var(--bad-ink)", key]));
@@ -1561,27 +1563,25 @@ function qSankey(q, usd, prev, segs) {
     let s4 = T;
     n4.forEach(([l, v, col, ink, key]) => {
       const h = v * k * f * f4, g = yo(key, v);
-      const t3 = key === "ni" ? [yoT(g), oth < 0 ? `영업외 이익 +${qMoney(-oth, usd)} 포함` : ""].filter(Boolean).join(" · ") : "";
+      const sub = [qMoney(v, usd), key === "ni" ? j3(`이익률 ${pct(v)}`, yoT(g)) : j3(`매출의 ${pct(v)}`, yoT(g)), key === "ni" && oth < 0 ? `영업외 이익 +${qMoney(-oth, usd)} 포함` : ""];
       band(x[2] + nw, s4, s4 + h, x[3], bot4, bot4 + h, col); node(x[3], bot4, h, col);
-      lab(x[3] + nw + 6, bot4 + 12, l, `${qMoney(v, usd)}${key === "ni" ? ` · 마진 ${pct(v)}` : key === "tax" ? "" : ` · 매출의 ${pct(v)}`}`, "start", ink, t3, tone(g));
-      low = Math.max(low, bot4 + h, bot4 + gapOf(t3));
-      s4 += h; bot4 += Math.max(h, gapOf(t3)) + 6;
+      lab(x[3] + nw + 6, bot4 + 12, l, sub, "start", ink);
+      low = Math.max(low, bot4 + h, bot4 + gapOf(sub));
+      s4 += h; bot4 += Math.max(h, gapOf(sub)) + 6;
     });
   }
   outs.forEach(([l, v, col, ink, key]) => {
-    const h = v * k * f, d = pp(key, v);
-    const t3 = key === "op" ? (d != null ? `${ppT(d)} YoY (1년 전 ${n((prev.op / prev.rev) * 100, 1)}%)` : "")
-      : [yoT(yo(key, v)), d != null ? `(${ppT(d)})` : ""].filter(Boolean).join(" ");
+    const h = v * k * f;
+    const sub = key === "op" ? [qMoney(v, usd), `이익률 ${was("op")}${pct(v)}`, yoT(yo("op", v))] : [qMoney(v, usd), j3(`매출의 ${pct(v)}`, yoT(yo(key, v)))];
     band(x[1] + nw, sy, sy + h, x[2], ty, ty + h, col); node(x[2], ty, h, col);
-    const sub = `${qMoney(v, usd)} · ${key === "op" ? "마진" : "매출의"} ${pct(v)}`;
     if (key === "op" && net4) {  // 오른쪽은 순이익으로 가는 띠 자리라 글자는 막대 위에
-      lab(x[2] + nw / 2, T - 40, l, sub, "middle", ink, t3, tone(d));
+      above(x[2], T, l, sub, ink);
       sy += h; ty = Math.max(ty + h + 6, bot4 + 6);  // 아래 비용 글자가 순이익 띠와 겹치지 않게
       return;
     }
-    lab(x[2] + nw + 6, ty + 12, l, sub, "start", ink, t3, key === "op" ? tone(d) : "var(--muted)");
-    low = Math.max(low, ty + h, ty + gapOf(t3));
-    sy += h; ty += Math.max(h, gapOf(t3)) + 6;  // 글자가 다음 칸과 겹치지 않게
+    lab(x[2] + nw + 6, ty + 12, l, sub, "start", ink);
+    low = Math.max(low, ty + h, ty + gapOf(sub));
+    sy += h; ty += Math.max(h, gapOf(sub)) + 6;  // 글자가 다음 칸과 겹치지 않게
   });
   const vh = low + 8;
   const loss = (q.op <= 0 ? `<div class="note" style="color:var(--bad-ink)">영업손실 ${qMoney(q.op, usd)} — 영업비용이 매출총이익보다 많아요</div>` : "")
