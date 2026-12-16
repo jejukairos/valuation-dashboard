@@ -285,7 +285,8 @@ def build(today=None, days=DAYS, git=True):
     # 🧲 일봉 눌림 (ma_signal.py pbl = 우리 종목에 눌림 신호가 처음 보인 날 · 첫날 한꺼번에 잡힌 seed 는 뺌) — 사용자 12/13 "일봉 기준 눌림 나오면 꼭 언급 · 강조 음영" → hl = 노란 칸
     for e in _j("ma_signals").get("pbl") or []:
         if (e.get("d") or "") >= cut and not e.get("seed") and e.get("code") in S:
-            items.append({"d": e["d"], "hm": "", "code": e["code"], "name": S[e["code"]][0], "g": S[e["code"]][1], "k": "🧲 일봉 눌림", "t": e.get("t", ""), "go": "#masig", "hl": 1})
+            items.append({"d": e["d"], "hm": "", "code": e["code"], "name": S[e["code"]][0], "g": S[e["code"]][1], "k": "🔁 200일선 재도전" if str(e.get("k", "")).startswith("r200") else "🧲 일봉 눌림",  # 🔁 = 사용자 12/16 한국피아이엠
+                          "t": e.get("t", ""), "go": "#masig", "hl": 1})
     # 🏦 증시 거래대금 반등 (turnover.py sig.on = 20일 평균이 60일 평균 아래 20거래일 넘게 있다가 위로) — 사용자 12/14 "거래대금이 늘고 반등 신호 보이면 언급" → 키움증권(증권) 줄, 노란 칸
     tv, kw = _j("turnover").get("sig") or {}, "039490"
     if (tv.get("on") or "") >= cut:
