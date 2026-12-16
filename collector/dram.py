@@ -17,7 +17,11 @@ SEED = {"DDR5 16Gb (2Gx8) 4800/5600": {"2026-11-02": 61.5, "2026-11-05": 60.667}
         "DDR4 8Gb (1Gx8) 3200": {"2026-11-05": 46.036}}
 # 모듈 현물 (매주) — 공개 화면은 한 주 늦게 보임 (11/30 에 '11/23' 표가 뜸, 숫자는 사용자 전달 qpx.kr 그림 11/30 값과 같음)
 # 10/13 = 사용자 전달 그림의 고점 $2,185 (그림 날짜 10/20 → 트렌드포스 표 날짜는 그 한 주 앞, 11/30↔11/23 과 같은 차이)
-SEED_M = {"DDR5 RDIMM 32GB 4800/5600": {"2026-10-13": 2185.0}}
+SEED_M = {"DDR5 RDIMM 32GB 4800/5600": {"2026-10-12": 2185.0}}  # 12/16 키움 박유악 '10월 12일 $2,185' 로 날짜 고침 (예전 10/13 = 그림 눈대중)
+# 🔁 증권사 채널 숫자와 맞대기 (사용자 12/16 "키움 박유악 채널도 D램 현물 트래킹 — 같이 크로스체크") — [제품, 날짜, 값, 누가]
+#   같은 날짜 자동 값이 생기면 화면에 '같음 ✅ / 차이 %', 아직이면 '우리 공개 화면은 한 주 늦음' · 새 글이 오면 한 줄
+XC = [("DDR5 RDIMM 32GB 4800/5600", "2026-12-14", 1320.0, "키움 박유악 12/16 (t.me/kiwoom_semibat, 고점 10/12 $2,185 대비 −40%)")]
+SEED_M["DDR5 RDIMM 32GB 4800/5600"]["2026-12-14"] = 1320.0  # 공개 화면엔 다음 주에 뜸 → 그림엔 먼저 (자동 값이 오면 그걸로 덮어씀 · 맞대기는 자동 값만 씀)
 
 
 def _num(s):
@@ -64,7 +68,15 @@ def collect():
             "src": "트렌드포스(DRAMeXchange) 공개 가격 화면 — 세션 평균값", "secs": secs,
             "hist": {n: sorted(v.items()) for n, v in spot.items()},
             "mhist": {n: sorted({**SEED_M.get(n, {}), **v}.items()) for n, v in hist.get("module_spot", {}).items()},  # 💾 모듈 현물 매주 (사용자 11/30 "DDR5 모듈 현물이 더 떨어진다 — 신호 탭에 트래킹")
-            "seed": "11/2·11/5 값은 자동 기록 전 (11/2 트렌드포스 · 11/5 스톡이지 화면) · 모듈 고점 $2,185 는 사용자 전달 그림 (qpx.kr)"}
+            "seed": "11/2·11/5 값은 자동 기록 전 (11/2 트렌드포스 · 11/5 스톡이지 화면) · 모듈 고점 $2,185 는 사용자 전달 그림 (qpx.kr)",
+            "xc": [{"n": n, "d": d, "v": v, "who": w, "ours": _near(hist.get("module_spot", {}).get(n) or {}, d)} for n, d, v, w in XC]}
+
+
+def _near(h, d, days=3):
+    """자동으로 쌓은 값 중 d 와 3일 안의 날짜 값 (표 날짜가 하루 어긋나도 맞대기) — 없으면 None."""
+    from datetime import date
+    k = min(h, key=lambda x: abs((date.fromisoformat(x) - date.fromisoformat(d)).days), default=None)
+    return h[k] if k and abs((date.fromisoformat(k) - date.fromisoformat(d)).days) <= days else None
 
 
 if __name__ == "__main__":

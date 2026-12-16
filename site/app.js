@@ -8603,6 +8603,8 @@ function drMod(D) {
     return { nm, lb, col, h, row, hi, last, down, dd: (last[1] / hi[1] - 1) * 100 };
   }).filter(Boolean);
 }
+// 🔁 증권사 채널 숫자와 맞대기 (dram.py XC, 사용자 12/16 키움 박유악) — 같은 주 자동 값이 있으면 같음/차이, 없으면 '다음 집계 때'
+const D_XC = (D) => ((D?.xc || []).length ? `<ul class="irl">${D.xc.map((x) => `<li>🔁 ${esc(x.who)}: ${esc(x.n.replace(" 4800/5600", ""))} ${+x.d.slice(5, 7)}/${+x.d.slice(8)} $${n(x.v, 0)} vs 우리 ${x.ours == null ? "<span class=\"src\">아직 없음 (공개 화면은 한 주 늦게 떠서 다음 집계 때 맞대요)</span>" : `$${n(x.ours, 0)} → ${Math.abs(x.ours / x.v - 1) < 0.01 ? "같음 ✅" : `<b>차이 ${sg((x.ours / x.v - 1) * 100, 1)}</b>`}`}</li>`).join("")}</ul>` : "");
 function drHTML(code) {
   const s = drStat(DR);
   if (!s) return "";
@@ -8618,7 +8620,7 @@ function drHTML(code) {
     <div style="display:flex;flex-wrap:wrap;gap:8px;margin:4px 0">${M.map((m) => `<div style="flex:1 1 220px;border:1px solid var(--border);border-radius:10px;padding:6px 10px"><div class="src">${esc(m.lb)}</div>
       <b style="font-size:19px">${usd(m.row.avg)}</b> <span class="${kcol(m.row.chg)}">${m.row.chg == null ? "" : sg(m.row.chg, 1)}</span> <span class="src">지난 집계보다</span>
       <div>고점 ${usd(m.hi[1])} (${md(m.hi[0])}) 대비 <b class="${kcol(m.dd)}">${sg(m.dd, 1)}</b>${m.down >= 2 ? ` · <b>${m.down}주 연속 하락</b>` : ""}</div></div>`).join("")}</div>
-    ${M.map((m) => lineChart({ t: `${m.lb} — 주간 평균 (달러)`, labels: m.h.map((x) => x[0]), s: [{ n: m.lb, v: m.h.map((x) => x[1]), col: m.col }], fl: (v) => n(v, 0), tick: (i) => md(m.h[i][0]) })).join("")}` : "";
+    ${(D_XC(DR) || "")}${M.map((m) => lineChart({ t: `${m.lb} — 주간 평균 (달러)`, labels: m.h.map((x) => x[0]), s: [{ n: m.lb, v: m.h.map((x) => x[1]), col: m.col }], fl: (v) => n(v, 0), tick: (i) => md(m.h[i][0]) })).join("")}` : "";
   return `<div class="card" style="margin-top:8px" data-jump="dram" data-jname="💾 D램 가격"><div class="chart-title"><b>💾 D램 가격 — 칩 현물 (매일) · 모듈 현물 (매주)</b> <span class="src">${esc(ds.date)} (대만 시각) · <b style="color:var(${s.tr[2]})">${s.tr[0]} 칩 ${s.tr[1]}</b>${R5 && R5.dd <= -5 ? ` · <b style="color:var(--bad)">🔻 서버 모듈 고점 대비 ${sg(R5.dd, 1)}</b>` : ""}</span></div>
     <div style="font-size:20px;margin:4px 0"><b>${usd(s.row.avg)}</b> <span class="src">DDR5 16Gb 칩 1개 · 세션 평균</span> <span class="${kcol(s.row.chg)}">${sg(s.row.chg, 2)}</span> <span class="src">지난 세션</span></div>
     <ul class="irl">
