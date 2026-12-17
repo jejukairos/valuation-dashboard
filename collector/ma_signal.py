@@ -43,8 +43,11 @@ RULE = {"align": (100, 4, 5), "rev": (100, 4, 5), "p200": (96, 4, 5), "x50_200":
         "kbar": (80, 2, 5),
         # 🔁 200일선 재도전 (사용자 12/16 한국피아이엠 일봉 "알고도 놓침 — 200일선 깨지고 폭락 · 저항 두들기고 또 밀림 · 몇 달 지지부진 · RSI 저점 높임 → 거래량 터지며 200일선 돌파 → 눌림 → 한 번 더.
         #   돌파 전 자리를 미리 · 돌파하면 꼭 언급 · 눌림 = 두 번째 기회") — 돌파 15일 안 · 돌파 뒤 눌림 · 준비 = 200일선 −10% 안 · 업종 종목도 띄움
-        "r200": (95, 1, 15), "r200pb": (90, 0, 0), "r200f": (84, 0, 0)}
-PB = ("dpb", "pb20", "pb50", "kbar")
+        "r200": (95, 1, 15), "r200pb": (90, 0, 0), "r200f": (84, 0, 0),
+        # 🌱 정배열 첫 눌림 (사용자 12/17 눌림·돌파 매매 고수 글 "정배열 초입을 모아 두기 · 역배열보다 정배열 우선 · 정배열의 첫 눌림(20일선 근처)") — 닿은 지 5일 안
+        "apb": (92, 2, 5)}
+PB = ("dpb", "pb20", "pb50", "kbar", "apb")
+AL0 = 20  # 🌱 정배열 초입 = 20·50·100·200일선이 줄 선 지 20거래일(약 한 달) 안 — 업종 시총판 종목도 이 안이면 줄에 남김
 R2 = ("r200", "r200pb", "r200f")
 VOLK = ("p200", "p100", "x50_200", "align", "ihs", "dtl", "ath", "mres")  # 일봉 돌파 신호 — 그날 거래량이 터졌는지 같이 적음 (사용자 12/16 "차트 모양 보여줄 때 거래량 터졌는지도 체크")
 # 차트만 보는 종목 (보유·관심·공동이 아니라 실적·적정주가 카드는 없고 📶 차트 신호 탭에만) — 그림을 또 받으면 여기에 한 줄 추가 (티커, 이름, 시장, 전달받은 글·그림 메모)
@@ -109,6 +112,22 @@ def _mapb(v, m, T, look=RULE["pb20"][2]):
         if T - e <= look and a[e] > a[e - 10] and v[h] >= a[h] * 1.08:
             return n, e, h
     return None
+
+
+def _apb(v, a, n4, T, look=RULE["apb"][2]):
+    """🌱 정배열 첫 눌림 (12/17) — a = 20일선 · n4 = 20>50>100>200일선이 줄 선 지 며칠 (5일선은 뺌: 눌리면 5일선이 먼저 20일선 아래로 가서 '정배열'이 끊겨 보임).
+    줄 선 뒤로 종가가 20일선보다 5%+ 위로 감 → 처음으로 20일선 +2% 안으로 내려옴 (닿은 지 look 일 안 · 두 번째 닿음·다시 5% 위로 감 = 끝) · 지금 20일선 −3% 위. → (닿은 날 e, 그 앞 최고 종가 날 h) | None"""
+    if not 1 <= n4 <= 120:
+        return None
+    s, n, armed, e = T - n4 + 1, 0, False, None
+    for i in range(s, T + 1):
+        if v[i] >= a[i] * 1.05:
+            armed = True
+        elif armed and v[i] <= a[i] * 1.02:
+            n, armed, e = n + 1, False, e if n else i
+    if n != 1 or armed or T - e > look or v[T] < a[T] * 0.97:
+        return None
+    return e, s + int(v[s:e].argmax())
 
 
 def _kbar(df, T, us=False, look=15):
@@ -274,6 +293,8 @@ def signals(close, us=False, mb=None, ohlcv=None):
         na, nr = streak(ok), streak(rv)
         st["align"] = "정배열" if na else "역배열" if nr else "섞임"
         st["ad"] = na or nr or 0
+        st["a4"] = streak((m[20] > m[50]) & (m[50] > m[100]) & (m[100] > m[200]) & m[200].notna())  # 🌱 초입 셈 (5일선 빼고 — 12/17)
+        st["g20"] = round(float(c.iloc[-1] / m[20].iloc[-1] - 1) * 100, 1)  # 20일선에서 떨어진 정도 %
         if 1 <= na <= RULE["align"][2] + 1:
             add("align", na - 1, True, f"정배열 시작 {na}일째 — 5·20·50·100·200일선이 위에서부터 차례로 (상승 추세가 갖춰짐)")
         if 1 <= nr <= RULE["rev"][2] + 1:
@@ -487,6 +508,14 @@ def signals(close, us=False, mb=None, ohlcv=None):
         t = (f"돌파 뒤 {'첫' if k == 1 else f'{k}번째'} 눌림 ({_when(T - e)} 닿음) — {ymd(j)} 고점 {f(R)}(박스 윗선)을 {ymd(b_)} 에 넘고 {f(top)} 까지 {(top / R - 1) * 100:.0f}% 오른 뒤 "
              f"그 자리로 되돌아옴 · 지금 윗선보다 {(v[T] / R - 1) * 100:+.1f}% · 종가가 {f(R * 0.97)} 아래로 가면 눌림이 아니라 돌파 실패로 봐요")
         add("dpb", T - e, True, t, bonus=0 if k == 1 else -6, on=D(e), pts=[dp(j, R), dp(T, R)], ln=[])
+    if not g and st.get("a4"):  # 🌱 정배열 첫 눌림 (12/17) — 잡히면 아래 20·50일선 눌림은 같은 흐름이라 안 띄움
+        g = _apb(v, m[20].values, st["a4"], T)
+        if g:
+            e, h = g
+            a = float(m[20].iloc[-1])
+            t = (f"정배열 첫 눌림 ({_when(T - e)} 닿음) — 20·50·100·200일선이 줄 선 지 {st['a4']}일째 · {ymd(h)} 종가 {f(v[h])} 에서 {(1 - v[T] / v[h]) * 100:.0f}% 내려와 "
+                 f"20일선 {f(a)} 근처 (지금 {(v[T] / a - 1) * 100:+.1f}%) · 종가가 {f(a * 0.97)} (20일선 −3%) 아래면 눌림 실패 · 50일선 {f(m[50].iloc[-1])} 아래면 정배열이 흔들림")
+            add("apb", T - e, True, t, on=D(e))
     g = _mapb(v, m, T) if T >= 60 and not g else None
     if g:
         n, e, h = g
@@ -647,7 +676,7 @@ def build():
         if u["g"] == "업종":  # 🔁 업종 종목은 센 것만 (12/16 첫 계산에 업종 55곳이라): 돌파·눌림 = 돌파 뒤 거래량 2배 넘게 터진 날 · 준비 = 200일선 10% 안 + 최근 20일 거래량 1.3배 넘게
             r["ev"] = [e for e in r["ev"] if e["k"] not in R2 or (e.get("vx") or 0) >= 2 or e["k"] == "r200f" and e["gap"] >= -10 and e["vr"] >= 1.3]
         top = r["ev"][0]["s"] if r["ev"] else 0
-        if u["g"] == "업종" and top < OTHER_MIN and not any(e["k"] in SHAPE + ATH + R2 and not (e["k"] in ("wihs", "whs") and e["d"] > 15) or e["k"] == "dpb" and e["s"] >= 82 for e in r["ev"]):  # 업종 종목 주봉 모양은 3주 안만 (12/11 10월 급락 뒤 8주 안이 11곳) · 돌파 뒤 첫 눌림은 6일 안
+        if u["g"] == "업종" and top < OTHER_MIN and not 1 <= r["st"].get("a4", 0) <= AL0 and not any(e["k"] in SHAPE + ATH + R2 and not (e["k"] in ("wihs", "whs") and e["d"] > 15) or e["k"] == "dpb" and e["s"] >= 82 for e in r["ev"]):  # 업종 종목 주봉 모양은 3주 안만 (12/11 10월 급락 뒤 8주 안이 11곳) · 돌파 뒤 첫 눌림은 6일 안
             continue
         d = s.dropna().index[-1].strftime("%Y-%m-%d")
         last[u["mkt"]] = max(last.get(u["mkt"], ""), d)
@@ -688,6 +717,13 @@ def _test():
     flat = pd.Series(np.r_[np.linspace(100, 200, 300), [200] * 2], index=pd.bdate_range("2025-01-01", periods=302))
     f = signals(flat)
     assert f["st"]["align"] == "정배열" and f["st"]["ad"] > 50 and not any(e["k"] == "align" for e in f["ev"]), f  # 오래된 정배열은 신호 아님
+    assert f["st"]["a4"] > 50 and f["st"]["g20"] >= 0, f["st"]
+    # 🌱 정배열 첫 눌림 (12/17): 20일선 100 위로 110 까지 → 101 로 처음 내려옴 = 첫 눌림 · 한 번 더 올라갔다 또 내려오면 = 첫 눌림 아님 · 줄 선 날이 없으면 없음
+    pv = np.r_[[100.0] * 11, np.linspace(102, 110, 8), np.linspace(109, 104, 8), [101.5, 101, 100.5, 101]]
+    a20 = np.full(len(pv), 100.0)
+    assert _apb(pv, a20, 20, 30) == (27, 18), _apb(pv, a20, 20, 30)
+    pv2 = np.r_[pv, [106.0, 104, 101.5]]
+    assert _apb(pv2, np.full(len(pv2), 100.0), 23, 33) is None and _apb(pv, a20, 0, 30) is None and _apb(np.r_[pv[:-1], 96.0], a20, 20, 30) is None
     v = pd.Series([1, -1, -2, 1, 2], dtype=float)
     assert _last_cross(v, 5) == (1, True) and _last_cross(pd.Series([1, 2, -1, 3], dtype=float), 5) == (0, True)
     assert _last_cross(pd.Series([-1, 1, -1], dtype=float), 5) == (0, False)
@@ -775,10 +811,11 @@ def _test():
     e = next(x for x in signals(bi(bx))["ev"] if x["k"] == "dpb")
     assert e["d"] == 0 and e["s"] == 88 and "첫 눌림" in e["t"] and e["pts"][0] == ["25-05-21", 100.0] and "97 아래로" in e["t"], e
     assert "dpb" not in {x["k"] for x in signals(bi(bx + [96.0]))["ev"]}
-    # 오르는 추세 (50 → 100 → 125) 뒤 114 로 내려와 20일선(약 115) −0.7% = 20일선 눌림
+    # 오르는 추세 (50 → 100 → 125) 뒤 114 로 내려와 20일선(약 115) −0.7% = 20일선 눌림 — 줄 선 뒤 처음 닿은 것이라 12/17 부터는 🌱 정배열 첫 눌림 (pb20 은 안 띄움)
     up = seg(50, 100, 220) + seg(100, 125, 15) + seg(125, 116, 5) + [114.0]
-    e = next(x for x in signals(bi(up))["ev"] if x["k"] == "pb20")
-    assert e["d"] == 0 and "20일선 눌림" in e["t"] and "9% 내려와" in e["t"], e
+    ks = {x["k"]: x for x in signals(bi(up))["ev"]}
+    e = ks["apb"]
+    assert e["d"] == 0 and "정배열 첫 눌림" in e["t"] and "9% 내려와" in e["t"] and "pb20" not in ks, e
     # 🧲 기준봉 중심선 (12/15): 100 언저리 → 시가 100·종가 112 장대양봉 (거래량 5배) → 118 까지 → 조용히 106 (몸통 가운데) · 99 = 기준봉 시가 아래 = 깨짐
     cc = [100.0] * 80 + [112.0, 115, 118, 114, 110, 107, 106]
     oo = cc[:80] + [100.0] + cc[80:-1]

@@ -7148,9 +7148,11 @@ const MA_K = { align: "정배열 시작", rev: "역배열 시작", p200: "200일
   athf: "🌕 올타임하이 바로 아래", ath: "🌕 올타임하이 돌파",
   wbot: "W 바닥 목선 돌파 (주봉)", wbotf: "W 바닥 만드는 중 (주봉)", mcup: "컵앤핸들 돌파 (월봉)", mcupf: "컵앤핸들 만드는 중 (월봉)", mres: "월봉 저항선 돌파", mresf: "월봉 저항선 바로 아래",
   whs: "헤드앤숄더 이탈 (주봉)", wihs: "역헤드앤숄더 돌파 (주봉)", whsf: "헤드앤숄더 만드는 중 (주봉)", wihsf: "역헤드앤숄더 만드는 중 (주봉)", turnp: "🌱 흑자 전환",
-  dpb: "🧲 돌파 뒤 눌림", pb20: "🧲 20일선 눌림", pb50: "🧲 50일선 눌림", kbar: "🧲 기준봉 중심선 눌림",
+  apb: "🌱 정배열 첫 눌림", dpb: "🧲 돌파 뒤 눌림", pb20: "🧲 20일선 눌림", pb50: "🧲 50일선 눌림", kbar: "🧲 기준봉 중심선 눌림",
   r200: "🔁 200일선 돌파", r200pb: "🔁 돌파 뒤 눌림", r200f: "🔁 200일선 넘기 전" };  // 사용자 12/16 한국피아이엠 "알고도 놓침 — 돌파 전 자리 · 돌파 · 눌림 꼭 언급" ← ma_signal.py ⑨ _r200  // 사용자 12/13 그림 '눌림매매(지지매매)' "일봉 기준 눌림 나오면 꼭 언급 · 강조 음영" ← ma_signal.py ⑧ _dpb·_mapb  // 사용자 12/11 캐터필러 주봉 (가로 목선) · 유니티 '상장 후 첫 흑자 (턴어라운드)' ← ma_signal.py ⑦·_turnp  // 사용자 12/10 🐒 그림 4장 (로블록스 W · 유니티 가로 저항선 · 에어비앤비 3년 컵) ← patterns.py _wbot · ma_signal.py ⑥  // 사용자 12/5 지니언스 월봉 글 "월봉 저항선 미리 체크 제일 중요 · 뚫기 전 · 미리 신호" ← ma_signal.py _ath
-const MA_PB = ["dpb", "kbar", "pb20", "pb50"], maPb = (r) => r.ev.find((e) => MA_PB.includes(e.k));  // 🧲 눌림 = 노란 음영 (사용자 12/13)
+const MA_PB = ["apb", "dpb", "kbar", "pb20", "pb50"], maPb = (r) => r.ev.find((e) => MA_PB.includes(e.k));  // 🧲 눌림 = 노란 음영 (사용자 12/13)
+// 🌱 정배열 초입 = 20·50·100·200일선이 줄 선 지 20거래일 안 (← ma_signal.py st.a4 · AL0) · 사용자 12/17 "역배열보다 항상 정배열 우선" → 신호 줄도 정배열 → 섞임 → 역배열 순
+const maNew = (s) => s?.a4 >= 1 && s.a4 <= 20, maAlR = (r) => (r.st?.align === "역배열" ? 2 : r.st?.a4 > 0 ? 0 : 1);
 const MA_G = { 보유: "💼", 관심: "⭐", 공동: "🤝", 업종: "🏁", 지수: "📈", 차트: "🖼" };  // 차트 = 차트만 보는 종목 (ma_signal.py EXTRA — 종목 상세·내 차트 없음)
 // 줄 오른쪽 작은 차트 (사용자 12/3 "차트 모양을 작게 · 직관적으로 · 누르면 밑에 크게"): 검정 = 종가 80일 · 보라 = 50일선 · 검정 점선 = 200일선 · 동그라미 = 가장 큰 신호가 생긴 날 ← ma_signal.py spark
 function maSpark(r) {
@@ -7165,7 +7167,7 @@ function maSpark(r) {
 // 큰 차트 이름표: 200일선 위로 · 데드크로스 (50·200일선) · 역배열 시작 …
 const maMk = (e) => (e.k === "w200" ? `200주선 ${e.up ? "위로" : "아래로"}` : /^p\d/.test(e.k) ? `${e.k.slice(1)}일선 ${e.up ? "위로" : "아래로"}` : /^x/.test(e.k) ? `${e.up ? "골든" : "데드"}크로스 (${e.k.slice(1).replace("_", "·")}일선)` : MA_K[e.k] || e.k);
 function masOpt(r, host) {  // 신호 줄 → 큰 차트 옵션 (📶 차트 신호 · 🔔 새 소식 같이 씀)
-  const P = { p200: 200, p100: 100, x50_200: 50, x20_50: 20, x5_20: 5, turn50: 50, turn20: 20, w200: 200, w200t: 200, pb20: 20, pb50: 50, r200: 200, r200pb: 200, r200f: 200 };  // 동그라미를 그릴 선 (없으면 종가) · w200 = 주봉에서 200주선
+  const P = { p200: 200, p100: 100, x50_200: 50, x20_50: 20, x5_20: 5, turn50: 50, turn20: 20, w200: 200, w200t: 200, apb: 20, pb20: 20, pb50: 50, r200: 200, r200pb: 200, r200f: 200 };  // 동그라미를 그릴 선 (없으면 종가) · w200 = 주봉에서 200주선
   const L = r.ev.filter((v) => v.k !== "near"), tf = L[0]?.tf || "d";  // 가장 큰 신호가 주봉·월봉 신호면 그 봉으로 엶 (12/5)
   return { host, tf, mk: { d: r.d.slice(2), L: L.map((v) => ({ k: v.k, d: v.d, up: v.up, p: P[v.k], t: maMk(v), pts: v.pts, ln: v.ln, rsi: /^rdiv/.test(v.k), tf: v.tf, on: v.on })) } };
 }
@@ -7234,6 +7236,7 @@ document.addEventListener("click", (e) => {  // 업종 줄을 누르면 표 아�
 // 신호 꼬리표·상태 칩 — 📶 차트 신호 탭과 💼 보유 탭 📐 칸(maLearnFill)이 같이 씀
 const maPill = (e, big) => `<span class="pill ${MA_PB.includes(e.k) ? "yellow" : e.up ? "green" : "red"}" style="font-size:${big ? 13 : 11.5}px;white-space:nowrap">${e.up ? "▲" : "▼"} ${esc(MA_K[e.k] || e.k)}</span>`;
 const maChips = (s) => [s.align ? `<span class="qtag" style="${s.align === "정배열" ? "background:var(--good-bg);color:var(--good-ink)" : s.align === "역배열" ? "background:var(--bad-bg);color:var(--bad-ink)" : ""}">${s.align}${s.ad ? ` ${s.ad}일째` : ""}</span>` : "",
+  maNew(s) ? `<span class="qtag" style="background:var(--good-bg);color:var(--good-ink);font-weight:700">🌱 정배열 초입 ${s.a4}일째</span>` : "",
   ...[[100, "100일선(≈20주선)"], [200, "200일선"]].map(([n, t]) => (s[`a${n}`] == null ? "" : `<span class="qtag">${t} ${s[`a${n}`] ? "위" : "아래"} ${s[`d${n}`]}일</span>`)),
   s.w200 == null ? "" : `<span class="qtag">200주선보다 ${s.w200 >= 0 ? "+" : ""}${s.w200}%</span>`,  // 12/5: 200주선(침체 방어선)까지 거리 · 주봉 RSI 는 30 아래·70 위일 때만
   s.wrsi <= 30 || s.wrsi >= 70 ? `<span class="qtag" style="${s.wrsi <= 30 ? "background:var(--good-bg);color:var(--good-ink)" : "background:var(--bad-bg);color:var(--bad-ink)"}">주봉 RSI ${s.wrsi}</span>` : "",
@@ -7262,7 +7265,7 @@ async function renderMaSig() {
     <div style="margin-top:3px;font-size:14.5px"><b>${esc(r.ev[0].t)}</b></div>
     ${r.ev.slice(1).map((e) => `<div class="src" style="margin-top:2px">${pill(e)} ${esc(e.t)}</div>`).join("")}
     <div style="margin-top:4px">${chips(r.st)}</div>${r.memo ? `<div class="src" style="margin-top:3px">📝 ${esc(r.memo)}</div>` : ""}</div>${maSpark(r)}</div>`;
-  const by = (gs) => R.filter((r) => gs.includes(r.g)), hot = (L) => L.filter((r) => r.ev.length).sort((a, b) => b.score - a.score);
+  const by = (gs) => R.filter((r) => gs.includes(r.g)), hot = (L) => L.filter((r) => r.ev.length).sort((a, b) => maAlR(a) - maAlR(b) || b.score - a.score);
   const sect = (title, gs) => {
     const L = by(gs), H = hot(L), Q = L.filter((r) => !r.ev.length);
     return L.length ? `<div class="card" style="margin-top:10px"><div class="chart-title"><b>${title}</b> <span class="src">신호 ${H.length}곳 / ${L.length}곳 · 중요한 순서</span></div>${H.map(card).join("") || `<div class="note">새 신호 없음</div>`}
@@ -7291,12 +7294,23 @@ async function renderMaSig() {
     ${r2Mine.map(r2Row).join("") || `<div class="note">지금 우리 종목엔 없어요.</div>`}
     ${r2Oth.length ? `<details class="fvt"${r2Mine.length ? "" : " open"}><summary class="chart-title">🏁 그 외 — 업종 시총판 종목 ${r2Oth.length}곳 (거래량 터진 돌파·눌림 · 200일선 10% 안 넘기 전만)</summary>${r2Oth.map(r2Row).join("")}</details>` : ""}
     <details class="fvt"><summary class="src" style="cursor:pointer">ⓘ 규칙 (눌러서 보기)</summary><div class="note src">밑판 = 돌파 전날(돌파가 없으면 오늘)부터 거슬러 종가가 200일선 아래였던 구간 (11일 넘게 위로 있으면 끝) · 60거래일(약 3달) 넘게 · 밑판 앞 60일 최고 종가보다 35% 넘게 빠진 바닥 · RSI 14 (증권사 앱 방식 = 14일 오른 폭·내린 폭 단순 평균) 가 30 아래로 갔다가 밑판 끝 25일 안 저점이 5 넘게 높음, 또는 가장 낮은 종가가 앞쪽 2/3 에 있고 끝 1/3 저점이 8% 넘게 높음 · <b>두들김</b> = 200일선 5% 안까지 왔다가 15% 넘게 밀린 횟수 · <b>돌파</b> = 종가가 200일선 위로 올라선 지 15일 안 (그 뒤 −3% 아래로 간 적 없음) · <b>눌림</b> = 돌파 뒤 200일선보다 8% 넘게 갔다가 지금 +5% 안 · <b>준비</b> = 아직 아래인데 200일선 20% 안 + 바닥에서 20% 넘게 올라옴 · 거래량 = 그날 ÷ 앞 20일 평균 · 신용잔고는 자료가 없어 못 봐요 · 우리 종목에 새로 생기면 🔔 새 소식 노란 칸 · 참고용 (사고팔라는 신호가 아님)</div></details></div>`;
+  // 🌱 정배열 초입 모음 + 첫 눌림 (사용자 12/17 눌림·돌파 매매 고수 글 "정배열 초입을 모아 둬야 그중 오르는 종목이 나옴 · 역배열보다 정배열 우선 · 정배열 첫 눌림(20일선) · 100% 는 한 달, 음봉 참기")
+  //   첫 눌림 먼저 → 💼 → ⭐ → 🤝 → 🖼 → 🏁 → 줄 선 지 얼마 안 된 순
+  const apE = (r) => r.ev.find((e) => e.k === "apb"), AL = R.filter((r) => r.g !== "지수" && (apE(r) || maNew(r.st))).sort((a, b) => !!apE(b) - !!apE(a) || GO.indexOf(a.g) - GO.indexOf(b.g) || a.st.a4 - b.st.a4);
+  const gtx = (g) => (g == null ? "" : `20일선보다 <b>${g >= 0 ? "+" : ""}${g}%</b> · ${Math.abs(g) <= 2 ? "<b>20일선 근처</b>" : g >= 10 ? "20일선에서 10% 넘게 떨어짐 — 글쓴이는 이럴 땐 첫 눌림을 기다려요" : g < -3 ? "20일선 −3% 아래 = 눌림 실패선 아래" : g < 0 ? "20일선 아래" : "20일선 위"}`);
+  const alRow = (r) => { const e = apE(r); return `<div class="msrow"${e ? ' style="background:var(--warn-bg)"' : ""}><div><div>${MA_G[r.g]} ${nm(r)} ${e ? pill(e, true) : `<span class="qtag" style="background:var(--good-bg);color:var(--good-ink);font-weight:700">🌱 초입 ${r.st.a4}일째</span>`}${news(r)}</div>
+    <div style="margin-top:3px;font-size:14.5px">${e ? `<b>${esc(e.t)}</b>` : gtx(r.st.g20)}</div><div style="margin-top:4px">${chips(r.st)}</div></div>${maSpark(r)}</div>`; };
+  const alMine = AL.filter((r) => r.g !== "업종"), alOth = AL.filter((r) => r.g === "업종");
+  const alBox = `<div class="card" style="margin-top:10px;border:2px solid var(--good)"><div class="chart-title"><b>🌱 정배열 초입 모음 + 첫 눌림 (20일선)</b> <span class="src">우리 종목 ${alMine.length}곳 · 업종 시총판 ${alOth.length}곳 · 노란 칸 = 첫 눌림 · ${esc((MAS_D.date?.KR || "").slice(5))} 종가</span></div>
+    <div class="kidbox" style="margin:6px 0">🐣 12/17 전달 글 (눌림·돌파 매매를 잘하는 분 · 나눠 사고 나눠 팔기)의 원칙: ① <b>정배열 초입을 여러 개 모아 두기</b> — 그중에서 오르는 종목이 나와요. 어느 게 갈지는 살 때 몰라요 (편견 없이) ② <b>역배열보다 늘 정배열 먼저</b> — 그래서 아래 칸들도 정배열 종목이 위로 와요 ③ <b>정배열의 첫 눌림 (20일선 근처)</b> = 노란 칸 ④ 고점 대비 크게 빠진 역배열 안에도 기회는 있어요 → 아래 🔁 200일선 다시 넘기 칸 ⑤ <b>100% 수익엔 한 달은 걸려요</b> — 그 사이 음봉(내린 날)이 여러 번 나와도 참는 인내.<br>정배열 초입 = 20·50·100·200일선이 위에서부터 차례로 줄 선 지 20거래일(약 한 달) 안 (5일선은 눌릴 때 먼저 내려가서 뺐어요) · <b>실패선</b> = 종가가 20일선 −3% 아래면 눌림 실패, 50일선 아래면 정배열이 흔들림.</div>
+    ${alMine.map(alRow).join("") || `<div class="note">지금은 정배열 초입인 우리 종목이 없어요 (크게 빠진 장에선 드물어요).</div>`}
+    ${alOth.length ? `<details class="fvt"${alMine.length ? "" : " open"}><summary class="chart-title">🏁 그 외 — 업종 시총판 종목 ${alOth.length}곳</summary>${alOth.map(alRow).join("")}</details>` : ""}</div>`;
   const SH = ["ihs", "hs", "cup", "wihs", "whs"];  // ← ma_signal.py SHAPE
   const oa = hot(by(["업종"])).filter((r) => !R2K.includes(r.ev[0].k) && (r.score >= 92 || r.ev.some((e) => SH.includes(e.k)))), others = [...oa.slice(0, 20), ...oa.slice(20).filter((r) => r.ev.some((e) => SH.includes(e.k))).slice(0, 8)], D = MAS_D.date || {};  // 업종: 큰 선 신호 20곳 + 차트 모양 돌파·이탈은 점수가 낮아도 (8곳까지) · 🔁 이 가장 큰 신호인 줄은 위 🔁 칸에만
   box.innerHTML = `<div class="kidbox">🐣 이동평균선 = 최근 며칠 종가의 평균을 이은 선이에요. <b>정배열</b> = 5·20·50·100·200일선이 위에서부터 차례로 = 올라가는 힘이 갖춰짐, <b>역배열</b> = 거꾸로. <b>골든크로스</b> = 짧은 선이 긴 선을 뚫고 위로, <b>데드크로스</b> = 아래로. 초록 ▲ = 오르는 쪽 신호 · 빨강 ▼ = 내리는 쪽 신호 · 막 생긴 신호일수록 위에 와요.<br><b>오른쪽 작은 차트</b> (최근 80일): 검정 굵은 선 = 주가 · <span style="color:#8e44ad">보라 = 50일선</span> · 검정 점선 = 200일선 · 동그라미 = 신호가 생긴 날. <b>누르면 바로 아래에 큰 차트</b>가 열리고 신호가 생긴 자리에 표시가 돼요 (또 누르면 닫혀요).<br><b>차트 모양</b>: <b>역헤드앤숄더</b> = 바닥에서 왼쪽 어깨·머리(가장 깊음)·오른쪽 어깨, 세 번 찍고 <b>목선</b>(두 반등 고점을 이은 선) 위로 올라서면 ▲ · <b>헤드앤숄더</b> = 거꾸로 천장에서 세 번 찍고 목선 아래로 내려가면 ▼ · <b>컵앤핸들</b> = 주봉으로 둥근 컵 + 짧은 손잡이, 손잡이 고점 위로 올라서면 ▲.<br><b>하락 추세선</b> = 내려오는 동안 고점과 고점을 이은 선. 주가가 이 선에 <b>닿으면</b> 넘는지 볼 자리, 종가가 선 <b>위로 올라서면</b> ▲ 돌파. 저점을 이은 선과 점점 모이면 <b>하락 쐐기</b>라고 불러요. <b>RSI 다이버전스</b> = 주가 저점은 더 낮아졌는데 RSI(힘 지표) 저점은 더 높음 → 내리는 힘이 약해졌다는 뜻 (▲) · 거꾸로 고점에서는 ▼.<br><b>긴 흐름 (주봉·월봉)</b>: 몇 년짜리 <b>하락 추세선</b>을 주봉·월봉 종가로 넘으면 ▲ · 오르는 동안 저점과 저점을 이은 <b>상승 추세선</b> 아래로 내려가면 ▼ · <b>200주선</b> = 약 4년 평균값, 크게 빠질 때 마지막으로 버티곤 해서 '침체 방어선'이라고 불러요 · <b>주봉 RSI 30 아래</b> = 많이 팔린 자리 (과매도) · <b>전고점</b> = 오래 못 넘던 옛 고점, 넘은 뒤 다시 내려오면 그 자리에서 버티는지 봐요 · <b>둥근 바닥</b> = 접시처럼 1~2년 천천히 바닥을 다지고 올라오는 모양. 이런 신호의 줄을 누르면 큰 차트가 주봉·월봉으로 열려요.<br><b>W 바닥</b> = 크게 내려온 뒤 비슷한 높이의 바닥을 두세 번 찍는 모양, 그 사이 가장 높았던 자리(<b>목선</b>) 위로 올라서면 ▲ · <b>월봉 저항선</b> = 최근 4년 동안 월봉으로 가장 높았던 자리 (역대 최고가가 아니어도 여러 번 막힌 가로선), 넘으면 ▲ · <b>월봉 컵앤핸들</b> = 2~5년짜리 큰 컵 + 손잡이.</div>
     ${top.length ? `<div class="card" style="margin-top:10px;border:2px solid var(--bad)"><div class="chart-title"><b>🔥 먼저 볼 것</b> <span class="src">💼 보유 → ⭐ 관심·🤝 공동 · 큰 신호만</span></div>
       ${top.map((r) => `<div class="msrow"><div>${MA_G[r.g]} ${nm(r)} ${pill(r.ev[0], true)}<div style="font-size:14.5px;margin-top:2px"><b>${esc(r.ev[0].t)}</b></div></div>${maSpark(r)}</div>`).join("")}</div>` : `<div class="note">오늘 보유·관심·공동 종목에 큰 신호는 없어요.</div>`}
-    ${r2Box}${pbBox}${athBox}${sect("📈 시장 지수 — 코스피 · 코스닥", ["지수"])}${PH}${sect("💼 보유", ["보유"])}${sect("⭐ 관심 · 🤝 공동", ["관심", "공동"])}${sect("🖼 차트만 보는 종목 — 전달받은 그림", ["차트"])}
+    ${alBox}${r2Box}${pbBox}${athBox}${sect("📈 시장 지수 — 코스피 · 코스닥", ["지수"])}${PH}${sect("💼 보유", ["보유"])}${sect("⭐ 관심 · 🤝 공동", ["관심", "공동"])}${sect("🖼 차트만 보는 종목 — 전달받은 그림", ["차트"])}
     ${others.length ? `<div class="card" style="margin-top:10px"><div class="chart-title"><b>🏁 업종 시총판 종목 — 가장 큰 신호만</b> <span class="src">우리 종목이 든 업종의 시총 15등 안 · 정배열·역배열 막 완성 · 200일선 돌파·이탈 · 50/200 교차 · 차트 모양 돌파·이탈 · 큰 순 ${others.length}곳</span></div>${others.map(card).join("")}</div>` : ""}
     <details class="fvt" style="margin-top:10px"><summary class="chart-title">ⓘ 왜 이 순서? · 어떻게 셌나 (눌러서 보기)</summary><ol class="irl" style="font-size:13px">
       <li><b>정배열·역배열이 막 갖춰짐</b> (5일 안) — 모든 선이 한 방향 = 추세가 확정되는 순간. 오래된 정배열은 신호가 아니라 상태 칩으로만</li>
@@ -8126,9 +8140,11 @@ function nulHTML() {
     ["📏 지지 자리 후보", "뚫었던 전고점 (저항이 지지로 바뀜) · 올라가는 20일선·50일선 · 기준봉 몸통 가운데 · 오른 폭의 38~62% 되돌림 (피보나치)", `${a("https://morpheustrading.com/blog/pullback-trading-breakouts", "Morpheus")} · 형님 원칙 (피보 50%)`],
     ["🔁 크게 터진 돌파는 한 번 되돌아오는 일이 많아요", "거래량 많은 돌파 뒤 되돌림 약 66~70% (자료마다 숫자가 달라요) — 돌파하고 바로 안 따라가도 기회가 또 오는 편", a("https://www.thepatternsite.com/pullbacks.html", "Bulkowski")],
     ["✂️ 틀렸을 때 기준을 먼저", "기준봉 시가 · 20일선 아래 종가 · 뚫었던 윗선 −3% 아래 종가 — 지지선만 믿고 미루지 않기 · 글마다 −7~10% 처럼 숫자로 정하기도", `${a("https://ebook-product.kyobobook.co.kr/dig/epd/ebook/E000013152763", "교보 eBook 소개")} · 우리 🧲 규칙`],
+    ["🌱 정배열이 먼저", "정배열 초입을 여러 개 모아 두고 그중 <b>첫 눌림(20일선 근처)</b> · 역배열보다 늘 정배열 먼저 · 크게 빠진 역배열 안의 기회는 따로 (🔁 200일선 다시 넘기) → <a href=\"#masig\">📡 신호 탭 🌱 칸</a>", "12/17 전달 글 (눌림·돌파 매매 고수)"],
     ["🌦 장세를 먼저", "지수가 200일선 위·정배열일 때 잘 맞고, 크게 빠지는 장에선 눌림이 '떨어지는 칼날'이 되기 쉬워요 (형님: 상승장 = 돌파 뒤 되돌림, 하락장 = 50% 되돌림)", "형님 원칙 · 11/4 '요약하는 고잉'"],
     ["🇰🇷 국장 메모", "시총 1조 미만은 피하기 · 업종 1등·거래대금 많은 종목 · 재료가 살아 있는 주도주의 10·20일선 · 짧게 6~10배 오른 종목은 1~2년 쉬는 경우가 많음", `형님 원칙 · ${a("https://eureka.hankyung.com/insight/detail/8998", "한경 유레카")}`]];
-  const M = ["본전 생각 버리기 (형님 원칙 1번) — 내가 산 값은 시장이 몰라요", "사기 전에 '어디서 틀렸다고 볼지' 먼저 적기 → <a href=\"#check\">📝 체크 탭</a> 질문", "장중엔 안 보기 — 종가로만 판단하면 덜 흔들려요", "기다리는 것도 매매 — 자리가 안 오면 안 하는 날", "모양이 맞아도 실패가 많아요 — 한 번에 크게 걸지 않기"];
+  const M = ["본전 생각 버리기 (형님 원칙 1번) — 내가 산 값은 시장이 몰라요", "사기 전에 '어디서 틀렸다고 볼지' 먼저 적기 → <a href=\"#check\">📝 체크 탭</a> 질문", "장중엔 안 보기 — 종가로만 판단하면 덜 흔들려요", "기다리는 것도 매매 — 자리가 안 오면 안 하는 날", "모양이 맞아도 실패가 많아요 — 한 번에 크게 걸지 않기",
+    "어느 게 갈지는 살 때 몰라요 — 편견 없이 정배열 초입 여러 개를 나눠서 (12/17 글)", "100% 수익엔 한 달은 걸려요 — 그 사이 음봉이 여러 번 나와도 참는 인내 (12/17 글)"];
   const td = (x) => `<td style="text-align:left;white-space:normal">${x}</td>`;
   return `<h2 data-jump="nul" data-jname="📚 눌림매매 원칙">📚 눌림매매 원칙 — 직장인용 <span class="src">12/15 그림 '주식 눌림매매 잘하는 방법' (@going_tothe_moon) 8가지 + 여러 글 공통 · 12/15</span></h2>
     <div class="kidbox">🐣 한 칸 올라간 공이 살짝 굴러 내려와 멈추는 자리를 기다리는 방법이에요. 멈출지는 <b>조용히(거래량 적게) 내려왔는지</b>로 짐작하고, 정해 둔 선 아래로 가면 '멈춘 게 아니었다'고 바로 인정해요.</div>
