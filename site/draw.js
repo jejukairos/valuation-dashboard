@@ -466,8 +466,8 @@ const dwUsLoad = () => (DW.usp ||= fetch(`data/us_big.json?v=${encodeURIComponen
 function dwUsHTML(chip, again) {  // again = 목록이 오면 다시 그릴 함수
   if (!DW_US) { dwUsLoad().then(again); return `<div class="src" style="margin:6px 2px">목록 불러오는 중…</div>`; }
   if (!DW_US.map.size) return `<div class="src" style="margin:6px 2px">목록을 못 받았어요 — 위 🔎 검색창으로 찾아 주세요</div>`;
-  return DW_US_H.map(([k, h]) => `<div class="src" style="margin:6px 2px 2px">${h} · ${DW_US[k].length}개</div><div class="dwlist">${DW_US[k].map((x) => chip(x.code, x.name, x.tk)).join("")}</div>`).join("")
-    + `<div class="src" style="margin:0 2px 4px">시가총액 큰 순 · 네이버 지수 구성 (${esc(DW_US.at || "")}) · 💼⭐🤝 = 내 종목 (내 종목 자료·그은 선 그대로)</div>`;
+  const tt = `시가총액 큰 순 · 네이버 지수 구성 (${esc(DW_US.at || "")}) · 💼⭐🤝 = 내 종목 (내 종목 자료·그은 선 그대로)`;  // 설명은 이름표에 손가락 올리면 (12/18 압축)
+  return DW_US_H.map(([k, h]) => `<div class="dwlist"><span class="src dwh" title="${tt}">${h.replace(" 시가총액 1~100위", " 1~100위")} · ${DW_US[k].length}</span>${DW_US[k].map((x) => chip(x.code, x.name, x.tk)).join("")}</div>`).join("");
 }
 // 🏦 금리·환율·금 (사용자 12/17 "지수 다음에 탭 하나 더 — 미국채 2년·10년, 국고채 3년·10년, 원/달러, 원/엔, 금, 달러 지수 · 며칠선·일·주·월봉으로 보면 사람들 심리가 다 들어가 있음")
 //   /px 가 네이버 시장지표 일별 시세 (채권·금은 3년치, 환율은 종가만 약 9년) · 달러 지수 = 네이버 해외 지수 .DXY (13년)
@@ -476,12 +476,15 @@ const DW_MAC = [["🏦 금리 (%) — 네이버 시장지표 일봉 3년치", [[
   ["🥇 원자재", [["GCcv1", "금 (뉴욕 선물 · 달러/온스)"]]]];
 const DW_IDXL = [...DW_IDX.flatMap(([, L]) => L.map(([code, s, etf]) => ({ code, name: etf ? `${s} · ${etf}` : s, idx: /^(\d|BTC$)/.test(code) ? 0 : 1 }))),  // idx = 가격에 소수점 (한국 ETF·비트코인 원화만 원 단위)
   ...DW_MAC.flatMap(([, L]) => L.map(([code, s]) => ({ code, name: s, idx: 1, mac: 1 })))];
-const dwIdxHTML = (G, chip, sub) => G.map(([h, L]) => `<div class="src" style="margin:6px 2px 2px">${h}${/ETF/.test(h) ? " — 업종마다 시총이 가장 큰 것 하나" : ""}</div><div class="dwlist">${L.map(([code, s, etf]) => chip(code, s, sub(etf))).join("")}</div>`).join("");  // 📊 지수·ETF · 🏦 금리·환율·금 칸 (내 차트·핀비즈식 같이)
+// 사용자 12/18 "위 단추와 차트 사이가 너무 넓다 — 압축" → 묶음 이름은 칩 줄 맨 앞 작은 글씨 (설명은 손가락 올리면 · 차트 아래 '자료:' 줄에도) · 칩 10개 이하면 한 칸에 이어서 줄바꿈
+const dwIdxHTML = (G, chip, sub) => { const one = G.reduce((s, [, L]) => s + L.length, 0) <= 10;
+  const row = ([h, L]) => `<span class="src dwh" title="${esc(h)}${/ETF/.test(h) ? " — 업종마다 시총이 가장 큰 것 하나" : ""}">${esc(h.split(" — ")[0])}</span>${L.map(([code, s, etf]) => chip(code, s, sub(etf))).join("")}`;
+  return one ? `<div class="dwlist dwwrap">${G.map(row).join("")}</div>` : G.map((g) => `<div class="dwlist">${row(g)}</div>`).join(""); };  // 📊 지수·ETF · 🏦 금리·환율·금 칸 (내 차트·핀비즈식 같이)
 const dwIxGrp = (ix) => (ix.mac ? "금리" : "지수");
 // 종목 고르기: 보유 · 관심 · 공동 · 📊 지수·ETF · 🔎 검색 (찾은 종목은 이 기기에 남음) + 일·주·월·연
 function dwPickDraw() {
   const list = DW.grp === "검색" ? DW.extra : DASH.stocks.filter((c) => (c.group || "보유") === DW.grp);
-  const has = (code) => (dwGet("draw:" + code, []) || []).length, GL = { 검색: "🕘 찾은 종목", 지수: "📊 지수·ETF", 금리: "🏦 금리·환율·금", 미국: "🇺🇸 미국" };
+  const has = (code) => (dwGet("draw:" + code, []) || []).length, GL = { 검색: "🕘 찾은 종목", 지수: "📊 지수·ETF", 금리: "🏦 금리·환율", 미국: "🇺🇸 미국" };
   const chip = (code, name, sub) => `<button class="chip${code === DW.code ? " on" : ""}" data-code="${esc(code)}"${sub ? ` title="${esc(sub)}"` : ""}>${has(code) ? "✏️ " : ""}${esc(name)}${sub && /^[A-Z]+$/.test(sub) ? ` <span class="src">${esc(sub)}</span>` : ""}</button>`;
   // 🔎 검색창은 단추 줄 바로 아래 늘 보임 (사용자 12/13 "종목 검색을 바로 아래 따로 검색창") — 다시 그려도 친 글자·결과·커서 그대로
   const qi = $("#dwQ"), q0 = qi?.value || "", r0 = q0 ? $("#dwQr")?.innerHTML || "" : "", qf = qi && document.activeElement === qi;

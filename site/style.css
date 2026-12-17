@@ -162,6 +162,13 @@ table.flow tr.now td { background: var(--surface-2); }
 .dwlist { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 8px; scrollbar-width: thin; }
 .dwlist .chip { white-space: nowrap; flex: none; }
 .dwq { margin-bottom: 4px; } .dwq input { width: min(100%, 360px); margin-bottom: 6px; }
+/* 12/18 사용자 "위 단추·칩과 차트 사이가 너무 넓다" → 고르는 칸만 얇게 · 묶음 이름 = 칩 줄 맨 앞 (dwIdxHTML) */
+#dwPick .dwbar, #fvPick .dwbar { gap: 6px; margin: 2px 0 4px; }
+#dwPick .seg button, #fvPick .seg button { padding: 4px 10px; min-height: 30px; }
+#dwPick .dwlist, #fvPick .dwlist { padding-bottom: 4px; }
+#dwPick .chip, #fvPick .chip { padding: 3px 9px; min-height: 28px; }
+.dwh { flex: none; align-self: center; white-space: nowrap; font-size: 12px; } .dwwrap .dwh:not(:first-child) { margin-left: 8px; }
+.dwlist.dwwrap { flex-wrap: wrap; overflow-x: visible; }
 .dwrow { display: flex; gap: 12px; align-items: flex-start; } .dwrow > .dwbox { flex: 1; min-width: 0; }  /* 📋 투자정보 칸 (사용자 12/13 "차트에 방해 안 받게 옆에") */
 .dwside { flex: none; width: 272px; max-height: min(76vh, 780px); overflow-y: auto; padding: 10px 12px; font-size: 13px; }
 .dwside .kv { font-size: 13px; gap: 3px 8px; margin-top: 6px; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
