@@ -101,7 +101,7 @@ MU:
   star: [gm, rev]
   why: "메모리 값(HBM 포함) → 매출총이익률"
   region_src: "지역별 매출은 10-K 연간만 (분기 공개 안 함)"
-  guide: {q: "26.4Q", rev: [60000, 63000], gm: [85.95, 85.95], date: "2026-09-30", src: "https://www.sec.gov/Archives/edgar/data/723125/000072312526000018/a2026q4ex991-pressrelease.htm", note: "회계 1분기(12월 초 끝) 매출 $61.5B±1.5B · 매출총이익률 회계 기준 85.95% (조정 86.25%) · 조정 EPS $38.15±1.00"}
+  guide: {q: "27.1Q", rev: [66500, 69500], gm: [87, 87], date: "2026-12-17", src: "https://www.sec.gov/Archives/edgar/data/723125/000072312526000042/a2027q1ex991-pressrelease.htm", note: "회계 2분기(3월 초 끝) 매출 $68.0B±1.5B · 매출총이익률 회계 기준·조정 모두 약 87% · 조정 EPS $43.50±1.00 (회계 기준 $43.15)"}
 AMAT:
   star: [rev, opm, "region:중국"]
   why: "AI 메모리(D램) 장비 수요가 중국 비중 감소를 메우는지"
