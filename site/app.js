@@ -6952,6 +6952,7 @@ const CHK_Q = [
   ["zone", "그 판단의 기준이 되는 가격대는 어디인가?"],
   ["bad", "반드시 매도해야 할 부정적 사건은 무엇인가?"],
   ["exit", "목표 가격에 도달했을 때 어떤 방식으로 매도할 것인가?"],
+  ["time", "⏱💳 이 회사는 사람들의 시간이나 지갑을 더 가져가고 있나? 무엇으로 확인할까?"],  // 사용자 12/17 '시간을 가져가는 순서대로 시총' → 🧠 개념 탭 ⏱💳 표
 ];
 const chkLoad = (code) => { try { return JSON.parse(localStorage.getItem("chk:" + code) || "{}"); } catch (_) { return {}; } };
 const chkCnt = (a) => CHK_Q.filter(([k]) => String(a[k] || "").trim()).length;
@@ -6997,7 +6998,7 @@ function renderCheck() {
     const L = DASH.stocks.filter((c) => c.group === g);
     return L.length ? `<h3>${h} <span class="src">${L.length}곳</span></h3>${L.map((c) => {
       const a = chkLoad(c.code);
-      return `<details class="card chk" data-code="${esc(c.code)}" style="margin-bottom:8px"><summary class="chart-title"><b>${esc(c.name)}</b> <span class="src">지금 ${money(c.price, c.currency)}${c.avg_price ? ` · 내 평단 ${money(c.avg_price, c.currency)}` : ""}</span> <span class="qtag chkn">${chkCnt(a)} / 5</span></summary>
+      return `<details class="card chk" data-code="${esc(c.code)}" style="margin-bottom:8px"><summary class="chart-title"><b>${esc(c.name)}</b> <span class="src">지금 ${money(c.price, c.currency)}${c.avg_price ? ` · 내 평단 ${money(c.avg_price, c.currency)}` : ""}</span> <span class="qtag chkn">${chkCnt(a)} / ${CHK_Q.length}</span></summary>
         ${CHK_Q.map(([k, q], i) => `<div class="preq"><div class="preq-q">${i + 1}. ${esc(q)}</div><textarea data-k="${k}" rows="2" placeholder="내 답">${esc(a[k] || "")}</textarea></div>`).join("")}</details>`;
     }).join("")}` : "";
   }).join("");
@@ -7007,7 +7008,7 @@ function renderCheck() {
     const a = chkLoad(card.dataset.code);
     a[t.dataset.k] = t.value;
     try { localStorage.setItem("chk:" + card.dataset.code, JSON.stringify(a)); } catch (_) { /* 저장 못 하는 브라우저(사생활 보호 창)면 화면에만 */ }
-    card.querySelector(".chkn").textContent = `${chkCnt(a)} / 5`;
+    card.querySelector(".chkn").textContent = `${chkCnt(a)} / ${CHK_Q.length}`;
   });
 }
 // 🎯 트래킹 (사용자 12/8 "기술적으로 곧 매수 신호가 올 것 같거나 · 일정이 다가오거나 · 상승여력은 많은데 하락여력은 적은 것들을 넣는 탭 · GS건설 위에 선 뚫으면 슈팅할 것 같더라")
@@ -7940,6 +7941,29 @@ function signalsTopHTML() {  // 👉 맨 위: 지금 바로 쓰는 것만
     [right, "🧺 바벨 오른쪽(내수·음식료·화장품·금융 등)에서 🛡🚀 — 약세장에 덜 빠지고 더 오름"]].filter(([A]) => A.length);
   return `<div class="card"><div class="chart-title"><b>👉 지금 바로 쓰는 것</b> <span class="src">아래 표·개념에서 자동으로 뽑음 · 우리 종목만</span></div>${li.length ? `<ul class="irl">${li.map(([A, t]) => `<li><b>${t}</b><br>${nm(A)}</li>`).join("")}</ul>` : '<div class="empty">지금은 해당 종목이 없어요</div>'}</div>`;
 }
+// ⏱💳 내 시간·지갑을 가져가는 회사 (사용자 12/17 "나의 시간을 가져가는 순서대로 시총이 결정된다 · 지갑을 가져가는 기업도 · 계속 체크") — 🎬 시나리오 카드와 짝
+//   [분야, 내 하루 (사용자 말), 회사 [코드 또는 이름], 무엇을 보나 · 사이트 어디] · 코드가 우리 종목이면 💼⭐🤝 + 1개월 주가 · 새 기기·새 습관이 생기면 한 줄
+const TIMEW = [
+  ["⏱", "📺 영상", "유튜브", ["GOOG"], "유튜브 광고 매출 (분기) · 닐슨 '더 게이지' 미국 TV 시청 시간 중 유튜브 몫 (달마다, 기사)"],
+  ["⏱", "📱 스마트폰", "삼성 폰 · 예전엔 아이폰", ["005930", "AAPL"], "폰 출하 점유율 (분기) · 애플 서비스(앱스토어) 매출"],
+  ["⏱", "⌚ 러닝 시계", "스마트워치", ["가민", "005930", "AAPL"], "가민 피트니스 매출 (분기) · 가민은 우리 종목 아님"],
+  ["⏱", "🚗 이동", "자동차 → 나중엔 FSD", ["TSLA"], "FSD 누적 주행거리·구독 · 🇪🇺 FSD 승인국 (테슬라 상세 맨 위)"],
+  ["⏱", "🤖 AI 비서", "클로드 프로", ["ANT", "MSFT", "GOOG"], "ARR·토큰 — ⭐🇺🇸 관심 탭 오픈AI·앤트로픽 카드 · 마이크로소프트 = 오픈AI 지분 · 구글 = 제미나이"],
+  ["⏱", "🛒 AI 에이전트", "피클 · 뮤즈", ["035420", "META"], "하루 이용자 — NAVER 상세 피클 카드 · 메타 하루 이용자(DAP, 분기)"],
+  ["⏱", "📲 SNS·메신저", "인스타그램 · 카카오톡", ["META", "035720"], "메타 DAP·광고 노출 수 (분기)"],
+  ["⏱", "🆕 새 AI 기기 (27년)", "아직 안 씀", ["META", "AMZN", "오픈AI"], "뮤즈 참 (26/12 출시) · 알렉사 휴대 기기 (27년~) · 오픈AI 기기 (27년 2월 말 이후) · 👓 AI 글라스 — 매일 쓰는지 (🗓 일정)"],
+  ["💳", "🔁 구독", "유튜브 · 클로드 프로", ["GOOG", "ANT", "SPOT"], "구독자 수·구독 매출"],
+  ["💳", "🛍 쇼핑", "", ["AMZN", "COST", "035420"], "거래액·회원 수 (코스트코 회원비·갱신율)"],
+  ["💳", "📦 기기 값", "폰·시계·차", ["005930", "AAPL", "TSLA"], "평균 판매 가격 · 바꾸는 주기"]];
+function timeWalletHTML() {
+  const S = new Map(DASH.stocks.map((c) => [c.code, c])), who = (k) => { const c = S.get(k); if (!c) return `<span class="src">${esc(k)}</span>`; const p = px1m(c); return `${cptA(c)}${p == null ? "" : ` <span class="${kcol(p)}" style="font-size:11px">${sg(p, 0)}</span>`}`; };
+  const td = (x, l) => `<td style="text-align:${l ? "left" : "center"};white-space:normal">${x}</td>`;
+  return `<div class="card" style="margin-top:10px"><div class="chart-title"><b>⏱💳 내 시간·지갑을 가져가는 회사</b> <span class="src">사용자 12/17 · 🎬 시나리오 카드와 짝 · 옆 숫자 = 1개월 주가</span></div>
+    <div class="kidbox">🐣 "나의 시간을 가져가는 순서대로 시총이 결정된다" (사용자 동생 말) — 아이폰 + 앱이 사람들 시간을 가져갈 때 애플이 시총 1등, 페이스북·인스타그램 전성기의 메타. 가설: AI 가 LLM 을 넘어 <b>새 기기로 일상 시간을 차지하고 이익까지 내면</b> 사이클이 가늘고 길게 갈 수 있어요 → <a href="#scenario">🎬 시나리오 '⏱' 카드</a> (맞아 가는 신호·틀렸다는 신호)</div>
+    <div class="tbl-wrap"><table class="compact" style="width:100%;font-size:12px"><tr><th></th><th style="text-align:left">분야</th><th style="text-align:left">내 하루</th><th style="text-align:left">회사</th><th style="text-align:left">무엇을 보나 · 어디서</th></tr>
+    ${TIMEW.map(([k, f, me, cs, w]) => `<tr>${td(k)}${td(`<b>${f}</b>`, 1)}${td(esc(me), 1)}${td(cs.map(who).join(" · "), 1)}${td(`<span class="src">${w}</span>`, 1)}</tr>`).join("")}</table></div>
+    <div class="note src">⏱ = 시간 · 💳 = 지갑 · 내 하루 칸은 사용자 말 그대로 · 종목마다 같은 질문은 <a href="#check">📝 체크 탭</a> 여섯째 칸 · 새 습관·새 기기가 생기면 한 줄씩 더해요 · 사고팔라는 신호가 아님</div></div>`;
+}
 const CPT_CARDS = [  // 📚 개념 카드 — 윤지호 12/16 강의 그림을 내 말로 줄임 (원문·그림은 안 올림) · 새 그림이 오면 여기에 한 칸
   ["🧮 PER = 1 ÷ (r − g) — 낮은 PER 은 '싸다'가 아니라 '성장을 낮게 본다'일 수 있어요", () => `<ul class="irl">
     <li><b>r (요구수익률·할인율·주주자본비용)</b> = 이 주식에 돈을 묶어 두는 대가로 1년에 바라는 수익률. 은행 이자(국고채) + 주식이라 더 받아야 하는 웃돈(보통 5%). 지금 🇰🇷 ${n(rgR({ market: "KR" }), 1)}% · 🇺🇸 ${n(rgR({ market: "US" }), 1)}%</li>
@@ -8009,7 +8033,7 @@ async function bigPicHTML() {
 async function renderConcept() {
   if (!RSB) { try { RSB = await (await fetch("data/rs_bear.json?t=" + Date.now(), { cache: "no-store" })).json(); } catch (_) { RSB = {}; } }
   const cards = CPT_CARDS.map(([t, f], i) => `<details class="card" style="margin-top:8px"${i ? "" : " open"}><summary><b>${t}</b></summary><div style="margin-top:6px">${f()}</div></details>`).join("");
-  $("#cptBody").innerHTML = signalsTopHTML() + barbellHTML() + (await consCutHTML()) + rgTableHTML()
+  $("#cptBody").innerHTML = signalsTopHTML() + barbellHTML() + (await consCutHTML()) + rgTableHTML() + timeWalletHTML()
     + `<h2 style="margin-top:22px">📚 개념 <span class="src">누르면 열려요 · 윤지호 12/16 강의를 내 말로 줄임</span></h2>${cards}` + (await bigPicHTML());
   rgCalc();
 }
