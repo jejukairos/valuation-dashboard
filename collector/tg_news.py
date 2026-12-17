@@ -32,6 +32,10 @@ HEAD = {"w_compass": "부의 나침반 (2차전지 많이)",
         "Badonions": "나쁜양파 (AI·메모리·신용 데이터)",
         "kiwoom_semibat": "키움 반도체 박유악 (D램 현물·스팟 숫자)"}  # 12/16 사용자 "D램 현물 트래킹 — 우리 것과 크로스체크" (D램 숫자 맞대기는 dram.py XC)  # 12/16 사용자 "무료로 푸는 것들 — 내가 안 보내도 최신화" · 숫자 글(ARR·토큰·신용스프레드·제미나이)은 ai_arr.py, 나머지 짧은 소식 글은 여기 · 12/15 사용자 "2차전지 기사 많이 올림 — 네가 찾는 기사와 거의 겹칠 것 → 크로스체크 용도" · 글 하나 = 기사 하나 ('제목\n본문', 주소 거의 없음)
 CH.update(HEAD)
+# 12/17 사용자 "테크 쪽으로 깊게 아는 사람 · 출근길·퇴근길 뉴스를 계속 보냄 · 내용도 깊음" — '① 제목\n\n본문\n\n안테나`s 뷰: …\n원문: 주소' 모양 (공개 미리보기 됨)
+NUM = {"ahnttena": "안테나 (안석현의 테크 나들이)"}
+CH.update(NUM)
+CIRC = "①②③④⑤⑥⑦⑧⑨⑩⑪⑫⑬⑭⑮"
 ONE = {"HI_GS": "조선·방산"}  # 기사 한 개짜리 글·주소 없는 영어 제목(TradeWinds·Upstream)도 받는 채널 → 내 종목 말이 없어도 이 업종으로 둠 (채널 전체가 내 업종)
 HANGUL = re.compile(r"[가-힣]")
 KEEP, SHOW = 14, 3  # 14일 쌓고 화면엔 3일
@@ -93,6 +97,19 @@ def one_item(text):
     if not (m and u):
         return None
     return {"t": clean(m[1]), "u": u[1], "x": [clean(b) for b in re.findall(r"^•\s*(.+)$", text, re.M)][:3]}
+
+
+def num_items(text):
+    """'출근길 안테나' 글 → [{t, u, x}] — ①②③ 칸마다 첫 줄 = 제목 · '원문:' 주소 · x = 본문 첫 문단 + '안테나`s 뷰' (글쓴이 해석이 이 채널의 값어치)."""
+    out = []
+    for blk in re.split(rf"\n\s*(?=[{CIRC}])", text):
+        m = re.match(rf"\s*[{CIRC}]\s*(.+)", blk)
+        if not m:
+            continue
+        u = re.search(r"원문:\s*(https?://\S+)", blk)
+        rest = [clean(s) for s in blk.strip().splitlines()[1:] if s.strip() and not s.strip().startswith("원문:")]
+        out.append({"t": clean(m[1]), "u": u[1] if u else "", "x": [s[:220] for s in rest[:2]]})
+    return out
 
 
 def head_item(text):
@@ -198,8 +215,8 @@ def collect(today=None):
             ts = datetime.fromisoformat(dt[1]).astimezone(KST)
             d = ts.strftime("%Y-%m-%d")
             txt = msg_text(m[1])
-            its = split_items(txt, en=ch in ONE)
-            if len(its) < 2:  # 기사 2개 넘는 글 = 데일리 뉴스 모음 (리포트·잡담 글은 뺌) · ONE 채널은 '[제목] … URL:', HEAD 채널은 '제목\n본문' 한 개짜리 글도
+            its = num_items(txt) if ch in NUM else split_items(txt, en=ch in ONE)
+            if len(its) < 2 and ch not in NUM:  # 기사 2개 넘는 글 = 데일리 뉴스 모음 (리포트·잡담 글은 뺌) · ONE 채널은 '[제목] … URL:', HEAD 채널은 '제목\n본문' 한 개짜리 글도
                 f = one_item if ch in ONE else head_item if ch in HEAD else None
                 its = [o] if f and (o := f(txt)) else []
             if not its or d < (today - timedelta(days=SHOW)).isoformat():
@@ -241,7 +258,8 @@ def export(items, T, today):
         t = e.get("tk") or x["t"]  # 영어 제목 → PC Claude 가 쓴 한국어 제목 (사용자 12/15 "영어는 한국어로")
         cs = x["codes"] or (codes_of(t, " ".join(e.get("pts") or []), T) if e.get("tk") else [])  # 'Hanwha Ocean …' 은 한국어 제목으로 다시 찾음
         g = min((T[c][1] for c in cs if c in T), key=PRI.get, default="그 외")
-        out.append({**{k: x[k] for k in ("id", "d", "hm", "u", "src", "sec") if x.get(k)}, "t": t, **({"codes": cs} if cs else {}), **({"en": x["t"]} if e.get("tk") else {}), "g": g, "x": e.get("pts") or x["x"],
+        vw = [v for v in x["x"] if v.startswith("안테나`s 뷰")]  # 12/17 안테나 해석 줄 = 이 채널을 넣은 이유 → PC 요약(pts)이 있어도 맨 앞에 남김 (📌 꼭 알 소식은 x 2줄)
+        out.append({**{k: x[k] for k in ("id", "d", "hm", "u", "src", "sec") if x.get(k)}, "t": t, **({"codes": cs} if cs else {}), **({"en": x["t"]} if e.get("tk") else {}), "g": g, "x": vw + [p for p in e["pts"] if p not in vw] if e.get("pts") else x["x"],
                     "sch": e.get("sched") or sched([t, *x["x"]], today), **({"ai": 1} if e else {}), **({"imp": e["imp"]} if e.get("imp") else {}), **({"p": x["p"]} if x.get("p") else {})})
     out.sort(key=lambda x: (x["d"], -PRI.get(x["g"], 3), x["hm"]), reverse=True)
     return {"updated_at": now_kst().strftime("%Y-%m-%d %H:%M"), "items": out,
@@ -319,6 +337,9 @@ def test():
     o = one_item("[Papua LNG FID Rescheduled to 17 December]\n• 파푸아뉴기니 정부, 지분 25% 확보\n• 당초 12월 15일 예정\n\n❗️ 건설 단계 임박\n출처: [The PNG Bulletin]\nURL: https://thepngbulletin.com/x/\n───\n📈 텔레그램 공개 채널 https://t.me/HI_GS")
     assert o == {"t": "Papua LNG FID Rescheduled to 17 December", "u": "https://thepngbulletin.com/x/", "x": ["파푸아뉴기니 정부, 지분 25% 확보", "당초 12월 15일 예정"]}, o
     assert one_item("[GS🎴 조선·방산·건기] 수급 브리핑\n· 현대힘스 +0.1%") is None
+    an = num_items("출근길 안테나 | 12.17 목요일\n\n기준: 12월 17일 07:00 한국시간\n\n① 애플·마이크론, 모뎀용 LPDDR5X 85억달러 규모 계약\n\n애플과 마이크론은 16일 전략 계약을 발표했다.\n\n"
+                   "안테나`s 뷰: 모뎀용 메모리 구매 약정이다.\n원문: https://www.apple.com/newsroom/x/\n\n② 스페이스X, 브로드컴과 자체 AI 칩 개발 보도\n\n로이터 보도.\n\n안테나`s 뷰: 초기 단계.\n원문: https://www.reuters.com/y")
+    assert [(x["t"][:6], x["u"][-2:], len(x["x"])) for x in an] == [("애플·마이크", "x/", 2), ("스페이스X,", "/y", 2)] and an[0]["x"][1].startswith("안테나`s 뷰"), an
     w = head_item("삼성SDI, 3조원대 ESS 배터리 프로젝트 본격화\n삼성SDI가 3조원대 에너지저장장치(ESS)용 배터리 공급 계약을 체결했다.\n고객사는 글로벌 SI 기업이다.")
     assert w["t"] == "삼성SDI, 3조원대 ESS 배터리 프로젝트 본격화" and w["u"] == "" and len(w["x"]) == 2, w
     assert head_item("李대통령 \"지금이 韓증시 가장 싸\"…증안펀드 확대\nhttps://news.einfomax.co.kr/x")["u"] == "https://news.einfomax.co.kr/x"
