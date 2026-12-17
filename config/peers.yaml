@@ -523,6 +523,7 @@ groups:
       - {name: 포스코퓨처엠, market: KR, code: "003670"}
       - {name: CATL, market: CN, code: 300750.SZ}
       - {name: BYD, market: CN, code: 1211.HK}
+      - {name: EVE 에너지, market: CN, code: 300014.SZ}  # 사용자 12/17 '나라마다 시총 TOP3' — 중국 셀 3위 (야후 확인 12/17)
       - {name: 파나소닉, market: JP, code: 6752.T}
       - {name: 테슬라, market: US, code: TSLA}
       - {name: 플루언스 에너지, market: US, code: FLNC}

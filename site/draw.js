@@ -528,13 +528,25 @@ function dwSideCalc(c, d, bars, peers) {  // 숫자만 (아래 dwSideTest 가 �
   } else if (c.scen?.ind?.peers?.length) { const x = c.scen.ind; o.nav = { wics: x.wics, perA: x.per, perF: x.peer_med, pbrA: x.pbr_med, names: x.peers.map((r) => r.name) }; }
   return o;
 }
+// 🏁 같은 업종 시총 TOP3 (사용자 12/17: 한국 TOP3 + 그 업종 회사가 많은 나라 두 곳 TOP3 = 9곳 · 해외 비교할 곳이 없으면 한국만) — 내 종목이 TOP3 밖이면 그 나라 끝에 순위와 같이
+const DW_NAT = { KR: "한국", US: "미국", EU: "유럽", JP: "일본", TW: "대만", CN: "중국", AU: "호주" };
+function dwTop(code, rows) {  // rows = [{code, name, market, cap, …}] → [[나라, [줄 (rk = 그 나라 시총 순위)]]…]
+  const by = {};
+  for (const r of rows) if (r.cap > 0) (by[r.market] ||= []).push(r);
+  for (const k in by) by[k].sort((a, b) => b.cap - a.cap).forEach((r, i) => { r.rk = i + 1; });
+  const fx = Object.keys(by).filter((k) => k !== "KR").sort((a, b) => by[b].length - by[a].length || by[b][0].cap - by[a][0].cap).slice(0, 2);
+  const out = (by.KR ? ["KR"] : []).concat(fx).map((k) => [k, by[k].slice(0, 3)]), me = rows.find((r) => r.code === code && r.cap > 0);
+  if (me && !out.some(([, L]) => L.includes(me))) { const s = out.find(([k]) => k === me.market); if (s) s[1].push(me); else out.push([me.market, [me]]); }
+  return out;
+}
 async function dwSide(code) {
   const el = $("#dwSide"); if (!el) return;
   const own = DASH.stocks.find((x) => x.code === code), bars = DW.src[code]?.d, v = encodeURIComponent(DASH.updated_at), ixc = /^(\.|KOSPI$|KOSDAQ$|BTC$)/.test(code);  // ixc = 지수·비트코인 (회사 숫자 없음)
-  const [d0, peers, x, t0] = ixc ? [] : await Promise.all([own ? fetch(`data/stocks/${code}.json?v=${v}`).then((r) => r.json()).catch(() => null) : null,
-    PEERS || fetch(`data/peers.json?t=${v}`).then((r) => r.json()).catch(() => null),
+  const pp = ixc ? null : PEERS ? Promise.resolve(PEERS) : fetch(`data/peers.json?t=${v}`).then((r) => r.json()).catch(() => null);
+  const [d0, peers, x, t0] = ixc ? [] : await Promise.all([own ? fetch(`data/stocks/${code}.json?v=${v}`).then((r) => r.json()).catch(() => null) : null, pp,
     own ? null : fetch("/pxi/" + encodeURIComponent(code)).then((r) => (r.ok ? r.json() : null)).catch(() => null),  // 내 종목이 아니면 서버가 네이버·와이즈리포트에서 바로 받음 (사용자 12/14 "차트에서 조회할 수 있는 종목은 다")
-    own?.market === "KR" ? fetch(`/pxi/${code}?q=tsy`).then((r) => (r.ok ? r.json() : null)).catch(() => null) : null]);  // 🏦 자사주 비중 (사용자 12/15) — 내 종목도 서버에서 그때그때
+    // 🏦 자사주 비중 (사용자 12/15) — 내 종목도 서버에서 그때그때 · 🏁 업종 묶음에 없는 한국 내 종목은 네이버 같은 업종 회사까지 (자사주도 같이 옴)
+    own?.market === "KR" ? pp.then((P) => fetch(`/pxi/${code}${(P?.groups || []).some((g) => g.rows.some((r) => r.code === code)) ? "?q=tsy" : ""}`)).then((r) => (r.ok ? r.json() : null)).catch(() => null) : null]);
   const tsy = (own ? t0 : x)?.tsy;
   if (DW.code !== code) return;  // 그 사이 다른 종목을 누름
   if (peers) PEERS = peers;
@@ -571,6 +583,15 @@ async function dwSide(code) {
     if (s) h += `<div class="src" style="margin-top:6px">넣은 회사: ${s.rows.map((r) => `${FLAG[r.market] || ""}${r.code === code ? `<b>${esc(r.name)}</b>` : esc(r.name)}`).join(" · ")}</div>
       <div style="margin-top:6px"><a href="#compare" data-secgo="${s.gi}">비교 탭 🏷 업종별 주요 지표에서 보기 →</a></div>`;
     else if (a) h += `<div class="src" style="margin-top:6px">넣은 회사 (네이버가 고름): ${a.names.map(esc).join(" · ")}</div>`;
+    const nv = own ? t0 : x, nm = own?.name || DW.extra.find((e) => e.code === code)?.name || code;
+    const [TR, TH] = s ? [s.rows.map((r) => ({ code: r.code, name: r.name, market: r.market, cap: r.cap_krw, per: r.per_y?.[s.y], fper: r.fwd_per, pbr: r.pbr })), [`PER ${String(s.y).slice(2)}년`, "12MF PER"]]
+      : nv?.peers?.length && nv.me ? [[...nv.peers.map((r) => ({ ...r, market: "KR" })), { code, name: nm, market: "KR", ...nv.me }], ["PER 최근", "추정 PER"]] : [[], []];
+    const T = dwTop(code, TR), cs = (v) => (v >= 1e14 ? n(v / 1e12, 0) + "조" : v >= 1e12 ? n(v / 1e12, 1) + "조" : n(v / 1e8, 0) + "억"), N = (v, k = 1) => (v > 0 ? n(v, k) : "–");
+    if (T.length) h += `<div class="k kgrp" style="margin-top:10px">🏁 같은 업종 시총 TOP3 — ${T.map(([k]) => FLAG[k] || k).join(" ")}</div>
+      <div class="tbl-wrap"><table class="compact" style="width:100%"><thead><tr><th style="text-align:left">회사</th><th>시총</th><th>${TH[0]}</th><th>${TH[1]}</th><th>PBR</th></tr></thead><tbody>`
+      + T.map(([k, L]) => `<tr><td colspan="5" class="src" style="text-align:left">${FLAG[k] || ""} ${DW_NAT[k] || k} ${L.filter((r) => r.rk <= 3).length < 3 ? `${L.filter((r) => r.rk <= 3).length}곳 (표에 있는 곳만)` : "TOP3"}</td></tr>`
+        + L.map((r) => `<tr${r.code === code ? ` style="font-weight:700"` : ""}><td style="text-align:left">${esc(r.name)}${r.rk > 3 ? ` <span class="src">${r.rk}위</span>` : ""}</td><td>${cs(r.cap)}</td><td>${N(r.per)}</td><td>${N(r.fper)}</td><td>${N(r.pbr, 2)}</td></tr>`).join("")).join("")
+      + `</tbody></table></div><div class="src" style="margin-top:4px">시총 순 · 단위: PER·PBR = 배 · ${s ? `위 업종 표에 넣은 회사 가운데 나라마다 시총 큰 3곳 + 해외는 그 표에 회사가 많은 두 나라 · PER ${String(s.y).slice(2)}년 = 그해 실적 (적자면 –) · PBR = 주가 ÷ 가장 최근 BPS` : "네이버 같은 업종 회사 가운데 시총 큰 3곳 (해외 비교 묶음이 아직 없어 한국만) · PER 최근 = 최근 4분기 · 추정 PER = 올해 예상 · PBR = 주가 ÷ 가장 최근 BPS"}</div>`;
     h += `<div class="src" style="margin-top:6px">확정 = 마지막으로 확정된 연간 실적${o.fe?.fy_end ? ` (${yy(o.fe)})` : ""} · 주가 ÷ 그해 EPS·연말 BPS — 다음 해 실적이 나오면 저절로 바뀜 · 12MF = 앞으로 12개월 예상 (12M Fwd 와 같은 말) · 배당성향 = 주당 배당금 ÷ EPS${usd ? "" : " · 자사주 비중 = 회사가 가진 자기 주식 ÷ 발행주식 (와이즈리포트 주요주주 표)"} · 52주 = 최근 1년 장중${usd ? " · 미국 종목은 BPS·확정 배당 자료가 없고, 12MF 배당 = 지금 배당 1년치" : ""}${s && new Date().getMonth() < 3 ? " · ⚠ 1~3월엔 업종 '확정' 칸에 아직 발표 전 숫자가 섞여요" : ""}${own ? "" : " · 내 종목이 아니라 지금 받은 값: 확정·12MF = 와이즈리포트 연간 표 (실적 + 추정 3년, 추정이 없으면 –) · 시총·외인·배당 = 네이버"}</div>`;
   } else if (x?.fx) {  // 해외 (내 종목 아님) = 네이버 해외 종목 기본 — 지난 실적 기준, 예상치 없음
     const F = (v) => (v == null ? "–" : x.cur === "USD" ? "$" + n(v, 2) : `${n(v, 2)} ${esc(x.cur)}`);
@@ -598,6 +619,9 @@ function dwSideTest() {  // 콘솔에서 dwSideTest() — 계산 확인 (GS건�
   console.assert(dwMed([]) === null && dwSideCalc(null, null, null).px === undefined, "빈 값");
   const q = dwSideCalc({ code: "Y", market: "KR", price: 30900 }, { history: H, price_date: "2026-12-11", now: {} }, null, null);
   console.assert(near(q.perF, 30900 / 4211) && near(q.epsF, 4211), "내 종목 아님 (/pxi) = 12MF PER 을 섞은 EPS 로", q.perF);
+  const tp = dwTop("B", [{ code: "K1", market: "KR", cap: 9 }, { code: "K2", market: "KR", cap: 8 }, { code: "K3", market: "KR", cap: 7 }, { code: "B", market: "KR", cap: 1 }, { code: "U1", market: "US", cap: 99 },
+    { code: "C1", market: "CN", cap: 5 }, { code: "C2", market: "CN", cap: 4 }, { code: "J1", market: "JP", cap: 50 }, { code: "Z", market: "US", cap: 0 }]);
+  console.assert(tp.map(([k]) => k).join() === "KR,CN,US" && tp[0][1].map((r) => r.code).join() === "K1,K2,K3,B" && tp[0][1][3].rk === 4, "🏁 TOP3 = 한국 + 회사 많은 두 나라 (같으면 1등이 큰 나라) · 내 종목은 끝에 순위", tp);
   return "ok";
 }
 

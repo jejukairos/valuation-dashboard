@@ -89,6 +89,7 @@ async function pxq(q) {
 const WISE = "https://navercomp.wisereport.co.kr/v2/company";
 const nNum = (s) => { const v = parseFloat(String(s ?? "").replace(/[^\d.-]/g, "")); return Number.isFinite(v) ? v : null; };
 const nTi = (L) => Object.fromEntries((L || []).map((x) => [x.code, x.value]));
+export const capOf = (s) => { const m = String(s ?? "").replace(/,/g, "").match(/^\s*(?:([\d.]+)조)?\s*(?:([\d.]+)억)?/), v = m ? (+m[1] || 0) * 1e12 + (+m[2] || 0) * 1e8 : 0; return v > 0 ? v : null; };  // 네이버 시총 '39조 1,234억' → 원
 // 자사주 비중 (사용자 12/15) = 와이즈리포트 '주요주주' 표의 '자사주' 줄 (주식 수 · %) — 줄이 없으면 주주 표가 있을 때만 0
 export const tsyOf = (page) => {
   const m = page.match(/title="자사주"[\s\S]{0,600}?>([\d,]+)<\/td>\s*<td[^>]*>([\d.]+)<\/td>/);
@@ -99,7 +100,7 @@ export async function pxi(code, only) {
     const pg = `${WISE}/c1010001.aspx?cmp_cd=${code}`;
     if (only === "tsy") return J(tsyOf(await fetch(pg, NV).then((r) => r.text()).catch(() => "")), 200, 600);  // 내 종목은 나머지를 이미 갖고 있어 자사주만
     const [ig, page] = await Promise.all([fetch(`https://m.stock.naver.com/api/stock/${code}/integration`, NV).then((r) => r.json()), fetch(pg, NV).then((r) => r.text()).catch(() => "")]);
-    const t = nTi(ig.totalInfos), o = { kr: 1, ...tsyOf(page), capT: t.marketValue, frgn: nNum(t.foreignRate), hi: nNum(t.highPriceOf52Weeks), lo: nNum(t.lowPriceOf52Weeks), dps: nNum(t.dividend), dy: nNum(t.dividendYieldRatio),
+    const t = nTi(ig.totalInfos), o = { kr: 1, ...tsyOf(page), capT: t.marketValue, me: { per: nNum(t.per), fper: nNum(t.cnsPer), pbr: nNum(t.pbr), cap: capOf(t.marketValue) }, frgn: nNum(t.foreignRate), hi: nNum(t.highPriceOf52Weeks), lo: nNum(t.lowPriceOf52Weeks), dps: nNum(t.dividend), dy: nNum(t.dividendYieldRatio),
       wics: page.match(/WICS\s*:\s*([^<]+)/)?.[1].trim() || "", secPer: nNum(page.match(/업종PER\s*<b[^>]*>([^<]+)/)?.[1]), ann: [] };
     const enc = page.match(/encparam\s*:\s*'([^']+)'/)?.[1];
     if (enc) {
@@ -111,7 +112,7 @@ export async function pxi(code, only) {
       o.ann = ys.map(([year, estimate], i) => ({ year, estimate, eps: E[i] ?? null, bps: B[i] ?? null, dps: D[i] ?? null, payout: P[i] ?? null }));
     }
     o.peers = await Promise.all((ig.industryCompareInfo || []).filter((x) => x.itemCode && x.itemCode !== code).slice(0, 6).map(async (x) => {
-      try { const u = nTi((await (await fetch(`https://m.stock.naver.com/api/stock/${x.itemCode}/integration`, NV)).json()).totalInfos); return { name: x.stockName, per: nNum(u.per), fper: nNum(u.cnsPer), pbr: nNum(u.pbr) }; } catch { return { name: x.stockName }; }
+      try { const u = nTi((await (await fetch(`https://m.stock.naver.com/api/stock/${x.itemCode}/integration`, NV)).json()).totalInfos); return { code: x.itemCode, name: x.stockName, per: nNum(u.per), fper: nNum(u.cnsPer), pbr: nNum(u.pbr), cap: capOf(u.marketValue) }; } catch { return { code: x.itemCode, name: x.stockName }; }
     }));
     return J(o, 200, 600);
   }
