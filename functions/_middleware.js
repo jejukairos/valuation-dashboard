@@ -44,14 +44,34 @@ async function serveSite(ctx) {
 // 거래 정지 날은 시가·고가·저가가 0 이라 종가로 채움. 수정주가 · KRX 만 (넥스트레이드 뺌)
 const NV = { headers: { "user-agent": "Mozilla/5.0" } };
 const J = (v, status = 200, age = 0) => new Response(JSON.stringify(v), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": age ? `private, max-age=${age}` : "no-store" } });
+// 🏦 금리·환율·금 (사용자 12/17 "차트 탭에 원자재·금리 — 며칠선·일봉·주봉·월봉으로 보면 사람들 심리가 보임") — 네이버 시장지표 일별 시세 (한 번에 60개, 최신부터 거꾸로)
+//   채권·금 = 시가·고가·저가·종가 · 환율은 종가만 → 봉 = 전날 종가 → 오늘 종가 · 달러 지수는 해외 지수 .DXY 로 아래 길
+const MI = { FX_USDKRW: "exchange", FX_JPYKRW: "exchange", "US2YT=RR": "bond", "US10YT=RR": "bond", "KR3YT=RR": "bond", "KR10YT=RR": "bond", GCcv1: "metals" };
 export async function px(code) {
+  code = decodeURIComponent(code);
+  const mi = MI[code];
   const ix = /^\.[A-Z]{2,6}$/.test(code);  // 해외 지수 = 앞에 점 (.INX S&P 500 · .NDX 나스닥100 · .DJI 다우 · .SOX 필라델피아 반도체) — 사용자 11/30 '지수·ETF 묶음'
   const fx = ix || /^[A-Za-z0-9]{1,10}\.[A-Za-z]{0,3}$/.test(code);  // 해외 종목 = 네이버 해외 코드에 점 (NVDA.O · 점 없는 뉴욕 종목은 끝에 점: KO.) — 사용자 11/25 '검색하면 다 보이게'
-  if (!fx && !/^[A-Z0-9]{2,12}$/.test(code)) return J({ err: "잘못된 코드" }, 400);
+  if (!mi && !fx && !/^[A-Z0-9]{2,12}$/.test(code)) return J({ err: "잘못된 코드" }, 400);
   const now = new Date(Date.now() + 9 * 36e5), ymd = (d) => d.toISOString().slice(0, 10).replace(/-/g, ""), from = ymd(new Date(now - 13 * 365.25 * 864e5));
   const o = { t: [], o: [], h: [], l: [], c: [], v: [] };
   const add = (d8, op, hi, lo, cl, v) => { const c = +cl; if (!(c > 0)) return; o.t.push(`${d8.slice(2, 4)}-${d8.slice(4, 6)}-${d8.slice(6)}`); o.o.push(+op || c); o.h.push(+hi || c); o.l.push(+lo || c); o.c.push(c); o.v.push(+v || 0); };
-  if (code === "BTC") {  // 🪙 사용자 12/6 "내 차트 지수 쪽에 비트코인" — 업비트 원화 일봉 (공개 시세, 17년 9월부터) · 한 번에 200개라 최신부터 거꾸로 이어 받음
+  if (mi) {
+    const L = [], num = (v) => +String(v ?? "").replace(/,/g, "");
+    for (let p = 1; p <= 40; p += 8) {  // shortcut: 40쪽 × 60개 = 약 9년 반 (Cloudflare 무료 = 요청 하나에 바깥 요청 50개까지) — 더 길게 보려면 cache 파일로
+      const R = await Promise.all(Array.from({ length: 8 }, (_, i) => fetch(`https://api.stock.naver.com/marketindex/${mi}/${encodeURIComponent(code)}/prices?page=${p + i}&pageSize=60`, NV).then((r) => (r.ok ? r.json() : [])).catch(() => [])));
+      for (const x of R) L.push(...x);
+      if (R.some((x) => !x.length)) break;
+    }
+    const D = new Map(L.map((x) => [String(x.localTradedAt).slice(0, 10).replace(/-/g, ""), x]));
+    let pc = 0;
+    for (const d8 of [...D.keys()].sort()) {
+      const x = D.get(d8), c = num(x.closePrice), op = x.openPrice == null ? pc || c : num(x.openPrice);
+      add(d8, op, Math.max(op, c, num(x.highPrice) || 0), Math.min(op, c, num(x.lowPrice) || c), c, 0);  // 미국채 2년은 시가가 고가·저가 밖인 날이 있어 감쌈
+      pc = c || pc;
+    }
+    o.at = mi === "exchange" ? "네이버 시장지표 (환율은 종가만 · 봉 = 전날 → 오늘 종가)" : "네이버 시장지표 일봉";
+  } else if (code === "BTC") {  // 🪙 사용자 12/6 "내 차트 지수 쪽에 비트코인" — 업비트 원화 일봉 (공개 시세, 17년 9월부터) · 한 번에 200개라 최신부터 거꾸로 이어 받음
     const B = [];
     for (let to = "", i = 0; i < 30; i++) {
       const u = `https://api.upbit.com/v1/candles/days?market=KRW-BTC&count=200${to ? "&to=" + to : ""}`;
