@@ -373,8 +373,39 @@ def build(today=None, days=DAYS, git=True):
             continue
         code = next((c for c, (nm, *_) in S.items() if nm in subj or (re.fullmatch(r"[A-Z]{2,5}", c) and re.search(rf"\b{c}\b", subj))), "")
         add(d, code, "🤖 자동 정리" if AUTO.search(subj) else "🛠 사이트 반영", subj.lstrip("﻿")[:150], hm=hm, g=None if code else "공통", x=body)
+    items = merge_dups(items)
     items.sort(key=lambda x: (x["d"], -PRI.get(x["g"], 3), x["hm"]), reverse=True)
     return {"updated_at": now_kst().strftime("%Y-%m-%d %H:%M"), "days": DAYS, "items": items}
+
+
+DUP_K = ("⏰ 6개월 앞 일정", "✅ 일정 끝남", "📌 꼭 알 소식")  # 남길 줄 순서 (다가올 일정이 먼저) · 📌 사건은 타임라인에도 들어가서 뺌
+NUM_TOK = re.compile(r"(\d[\d,]*(?:\.\d+)?)\s*(억|조|만|원|달러|%|곳|나노)")
+
+
+def merge_dups(items):
+    """같은 종목·같은 내용 줄은 하나만 (사용자 12/17 "중복 내용은 없애고 출처가 다르면 링크만 옆에" — 삼성 텍사스 투자 📌 2줄 + ⏰ 1줄, 결산배당 ⏰ 2줄).
+    같은 내용 = 금액·개수 숫자 ('1,330억'·'4,500원'·'3곳')가 2개 넘게 겹침 → ⏰ 다가올 일정 > ✅ 끝난 일정 > 📌 소식, 같으면 글이 가장 긴 줄만 남김
+    (현대모비스 ✅ 12/14 매수청구 결과 + ⏰ 12/18 이사회 → 이사회 줄) · 날짜는 가장 새것, 다른 줄의 원문 링크는 also 로.
+    shortcut: 숫자 없는 같은 소식은 못 잡음 — 그런 중복이 보이면 제목 글자 겹침도 보기."""
+    tok = lambda x: {m[1].replace(",", "") + m[2] for m in NUM_TOK.finditer(" ".join([x["t"], *(x.get("x") if isinstance(x.get("x"), list) else [])]))}  # noqa: E731
+    G = []
+    for x in items:
+        if x.get("code") and x["k"] in DUP_K:
+            T = tok(x)
+            g = next((g for g in G if g[0][0]["code"] == x["code"] and any(len(T & t) >= 2 for _, t in g)), None)
+            (g.append((x, T)) if g else G.append([(x, T)]))
+    drop = set()
+    for g in (g for g in G if len(g) > 1):
+        L = [x for x, _ in g]
+        keep = min(L, key=lambda x: (DUP_K.index(x["k"]), -len(x["t"]) - sum(map(len, x.get("x") or []))))
+        keep["d"], us = max(x["d"] for x in L), {keep.get("u")}
+        for x in L:
+            if x is not keep:
+                drop.add(id(x))
+                if x.get("u") and x["u"] not in us:
+                    us.add(x["u"])
+                    keep.setdefault("also", []).append({"u": x["u"], "k": x["k"], "hm": x.get("hm", ""), "t": x["t"][:80]})
+    return [x for x in items if id(x) not in drop]
 
 
 TL_DAYS = 90
@@ -585,7 +616,7 @@ def archive(items):
         if x["k"].startswith(("🛠", "🤖", "📰 업종", "📰 뉴스")) or x["d"] < cut or key(x) in seen:  # 뉴스는 12/8 부터 안 쌓음 (예전에 쌓인 것도 지움)
             continue
         seen.add(key(x))
-        out.append({k: x[k] for k in ("d", "code", "name", "g", "k", "t", "u", "go", "bad") if x.get(k)})
+        out.append({k: x[k] for k in ("d", "code", "name", "g", "k", "t", "u", "go", "bad", "also") if x.get(k)})
     out.sort(key=lambda x: x["d"], reverse=True)
     return {"updated_at": now_kst().strftime("%Y-%m-%d %H:%M"), "items": out}
 
@@ -610,6 +641,14 @@ if __name__ == "__main__":
         assert all(a["s"] >= a["al"] and a["d0"] <= a["d"] for a in alarms()), "알림 줄"
         assert [who5(x) for x in ("FILLIMITED", "MiriCapitalManagementLLC", "M&GINVESTMENTMANAGEMENTLIMITED", "국민연금공단", "SomeNewFundLLC")] == [
             "피델리티(FIL)", "미리캐피탈", "M&G", "국민연금공단", "Some New Fund LLC"], "5% 보고자 이름"
+        K, A = "📌 꼭 알 소식", "⏰ 6개월 앞 일정"
+        md = merge_dups([{"code": "1", "k": K, "d": "2026-12-17", "t": "미국 상무부 발표", "x": ["370억 달러 → 1,330억 달러, 공장 5곳"], "u": "a"},
+                         {"code": "1", "k": K, "d": "2026-12-17", "t": "텍사스 1330억 달러로", "x": ["370억 달러에서 최대 1,330억 달러, 팹 3곳"], "u": "b"},
+                         {"code": "1", "k": A, "d": "2026-12-16", "t": "27년 테일러 — 370억$ → 1,330억$ (약 181조 원) · 3곳에 750억$ · 길게 쓴 일정 줄", "u": "c"},
+                         {"code": "1", "k": A, "d": "2026-12-17", "t": "배당 1주 4,500원 · 6,270원", "u": ""}, {"code": "2", "k": K, "d": "2026-12-17", "t": "370억 1330억", "u": "d"},
+                         {"code": "3", "k": "✅ 일정 끝남", "d": "2026-12-14", "t": "매수청구 마감 → 결과 1조 6,000억 · 기준 2,300억 · 긴 글 긴 글", "u": "e"}, {"code": "3", "k": A, "d": "2026-12-17", "t": "12/18 이사회 1조 6,000억", "u": "f"}])
+        assert [(x["code"], x["d"], x["u"], [a["u"] for a in x.get("also", [])]) for x in md] == [("1", "2026-12-17", "c", ["a", "b"]), ("1", "2026-12-17", "", []), ("2", "2026-12-17", "d", []),
+                                                                                                    ("3", "2026-12-17", "f", ["e"])], md
         f = build()
         assert all(x["d"] >= f["items"][-1]["d"] for x in f["items"]) and all(x["g"] in PRI for x in f["items"]), "정렬·묶음"
         t = ["26-01-%02d" % (i % 28 + 1) for i in range(300)]
