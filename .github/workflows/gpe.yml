@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["collector/global_pe.py", "collector/employees.py", "collector/segq.py", "collector/lithium.py", "collector/turnover.py", "collector/dram.py", "collector/cons_trend.py", "collector/peer_floor.py", "collector/rev_week.py","config/global_peers.yaml", ".github/workflows/gpe.yml"]
+    paths: ["collector/global_pe.py", "collector/employees.py", "collector/segq.py", "collector/lithium.py", "collector/naver_trend.py", "collector/turnover.py", "collector/dram.py", "collector/cons_trend.py", "collector/peer_floor.py", "collector/rev_week.py","config/global_peers.yaml", ".github/workflows/gpe.yml"]
 
 permissions:
   contents: write
@@ -49,6 +49,13 @@ jobs:
         env:
           PYTHONIOENCODING: utf-8
         run: cd collector && python -u lithium.py
+      - name: 🔎 네이버 검색 트렌드 — HIFU 장비 (맥스트리·울쎄라·슈링크·슈링크유니버스·지코어 · 키 없으면 건너뜀)
+        if: always()
+        env:
+          NAVER_ID: ${{ secrets.NAVER_ID }}
+          NAVER_SECRET: ${{ secrets.NAVER_SECRET }}
+          PYTHONIOENCODING: utf-8
+        run: cd collector && python -u naver_trend.py
       - name: 🏦 국내 증시 거래대금 (다음 금융 코스피·코스닥 일별 → 달 평균 · 반등 신호)
         if: always()
         env:
@@ -82,6 +89,7 @@ jobs:
           git add site/data/global_pe.json site/data/employees.json cache/gpe_track.json 2>/dev/null || true
           git add cache/demp_*.json 2>/dev/null || true
           git add cache/segq.json 2>/dev/null || true
+          git add site/data/naver_trend.json 2>/dev/null || true
           git add site/data/lithium.json site/data/turnover.json site/data/cons_ind.json cache/cons_hist.json 2>/dev/null || true
           git add site/data/dram.json cache/dram_hist.json 2>/dev/null || true
           git add site/data/peer_floor.json 2>/dev/null || true

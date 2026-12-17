@@ -5874,7 +5874,8 @@ async function openStock(code) {
     const capexHtml = (await cloudBlock(code)) + (await capexBlock(code));
     const bufHtml = await buffettBlock(code, d).catch((e) => (console.error("버핏", e), ""));  // 🧓 버핏 서한 점검 · 👥 누가 사고 파나 (12/9)
     const liHtml = (LI_CODES.includes(code) ? (await liGet(), liHTML(code)) : DR_CODES.includes(code) ? (await drGet(), drHTML(code)) : "")  // 🪨 셀 회사는 맨 위에 탄산리튬 · 💾 메모리 회사는 D램 값
-      + (c?.industry === "화장품" ? (await amzGet(), amzStockHTML(code)) : "");  // 💄 아마존 Top100 안 우리 브랜드 (에이피알·달바, 11/23)
+      + (c?.industry === "화장품" ? (await amzGet(), amzStockHTML(code)) : "")  // 💄 아마존 Top100 안 우리 브랜드 (에이피알·달바, 11/23)
+      + (code === "278470" ? await ntrHTML() : "");  // 🔎 맥스트리 네이버 검색 트렌드 (12/17, 아마존 순위 바로 아래)
     await consGet();
     const consG = consFor(code), consHtml = consG ? consHTML(consG, false) : "";  // 📈 그 종목 업종 컨센서스 (닫아 둠)
     try { await gpeGet(); } catch (_) { /* 🌍 글로벌 비교 그림만 빠짐 */ }
@@ -9034,6 +9035,40 @@ function amzStockHTML(code) {
 // 🌍 나라별 진입 현황 (사용자 12/11 제이퀀트 '메디큐브 · 국가별 진입 현황' 그림 "너무 깔끔 — 이렇게 정리 · 달바 등 화장품 랭킹 다") — 큰 숫자 칸 + 나라 카드 6개
 //   나라별 개수 = 한투 5개국 · 이탈리아 = 브릴러가 센 날은 그 값, 아니면 다올 표 (전날 − 탈락 + 신규 추정) · 기타 K뷰티 = 교보(없으면 대신) 나라별 K뷰티 합 − 이 브랜드 · 6개국 합 = 교보
 //   shortcut: 로레알 비교 칸은 그림에만 있어 못 넣음 — 숫자로 주는 채널이 생기면 tile 하나 더
+// 🔎 네이버 검색 트렌드 — HIFU 리프팅 장비 (사용자 12/17 제이퀀트·BRILLER 데이터랩 그림 "맥스트리 트래킹 · 아마존 순위 아래") ← data/naver_trend.json (collector/naver_trend.py, 키가 있으면 평일 두 번)
+//   그림 = 여성만 7일 평균 (날마다 들쭉날쭉해서) · 색 = 받은 그림과 같게 · 키가 생기기 전엔 그림 눈대중 표 (snap)
+const NTR_C = { 맥스트리: "#e8590c", 울쎄라: "#2f9e44", 슈링크: "#d6336c", 슈링크유니버스: "#7048e8", 지코어: "#1098ad" };
+let NTR = null;
+async function ntrHTML() {
+  if (!NTR) NTR = await fetch(`data/naver_trend.json?v=${encodeURIComponent(DASH.updated_at)}`).then((r) => r.json()).catch(() => ({}));
+  const K = NTR.kw || [], S = NTR.f, md = (d) => `${+d.slice(5, 7)}/${+d.slice(8, 10)}`;
+  const kid = `<div class="kidbox" style="margin-top:6px">🐣 피부과 리프팅 장비(HIFU) 이름을 네이버에서 얼마나 찾아봤는지예요. 숫자는 검색 '수'가 아니라 그 기간에 가장 많이 찾은 날 = 100 으로 놓은 비율이에요. 울쎄라 = 원조 · 슈링크 = 가성비로 처음 나온 장비 · 슈링크 유니버스 = 그다음 · 🆕 <b>맥스트리 = 에이피알 메디큐브</b> (점이 아니라 6줄 선으로 차례로 찍어 시술 시간을 줄임) · 🆕 지코어 = 비올 창업주 라종주 대표 (초음파 화면으로 깊이를 보며 시술)</div>`;
+  const head = (sub) => `<details class="fvt" open><summary class="chart-title"><b>🔎 네이버 검색 트렌드 — 맥스트리 vs 리프팅 장비</b> <span class="src">${sub}</span></summary>`;
+  if (!S?.[K[0]]?.length) {  // 키가 생기기 전 = 사용자가 보낸 그림 값
+    const sn = NTR.snap || []; if (!sn.length) return "";
+    return head("아직 자동 아님 — 네이버 데이터랩 키를 넣으면 평일 매일") + `<div class="tbl-wrap"><table class="compact" style="width:100%"><thead><tr><th style="text-align:left">받은 그림</th>${K.map((k) => `<th style="color:${NTR_C[k]}">${k}</th>`).join("")}</tr></thead><tbody>${sn.map((s) => `<tr><td style="text-align:left">${s.u ? `<a href="${esc(s.u)}" target="_blank" rel="noopener">${esc(s.who)}</a>` : esc(s.who)}</td>${K.map((k) => `<td>${s.v[k] ?? "–"}</td>`).join("")}</tr>`).join("")}</tbody></table></div><div class="note src">${esc(NTR.snap_note || "")}</div>${kid}</details>`;
+  }
+  const D = S[K[0]].map((p) => p[0]), N = D.length, L = N - 1, m7 = (k, src = S) => (src[k] || []).map((_, i, a) => (i < 6 ? null : a.slice(i - 6, i + 1).reduce((s, p) => s + p[1], 0) / 7));
+  const M = Object.fromEntries(K.map((k) => [k, m7(k)])), A = NTR.all ? Object.fromEntries(K.map((k) => [k, m7(k, NTR.all)])) : null;
+  const W = 340, H = 156, x0 = 24, x1 = W - 74, top = 8, bot = 134, hi = Math.max(25, Math.ceil(Math.max(...K.flatMap((k) => M[k].filter((v) => v != null))) / 25) * 25);
+  const X = (i) => x0 + ((x1 - x0) * i) / (L || 1), Y = (v) => bot - (v / hi) * (bot - top);
+  let g = "";
+  for (let y = 0; y <= hi; y += 25) g += `<line x1="${x0}" x2="${x1}" y1="${Y(y)}" y2="${Y(y)}" stroke="var(--grid)"/><text x="${x0 - 3}" y="${Y(y) + 3}" text-anchor="end" class="qx">${y}</text>`;
+  D.forEach((d, i) => { if (i && d.slice(5, 7) !== D[i - 1].slice(5, 7)) g += `<text x="${X(i)}" y="${bot + 13}" class="qx">${+d.slice(5, 7)}월</text>`; });
+  for (const k of [...K].reverse()) g += `<path d="${M[k].map((v, i) => (v == null ? "" : `${i === 6 ? "M" : "L"}${X(i).toFixed(1)} ${Y(v).toFixed(1)}`)).join("")}" fill="none" stroke="${NTR_C[k]}" stroke-width="${k === K[0] ? 2.6 : 1.6}" stroke-linejoin="round"/>`;
+  const used = [];  // 오른쪽 끝 이름 + 값 (겹치면 아래로 밀기)
+  for (const k of [...K].sort((a, b) => M[b][L] - M[a][L])) { let y = Y(M[k][L]) + 3.5; while (used.some((u) => Math.abs(u - y) < 11)) y += 11; used.push(y);
+    g += `<text x="${x1 + 4}" y="${Math.min(bot + 6, y).toFixed(1)}" class="qv${k === K[0] ? " b" : ""}" style="fill:${NTR_C[k]};font-size:10px">${k} ${n(M[k][L], 0)}</text>`; }
+  g += tipCols(X, (x1 - x0) / N, top, bot, D.map((d, i) => (i < 6 ? "" : [`${md(d)} (7일 평균)`, ...K.map((k) => `${k} ${n(M[k][i], 1)}`)].join("\n"))));
+  const b4 = L - 28, ch = (a, p) => (p == null || p < 0.5 ? (a >= 1 ? '<span class="src">새로 뜸</span>' : "–") : `<b class="${a >= p ? "pos" : "neg"}">${a >= p ? "×" + n(a / p, 1) : pct((a / p - 1) * 100, 0)}</b>`);
+  const rat = (i) => (M[K[1]][i] > 0 ? M[K[0]][i] / M[K[1]][i] : null);
+  return head(`여성만 · 최근 ${N}일 · ${md(D[L])}까지 · 평일 매일 자동`)
+    + `<div style="margin:4px 0 2px;font-size:14px">맥스트리 ÷ 울쎄라 (7일 평균) = <b>${rat(L) == null ? "–" : n(rat(L), 2)}</b>${b4 >= 6 && rat(b4) != null ? ` <span class="src">(4주 전 ${n(rat(b4), 2)})</span>` : ""} — 1 이면 원조 울쎄라만큼 찾아본다는 뜻</div>
+    <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="네이버 검색 트렌드 맥스트리·울쎄라·슈링크·슈링크유니버스·지코어 7일 평균">${g}</svg>
+    <div class="tbl-wrap"><table class="compact" style="width:100%"><thead><tr><th style="text-align:left">장비</th><th>최근 7일</th><th>4주 전 7일</th><th>변화</th>${A ? "<th>전체 (남녀) 최근 7일</th>" : ""}</tr></thead><tbody>
+    ${K.map((k) => `<tr><td style="text-align:left"><span style="color:${NTR_C[k]}">━</span> ${k === K[0] ? `<b>${k}</b>` : k}</td><td>${n(M[k][L], 1)}</td><td>${b4 >= 6 ? n(M[k][b4], 1) : "–"}</td><td>${b4 >= 6 ? ch(M[k][L], M[k][b4]) : "–"}</td>${A ? `<td>${A[k]?.[A[k].length - 1] == null ? "–" : n(A[k].at(-1), 1)}</td>` : ""}</tr>`).join("")}</tbody></table></div>
+    <div class="note src">${esc(NTR.src || "")} · 그림·표 = 7일 평균 · 여성·전체는 따로 100 을 잡아서 두 칸끼리 직접 비교 못 함 · 받은 시각 ${esc(NTR.updated_at || "")}</div>${kid}</details>`;
+}
 function amzGrid(b, ds, L, wk) {
   const K = AMZ.kmj, dd = Object.keys(AMZ.days || {}).sort(), D = dd.at(-1), day = AMZ.days[D] || {}, X = day.kyobo || day.daishin, IT = AMZ.countries.indexOf("이탈리아");
   const BR = AMZ.briller?.[D]?.brands?.[b], R = K[ds[L]]?.r?.[b] || {}, md = (d) => `${+d.slice(5, 7)}/${+d.slice(8, 10)}`;
