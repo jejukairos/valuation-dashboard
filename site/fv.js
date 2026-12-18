@@ -98,10 +98,10 @@ function fvTwin(b, P, top, ext, dep) {
 // 헤드앤숄더 (사용자 12/16 KBWB 주봉 그림 "LS·H·RS 표시 · 반대(역헤드앤숄더)도"): 꺾인 고점 가운데 머리(H)가 양쪽 어깨(LS·RS)보다 dep 넘게 높고, 두 어깨 높이 차가 머리 높이(목선 위)의 35% 안
 //   목선 = 어깨와 머리 사이 두 골(가장 낮은 저가)을 이은 선 · 오른쪽 어깨 뒤 종가가 목선 아래로 = 이탈 (top=false 면 저점으로 = 역헤드앤숄더, 목선 위로 = 돌파) · 그 뒤 머리를 넘어서면 깨진 모양이라 뺌
 //   오른쪽 어깨가 보이는 기간 뒤쪽 40% 안 · 모양 폭이 보이는 기간의 1/6 넘게 · 왼쪽 어깨 = 머리 앞 꺾인 자리 가운데 오른쪽 어깨와 높이가 가장 비슷한 것 (사이 작은 꺾임은 건너뜀)
-function fvHS(b, P, top, i0, i1, dep) {
+function fvHS(b, P, top, i0, i1, dep, wd = 6) {
   const sg = top ? 1 : -1, ex = top ? b.l : b.h, ed = top ? b.h : b.l, nv = i1 - i0 + 1;
   const far = (a, z) => { let k = a; for (let j = a; j <= z; j++) if (sg * (ex[j] - ex[k]) < 0) k = j; return [k, ex[k]]; };
-  let pk = ed[i0]; for (let j = i0; j <= i1; j++) if (sg * (ed[j] - pk) > 0) pk = ed[j];  // 머리 = 보이는 기간의 꼭대기(바닥) 자리 — 중간 작은 출렁임은 모양으로 안 봄
+  const p0 = wd > 6 ? Math.max(i0, i1 - Math.round(nv / 2)) : i0; let pk = ed[p0]; for (let j = p0; j <= i1; j++) if (sg * (ed[j] - pk) > 0) pk = ed[j];  // 머리 = 보이는 기간의 꼭대기(바닥) 자리 — 중간 작은 출렁임은 모양으로 안 봄
   for (let y = P.length - 1; y >= 2; y--) {
     const h = P[y - 1], rs = P[y];
     if (rs[0] < i1 - nv * 0.4) break;
@@ -109,7 +109,7 @@ function fvHS(b, P, top, i0, i1, dep) {
     let ls = null;
     for (let x = y - 2; x >= 0 && sg * (P[x][1] - h[1]) < 0 && h[0] - P[x][0] <= 2.5 * (rs[0] - h[0]); x--)
       if (sg * (h[1] - P[x][1]) > h[1] * dep && (!ls || Math.abs(P[x][1] - rs[1]) < Math.abs(ls[1] - rs[1]))) ls = P[x];
-    if (!ls || rs[0] - ls[0] < nv / 6 || rs[0] - h[0] > 2.5 * (h[0] - ls[0])) continue;  // 양쪽 폭이 2.5배 넘게 차이 나면 어깨로 안 봄
+    if (!ls || rs[0] - ls[0] < nv / wd || rs[0] - h[0] > 2.5 * (h[0] - ls[0])) continue;  // 양쪽 폭이 2.5배 넘게 차이 나면 어깨로 안 봄
     const t1 = far(ls[0], h[0]), t2 = far(h[0], rs[0]), nk = (j) => t1[1] + ((t2[1] - t1[1]) * (j - t1[0])) / (t2[0] - t1[0] || 1);
     if (Math.abs(ls[1] - rs[1]) > Math.abs(h[1] - nk(h[0])) * 0.35 || sg * (ls[1] - nk(ls[0])) <= 0 || sg * (rs[1] - nk(rs[0])) <= 0) continue;
     let out = -1, bad = false;
@@ -158,7 +158,9 @@ function fvAuto(b, i0, i1) {
   const tol = fvTol(b, i0, i1), brk = fvBroken(b, H, L, i0, i1, tol), b0 = fvTrend(b, L, i0, i1, false, lo, hi), bo = fvBroken(b, H, L, i0, i1, tol, true), t0 = fvTrend(b, H, i0, i1, true, lo, hi);
   const same = (x, y) => x && y && x.ia === y.ia && x.pa === y.pa, ru = fvRsiUp(b.rsi, i0, i1);
   const top = same(t0, bo) ? null : t0, bot = same(b0, brk) ? null : b0, dep = Math.max(0.06, 4 * tol), tw = (c, a, z) => (c >= 3 ? a : c === 2 ? z : "");  // 막 깨진(뚫린) 선은 '깨진 선'으로만
-  const hq = [fvHS(b, H, true, i0, i1, Math.max(0.03, 2 * tol)), fvHS(b, L, false, i0, i1, Math.max(0.03, 2 * tol))].filter(Boolean).sort((x, y) => y.rs[0] - x.rs[0]), hs = hq[0] || null;  // 둘 다면 더 최근 것 하나만
+  const k2 = Math.max(4, Math.round(Math.max(4, Math.min(12, Math.round((i1 - i0 + 1) / 25))) * 0.6)), P2 = fvPivots(b, i0, i1, k2);  // 12/18 나스닥100: 일봉 190개 화면(꺾임 폭 8봉)에선 11/5 왼쪽 어깨가 꺾임으로 안 잡혀 → 못 찾으면 더 잘게 본 꺾임으로 한 번 더
+  const hsq = (top) => fvHS(b, top ? H : L, top, i0, i1, Math.max(0.03, 2 * tol)) || fvHS(b, top ? P2.H : P2.L, top, i0, i1, Math.max(0.03, 2 * tol), 8);  // 잘게 볼 땐 모양 폭 = 보이는 기간의 1/8 넘게
+  const hq = [hsq(true), hsq(false)].filter(Boolean).sort((x, y) => y.rs[0] - x.rs[0]), hs = hq[0] || null;  // 둘 다면 더 최근 것 하나만
   const pat = [hs && (hs.top ? "헤드앤숄더 (Head & Shoulders)" : "역헤드앤숄더 (Inverse H&S)"), brk && `${brk.back ? "✅ 깨졌던 " : "⚠ "}상승 ${brk.up ? "채널" : "추세선"} ${brk.back ? "다시 위로" : "이탈"}`,
     bo && `${bo.back ? "⚠ 뚫었던 " : "✅ "}하락 ${bo.up ? "채널" : "추세선"} ${bo.back ? "다시 아래로" : "위로 돌파"}`, ru && `📈 RSI 바닥에서 우상향 (${Math.round(ru.a)} → ${Math.round(ru.b)} → 지금 ${Math.round(ru.now)})`,
     fvPattern(top, bot, i1 - i0 + 1, hi - lo || 1), tw(fvTwin(b, H, true, hi, dep), "여러 번 천정 (Multiple Top)", "쌍봉 (Double Top)"), tw(fvTwin(b, L, false, lo, dep), "여러 번 바닥 (Multiple Bottom)", "쌍바닥 (Double Bottom)")].filter(Boolean);

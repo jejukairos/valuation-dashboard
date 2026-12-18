@@ -49,6 +49,8 @@ RULE = {"align": (100, 4, 5), "rev": (100, 4, 5), "p200": (96, 4, 5), "x50_200":
 PB = ("dpb", "pb20", "pb50", "kbar", "apb")
 AL0 = 20  # 🌱 정배열 초입 = 20·50·100·200일선이 줄 선 지 20거래일(약 한 달) 안 — 업종 시총판 종목도 이 안이면 줄에 남김
 R2 = ("r200", "r200pb", "r200f")
+# 바닥에서 돌아서는 모양 (사용자 12/18 나스닥100 역헤드앤숄더·브로드컴 하락 채널 돌파 "이런 것도 알려 줘") → 🔔 새 소식 (pbl 기록)
+BOT = ("ihs", "wihs", "dtl", "wdtl", "mdtl")
 VOLK = ("p200", "p100", "x50_200", "align", "ihs", "dtl", "ath", "mres")  # 일봉 돌파 신호 — 그날 거래량이 터졌는지 같이 적음 (사용자 12/16 "차트 모양 보여줄 때 거래량 터졌는지도 체크")
 # 차트만 보는 종목 (보유·관심·공동이 아니라 실적·적정주가 카드는 없고 📶 차트 신호 탭에만) — 그림을 또 받으면 여기에 한 줄 추가 (티커, 이름, 시장, 전달받은 글·그림 메모)
 EXTRA = [("RBLX", "로블록스", "US", "12/10 전달 그림 (주봉): 바닥을 세 번 찍고(W) 200주선 위로 올라선 자리에 동그라미 — '10대 대표 게임 · AI로 비용 절감 + 광고' · 12/12 일봉: 200일선·240일선 위로 올라선 자리에 동그라미"),
@@ -347,7 +349,7 @@ def signals(close, us=False, mb=None, ohlcv=None):
         sh = f"왼쪽 어깨 {f(v[g['L']])} · 머리 {f(v[g['H']])} · 오른쪽 어깨 {f(v[g['R']])}"
         t = (f"{nm} 목선 {'돌파' if inv else '이탈'} ({_when(g['ago'])}) — {sh} → 목선 {f(nk[e])} {'위로 종가가 올라섬' if inv else '아래로 종가가 내려감 (급락 조심)'}") if g["out"] \
             else f"{nm} 만드는 중 — {sh} · 목선 {f(nk[T])} 까지 {abs(v[T] / nk[T] - 1) * 100:.1f}% ({'넘는지' if inv else '깨지는지'} 볼 자리)"
-        add(("ihs" if inv else "hs") + ("" if g["out"] else "f"), g["ago"] if g["out"] else 0, inv, t,
+        add(("ihs" if inv else "hs") + ("" if g["out"] else "f"), g["ago"] if g["out"] else 0, inv, t, on=f"{c.index[e]:%y-%m-%d}",
             pts=[pt(i, v[i]) for i in (g["L"], g["P1"], g["H"], g["P2"], g["R"], e)], ln=[pt(g["P1"], nk[g["P1"]]), pt(e, nk[e])])
     # 하락 추세선·하락 쐐기 + RSI 다이버전스 (사용자 12/4 코스피 그림: 고점을 이은 선에 닿은 자리 · 저점선과 모이는 쐐기 · 주가 저점은 낮아지는데 RSI 저점은 높아짐)
     md = lambda i: f"{c.index[i]:%m/%d}"  # noqa: E731
@@ -359,7 +361,7 @@ def signals(close, us=False, mb=None, ohlcv=None):
         tail = f" · 저점선({md(g['lo'][0])}·{md(g['lo'][1])} 저점)과 모이는 쐐기 모양" if g["wedge"] else ""
         t = f"{nm} 돌파 ({_when(g['ago'])}) — {base} {f(up[T - g['ago']])} 위로 종가가 올라섬{tail}" if g["out"] \
             else f"{nm}에 닿음 — {base} {f(up[T])} 까지 {(up[T] / v[T] - 1) * 100:.1f}% (넘는지 볼 자리){tail}"
-        add("dtl" if g["out"] else "dtlf", g["ago"], True, t, pts=[pt(A, v[A]), pt(T, up[T])], ln=[pt(g["lo"][0], g["lo"][2][g["lo"][0]]), pt(T, g["lo"][2][T])] if g["lo"] else [])
+        add("dtl" if g["out"] else "dtlf", g["ago"], True, t, on=f"{c.index[T - g['ago']]:%y-%m-%d}", pts=[pt(A, v[A]), pt(T, up[T])], ln=[pt(g["lo"][0], g["lo"][2][g["lo"][0]]), pt(T, g["lo"][2][T])] if g["lo"] else [])
     if T >= 60:
         r = pd.Series(rsi_s(c), dtype=float).values
         for bull in (True, False):
@@ -689,7 +691,7 @@ def build():
     seen = {key(x["code"], x["k"], x["on"]) for x in pbl}
     for r in rows:
         for e in r["ev"] if r["g"] in ("보유", "관심", "공동") else ():
-            if e["k"] in PB + R2 and key(r["code"], e["k"], e["on"]) not in seen:  # 🔁 200일선 재도전도 (12/16)
+            if (e["k"] in PB + R2 or e["k"] in BOT and e["d"] <= 5) and key(r["code"], e["k"], e["on"]) not in seen:  # 🔁 200일선 재도전도 (12/16) · 바닥 돌파 모양은 5거래일 안 것만 (12/18)
                 pbl.append({"d": r["d"], "code": r["code"], "name": r["name"], "k": e["k"], "on": e["on"], "t": e["t"], **({} if "pbl" in prev else {"seed": 1})})
     return {"updated_at": now_kst().strftime("%Y-%m-%d %H:%M"), "date": last, "n": len(U), "rows": rows, "pbl": pbl}
 
