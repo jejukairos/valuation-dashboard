@@ -31,14 +31,17 @@ for g in ("holdings", "watchlist", "joint"):
         c = str(s["code"])
         if c not in seen and c != "005935":
             seen.add(c); out.append(f"{c}({s['name']})")
-for i in range(0, len(out), 10):
-    print(" ".join(out[i:i + 10]))
+for i in range(0, len(out), 20):  # 12/18 사용량 줄이기: 10개 → 20개씩 (claude 호출 12번 → 7번)
+    print(" ".join(out[i:i + 20]))
 '@ | & $py -X utf8 -
 $sum = @()
 $n = -1
 $tools = "Read,Edit,Write,Grep,Glob,WebSearch,WebFetch"
 # 0번 묶음: 텔레그램 '일정 현모' 최근 9일 글을 파이썬이 먼저 받아 둠 (transcripts/sched_tg.txt · 비밀 정보는 그 파이썬 파일만 그 자리에서 읽음) → claude 가 구글 캘린더와 같이 읽음
 & $py -X utf8 tools\tg_api_reports.py --sched 9 2>&1 | Out-File -Append -FilePath $log -Encoding utf8
+# 12/18 사용자: 하루 2번 — 아침(07:00) = 0번 묶음만 가볍게 (캘린더·일정 현모), 저녁(17:13) = 전체 · 저녁 8시 전에 사이트 최신화 (timeline.yaml 올리면 tg.yml 이 바로 timeline.json)
+$am = (Get-Date).Hour -lt 12
+if ($am) { $batches = @() }
 foreach ($b in @("캘린더·일정 현모") + $batches) {
     if (-not $b.Trim()) { continue }
     $n++
@@ -51,7 +54,7 @@ foreach ($b in @("캘린더·일정 현모") + $batches) {
         $allow = "$tools,mcp__claude_ai_Google_Calendar__list_events"
     }
     Log "묶음 $n : $b"
-    & $claude -p $prompt --permission-mode acceptEdits --allowedTools $allow 2>&1 | Out-File -Append -FilePath $log -Encoding utf8
+    & $claude -p $prompt --model claude-opus-5-5 --permission-mode acceptEdits --allowedTools $allow 2>&1 | Out-File -Append -FilePath $log -Encoding utf8
     & $py -X utf8 tools\yaml_ok.py $tl $kc 2>&1 | Out-Null
     if ($LASTEXITCODE -ne 0) { Log "묶음 $n YAML 깨짐 - 이 묶음은 되돌림"; Copy-Item "$tl.bak" $tl -Force; Copy-Item "$kc.bak" $kc -Force; continue }
     $f = Join-Path $td "catalyst_week_last.txt"
