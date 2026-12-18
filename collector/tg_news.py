@@ -112,6 +112,11 @@ def num_items(text):
     return out
 
 
+def list_items(text):
+    """'지난 12시간 뉴스 모음' 글 (12/18 HI_GS 가 새로 쓰는 모양: '1. 제목' 줄만, 주소 없음) → [{t, u:"", x:[]}] · 주소는 글 링크로 채움."""
+    return [{"t": clean(m), "u": "", "x": []} for m in re.findall(r"^\s*\d{1,2}\.\s+(.{6,})$", text, re.M)] if "뉴스 모음" in text else []
+
+
 def head_item(text):
     """'제목\\n본문 문단…' 글 → {t, u, x} — 첫 줄이 기사 제목처럼 생겼을 때만 (8~80자, '.'·'요'로 안 끝남, '1)' 로 시작 안 함 → 개인 의견·시황 메모는 뺌)."""
     L = [clean(s) for s in text.splitlines() if s.strip() and not URL.fullmatch(s.strip())]
@@ -215,7 +220,7 @@ def collect(today=None):
             ts = datetime.fromisoformat(dt[1]).astimezone(KST)
             d = ts.strftime("%Y-%m-%d")
             txt = msg_text(m[1])
-            its = num_items(txt) if ch in NUM else split_items(txt, en=ch in ONE)
+            its = num_items(txt) if ch in NUM else split_items(txt, en=ch in ONE) or (list_items(txt) if ch in ONE else [])
             if len(its) < 2 and ch not in NUM:  # 기사 2개 넘는 글 = 데일리 뉴스 모음 (리포트·잡담 글은 뺌) · ONE 채널은 '[제목] … URL:', HEAD 채널은 '제목\n본문' 한 개짜리 글도
                 f = one_item if ch in ONE else head_item if ch in HEAD else None
                 its = [o] if f and (o := f(txt)) else []
@@ -337,6 +342,9 @@ def test():
     o = one_item("[Papua LNG FID Rescheduled to 17 December]\n• 파푸아뉴기니 정부, 지분 25% 확보\n• 당초 12월 15일 예정\n\n❗️ 건설 단계 임박\n출처: [The PNG Bulletin]\nURL: https://thepngbulletin.com/x/\n───\n📈 텔레그램 공개 채널 https://t.me/HI_GS")
     assert o == {"t": "Papua LNG FID Rescheduled to 17 December", "u": "https://thepngbulletin.com/x/", "x": ["파푸아뉴기니 정부, 지분 25% 확보", "당초 12월 15일 예정"]}, o
     assert one_item("[GS🎴 조선·방산·건기] 수급 브리핑\n· 현대힘스 +0.1%") is None
+    li = list_items("📰 12/17(목) 지난 12시간 뉴스 모음 · 16건\n\n1. HD한국조선해양, 지난달 누적 수주 19억달러…연간 목표 140% 달성\n16. HD현대중공업, 미국 조선소 인수·지분투자 검토…확정된 사항 없어\n\nhttps://t.me/HI_GS")
+    assert [x["t"][:6] for x in li] == ["HD한국조선", "HD현대중공"] and li[0]["u"] == "", li
+    assert list_items("1. 그냥 번호 붙은 메모 줄입니다") == []
     an = num_items("출근길 안테나 | 12.17 목요일\n\n기준: 12월 17일 07:00 한국시간\n\n① 애플·마이크론, 모뎀용 LPDDR5X 85억달러 규모 계약\n\n애플과 마이크론은 16일 전략 계약을 발표했다.\n\n"
                    "안테나`s 뷰: 모뎀용 메모리 구매 약정이다.\n원문: https://www.apple.com/newsroom/x/\n\n② 스페이스X, 브로드컴과 자체 AI 칩 개발 보도\n\n로이터 보도.\n\n안테나`s 뷰: 초기 단계.\n원문: https://www.reuters.com/y")
     assert [(x["t"][:6], x["u"][-2:], len(x["x"])) for x in an] == [("애플·마이크", "x/", 2), ("스페이스X,", "/y", 2)] and an[0]["x"][1].startswith("안테나`s 뷰"), an
