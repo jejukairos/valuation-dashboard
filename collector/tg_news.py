@@ -221,7 +221,7 @@ def collect(today=None):
             d = ts.strftime("%Y-%m-%d")
             txt = msg_text(m[1])
             its = num_items(txt) if ch in NUM else split_items(txt, en=ch in ONE) or (list_items(txt) if ch in ONE else [])
-            if len(its) < 2 and ch not in NUM:  # 기사 2개 넘는 글 = 데일리 뉴스 모음 (리포트·잡담 글은 뺌) · ONE 채널은 '[제목] … URL:', HEAD 채널은 '제목\n본문' 한 개짜리 글도
+            if len(its) < 2 and ch not in NUM and not (ch in ONE and list_items(txt)):  # 뉴스 모음은 1건이어도 그대로  # 기사 2개 넘는 글 = 데일리 뉴스 모음 (리포트·잡담 글은 뺌) · ONE 채널은 '[제목] … URL:', HEAD 채널은 '제목\n본문' 한 개짜리 글도
                 f = one_item if ch in ONE else head_item if ch in HEAD else None
                 its = [o] if f and (o := f(txt)) else []
             if not its or d < (today - timedelta(days=SHOW)).isoformat():
