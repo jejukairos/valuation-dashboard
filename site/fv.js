@@ -120,34 +120,49 @@ function fvHS(b, P, top, i0, i1, dep) {
 }
 // 깨진 상승 추세선·채널 (사용자 12/16 KBWB·JP모건 주봉 그림 "상승 채널이 깨지면 위험할 수 있다는 걸 꼭 알려 줘"): 저점 두 곳을 이은 오르는 선을 종가가 오래 지키다 tol 넘게 아래로 내려간 것
 //   이탈한 봉이 보이는 기간 뒤쪽 35% 안 · 이탈 전까지 지킨 기간이 보이는 기간의 30% 넘게 · 닿은 횟수 많은 것 → 오래 지킨 것 · 고점 2곳 넘게가 나란한 윗선에 닿으면 채널 (up = 윗선까지 거리)
-function fvBroken(b, H, L, i0, i1, tol) {
-  const nv = i1 - i0 + 1, gap = Math.max(8, Math.round(nv / 8));
+//   dn = 거꾸로 (사용자 12/18 브로드컴 그림 "고점과 고점을 이은 선 · 저점과 저점을 이은 선"): 고점 두 곳을 이은 내리는 선을 종가가 오래 못 넘다가 tol 넘게 위로 뚫은 것 = 하락 추세선·채널(쐐기 윗선) 돌파
+//   back = 다시 선 반대쪽 (상승선: 다시 위 = 회복 · 하락선: 다시 아래 = 돌파 실패) · up = 나란한 반대쪽 선까지 거리 (하락 채널은 아랫선이라 마이너스)
+function fvBroken(b, H, L, i0, i1, tol, dn) {
+  const nv = i1 - i0 + 1, gap = Math.max(8, Math.round(nv / 8)), s = dn ? -1 : 1, P = dn ? H : L, Q = dn ? L : H;
   let best = null;
-  for (let y = 1; y < L.length; y++) for (let x = 0; x < y; x++) {
-    const [ia, pa] = L[x], [ib, pb] = L[y], m = (pb - pa) / (ib - ia), at = (j) => pa + m * (j - ia);
-    if (m <= 0 || ib - ia < gap) continue;
+  for (let y = 1; y < P.length; y++) for (let x = 0; x < y; x++) {
+    const [ia, pa] = P[x], [ib, pb] = P[y], m = (pb - pa) / (ib - ia), at = (j) => pa + m * (j - ia);
+    if (s * m <= 0 || ib - ia < gap) continue;
     let out = -1;
-    for (let j = ia; j <= i1 && out < 0; j++) if (b.c[j] < at(j) * (1 - tol)) out = j;
-    if (out <= ib || out < i1 - nv * 0.35 || out - ia < nv * 0.3 || m * (out - ia) < pa * 0.08) continue;  // 깨지기 전까지 8% 넘게 오른 선만 (거의 평평한 선 = 헤드앤숄더 목선·가로 지지 몫)
-    const t = L.filter(([j, p]) => j >= ia && j < out && Math.abs(p - at(j)) <= at(j) * tol).length, sc = t * 1e4 + (out - ia);
-    if (t >= 3 && (!best || sc > best.sc)) best = { ia, pa, m, t, sc, out, at };  // 세 번 넘게 닿아야 '지켜 온 선'
+    for (let j = ia; j <= i1 && out < 0; j++) if (s * (b.c[j] - at(j)) < -at(j) * tol) out = j;
+    if (out <= ib || out < i1 - nv * 0.35 || out - ia < nv * 0.3 || s * m * (out - ia) < pa * 0.08) continue;  // 뚫리기 전까지 8% 넘게 오른(내린) 선만 (거의 평평한 선 = 헤드앤숄더 목선·가로 지지 몫)
+    const t = P.filter(([j, p]) => j >= ia && j < out && Math.abs(p - at(j)) <= at(j) * tol).length, sc = t * 1e4 + (out - ia);
+    if (t >= 3 && (!best || sc > best.sc)) best = { ia, pa, m, t, sc, out, at };  // 세 번 넘게 닿아야 '지켜 온(막아 온) 선'
   }
   if (!best) return null;
-  const hs = H.filter(([j]) => j > best.ia && j < best.out), off = Math.max(0, ...hs.map(([j, p]) => p - best.at(j)));
-  best.up = hs.filter(([j, p]) => Math.abs(p - best.at(j) - off) <= best.at(j) * tol * 1.5).length >= 2 ? off : 0;
-  best.back = b.c[i1] > best.at(i1);  // 깨진 뒤 다시 선 위로 (회복)
+  const hs = Q.filter(([j]) => j > best.ia && j < best.out), off = Math.max(0, ...hs.map(([j, p]) => s * (p - best.at(j))));
+  best.up = hs.filter(([j, p]) => Math.abs(s * (p - best.at(j)) - off) <= best.at(j) * tol * 1.5).length >= 2 ? s * off : 0;
+  best.back = s * (b.c[i1] - best.at(i1)) > 0;
+  best.dn = !!dn;
   return best;
+}
+// RSI 우상향 (사용자 12/18 브로드컴 "RSI 도 이렇게 우상향하는 거 — 그런 게 중요"): 뒤쪽 60봉 안 RSI 바닥이 40 아래 (15봉 넘게 전) → 최근 15봉 바닥이 5 넘게 높고 → 지금 55 위
+//   shortcut: 60봉·40·55 는 우리가 정한 숫자 — 너무 많이(적게) 잡히면 여기만 고침
+function fvRsiUp(r, i0, i1) {
+  const a = Math.max(i0, i1 - 59);
+  if (!r || r[a] == null || r[i1] == null || i1 - a < 30) return null;
+  let lo = a, rl = i1 - 14;
+  for (let i = a; i <= i1; i++) if (r[i] < r[lo]) lo = i;
+  for (let i = i1 - 14; i <= i1; i++) if (r[i] < r[rl]) rl = i;
+  return r[lo] <= 40 && lo < i1 - 15 && r[rl] >= r[lo] + 5 && r[i1] >= 55 ? { lo, rl, a: r[lo], b: r[rl], now: r[i1] } : null;
 }
 function fvAuto(b, i0, i1) {
   let lo = Infinity, hi = -Infinity;
   for (let i = i0; i <= i1; i++) { lo = Math.min(lo, b.l[i]); hi = Math.max(hi, b.h[i]); }
   const { H, L } = fvPivots(b, i0, i1, Math.max(4, Math.min(12, Math.round((i1 - i0 + 1) / 25))));
-  const tol = fvTol(b, i0, i1), brk = fvBroken(b, H, L, i0, i1, tol), b0 = fvTrend(b, L, i0, i1, false, lo, hi);
-  const top = fvTrend(b, H, i0, i1, true, lo, hi), bot = brk && b0 && b0.ia === brk.ia && b0.pa === brk.pa ? null : b0, dep = Math.max(0.06, 4 * tol), tw = (c, a, z) => (c >= 3 ? a : c === 2 ? z : "");  // 막 깨진 선은 '깨진 선'으로만
+  const tol = fvTol(b, i0, i1), brk = fvBroken(b, H, L, i0, i1, tol), b0 = fvTrend(b, L, i0, i1, false, lo, hi), bo = fvBroken(b, H, L, i0, i1, tol, true), t0 = fvTrend(b, H, i0, i1, true, lo, hi);
+  const same = (x, y) => x && y && x.ia === y.ia && x.pa === y.pa, ru = fvRsiUp(b.rsi, i0, i1);
+  const top = same(t0, bo) ? null : t0, bot = same(b0, brk) ? null : b0, dep = Math.max(0.06, 4 * tol), tw = (c, a, z) => (c >= 3 ? a : c === 2 ? z : "");  // 막 깨진(뚫린) 선은 '깨진 선'으로만
   const hq = [fvHS(b, H, true, i0, i1, Math.max(0.03, 2 * tol)), fvHS(b, L, false, i0, i1, Math.max(0.03, 2 * tol))].filter(Boolean).sort((x, y) => y.rs[0] - x.rs[0]), hs = hq[0] || null;  // 둘 다면 더 최근 것 하나만
   const pat = [hs && (hs.top ? "헤드앤숄더 (Head & Shoulders)" : "역헤드앤숄더 (Inverse H&S)"), brk && `${brk.back ? "✅ 깨졌던 " : "⚠ "}상승 ${brk.up ? "채널" : "추세선"} ${brk.back ? "다시 위로" : "이탈"}`,
+    bo && `${bo.back ? "⚠ 뚫었던 " : "✅ "}하락 ${bo.up ? "채널" : "추세선"} ${bo.back ? "다시 아래로" : "위로 돌파"}`, ru && `📈 RSI 바닥에서 우상향 (${Math.round(ru.a)} → ${Math.round(ru.b)} → 지금 ${Math.round(ru.now)})`,
     fvPattern(top, bot, i1 - i0 + 1, hi - lo || 1), tw(fvTwin(b, H, true, hi, dep), "여러 번 천정 (Multiple Top)", "쌍봉 (Double Top)"), tw(fvTwin(b, L, false, lo, dep), "여러 번 바닥 (Multiple Bottom)", "쌍바닥 (Double Bottom)")].filter(Boolean);
-  return { top, bot, pat, hs, brk, ...fvLevels(H, L, b.c[i1]) };
+  return { top, bot, pat, hs, brk, bo, ru, ...fvLevels(H, L, b.c[i1]) };
 }
 
 // ── 화면
@@ -222,8 +237,8 @@ function fvRender() {
     c.strokeStyle = FV_HZ; c.setLineDash([6, 4]);
     for (const g of [...A.res, ...A.sup]) line(Math.max(0, X(g.i)), Y(g.p), pw, Y(g.p));  // 사용자 12/3 "저항 글씨가 방해" → 차트 안 글씨는 빼고 오른쪽 눈금에 회색 꼬리표만
     c.setLineDash([]);
-    if (A.brk) {  // 깨진 상승 추세선·채널: 이탈한 봉까지 실선 → 오늘까지 점선 (채널이면 나란한 윗선도)
-      const t = A.brk; c.strokeStyle = FV_TR; c.lineWidth = 2;
+    for (const t of [A.brk, A.bo]) if (t) {  // 깨진 상승선·뚫린 하락선: 뚫린 봉까지 실선 → 오늘까지 점선 (채널이면 나란한 반대쪽 선도)
+      c.strokeStyle = FV_TR; c.lineWidth = 2;
       for (const o of t.up ? [0, t.up] : [0]) { line(X(t.ia), Y(t.at(t.ia) + o), X(t.out), Y(t.at(t.out) + o)); c.setLineDash([6, 4]); line(X(t.out), Y(t.at(t.out) + o), X(i1 + 3), Y(t.at(i1 + 3) + o)); c.setLineDash([]); }
     }
     if (A.hs) {  // 헤드앤숄더: 어깨·골·머리를 이은 굵은 선 + 목선 점선
@@ -237,6 +252,7 @@ function fvRender() {
     c.globalAlpha = 0.85; c.fillStyle = K.bg; c.fillRect(xx, yy - 9, w, 18); c.globalAlpha = 1; c.fillStyle = fg; c.textAlign = "left"; c.fillText(t, xx + 4, yy + 0.5); c.font = "11px system-ui, sans-serif"; };
   if (A?.hs) { const h = A.hs, d = h.top ? -14 : 14; [[h.ls, "LS"], [h.h, "H"], [h.rs, "RS"]].forEach(([[i, p], t]) => badge(X(i), Y(p) + d, t, FV_MK)); if (h.out >= 0) badge(X(h.out), Y(h.nk(h.out)) - d, h.top ? "⚠ 목선 이탈" : "목선 돌파", h.top ? FV_DN : FV_UP); }  // LS = 왼쪽 어깨 · H = 머리 · RS = 오른쪽 어깨
   if (A?.brk) badge(X(A.brk.out), Y(A.brk.at(A.brk.out)) + 16, "⚠ 추세 이탈", FV_DN);
+  if (A?.bo) badge(X(A.bo.out), Y(A.bo.at(A.bo.out)) - 16, "✅ 하락선 돌파", FV_UP);
   // 지금 가격 꼬리표 (핀비즈처럼 노란 칸) · 이동평균 이름표 (왼쪽 위, 고른 날 값)
   const j = FV.cur >= i0 && FV.cur <= i1 ? FV.cur : i1;
   if (i1 === b.N - 1) tag(Y(b.c[i1]), fmt(b.c[i1]), "#ffe600", "#111");  // 옛날 구간으로 끌어 갔으면 지금 가격 꼬리표는 숨김
@@ -284,6 +300,7 @@ function fvRender() {
   const band = (y, h, base, cl) => { c.save(); c.beginPath(); c.rect(0, y, pw, h); c.clip(); c.beginPath(); c.moveTo(X(i0), RY(base)); for (let i = i0; i <= i1; i++) c.lineTo(X(i), RY(b.rsi[i] ?? base)); c.lineTo(X(i1), RY(base)); c.fillStyle = cl; c.globalAlpha = 0.45; c.fill(); c.restore(); };
   band(RY(30), RY(0) - RY(30), 30, "#4aa3df"); band(ry0, RY(70) - ry0, 70, "#d86fd0");
   c.strokeStyle = K.ink; c.lineWidth = 1.3; path(b.rsi, RY);
+  if (A?.ru) { const { lo, rl, a, b: z } = A.ru, k = (z - a) / (rl - lo); c.save(); c.beginPath(); c.rect(0, ry0, pw, rh); c.clip(); c.strokeStyle = FV_UP; c.lineWidth = 2.5; line(X(lo), RY(a), X(i1 + 3), RY(a + k * (i1 + 3 - lo))); c.restore(); }  // RSI 바닥 → 최근 높아진 바닥을 이은 선 (사용자 12/18 브로드컴)
   if (FV.mk && FV.sg && FV.tf === "d") {  // RSI 다이버전스 (사용자 12/4 코스피 그림): 주가 두 저점(고점) 날의 RSI 를 이은 굵은 선 — 주가 칸의 선과 기울기가 반대
     let ib = b.N - 1; while (ib > 0 && b.t[ib] > FV.mk.d) ib--;
     c.save(); c.beginPath(); c.rect(0, ry0, pw, rh); c.clip(); c.strokeStyle = FV_MK; c.lineWidth = 2.5;
@@ -306,7 +323,10 @@ function fvRender() {
     return `<br><b style="color:${h.out >= 0 && h.top ? FV_DN : FV_MK}">${h.out < 0 ? "🔖" : h.top ? "⚠" : "✅"} ${h.top ? "헤드앤숄더 (천장 모양)" : "역헤드앤숄더 (바닥 모양)"}${h.out < 0 ? " 만드는 중" : ""}</b> — 왼쪽 어깨 <b>LS</b> ${fmt(h.ls[1])} · 머리 <b>H</b> ${fmt(h.h[1])} · 오른쪽 어깨 <b>RS</b> ${fmt(h.rs[1])} · 목선 지금 ${fmt(h.nk(i1))} (${gp(h.nk(i1))}) · `
       + (h.out >= 0 ? `${dt(h.out)} 목선을 ${h.top ? "아래로 깸 — 더 내려갈 수 있어 조심하는 자리" : "위로 넘음 — 내리던 흐름이 바뀌었는지 보는 자리"}` : `목선을 ${h.top ? "아래로 깨면 조심" : "위로 넘으면 바닥 신호"}`) + ` · 교과서 계산 다음 자리 약 ${fmt(go)} (목선 ${h.top ? "−" : "+"} 머리 높이)`; };
   const brN = (t) => `<br><b style="color:${t.back ? FV_UP : FV_DN}">${t.back ? "✅" : "⚠"} 상승 ${t.up ? "채널" : "추세선"} ${t.back ? "깨졌다가 다시 위로" : "이탈"}</b> — ${dt(t.ia)} 저점 ${fmt(t.pa)} 부터 ${t.t}번 닿으며 지킨 오르는 선을 ${dt(t.out)} 종가가 아래로 깸 · 선 자리 지금 ${fmt(t.at(i1))} (${gp(t.at(i1))}) · ${t.back ? "다시 선 위 = 오르던 흐름이 되살아나는지 보는 자리" : "오르던 흐름이 꺾였을 수 있어 조심 — 다시 선 위로 올라오면 회복"}`;
-  const note = !FV.al ? "" : `<b>📐 자동 선</b> (우리 규칙으로 계산 · 참고용)${A.pat.length ? ` · 🔖 모양: <b>${A.pat.join(" · ")}</b>` : ""}${A.hs ? hsN(A.hs) : ""}${A.brk ? brN(A.brk) : ""}<br><span style="color:${FV_TR}">━</span> 고점 잇는 선: ${A.top ? pos(A.top) : "지금은 없음"}<br><span style="color:${FV_TR}">━</span> 저점 잇는 선: ${A.bot ? pos(A.bot) + (A.bot.m > 0 ? " — 오르는 선이라 종가가 이 아래로 내려가면 조심" : "") : "지금은 없음"}<br>
+  const m2 = b.ma[200]?.[i1], boN = (t) => `<br><b style="color:${t.back ? FV_DN : FV_UP}">${t.back ? "⚠" : "✅"} 하락 ${t.up ? "채널" : "추세선"} ${t.back ? "뚫었다가 다시 아래로" : "위로 돌파"}</b> — ${dt(t.ia)} 고점 ${fmt(t.pa)} 부터 ${t.t}번 닿으며 막던 내리는 선을 ${dt(t.out)} 종가가 위로 뚫음 · 선 자리 지금 ${fmt(t.at(i1))} (${gp(t.at(i1))})`
+    + (m2 ? ` · 200${U}선 ${fmt(m2)} ${b.c[i1] > m2 ? "위 ✅" : "아래"}` : "") + (A.ru ? " · RSI 저점도 높아짐 ✅" : "")
+    + ` · ${t.back ? "다시 선 아래 = 돌파가 실패했을 수 있어 조심" : "내리던 흐름이 바뀌었는지 보는 자리 — 200선 위 · RSI 저점 높아짐이 같이 오면 힘이 더 실림 (사용자 12/18 브로드컴)"}`;
+  const note = !FV.al ? "" : `<b>📐 자동 선</b> (우리 규칙으로 계산 · 참고용)${A.pat.length ? ` · 🔖 모양: <b>${A.pat.join(" · ")}</b>` : ""}${A.hs ? hsN(A.hs) : ""}${A.brk ? brN(A.brk) : ""}${A.bo ? boN(A.bo) : ""}<br><span style="color:${FV_TR}">━</span> 고점 잇는 선: ${A.top ? pos(A.top) : "지금은 없음"}<br><span style="color:${FV_TR}">━</span> 저점 잇는 선: ${A.bot ? pos(A.bot) + (A.bot.m > 0 ? " — 오르는 선이라 종가가 이 아래로 내려가면 조심" : "") : "지금은 없음"}<br>
     <span style="color:${FV_HZ}">┅</span> 가로 저항: ${lv(A.res) || "보이는 기간 안엔 없음"} · 가로 지지: ${lv(A.sup) || "보이는 기간 안엔 없음"}`;
   if (note !== FV.note) { FV.note = note; $("#fvAuto").innerHTML = note; $("#fvAuto").hidden = !note; }
   if (FV.full && boxTop() !== ot) fvAsk();  // 머리글·칩 줄 높이가 방금 바뀌었으면 한 번 더 (전체 화면에서 차트 아래가 화면 밖으로 안 나가게)
@@ -463,7 +483,14 @@ function fvTest() {
   const zb = { o: [...z.o], h: [...z.h], l: [...z.l], c: [...z.c], v: [...z.v] };
   for (let k = 1; k <= 10; k++) { const p = 183 - 3.3 * k; zb.o.push(p); zb.c.push(p); zb.h.push(p + 1); zb.l.push(p - 1); zb.v.push(10); }
   const za = fvAuto(zb, 0, N + 9);
-  ok(za.brk && near(za.brk.m, 1) && za.brk.up > 0 && za.brk.out === N + 1 && !za.brk.back && za.pat.some((p) => /상승 채널 이탈/.test(p)), "깨진 상승 채널");
+  ok(za.brk && near(za.brk.m, 1) && za.brk.up > 0 && za.brk.out === N + 1 && !za.brk.back && za.pat.some((p) => /상승 채널 이탈/.test(p)) && !za.bo, "깨진 상승 채널");
+  // 뚫린 하락 채널 (12/18 브로드컴): 내리는 지그재그 뒤 10봉 동안 226 → 260 (고점 잇는 선 위로) · RSI 30 바닥 → 45 바닥 → 60
+  const zd = { o: [], h: [], l: [], c: [], v: [] };
+  for (let i = 0; i < N + 10; i++) { const p = i < N ? 300 - i + [0, 4, 8, 12, 8, 4][i % 6] : 226 + 3.4 * (i - N + 1); zd.o.push(p); zd.c.push(p); zd.h.push(p + 1); zd.l.push(p - 1); zd.v.push(10); }
+  zd.rsi = zd.c.map((_, i) => (i < 20 ? null : i === 40 ? 30 : i === 80 ? 45 : i >= 85 ? 60 : 50));
+  const zo = fvAuto(zd, 0, N + 9);
+  ok(zo.bo && near(zo.bo.m, -1) && zo.bo.up < 0 && !zo.bo.back && !zo.brk && zo.pat.some((p) => /하락 채널 위로 돌파/.test(p)) && zo.ru?.lo === 40 && zo.ru.rl === 80, "뚫린 하락 채널 · RSI 우상향");
+  ok(!fvRsiUp(zd.rsi.map((v) => v && Math.min(v, 50)), 0, N + 9), "RSI 가 55 밑이면 우상향 아님");
   // 쌍봉: 고점 110 두 번, 사이에 90 까지 꺼짐 → 2 · 사이가 얕으면(105) 1 · 지금 최고가가 120 이면(이미 넘어섬) 0
   const tb = (dip) => ({ l: [100, 108, dip, 108, 100], h: [102, 110, dip + 2, 110, 102] });
   ok(fvTwin(tb(90), [[1, 110], [3, 110]], true, 110, 0.06) === 2 && fvTwin(tb(105), [[1, 110], [3, 110]], true, 110, 0.06) === 1 && fvTwin(tb(90), [[1, 110], [3, 110]], true, 120, 0.06) === 0, "쌍봉");
