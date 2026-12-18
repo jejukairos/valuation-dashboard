@@ -66,7 +66,7 @@ function Grab($code, $name, $ec, $date) {
         "config/earnings.yaml 의 `"$code`" $qtr 요약은 이미 있는데 공시·보도자료·기사로 쓴 거야. 이 자막 원문으로 tools/earnings_task.md 3번 형식대로 보강해줘 — 핵심 요약(short·easy)·포인트(keys)·경영진 말(q)·질의응답(qa)·지난 콜과 달라진 점(diff)·어조(tone)를 자막 기준으로 채우고, 숫자는 자막과 다를 때만 고치고, source 맨 앞에 '네이버 증권 IR 어닝콜 발표 자막 + ' 를 붙이고 transcript: $($ec.aspUrl)"
     } else { "tools/earnings_task.md 3번 형식 그대로 config/earnings.yaml 의 `"$code`" 맨 위에 quarter: $qtr 요약을 추가해줘 (date: $date, source: 네이버 증권 IR 어닝콜 발표 자막, transcript: $($ec.aspUrl))" }
     $prompt = "transcripts\$(Split-Path $txt -Leaf) 는 $name($code) $qtr 어닝콜 발표 자막 원문이야. $what. 그리고 3-0 형식으로 config/ir_brief.yaml 의 `"$code`" $qtr IR 요약·IR 분석도 자막 내용으로 (있으면 보강, 없으면 맨 위에 추가) — story(핵심 요약)·qa(질의응답 전부)·bear(반대 의견·리스크, 직접 찾은 건 '(직접 찾아본 내용)')·pts(핵심 포인트)·t_u: $($ec.aspUrl) 까지. 원문에 없는 숫자는 만들지 말고 쉬운 한국어로. 파일 수정만 하고 git 은 하지 마."
-    & $claude -p $prompt --permission-mode acceptEdits --allowedTools "Read,Edit,Write,WebSearch,WebFetch" 2>&1 | Out-File -Append -FilePath $log -Encoding utf8
+    & $claude -p $prompt --model claude-opus-5-5 --permission-mode acceptEdits --allowedTools "Read,Edit,Write,WebSearch,WebFetch" 2>&1 | Out-File -Append -FilePath $log -Encoding utf8
     & $py tools\earnings_check.py has $code $qtr script
     if ($LASTEXITCODE -eq 0 -and (Publish "$name $qtr 실적발표 요약 (발표 자막)")) { New-Item "$txt.done" -ItemType File -Force | Out-Null; Log "$name $qtr 요약 올림 (발표 자막)" }
     else { Log "$name $qtr 자막 요약 실패 ($($n + 1)/3) - 다음 시간에 다시" }
@@ -143,7 +143,7 @@ if (-not (Test-Path $ustamp)) {
             "qa 에 질의응답을 빠짐없이 질문마다 {h: '증권사 — 질문 주제', l: ['Q. 질문 한 줄', 'A. 답 2~4줄 (숫자 포함)']} 로, story(핵심 요약)·bear(반대 의견·리스크, 직접 찾은 건 '(직접 찾아본 내용)')·pts(핵심 포인트)도 (예시 = ir_brief.yaml CRWV 3Q26). " +
             "3) config/earnings.yaml 의 `"$code`" 이번 분기도 3번 형식대로 녹취록 기준으로 (있으면 보강, 없으면 맨 위에 추가, transcript: $url). " +
             "원문 문장을 길게 옮기지 말고 우리 말로, 원문에 없는 숫자는 만들지 말고, 매수·매도 추천 금지. 파일 수정만 하고 git 은 하지 마."
-        & $claude -p $prompt --permission-mode acceptEdits --allowedTools "Read,Edit,Write,WebSearch,WebFetch" 2>&1 | Out-File -Append -FilePath $log -Encoding utf8
+        & $claude -p $prompt --model claude-opus-5-5 --permission-mode acceptEdits --allowedTools "Read,Edit,Write,WebSearch,WebFetch" 2>&1 | Out-File -Append -FilePath $log -Encoding utf8
         & $py -X utf8 tools\us_call.py check $code $url
         if ($LASTEXITCODE -eq 0 -and (Publish "$code 어닝콜 녹취록 요약·질의응답 (Motley Fool 공개 녹취록)")) { New-Item "$($f.FullName).done" -ItemType File -Force | Out-Null; Log "$code $date 녹취록 요약 올림" }
         else { Log "$code $date 녹취록 요약 실패 ($($n + 1)/3) - 다음 시간에 다시" }
@@ -170,7 +170,7 @@ if ($now.Hour -ge 7 -and $tries -lt 3 -and -not (Test-Path "$astamp.done")) {
         $prompt = "transcripts\amazon\$today.jpg 는 아마존 K-뷰티 브랜드별 Top100 품목 수 표 그림이야. 그림을 읽고 JSON 한 줄만 출력해: " +
             '{"date":"YYYY-MM-DD","counts":{"브랜드":[미국,영국,독일,프랑스,스페인,이탈리아]},"row_totals":{"브랜드":합계칸},"col_totals":[합계 줄의 미국~이탈리아 6칸]} ' +
             "— 숫자는 품목 수만 (▲▼ 옆 변화 숫자는 빼고, – 는 0). 다른 말은 하지 마."
-        & $claude -p $prompt --allowedTools "Read" 2>&1 | Out-File -FilePath $res -Encoding utf8
+        & $claude -p $prompt --model claude-opus-5-5 --allowedTools "Read" 2>&1 | Out-File -FilePath $res -Encoding utf8
         & $py tools\amazon_img.py $today "https://t.me/$(($post -split '"')[0])" $res | ForEach-Object { Log "아마존 표: $_" }
         if ($LASTEXITCODE -eq 0) {
             & $py collector\kbeauty.py | Out-Null
@@ -196,7 +196,7 @@ if ($slot -and -not (Test-Path $stamp)) {
         $why = ($fix | ForEach-Object { "$_ → " + ((& $py -c "import sys, yaml; yaml.safe_load(open(sys.argv[1], encoding='utf-8'))" $_ 2>&1 | Select-Object -Last 2) -join " ") }) -join " / "
         $prompt = "먼저: 다음 YAML 파일이 형식이 깨져 파이썬에서 안 읽혀 — $why . 내용은 그대로 두고 형식만 고쳐줘 (콜론·따옴표가 든 글은 작은따옴표로 감싸기). 그다음 " + $prompt
     }
-    & $claude -p $prompt --permission-mode acceptEdits --allowedTools "Read,Edit,Write,WebFetch,WebSearch" 2>&1 | Out-File -Append -FilePath $log -Encoding utf8
+    & $claude -p $prompt --model claude-opus-5-5 --permission-mode acceptEdits --allowedTools "Read,Edit,Write,WebFetch,WebSearch" 2>&1 | Out-File -Append -FilePath $log -Encoding utf8
     if (git status --porcelain $daily) { if (Publish "실적발표 요약 (매일 점검)" ($daily + "site/data/earnings.json" + "site/data/ir_brief.json")) { Log "매일 점검 요약 올림" } } else { Log "매일 점검: 새 요약 없음" }
 }
 
@@ -212,7 +212,7 @@ if (($now.Hour -ge 7 -or $now.Hour -le 1) -and -not (Test-Path $rstamp)) {
     if ($rf.Count) {
         $nd = "transcripts/reports/new_digest.yaml"; Remove-Item $nd -ErrorAction SilentlyContinue
         $prompt = "tools/rep_digest_task.md 를 읽고, 아래 리포트 글자 파일들을 그 형식 그대로 요약해서 $nd 에 새 파일로 써줘 (이번 파일들만). 종목별 지난 흐름·최근 목표가는 transcripts/reports/_ctx.yaml — 그걸 이어서 그 종목 flow 를 새로 쓰고 flow_d 는 오늘 날짜. 파일: $($rf -join ', '). 원문에 없는 숫자는 만들지 말고 쉬운 한국어로. 파일 쓰기만 하고 git 은 하지 마."
-        & $claude -p $prompt --permission-mode acceptEdits --allowedTools "Read,Write" 2>&1 | Out-File -Append -FilePath $log -Encoding utf8
+        & $claude -p $prompt --model claude-opus-5-5 --permission-mode acceptEdits --allowedTools "Read,Write" 2>&1 | Out-File -Append -FilePath $log -Encoding utf8
         & $py -X utf8 tools\rep_digest.py merge $nd
         if ($LASTEXITCODE -eq 0) { & $py -X utf8 tools\rep_digest.py export }
         if ($LASTEXITCODE -eq 0) {
@@ -226,11 +226,15 @@ if (($now.Hour -ge 7 -or $now.Hour -le 1) -and -not (Test-Path $rstamp)) {
 #   collector/tg_news.py = 텔레그램 데일리 뉴스 채널 8곳 + 구글 뉴스 → 같은 기사 하나로 → 내 종목에 붙임
 #   새 내 종목 기사가 있으면 원문 글자(transcripts/news) → Claude 가 tools/news_digest_task.md 대로 요약·일정 → merge → feed.py → 바뀐 게 있을 때만 올림
 git pull --rebase --autostash -q 2>$null
-Push-Location collector; & $py -X utf8 tg_news.py 2>&1 | Out-Null; $nf = @(& $py -X utf8 tg_news.py --fetch | Where-Object { $_ -like "transcripts/*" }); Pop-Location
+# 12/18 사용자 (사용량 줄이기): "텔레그램 뉴스는 점심 뒤면 다 올라와 있으니 저녁 8시 전에 한 번 쭉" → 수집(파이썬, 무료)은 10분마다 그대로 · Claude 원문 요약은 17시대 하루 한 번만 (최대 30개, 보유 → 관심 → 공동 순)
+$nstamp = Join-Path $td ".news_$(Get-Date -Format yyyyMMdd)"
+$nslot = $now.Hour -ge 17 -and $now.Hour -lt 20 -and -not (Test-Path $nstamp)
+Push-Location collector; & $py -X utf8 tg_news.py 2>&1 | Out-Null; $nf = @(if ($nslot) { & $py -X utf8 tg_news.py --fetch 30 | Where-Object { $_ -like "transcripts/*" } }); Pop-Location
+if ($nslot) { New-Item $nstamp -ItemType File -Force | Out-Null }
 if ($nf.Count) {
     $nn = "transcripts/news/new_digest.yaml"; Remove-Item $nn -ErrorAction SilentlyContinue
     $prompt = "tools/news_digest_task.md 를 읽고, 아래 뉴스 원문 파일들을 그 형식 그대로 요약해서 $nn 에 새 파일로 써줘 (이번 파일들만). 파일: $($nf -join ', '). 원문에 없는 숫자는 만들지 말고 쉬운 한국어로. 파일 쓰기만 하고 git 은 하지 마."
-    & $claude -p $prompt --permission-mode acceptEdits --allowedTools "Read,Write" 2>&1 | Out-File -Append -FilePath $log -Encoding utf8
+    & $claude -p $prompt --model claude-opus-5-5 --permission-mode acceptEdits --allowedTools "Read,Write" 2>&1 | Out-File -Append -FilePath $log -Encoding utf8
     if (Test-Path $nn) {
         Push-Location collector; & $py -X utf8 tg_news.py merge "..\$nn"; $ok = $LASTEXITCODE -eq 0; Pop-Location
         if ($ok) { Add-Content -Path "transcripts/news/.sent" -Value ($nf | ForEach-Object { [IO.Path]::GetFileNameWithoutExtension($_) }) -Encoding UTF8 } else { Log "뉴스 요약 YAML 읽기 실패 - 다음에 다시" }

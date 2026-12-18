@@ -47,7 +47,7 @@ foreach ($b in @("캘린더·일정 현모") + $batches) {
     $n++
     Copy-Item $tl "$tl.bak" -Force; Copy-Item $kc "$kc.bak" -Force
     Remove-Item (Join-Path $td "catalyst_week_last.txt") -ErrorAction SilentlyContinue
-    $prompt = "tools/catalyst_task.md 를 읽고 그대로 해줘 (맨 아래 '0번 묶음' 부분은 하지 마). 오늘: $today.$daily 이번 종목: $b. 파일 수정만 하고 git 은 하지 마. 모든 답변은 쉬운 한국어로."
+    $prompt = "tools/catalyst_task.md 를 읽고 그대로 해줘 (맨 아래 '0번 묶음' 부분은 하지 마). 오늘: $today.$daily 이번 종목: $b. 뉴스 기사와 함께 회사 뉴스룸·홈페이지 IR 일정 페이지도 확인해 (사용자 12/18). 파일 수정만 하고 git 은 하지 마. 모든 답변은 쉬운 한국어로."
     $allow = $tools
     if ($n -eq 0) {
         $prompt = "tools/catalyst_task.md 를 읽고 '0번 묶음' 부분대로 해줘 (종목별 뉴스 검색은 하지 마). 오늘: $today.$daily 파일 수정만 하고 git 은 하지 마. 모든 답변은 쉬운 한국어로."

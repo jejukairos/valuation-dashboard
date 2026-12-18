@@ -362,7 +362,7 @@ if __name__ == "__main__":
     if a == ["--test"]:
         test()
     elif a[:1] == ["--fetch"]:
-        fetch()
+        fetch(int(a[1]) if a[1:] else 8)  # 12/18: 저녁 한 번에 몰아서 (ir_live.ps1 이 30)
     elif a[:1] == ["merge"]:
         merge(a[1])
         T = terms()
