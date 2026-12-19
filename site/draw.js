@@ -350,10 +350,12 @@ function dwRender(mini) {  // mini = 종목 카드의 작은 캔들 캔버스 (d
     if (hd !== DW.head) $("#dwHead").innerHTML = DW.head = hd;
     return;
   }
-  const head = `<b>${esc(DW.name)}</b> · 1${{ d: "일", w: "주", m: "달", y: "년" }[b.tf]}${DW.inv ? ' · <b style="color:var(--s1)">⇅ 거꾸로 보는 중</b>' : ""}<br><span style="color:${nowCol}">${dwFmt(last)} ${ch >= 0 ? "+" : "−"}${dwFmt(Math.abs(ch))} (${ch >= 0 ? "+" : "−"}${n(Math.abs(ch / prev) * 100, 2)}%)</span>`
+  const head = `<span class="dwh1"><b>${esc(DW.name)}</b> · 1${{ d: "일", w: "주", m: "달", y: "년" }[b.tf]}${DW.inv ? ' · <b style="color:var(--s1)">⇅ 거꾸로 보는 중</b>' : ""}</span><br><span style="color:${nowCol}">${dwFmt(last)} ${ch >= 0 ? "+" : "−"}${dwFmt(Math.abs(ch))} (${ch >= 0 ? "+" : "−"}${n(Math.abs(ch / prev) * 100, 2)}%)</span>`
     + (i >= 0 ? `<br><span class="src">${dwDateLab(b.T[i], b.tf)} · 시 ${dwFmt(b.o[i])} · 고 ${dwFmt(b.h[i])} · 저 ${dwFmt(b.l[i])} · 종 ${dwFmt(b.c[i])} · 거래량 ${n(b.v[i])}</span>` : "");
-  if (head !== DW.head) $("#dwHead").innerHTML = DW.head = head;
+  if (head !== DW.head) { $("#dwHead").innerHTML = DW.head = head; dwFqPos(); }
 }
+// 전체 화면 🔎 = 종목 이름 줄 바로 오른쪽 (이름 길이마다 다름)
+function dwFqPos() { const h = $("#dwHead .dwh1") || $("#dwHead b"); $("#dwFq").style.left = 10 + (h ? h.offsetWidth : 80) + 12 + "px"; }
 
 // 누른 자리에 있는 내 선 (위에 그린 것부터) · 선택된 선의 손잡이: "a"·"b" = 끝점, "m" = 몸통
 const dwSegD = (x, y, x1, y1, x2, y2) => { const dx = x2 - x1, dy = y2 - y1, t = dwClamp(((x - x1) * dx + (y - y1) * dy) / (dx * dx + dy * dy || 1), 0, 1); return Math.hypot(x - x1 - t * dx, y - y1 - t * dy); };
@@ -701,6 +703,17 @@ async function dwOpen(code, full) {
     dwTf(DW.tf);
   } else dwSize();
 }
+// 찾은 종목 열기 (위 🔎 · 전체 화면 🔎 같이) — 내 종목이어도 검색 기록에 (새것이 앞, 코스피·코스닥 빼고 10개까지 · 사용자 11/27)
+function dwPickAdd(s) {
+  const mine = DASH.stocks.find((c) => c.code === s.add || c.code === s.tk), code = mine ? mine.code : s.add;  // 미국 종목이 이미 내 종목이면 그 차트로 (선이 두 군데로 갈리지 않게)
+  const keep = DW.extra.filter((c) => c.keep), rest = [{ code, name: mine ? mine.name : s.nm, idx: s.idx ? 1 : 0 }, ...DW.extra.filter((c) => !c.keep && c.code !== code)];
+  while (rest.length > 10) { const j = rest.findLastIndex((c) => !(dwGet("draw:" + c.code, []) || []).length); rest.splice(j > 0 ? j : rest.length - 1, 1); }  // 선 그은 종목은 되도록 남김 (빠져도 선은 저장돼 있어 다시 찾으면 나옴)
+  DW.extra = [...keep, ...rest]; dwSet("draw:extra", DW.extra); DW.grp = "검색";
+  for (const q of ["#dwQ", "#dwFqI"]) { const i = $(q); if (i) { i.value = ""; i.blur(); } }  // 폰 자판 닫기
+  $("#dwQr") && ($("#dwQr").innerHTML = ""); $("#dwFqR").innerHTML = "";
+  DW.keepFull = $("#dwBox").classList.contains("full");  // 주소를 바꾸면 popstate 가 와서 전체 화면을 끄므로 그 한 번은 건너뜀
+  location.hash = "#draw/" + code; dwPickDraw(); setTimeout(() => { DW.keepFull = false; }, 500);  // popstate 를 안 쏘는 브라우저면 다음 뒤로 가기를 삼키지 않게
+}
 function dwTf(tf) {
   const s = DW.src[DW.code]; if (!s) return;
   DW.tf = tf; DW.B = dwBars(s, tf) || dwBars(s, "d"); DW.cross = null; DW.pend = null; DW.refit = true; DW.head = ""; dwInfo(null);
@@ -840,11 +853,7 @@ function dwInit() {
     if (s.g) { DW.grp = s.g; dwPickDraw(); }
     else if (s.tf) dwTf(s.tf);
     else if (s.code) location.hash = "#draw/" + s.code;
-    else if (s.add) {  // 찾은 종목은 내 종목이어도 검색 기록에 (새것이 앞, 코스피·코스닥 빼고 10개까지 · 사용자 11/27)
-      const mine = DASH.stocks.find((c) => c.code === s.add || c.code === s.tk), code = mine ? mine.code : s.add;  // 미국 종목이 이미 내 종목이면 그 차트로 (선이 두 군데로 갈리지 않게)
-      const keep = DW.extra.filter((c) => c.keep), rest = [{ code, name: mine ? mine.name : s.nm, idx: s.idx ? 1 : 0 }, ...DW.extra.filter((c) => !c.keep && c.code !== code)];
-      while (rest.length > 10) { const j = rest.findLastIndex((c) => !(dwGet("draw:" + c.code, []) || []).length); rest.splice(j > 0 ? j : rest.length - 1, 1); }  // 선 그은 종목은 되도록 남김 (빠져도 선은 저장돼 있어 다시 찾으면 나옴)
-      DW.extra = [...keep, ...rest]; dwSet("draw:extra", DW.extra); DW.grp = "검색"; $("#dwQ").value = ""; location.hash = "#draw/" + code; dwPickDraw(); }
+    else if (s.add) dwPickAdd(s);
     else if (s.rm) { DW.extra = DW.extra.filter((c) => c.code !== s.rm); dwSet("draw:extra", DW.extra); location.hash = "#draw/KOSPI"; }
   });
   $("#dwInfo").addEventListener("click", (e) => { if (e.target.closest("[data-x]")) { dwInfo(null); dwAsk(); } });
@@ -853,6 +862,7 @@ function dwInit() {
     // 사용자 12/9 "전체 화면에서 뒤로 가기 하면 맨 위로 감": 아직 내 차트(#draw…)면 한 칸 더 뒤로 가는 중일 수 있어 보던 자리(DW.back)를 남겨 둠
     //   (예전엔 먼저 지워서, 전체 화면을 껐다 켠 뒤 뒤로 가면 내 차트 탭에 멈추고 자리도 잊었음) → 카드·상세 화면에 닿은 popstate 에서 씀
     const b = DW.back;
+    if (DW.keepFull) { DW.keepFull = false; return; }  // 전체 화면 🔎 로 종목만 바꿈 (dwPickAdd)
     if (box.classList.contains("full")) dwFull(false);
     if (/^#draw/.test(location.hash)) return;
     DW.back = null;
@@ -860,6 +870,11 @@ function dwInit() {
   });
   window.addEventListener("hashchange", () => { if (!/^#draw/.test(location.hash)) DW.back = null; });  // 뒤로 가기가 아니라 탭을 눌러 나가면 남은 자리 잊기 (popstate 가 먼저 와서 뒤로 가기엔 영향 없음)
   $("#dwPick").addEventListener("input", (e) => { if (e.target.id !== "dwQ") return; clearTimeout(dwQT); const q = e.target.value; dwQT = setTimeout(() => dwSearch(q), 300); });
+  // 전체 화면 🔎 (사용자 12/19 "전체 화면에서도 이름 옆 검색창 — 고르면 그 종목 전체 화면") · 엔터 = 첫 결과 · 전체 화면은 그대로 둔 채 종목만 바뀜
+  const fq = $("#dwFq");
+  fq.addEventListener("input", (e) => { clearTimeout(dwQT); const q = e.target.value; dwQT = setTimeout(() => dwSearch(q, "#dwFqI", "#dwFqR"), 300); });
+  fq.addEventListener("keydown", (e) => { if (e.key === "Enter") $("#dwFqR [data-add]")?.click(); else if (e.key === "Escape") { e.target.value = ""; $("#dwFqR").innerHTML = ""; e.target.blur(); } });
+  fq.addEventListener("click", (e) => { const b = e.target.closest("[data-add]"); if (b) dwPickAdd(b.dataset); });
   document.addEventListener("keydown", (e) => {
     if (dwHidden() || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
     if (e.key === "Escape") { DW.tool = ""; DW.pend = null; DW.sel = -1; dwUi(); }
