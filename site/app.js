@@ -2589,6 +2589,7 @@ async function renderCompare() {
   if (!PEERS) { try { PEERS = await (await fetch("data/peers.json?t=" + encodeURIComponent(DASH.updated_at))).json(); } catch (_) { /* 🏷 업종표만 빠짐 */ } }
   $("#compareBody").innerHTML = compareHTML(CMP_SPAN);
 }
+document.addEventListener("toggle", (e) => { if (e.target.id === "cmOld" && e.target.open) renderCompare(); }, true);  // 접힌 예전 비교를 열 때 그림 (toggle 은 위로 안 올라와서 capture)
 document.addEventListener("click", (e) => {
   const b = e.target.closest("#compareBody .cseg button"); if (!b) return;
   CMP_SPAN = +b.dataset.cs;
@@ -7372,7 +7373,7 @@ function showView() {
   if (view === "reports") loadReports();
   $("#pbrView").hidden = view !== "pbr";
   $("#compareView").hidden = view !== "compare";
-  if (view === "compare") renderCompare();
+  if (view === "compare") { cmOpen(); if ($("#cmOld").open) renderCompare(); }  // ⚖️ 비교 = 종목 비교 차트 (draw.js) · 예전 실적 비교는 접힘 (열 때 그림)
   $("#newsView").hidden = view !== "news";
   if (view === "news") loadNews();
   $("#industryView").hidden = view !== "industry";

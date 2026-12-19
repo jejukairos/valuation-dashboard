@@ -59,7 +59,7 @@ async function dwPull() {  // 처음 열 때: 서버 것이 더 새것이면 받
 }
 // 💾 선 백업 (사용자 11/28 "정말 열심히 그렸으니 다음엔 안 지워졌으면"): 차트 아래에 지금 저장된 선 개수를 늘 보여 주고, 파일로 받아 두기·불러오기
 //   불러오기는 합치기만 함 (같은 선은 한 번만, 지금 있는 선은 안 지움) — 브라우저 저장분이 통째로 비워져도 파일이 있으면 되살림
-const DW_META = /^draw:(extra|def|inv)$/, DW_KEY = /^draw:[\w.^=-]{1,24}$/;
+const DW_META = /^draw:(extra|def|inv|cmsel)$/, DW_KEY = /^draw:[\w.^=-]{1,24}$/;
 const dwKeys = () => { const ks = []; try { for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (DW_KEY.test(k) && !DW_LOCAL.test(k)) ks.push(k); } } catch (_) { /* 저장소를 못 읽음 */ } return ks; };
 function dwBakUi(msg = "") {
   const e = document.getElementById("dwBak"); if (!e) return;
@@ -151,7 +151,7 @@ const dwX = (i) => DWG.pw - (DW.end - i) * DW.bw, dwI = (x) => DW.end - (DWG.pw 
 // 가격 ↔ 화면 높이. DW.inv = 거꾸로 보기 (트레이딩뷰 '인버트 스케일', 사용자 11/25): 싼 가격이 위, 비싼 가격이 아래
 const dwY = (p) => { const f = (DW.pr[1] - p) / (DW.pr[1] - DW.pr[0]); return (DW.inv ? 1 - f : f) * DWG.ph; };
 const dwP = (y) => { const f = y / DWG.ph; return DW.pr[1] - (DW.inv ? 1 - f : f) * (DW.pr[1] - DW.pr[0]); };
-const dwFmt = (v) => n(v, DW.dec);
+const dwFmt = (v) => (DW.cm ? `${v > 0.004 ? "+" : v < -0.004 ? "−" : ""}${n(Math.abs(v), Math.abs(v) >= 1000 ? 0 : 2)}%` : n(v, DW.dec));  // ⚖️ 비교 = 기간 첫날 대비 %
 // 호가 단위로 맞춤 (한국 주식) · 달러·지수는 소수 둘째 자리
 const dwTick = (p) => { if (DW.dec) return Math.round(p * 100) / 100; const u = p < 2000 ? 1 : p < 5000 ? 5 : p < 20000 ? 10 : p < 50000 ? 50 : p < 200000 ? 100 : p < 500000 ? 500 : 1000; return Math.round(p / u) * u; };
 const dwDateLab = (day, tf) => { const [y, m, d, w] = dwYmd(day); return tf === "y" ? `${y}년` : tf === "m" ? `${y}년 ${m + 1}월` : `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")} (${"일월화수목금토"[w]})${tf === "w" ? " 주" : ""}`; };
@@ -159,7 +159,7 @@ const dwDateLab = (day, tf) => { const [y, m, d, w] = dwYmd(day); return tf === 
 function dwPos(x, y, magnet = true) {
   const b = DW.B, i = dwClamp(Math.round(dwI(x)), 0, b.T.length - 1);
   let p = dwP(y), best = 12;
-  if (magnet && i < b.N) for (const v of [b.o[i], b.h[i], b.l[i], b.c[i]]) { const g = Math.abs(dwY(v) - y); if (g < best) { best = g; p = v; } }
+  if (magnet && i < b.N) for (const v of DW.cm ? DW.cm.ser.map((s) => s[i]).filter((x) => x != null) : [b.o[i], b.h[i], b.l[i], b.c[i]]) { const g = Math.abs(dwY(v) - y); if (g < best) { best = g; p = v; } }  // 비교 = 그 날 각 종목 선
   return { i, p: best < 12 ? p : dwTick(p) };
 }
 const dwPt = (pos) => [DW.B.T[pos.i], pos.p];
@@ -170,12 +170,12 @@ function dwUndo() { if (!DW.hist.length) return; DW.snap = DW.hist.pop(); DW.dr 
 const dwAsk = () => { if (!DW.raf) DW.raf = requestAnimationFrame(dwRender); };
 
 function dwFit(maxK = Infinity) {  // 처음 화면: 최근 봉들 + 오른쪽 16% 는 미래 빈칸 (maxK = 작은 캔들은 봉을 덜 넣음)
-  const b = DW.B, k = Math.min(b.N, { d: 140, w: 150, m: 150, y: 30 }[b.tf], maxK);
-  DW.bw = dwClamp((DWG.pw * 0.82) / k, 1.5, 40);
-  DW.end = b.N - 1 + (DWG.pw * 0.16) / DW.bw;
+  const b = DW.B, k = DW.cm ? b.N : Math.min(b.N, { d: 140, w: 150, m: 150, y: 30 }[b.tf], maxK);  // ⚖️ 비교 = 고른 기간 전체
+  DW.bw = dwClamp((DWG.pw * (DW.cm ? 0.95 : 0.82)) / k, DW.cm ? 0.1 : 1.5, 40);
+  DW.end = b.N - 1 + (DWG.pw * (DW.cm ? 0.03 : 0.16)) / DW.bw;
   DW.fix = null;
 }
-function dwZoom(f, x) { const i = dwI(x); DW.bw = dwClamp(DW.bw * f, 1.2, 80); DW.end = i + (DWG.pw - x) / DW.bw; dwLim(); }
+function dwZoom(f, x) { const i = dwI(x); DW.bw = dwClamp(DW.bw * f, DW.cm ? 0.1 : 1.2, 80); DW.end = i + (DWG.pw - x) / DW.bw; dwLim(); }
 function dwLim() { DW.end = dwClamp(DW.end, 3, DW.B.T.length + 1); }
 function dwSize() {
   const cv = $("#dwCv"), bt = $("#dwBtns").offsetHeight;
@@ -197,7 +197,7 @@ function dwSize() {
 function dwRender(mini) {  // mini = 종목 카드의 작은 캔들 캔버스 (dwmDraw) · 큰 차트는 인자 없이 (rAF 가 주는 숫자는 무시)
   if (!mini?.getContext) { mini = null; DW.raf = 0; }
   const b = DW.B, cv = mini || $("#dwCv");
-  if (!b || !DWG.W || (!mini && $("#drawView").hidden)) return;
+  if (!b || !DWG.W || (!mini && dwHidden())) return;
   const c = cv.getContext("2d"), { W, H, pw, ph } = DWG, dpr = window.devicePixelRatio || 1;
   const K = { bg: css("--surface"), ink: css("--ink"), ink2: css("--ink-2"), grid: css("--grid"), up: css("--bad"), dn: css("--s1"), good: css("--good"), mut: css("--muted") };
   const col = (v) => (v === "ink" ? K.ink : v);
@@ -207,16 +207,17 @@ function dwRender(mini) {  // mini = 종목 카드의 작은 캔들 캔버스 (d
   // 가격 눈금: 보이는 봉의 고가~저가 (아래 28% 는 거래량 자리) · 눈금을 손으로 늘였으면 그대로 (fix)
   const i0 = Math.max(0, Math.ceil(dwI(0))), i1 = Math.min(b.N - 1, Math.floor(dwI(pw)));
   let lo = Infinity, hi = -Infinity, vmax = 1;
-  for (let i = i0; i <= i1; i++) { lo = Math.min(lo, b.l[i]); hi = Math.max(hi, b.h[i]); vmax = Math.max(vmax, b.v[i]); }
+  if (DW.cm) { lo = hi = 0; for (const v of DW.cm.ser) for (let i = i0; i <= i1; i++) if (v[i] != null) { lo = Math.min(lo, v[i]); hi = Math.max(hi, v[i]); } if (!(hi > lo)) hi = lo + 1; }  // 비교: 보이는 구간 모든 선 + 0% 줄
+  else for (let i = i0; i <= i1; i++) { lo = Math.min(lo, b.l[i]); hi = Math.max(hi, b.h[i]); vmax = Math.max(vmax, b.v[i]); }
   if (!(hi > lo)) { const p = b.c[b.N - 1]; lo = p * 0.95; hi = p * 1.05; }
-  DW.pr = DW.fix || [lo - (hi - lo) * (DW.inv ? 0.08 : 0.28), hi + (hi - lo) * (DW.inv ? 0.28 : 0.08)];  // 거꾸로면 거래량 자리(화면 아래)가 비싼 쪽
+  DW.pr = DW.fix || (DW.cm ? [lo - (hi - lo) * 0.06, hi + (hi - lo) * (0.1 + 0.05 * Math.ceil(DW.cm.ser.length / 3))] : [lo - (hi - lo) * (DW.inv ? 0.08 : 0.28), hi + (hi - lo) * (DW.inv ? 0.28 : 0.08)]);  // 거꾸로면 거래량 자리(화면 아래)가 비싼 쪽 · 비교는 거래량 없음
   const line = (x1, y1, x2, y2) => { c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke(); };
   const tag = (y, t, bg) => { c.fillStyle = bg; c.fillRect(pw, y - 10, W - pw, 20); c.fillStyle = "#fff"; c.textAlign = "left"; c.fillText(t, pw + 6, y + 0.5); };
   // 눈금 선 (점선) + 숫자
   const nice = (x) => { const e = 10 ** Math.floor(Math.log10(x)), f = x / e; return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * e; };
   const st = nice((DW.pr[1] - DW.pr[0]) / Math.max(2, ph / 46));
   c.strokeStyle = K.grid; c.lineWidth = 1; c.setLineDash([1, 3]); c.fillStyle = K.ink2; c.textAlign = "left";
-  for (let p = Math.max(st, Math.ceil(DW.pr[0] / st) * st); p <= DW.pr[1]; p += st) { const y = Math.round(dwY(p)) + 0.5; line(0, y, pw, y); c.fillText(dwFmt(p), pw + 6, y); }
+  for (let p = DW.cm ? Math.ceil(DW.pr[0] / st) * st : Math.max(st, Math.ceil(DW.pr[0] / st) * st); p <= DW.pr[1]; p += st) { const y = Math.round(dwY(p)) + 0.5; line(0, y, pw, y); c.fillText(dwFmt(p), pw + 6, y); }
   const ym = (i) => { const [y, m] = dwYmd(b.T[i]); return b.tf === "y" ? y * 12 : y * 12 + m; };
   const ppm = DW.bw * { d: 21, w: 4.35, m: 1, y: 1 / 12 }[b.tf], ms = [1, 2, 3, 6, 12, 24, 60, 120, 240].find((k) => ppm * k >= 64) || 240;
   c.textAlign = "center";
@@ -230,7 +231,16 @@ function dwRender(mini) {  // mini = 종목 카드의 작은 캔들 캔버스 (d
   c.save(); c.beginPath(); c.rect(0, 0, pw, ph); c.clip();
   // 캔들 + 거래량 (한국식: 오르면 빨강 · 내리면 파랑 — 사이트 다른 차트와 같게)
   const bwid = Math.max(1, DW.bw * 0.7), vh = ph * 0.18;
-  for (let i = i0; i <= i1; i++) {
+  if (DW.cm) {  // ⚖️ 비교: 0% 기준선 + 종목마다 선 (첫 종목은 조금 굵게 — 네이버 종목 비교처럼)
+    const y0 = Math.round(dwY(0)) + 0.5; c.strokeStyle = K.mut; c.lineWidth = 1; line(0, y0, pw, y0);
+    DW.cm.ser.forEach((v, k) => {
+      c.strokeStyle = CM_COL[k]; c.lineWidth = k ? 1.4 : 2.2; c.lineJoin = "round"; c.beginPath();
+      let on = false;
+      for (let i = Math.max(0, i0 - 1); i <= Math.min(b.N - 1, i1 + 1); i++) { if (v[i] == null) { on = false; continue; } const x = dwX(i), y = dwY(v[i]); if (on) c.lineTo(x, y); else c.moveTo(x, y); on = true; }
+      c.stroke();
+    });
+  }
+  for (let i = DW.cm ? i1 + 1 : i0; i <= i1; i++) {
     const x = dwX(i), up = b.c[i] >= b.o[i];
     c.fillStyle = c.strokeStyle = up ? K.up : K.dn;
     c.globalAlpha = 0.3; c.fillRect(x - bwid / 2, ph - (b.v[i] / vmax) * vh, bwid, (b.v[i] / vmax) * vh); c.globalAlpha = 1;
@@ -238,7 +248,7 @@ function dwRender(mini) {  // mini = 종목 카드의 작은 캔들 캔버스 (d
     if (bwid >= 2) { const y1 = dwY(b.o[i]), y2 = dwY(b.c[i]); c.fillRect(x - bwid / 2, Math.min(y1, y2), bwid, Math.max(1, Math.abs(y2 - y1))); }
   }
   // 보이는 구간 최고가·최저가 숫자 (스탁이지처럼, 사용자 11/25)
-  if (i1 > i0) {
+  if (i1 > i0 && !DW.cm) {
     const mark = (i, v, t = dwFmt(v)) => { const x = dwX(i), y = dwY(v), left = x + 10 + c.measureText(t).width > pw; c.strokeStyle = c.fillStyle = K.ink2; c.lineWidth = 1; line(x, y, x + (left ? -8 : 8), y); c.textAlign = left ? "right" : "left"; c.fillText(t, x + (left ? -10 : 10), y); };
     let hI = 0, lI = i0;
     for (let i = 0; i < b.N; i++) if (b.h[i] > b.h[hI]) hI = i;  // 최고가 = 받은 자료 전체에서 가장 높은 봉, 화면에 보일 때만 (확대한 구간 최고가는 안 적음 · 사용자 11/27)
@@ -248,8 +258,8 @@ function dwRender(mini) {  // mini = 종목 카드의 작은 캔들 캔버스 (d
     mark(lI, b.l[lI]);
   }
   // 지금 주가: 점선 (그 봉 종류의 앞 봉 종가보다 오르면 빨강)
-  const last = b.c[b.N - 1], prev = b.c[b.N - 2] ?? b.o[b.N - 1], nowCol = last >= prev ? K.up : K.dn, yl = Math.round(dwY(last)) + 0.5;
-  c.strokeStyle = nowCol; c.setLineDash([2, 3]); line(0, yl, pw, yl); c.setLineDash([]);
+  const last = b.c[b.N - 1], prev = b.c[b.N - 2] ?? b.o[b.N - 1], nowCol = last >= prev ? K.up : K.dn, yl = DW.cm ? -1 : Math.round(dwY(last)) + 0.5;  // 비교는 지금 주가 점선 대신 오른쪽 꼬리표
+  if (!DW.cm) { c.strokeStyle = nowCol; c.setLineDash([2, 3]); line(0, yl, pw, yl); c.setLineDash([]); }
   // 내가 그은 선
   const tags = [];
   const dot = (x, y, cl) => { c.beginPath(); c.arc(x, y, 5, 0, 7); c.fillStyle = K.bg; c.fill(); c.strokeStyle = cl; c.lineWidth = 2; c.stroke(); };
@@ -284,7 +294,9 @@ function dwRender(mini) {  // mini = 종목 카드의 작은 캔들 캔버스 (d
     c.globalAlpha = 0.08; c.fillStyle = cl; c.fillRect(Math.min(xa, xb), Math.min(ya, yb), Math.abs(xb - xa), Math.abs(yb - ya)); c.globalAlpha = 1;
     line(Math.min(xa, xb) - 8, ya, Math.max(xa, xb) + 8, ya); line(Math.min(xa, xb) - 8, yb, Math.max(xa, xb) + 8, yb); line(xm, ya, xm, yb);
     if (Math.abs(yb - ya) > 8) { c.beginPath(); c.moveTo(xm - 6, yb - dir * 8); c.lineTo(xm, yb); c.lineTo(xm + 6, yb - dir * 8); c.stroke(); }
-    const t = `${dp > 0 ? "+" : dp < 0 ? "−" : ""}${dwFmt(Math.abs(dp))} (${dp > 0 ? "+" : dp < 0 ? "−" : ""}${n(Math.abs(dp / d.a[1]) * 100, 2)}%)`;
+    const rr = DW.cm ? ((1 + d.b[1] / 100) / (1 + d.a[1] / 100) - 1) * 100 : 0;  // 비교: 두 점이 같은 종목 선이면 그 사이 실제 오른(내린) %
+    const t = DW.cm ? `${rr > 0 ? "+" : rr < 0 ? "−" : ""}${n(Math.abs(rr), 2)}% (${dwFmt(d.a[1])} → ${dwFmt(d.b[1])})`
+      : `${dp > 0 ? "+" : dp < 0 ? "−" : ""}${dwFmt(Math.abs(dp))} (${dp > 0 ? "+" : dp < 0 ? "−" : ""}${n(Math.abs(dp / d.a[1]) * 100, 2)}%)`;
     c.font = "13px system-ui, sans-serif"; const tw = c.measureText(t).width + 16, tx = dwClamp(xm - tw / 2, 2, pw - tw - 2), ty = dwClamp(yb + dir * 20, 14, ph - 14);
     c.fillStyle = K.bg; c.strokeStyle = K.grid; c.lineWidth = 1; c.beginPath(); c.roundRect(tx, ty - 12, tw, 24, 6); c.fill(); c.stroke();
     c.fillStyle = K.ink; c.textAlign = "center"; c.fillText(t, tx + tw / 2, ty + 0.5); c.font = "12px system-ui, sans-serif";
@@ -311,6 +323,11 @@ function dwRender(mini) {  // mini = 종목 카드의 작은 캔들 캔버스 (d
   c.restore();
   tags.forEach(([y, t, cl]) => { if (y > 8 && y < ph - 8) tag(y, t, cl); });
   if (yl > 0 && yl < ph) tag(yl, dwFmt(last), nowCol);
+  if (DW.cm) {  // 종목마다 마지막 % 꼬리표 (겹치면 20px 씩 밀어 내림)
+    const lt = DW.cm.ser.map((v, k) => { let i = b.N - 1; while (i >= 0 && v[i] == null) i--; return i < 0 ? null : [dwY(v[i]), dwFmt(v[i]), CM_COL[k]]; }).filter(Boolean).sort((a, z) => a[0] - z[0]);
+    for (let j = 1; j < lt.length; j++) lt[j][0] = Math.max(lt[j][0], lt[j - 1][0] + 20);
+    lt.forEach(([y, t, cl]) => { if (y > 8 && y < ph - 8) tag(y, t, cl); });
+  }
   // 십자선: 점선 + 아래 날짜 꼬리표 + 오른쪽 가격 꼬리표 (미래 칸도 날짜가 나옴)
   const X = DW.cross;
   if (X) {
@@ -327,6 +344,12 @@ function dwRender(mini) {  // mini = 종목 카드의 작은 캔들 캔버스 (d
   dwEditPos();
   // 왼쪽 위 글: 이름 · 봉 종류 / 지금 주가·등락 / 십자선이 봉 위면 그 봉 시·고·저·종·거래량
   const ch = last - prev, i = X && X.i < b.N ? X.i : -1;
+  if (DW.cm) {  // 비교: 종목마다 색 점 · 이름 · % (십자선 날짜, 없으면 마지막 날) · 그날 종가
+    const j = i >= 0 ? i : b.N - 1, C = DW.cm;
+    const hd = `<b>⚖️ 기간 첫날 대비</b> <span class="src">${dwDateLab(b.T[j], b.tf)}${i >= 0 ? "" : " · 마지막"}</span><br>` + C.ser.map((v, k) => `<span class="cmh"><i class="cmdot" style="background:${CM_COL[k]}"></i>${esc(C.nm[k])} <b>${v[j] == null ? "-" : dwFmt(v[j])}</b>${C.px[k][j] == null ? "" : ` <span class="src">${n(C.px[k][j], C.dec[k])}</span>`}</span>`).join("");
+    if (hd !== DW.head) $("#dwHead").innerHTML = DW.head = hd;
+    return;
+  }
   const head = `<b>${esc(DW.name)}</b> · 1${{ d: "일", w: "주", m: "달", y: "년" }[b.tf]}${DW.inv ? ' · <b style="color:var(--s1)">⇅ 거꾸로 보는 중</b>' : ""}<br><span style="color:${nowCol}">${dwFmt(last)} ${ch >= 0 ? "+" : "−"}${dwFmt(Math.abs(ch))} (${ch >= 0 ? "+" : "−"}${n(Math.abs(ch / prev) * 100, 2)}%)</span>`
     + (i >= 0 ? `<br><span class="src">${dwDateLab(b.T[i], b.tf)} · 시 ${dwFmt(b.o[i])} · 고 ${dwFmt(b.h[i])} · 저 ${dwFmt(b.l[i])} · 종 ${dwFmt(b.c[i])} · 거래량 ${n(b.v[i])}</span>` : "");
   if (head !== DW.head) $("#dwHead").innerHTML = DW.head = head;
@@ -384,7 +407,7 @@ async function dwmDraw(el) {
   if (!r.width) return;
   const keep = { ...DW }, keepG = { ...DWG }, dpr = window.devicePixelRatio || 1;
   try {
-    Object.assign(DW, { code, B, dec: DASH.stocks.find((x) => x.code === code)?.currency === "USD" ? 2 : 0, dr: dwGet("draw:" + code, []) || [], fl: dwFilRows(code), inv: false, sel: -1, pend: null, cross: null, ink: null });  // 카드는 늘 바로 선 그림
+    Object.assign(DW, { code, B, dec: DASH.stocks.find((x) => x.code === code)?.currency === "USD" ? 2 : 0, dr: dwGet("draw:" + code, []) || [], fl: dwFilRows(code), inv: false, sel: -1, pend: null, cross: null, ink: null, cm: null });  // 카드는 늘 바로 선 그림 (⚖️ 비교 모양 끔)
     cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
     const c = cv.getContext("2d"); c.font = "12px system-ui, sans-serif";
     DWG.W = r.width; DWG.H = r.height; DWG.ax = Math.ceil(c.measureText(dwFmt(B.hi * 1.3)).width) + 16; DWG.pw = DWG.W - DWG.ax; DWG.ph = DWG.H - DWG.bx;
@@ -415,7 +438,7 @@ function dwUi() {
   const full = $("#dwBox").classList.contains("full");
   $("#dwFs").innerHTML = `<svg viewBox="0 0 28 28" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8">${DW_FS[+full]}</svg>`;
   $("#dwFs").title = full ? "전체 화면 끄기" : "전체 화면";
-  $("#dwBtns").innerHTML = `${full ? DW_TF.map(([k, l]) => `<button data-tf="${k}" class="${k === DW.tf ? "on" : ""}">${l}</button>`).join("") : ""}<button data-inv="1" class="${DW.inv ? "on" : ""}" title="가격 눈금 뒤집기: 싼 가격이 위로">⇅ 거꾸로</button>${DW.fl.length ? `<button data-fil="1" class="${DW.fil ? "on" : ""}" title="중요 공시 표시 켜기·끄기">📢 공시</button>` : ""}${DW.hist.length ? `<button data-undo="1" title="방금 한 것 되돌리기">↶ 이전</button>` : ""}${DW.fix ? `<button data-auto="1">↕ 눈금 자동</button>` : ""}<button data-fit="1">↺ 처음 화면</button>${DW.dr.some((d) => d.k === "p") ? `<button data-pen="1" title="형광펜으로 칠한 것만 지우기 (선은 그대로 · ↶ 이전으로 되돌릴 수 있어요)">🧽 형광펜 지우기</button>` : ""}${DW.dr.length ? `<button data-all="1">${DW.arm ? "한 번 더 누르면 전부 지움" : "🗑 선 전부"}</button>` : ""}`;
+  $("#dwBtns").innerHTML = `${full ? DW_TF.map(([k, l]) => `<button data-tf="${k}" class="${k === DW.tf ? "on" : ""}">${l}</button>`).join("") : ""}${full && DW.cm ? CM_PER.map(([k, l]) => `<button data-per="${k}" class="${k === CM.per ? "on" : ""}">${l}</button>`).join("") : ""}${DW.cm ? "" : `<button data-inv="1" class="${DW.inv ? "on" : ""}" title="가격 눈금 뒤집기: 싼 가격이 위로">⇅ 거꾸로</button>`}${DW.fl.length ? `<button data-fil="1" class="${DW.fil ? "on" : ""}" title="중요 공시 표시 켜기·끄기">📢 공시</button>` : ""}${DW.hist.length ? `<button data-undo="1" title="방금 한 것 되돌리기">↶ 이전</button>` : ""}${DW.fix ? `<button data-auto="1">↕ 눈금 자동</button>` : ""}<button data-fit="1">↺ 처음 화면</button>${DW.dr.some((d) => d.k === "p") ? `<button data-pen="1" title="형광펜으로 칠한 것만 지우기 (선은 그대로 · ↶ 이전으로 되돌릴 수 있어요)">🧽 형광펜 지우기</button>` : ""}${DW.dr.length ? `<button data-all="1">${DW.arm ? "한 번 더 누르면 전부 지움" : "🗑 선 전부"}</button>` : ""}`;
   const bt = $("#dwBtns").offsetHeight; if ((bt ? bt + 8 : 0) !== DWG.bb) dwSize();  // 단추 수가 바뀌어 줄 수가 달라지면 캔버스 높이도 다시
   dwEditPos();
   dwAsk();
@@ -497,13 +520,13 @@ function dwPickDraw() {
   if (qf) $("#dwQ").focus();
 }
 let dwQT = 0;
-async function dwSearch(q) {
-  const box = $("#dwQr"); if (!box) return;
+async function dwSearch(q, qi = "#dwQ", qr = "#dwQr", at = "add") {  // ⚖️ 비교도 같이 씀 (#cmQ · data-cmadd)
+  const box = $(qr); if (!box) return;
   if (!q.trim()) { box.innerHTML = ""; return; }
   try {
     const r = await fetch("/pxq?q=" + encodeURIComponent(q.trim())), L = r.ok ? await r.json() : null;
-    if ($("#dwQ")?.value !== q) return;  // 그 사이 글자가 바뀜
-    box.innerHTML = L ? (L.length ? L.map((x) => `<button class="chip" data-add="${esc(x.code)}" data-tk="${esc(x.tk || "")}" data-nm="${esc(x.name)}" data-idx="${x.idx ? 1 : ""}">＋ ${esc(x.name)} <span class="src">${esc(x.type || "")}</span></button>`).join("") : `<span class="src">못 찾았어요</span>`)
+    if ($(qi)?.value !== q) return;  // 그 사이 글자가 바뀜
+    box.innerHTML = L ? (L.length ? L.map((x) => `<button class="chip" data-${at}="${esc(x.code)}" data-tk="${esc(x.tk || "")}" data-nm="${esc(x.name)}" data-idx="${x.idx ? 1 : ""}">＋ ${esc(x.name)} <span class="src">${esc(x.type || "")}</span></button>`).join("") : `<span class="src">못 찾았어요</span>`)
       : `<span class="src">검색이 안 돼요 (서버 응답 ${r.status})</span>`;
   } catch (_) { box.innerHTML = `<span class="src">검색이 안 돼요 (인터넷 확인)</span>`; }
 }
@@ -651,6 +674,11 @@ async function dwLoad(code, us) {
 }
 async function dwOpen(code, full) {
   if (!DW.init) dwInit();
+  if (DW.cm) {  // ⚖️ 비교에서 돌아옴: 차트 칸을 내 차트 자리로 되돌리고 그 종목을 다시 엶
+    const last = dwGet("draw:last", {});
+    DW.cm = null; DW.code = ""; DW.B = null; DW.fix = null; DW.tool = ""; DW.tf = DW_TF.some(([k]) => k === last.tf) ? last.tf : "w";
+    $("#drawView .dwrow").insertBefore($("#dwBox"), $("#dwSide"));
+  }
   if (full) { $("#dwBox").classList.add("full"); dwUi(); }
   const own = (c) => DASH.stocks.find((x) => x.code === c), last = dwGet("draw:last", {});
   code = code || DW.code || last.code || DASH.stocks[0].code;
@@ -715,7 +743,7 @@ function dwInit() {
     if (PT.has(e.pointerId)) PT.set(e.pointerId, p);
     if (pz && PT.size === 2) {  // 두 손가락: 벌리면 봉이 커짐
       const [a, b] = [...PT.values()], mx = (a.x + b.x) / 2;
-      DW.bw = dwClamp((pz.bw * Math.hypot(a.x - b.x, a.y - b.y)) / pz.d, 1.2, 80); DW.end = pz.i + (DWG.pw - mx) / DW.bw; dwLim(); return dwAsk();
+      DW.bw = dwClamp((pz.bw * Math.hypot(a.x - b.x, a.y - b.y)) / pz.d, DW.cm ? 0.1 : 1.2, 80); DW.end = pz.i + (DWG.pw - mx) / DW.bw; dwLim(); return dwAsk();
     }
     if (!g0) {  // 마우스를 그냥 움직일 때: 십자선 · 긋는 중이면 미리 보기
       if (e.pointerType !== "mouse" || PT.size) return;
@@ -794,7 +822,8 @@ function dwInit() {
   });
   $("#dwBtns").addEventListener("click", (e) => {
     const b = e.target.closest("button"); if (!b) return;
-    if (b.dataset.tf) return dwTf(b.dataset.tf);  // 전체 화면일 때만 나오는 일·주·월·연
+    if (b.dataset.tf) return DW.cm ? cmSet({ tf: b.dataset.tf }) : dwTf(b.dataset.tf);  // 전체 화면일 때만 나오는 일·주·월·연
+    if (b.dataset.per) return cmSet({ per: b.dataset.per });  // ⚖️ 비교 전체 화면: 기간
     if (b.dataset.inv) { DW.inv = !DW.inv; const m = dwGet("draw:inv", null) || {}; if (DW.inv) m[DW.code] = 1; else delete m[DW.code]; dwSet("draw:inv", m); }  // 종목마다 기억
     else if (b.dataset.fil) { DW.fil = !DW.fil; dwSet("draw:fil2", DW.fil); dwInfo(null); }
     else if (b.dataset.undo) dwUndo();
@@ -832,10 +861,105 @@ function dwInit() {
   window.addEventListener("hashchange", () => { if (!/^#draw/.test(location.hash)) DW.back = null; });  // 뒤로 가기가 아니라 탭을 눌러 나가면 남은 자리 잊기 (popstate 가 먼저 와서 뒤로 가기엔 영향 없음)
   $("#dwPick").addEventListener("input", (e) => { if (e.target.id !== "dwQ") return; clearTimeout(dwQT); const q = e.target.value; dwQT = setTimeout(() => dwSearch(q), 300); });
   document.addEventListener("keydown", (e) => {
-    if ($("#drawView").hidden || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
+    if (dwHidden() || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return;
     if (e.key === "Escape") { DW.tool = ""; DW.pend = null; DW.sel = -1; dwUi(); }
     if ((e.key === "Delete" || e.key === "Backspace") && DW.dr[DW.sel]) { DW.dr.splice(DW.sel, 1); DW.sel = -1; dwSave(); dwUi(); dwPickDraw(); }
   });
+}
+// ── ⚖️ 비교 차트 (사용자 12/19 "차트 탭 '비교' = 네이버 증권 종목 비교처럼: 최대 8종목 · 한국(KRX)·미국 · 일·주·월·년 + 1개월~10년 ·
+//   보조지표·공시는 빼고 내 차트 도구만 — 추세선·가로줄·위아래 몇 %·형광펜·초기화")
+//   같은 캔버스·도구·전체 화면을 그대로 씀 (#dwBox 를 비교 탭으로 옮겼다가 내 차트를 열면 되돌림) — 캔들 대신 '기간 첫날 종가 = 0%' 선
+//   그은 선은 기간마다 따로 (draw:cmp_1y …, 기간이 바뀌면 0% 자리가 달라서) · 고른 종목·기간·봉 = draw:cmsel
+const CM_COL = ["#5b6b82", "#f08c2e", "#3ea6e0", "#3cb371", "#ec6fa8", "#8a5cd6", "#e0453a", "#20a39e"];
+const CM_PER = [["1m", "1개월", 31], ["3m", "3개월", 92], ["6m", "6개월", 183], ["1y", "1년", 365], ["3y", "3년", 1096], ["5y", "5년", 1827], ["10y", "10년", 3653]];
+const CM = { sel: [], per: "1y", tf: "d", grp: "보유", seq: 0, msg: "" };
+const dwHidden = () => (DW.cm ? $("#compareView") : $("#drawView")).hidden;
+// 봉 묶음들 → 같은 날짜 줄 (합집합 · 한국·미국 쉬는 날은 앞 종가 그대로) + 종목마다 기간 첫날 대비 % (늦게 상장한 종목은 첫 거래일 = 0%)
+function cmSeries(bars, per) {
+  const L = bars.map((b) => (b?.c?.length ? b.t.map((t, i) => [dwDay(t), b.c[i]]) : []));
+  const end = Math.max(...L.map((x) => (x.length ? x.at(-1)[0] : -Infinity)));
+  if (!isFinite(end)) return null;
+  const start = end - per, T = [...new Set(L.flatMap((x) => x.filter(([d]) => d >= start).map(([d]) => d)))].sort((a, z) => a - z);
+  const px = L.map((x) => { let j = -1; return T.map((d) => { while (j + 1 < x.length && x[j + 1][0] <= d) j++; return j < 0 ? null : x[j][1]; }); });
+  const ser = px.map((v) => { const b0 = v.find((y) => y != null); return v.map((y) => (y == null || !b0 ? null : (y / b0 - 1) * 100)); });
+  return { T, px, ser };
+}
+const cmSave = () => dwSet("draw:cmsel", { sel: CM.sel, per: CM.per, tf: CM.tf });
+function cmSet(o) { Object.assign(CM, o); cmSave(); cmPick(); cmBuild(); }
+function cmPick() {
+  const on = new Map(CM.sel.map((s, k) => [s.code, k])), GL = { 지수: "📊 지수·ETF", 미국: "🇺🇸 미국" };
+  const chip = (code, name, sub) => { const k = on.get(code), nm = !sub ? name : /^[A-Z.]+$/.test(sub) ? `${name} ${sub}` : sub;
+    return `<button class="chip${k != null ? " on" : ""}" data-code="${esc(code)}" data-nm="${esc(nm)}"${sub ? ` title="${esc(sub)}"` : ""}>${k != null ? `<i class="cmdot" style="background:${CM_COL[k]}"></i>` : "＋ "}${esc(name)}</button>`; };
+  const qi = $("#cmQ"), q0 = qi?.value || "", r0 = q0 ? $("#cmQr")?.innerHTML || "" : "", qf = qi && document.activeElement === qi;
+  const list = DASH.stocks.filter((c) => (c.group || "보유") === CM.grp);
+  $("#cmPick").innerHTML = `<div class="dwlist dwwrap"><span class="src dwh">비교 ${CM.sel.length}/8</span>${CM.sel.map((s, k) => `<button class="chip on" data-cmx="${esc(s.code)}" title="누르면 빼요"><i class="cmdot" style="background:${CM_COL[k]}"></i>${esc(s.name)} ✕</button>`).join("")}${CM.sel.length > 1 ? `<button class="chip" data-cmclr="1">전부 빼기</button>` : ""}${CM.msg ? ` <b style="color:var(--bad)">${esc(CM.msg)}</b>` : ""}</div>
+    <div class="dwbar"><div class="seg">${["보유", "관심", "공동", "지수", "미국"].map((g) => `<button data-cg="${g}" class="${g === CM.grp ? "on" : ""}">${GL[g] || g}</button>`).join("")}</div>
+      <div class="seg">${DW_TF.map(([k, l]) => `<button data-ctf="${k}" class="${k === CM.tf ? "on" : ""}">${l}</button>`).join("")}</div>
+      <div class="seg">${CM_PER.map(([k, l]) => `<button data-cper="${k}" class="${k === CM.per ? "on" : ""}">${l}</button>`).join("")}</div></div>
+    <div class="dwq"><input id="cmQ" class="sel" type="search" value="${esc(q0)}" placeholder="🔎 종목 검색 — 이름·코드 (한국·미국, 예: 테스, 엔비디아)" aria-label="비교할 종목 검색" autocomplete="off"><div class="dwlist" id="cmQr">${r0}</div></div>
+    ${CM.grp === "미국" ? dwUsHTML(chip, cmPick) : CM.grp === "지수" ? dwIdxHTML(DW_IDX, chip, (e) => e) : `<div class="dwlist">${list.map((c) => chip(c.code, c.name)).join("")}</div>`}`;
+  if (qf) $("#cmQ").focus();
+}
+async function cmBuild() {
+  const my = ++CM.seq, sel = CM.sel.slice(), cv = $("#dwCv");
+  Object.assign(DW, { code: "cmp_" + CM.per, tf: CM.tf, dec: 2, inv: false, fl: [], fm: [], sel: -1, pal: -1, pend: null, cross: null, head: "", hist: [], fix: null });
+  DW.dr = dwGet("draw:" + DW.code, []) || []; DW.snap = JSON.stringify(DW.dr); dwInfo(null);
+  const empty = (t) => { DW.B = null; cv.getContext("2d").clearRect(0, 0, cv.width, cv.height); $("#dwHead").innerHTML = `<b>⚖️ 비교</b><br><span class="src">${t}</span>`; dwUi(); };
+  if (!sel.length) return empty("위에서 종목을 골라 주세요 (최대 8개 · 한국·미국)");
+  $("#dwHead").innerHTML = `<b>⚖️ 비교</b><br><span class="src">불러오는 중… (${sel.length}종목)</span>`;
+  const us = (code) => DASH.stocks.find((x) => x.code === code)?.market === "US";
+  const srcs = await Promise.all(sel.map((s) => dwLoad(s.code, us(s.code))));
+  if (my !== CM.seq || !DW.cm) return;  // 그 사이 종목·기간을 또 바꿈
+  const R = cmSeries(srcs.map((s) => s && (CM.tf === "y" ? dwAgg(s.m, dwYearEnd) : s[CM.tf])), CM_PER.find(([k]) => k === CM.per)[2]);
+  if (!R || !R.T.length) return empty("주가 자료를 못 받았어요");
+  const c = R.T.map((_, i) => R.ser.find((v) => v[i] != null)?.[i] ?? 0), fb = { t: R.T.map(dwStr), o: c, h: c, l: c, c, v: c.map(() => 0) };
+  const B = dwBars({ d: fb, w: fb, m: fb }, CM.tf);
+  B.hi = Math.max(100, ...R.ser.flat().filter((x) => x != null).map(Math.abs));  // 오른쪽 눈금 폭
+  DW.cm = { ser: R.ser, px: R.px, nm: sel.map((s) => s.name), dec: sel.map((s) => (/^\d|^BTC$/.test(s.code) ? 0 : 2)) };  // 한국 종목·ETF·비트코인(원화) = 원 단위
+  DW.B = B; DW.refit = true; dwUi(); dwSize();
+  const miss = sel.filter((s, k) => !srcs[k]).map((s) => s.name), late = sel.filter((s, k) => srcs[k] && R.ser[k][0] == null).map((s) => s.name);
+  $("#cmNote").innerHTML = `자료: 한국 = 네이버 일봉 (KRX 종가) · 미국·지수 = 네이버 해외 일봉 · <b>기간 첫날 종가 = 0%</b> (주·월·년 = 그 봉 종가) · 한국·미국 쉬는 날은 앞 종가 그대로${late.length ? ` · 기간 중간에 상장: ${late.map(esc).join(", ")} (첫 거래일 = 0%)` : ""}${miss.length ? ` · <b>못 받음: ${miss.map(esc).join(", ")}</b>` : ""} · 그은 선은 기간마다 따로 저장`;
+}
+function cmOpen() {
+  if (!DW.init) dwInit();
+  if (!CM.init) {
+    CM.init = true;
+    const P = $("#cmPick");
+    P.addEventListener("click", (e) => {
+      const b = e.target.closest("button"); if (!b) return;
+      const s = b.dataset;
+      if (s.cg) { CM.grp = s.cg; return cmPick(); }
+      if (s.ctf) return cmSet({ tf: s.ctf });
+      if (s.cper) return cmSet({ per: s.cper });
+      if (s.cmclr) return cmSet({ sel: [] });
+      if (s.cmx) return cmSet({ sel: CM.sel.filter((x) => x.code !== s.cmx) });
+      const code0 = s.code || s.cmadd; if (!code0) return;
+      const mine = DASH.stocks.find((c) => c.code === code0 || (s.tk && c.code === s.tk)), code = mine ? mine.code : code0;  // 미국 종목이 내 종목이면 내 종목 코드로 (내 차트와 같은 자료)
+      if (CM.sel.some((x) => x.code === code)) return cmSet({ sel: CM.sel.filter((x) => x.code !== code) });  // 이미 있으면 빼기
+      if (CM.sel.length >= 8) { CM.msg = "최대 8종목이에요 — 하나를 빼고 넣어 주세요"; cmPick(); CM.msg = ""; return; }
+      if (s.cmadd) { $("#cmQ").value = ""; $("#cmQr").innerHTML = ""; }
+      cmSet({ sel: [...CM.sel, { code, name: mine ? mine.name : s.nm || code }] });
+    });
+    P.addEventListener("input", (e) => { if (e.target.id !== "cmQ") return; clearTimeout(dwQT); const q = e.target.value; dwQT = setTimeout(() => dwSearch(q, "#cmQ", "#cmQr", "cmadd"), 300); });
+  }
+  const s = dwGet("draw:cmsel", null);
+  if (s) { CM.sel = (s.sel || []).slice(0, 8); CM.per = CM_PER.some(([k]) => k === s.per) ? s.per : "1y"; CM.tf = DW_TF.some(([k]) => k === s.tf) ? s.tf : "d"; }
+  else if (!CM.sel.length) CM.sel = DASH.stocks.filter((c) => (c.group || "보유") === "보유").slice(0, 4).map((c) => ({ code: c.code, name: c.name }));  // 처음 = 보유 앞 4종목
+  if (!DW.cm) { DW.B = null; DW.cm = { ser: [], px: [], nm: [], dec: [] }; DW.tool = ""; }
+  if ($("#dwBox").parentElement.id !== "cmRow") $("#cmRow").appendChild($("#dwBox"));
+  cmPick(); cmBuild();
+}
+function cmTest() {  // 콘솔에서 cmTest() — 날짜 합치기 · 쉬는 날 앞 종가 · 늦은 상장 = 0%
+  const ok = (c, t) => { if (!c) throw new Error("cmTest: " + t); };
+  const kr = { t: ["26-12-14", "26-12-15", "26-12-16", "26-12-17"], c: [100, 110, 121, 99] }, us = { t: ["26-12-15", "26-12-16", "26-12-18"], c: [50, 55, 60] };
+  const R = cmSeries([kr, us], 365);
+  ok(R.T.map(dwStr).join() === "26-12-14,26-12-15,26-12-16,26-12-17,26-12-18", "날짜 합집합 " + R.T.map(dwStr));
+  ok(R.ser[0][0] === 0 && Math.abs(R.ser[0][2] - 21) < 1e-9 && Math.abs(R.ser[0][4] + 1) < 1e-9, "한국 % (쉬는 18일 = 17일 그대로) " + R.ser[0]);
+  ok(R.ser[1][0] === null && R.ser[1][1] === 0 && Math.abs(R.ser[1][3] - 10) < 1e-9 && Math.abs(R.ser[1][4] - 20) < 1e-9, "미국 늦게 시작 = 0% · 17일 = 16일 그대로 " + R.ser[1]);
+  const S = cmSeries([kr], 2);
+  ok(S.T.length === 3 && S.ser[0][0] === 0 && Math.abs(S.ser[0][2] + 10) < 1e-9, "기간 자르기 " + S.ser[0]);
+  ok(cmSeries([null, { t: [], c: [] }], 30) === null, "자료 없음");
+  return "ok";
 }
 let dwUiT = 0;
 function dwUiSoon() { clearTimeout(dwUiT); dwUiT = setTimeout(dwUi, 0); }  // 눈금을 처음 늘일 때 '↕ 눈금 자동' 버튼이 나오게

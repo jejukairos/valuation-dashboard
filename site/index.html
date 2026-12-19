@@ -186,9 +186,14 @@
   <div id="patBody"><div class="empty">불러오는 중…</div></div>
 </main>
 <main class="wrap" id="compareView" hidden>
-  <h2>⚖️ 비교</h2>
-  <p class="sub">같은 업종을 10년 치로 나란히 — 메모리 3사 · 낸드 · 빅테크 CapEx · 클라우드. 달러로 바꾼 숫자는 분기 평균 원/달러 환율 기준이에요.</p>
-  <div id="compareBody"><div class="empty">불러오는 중…</div></div>
+  <!-- ⚖️ 비교 차트 (사용자 12/19 "네이버 증권 종목 비교처럼 최대 8종목 · 내 차트 도구만") — 차트 칸(#dwBox)은 내 차트와 같은 것을 여기로 옮겨 씀 (draw.js cmOpen) -->
+  <div id="cmPick"></div>
+  <div class="dwrow" id="cmRow"></div>
+  <div class="note src" id="cmNote" style="margin-top:6px"></div>
+  <details class="card" id="cmOld" style="margin-top:12px"><summary class="chart-title"><b>📊 실적 10년 비교</b> <span class="src">예전 비교 탭 내용 — 메모리 3사 · 낸드 · 빅테크 CapEx · 클라우드 · 눌러서 열기</span></summary>
+    <p class="sub">같은 업종을 10년 치로 나란히. 달러로 바꾼 숫자는 분기 평균 원/달러 환율 기준이에요.</p>
+    <div id="compareBody"><div class="empty">불러오는 중…</div></div>
+  </details>
 </main>
 <main class="wrap" id="jointView" hidden>
   <h2>공동자산</h2>
