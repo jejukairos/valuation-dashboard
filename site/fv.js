@@ -335,17 +335,17 @@ function fvRender() {
 }
 
 function fvPickDraw() {
-  const list = FV.grp === "검색" ? FV.extra : DASH.stocks.filter((c) => (c.group || "보유") === FV.grp), GL = { 검색: "🔎 검색", 지수: "📊 지수·ETF", 금리: "🏦 금리·환율", 미국: "🇺🇸 미국" };  // 12/18 글자 줄임 (폰에서 단추 줄이 덜 접히게)
+  const list = FV.grp === "검색" ? FV.extra : DASH.stocks.filter((c) => (c.group || "보유") === FV.grp), GL = { 검색: "🔎 검색", 지수: "📊 지수·ETF", 금리: "🏦 금리·환율", 미국: "🇺🇸 미국", 일본: "🇯🇵 일본" };  // 12/18 글자 줄임 (폰에서 단추 줄이 덜 접히게)
   const chip = (code, name, sub) => `<button class="chip${code === FV.code ? " on" : ""}" data-code="${esc(code)}">${esc(name)}${sub ? ` <span class="src">${esc(sub)}</span>` : ""}</button>`;
   const bar = `<div class="seg">${Object.entries(FV_TF).map(([k, [l]]) => `<button data-tf="${k}" class="${k === FV.tf ? "on" : ""}">${l}</button>`).join("")}</div>
     <div class="seg"><button data-tg="vp" class="${FV.vp ? "on" : ""}" aria-pressed="${FV.vp}">▤ 매물대</button><button data-tg="al" class="${FV.al ? "on" : ""}" aria-pressed="${FV.al}">📐 자동 선</button><button data-tg="bb" class="${FV.bb ? "on" : ""}" aria-pressed="${FV.bb}">볼린저</button>${FV.mk ? `<button data-tg="sg" class="${FV.sg ? "on" : ""}" aria-pressed="${FV.sg}" title="차트 안 ①②③ 번호·선 숨기기/보이기">① 신호</button>` : ""}${"dw".includes(FV.tf) ? `<button data-tg="m240" class="${FV.m240 ? "on" : ""}" aria-pressed="${FV.m240}">240${FV_TF[FV.tf][1]}선</button>` : ""}</div>
     <div class="seg"><button data-fs="1" class="${FV.full ? "on" : ""}" aria-pressed="${FV.full}">${FV.full ? "✕ 전체 화면 끄기" : "⤢ 전체"}</button></div>`;
   if (FV.emb) { $("#fvPick").innerHTML = `<div class="dwbar">${bar}</div>${FV.emb.length > 1 ? `<div class="dwlist">${FV.emb.map((c) => chip(c.code, c.name)).join("")}</div>` : ""}`; return; }  // 신호 탭 ETF 표 아래: 그 표의 ETF 만 칩으로 (표로 안 올라가도 바로 바꿈)
   if (FV.full) { $("#fvPick").innerHTML = `<div class="dwbar">${bar}</div>`; return; }  // 전체 화면: 종목 고르는 줄은 숨김 (차트 자리 넓게)
-  $("#fvPick").innerHTML = `<div class="dwbar"><div class="seg">${["보유", "관심", "공동", "지수", "금리", "미국", "검색"].map((g) => `<button data-g="${g}" class="${g === FV.grp ? "on" : ""}">${GL[g] || g}</button>`).join("")}</div>
+  $("#fvPick").innerHTML = `<div class="dwbar"><div class="seg">${["보유", "관심", "공동", "지수", "금리", "미국", "일본", "검색"].map((g) => `<button data-g="${g}" class="${g === FV.grp ? "on" : ""}">${GL[g] || g}</button>`).join("")}</div>
     ${bar}</div>
-    ${FV.grp === "검색" ? `<div class="dwq"><input id="fvQ" class="sel" type="search" placeholder="종목 이름·코드 (한국·미국, 예: 엔비디아, 블룸에너지)" autocomplete="off"><div class="dwlist" id="fvQr"></div></div>` : ""}
-    ${FV.grp === "미국" ? dwUsHTML(chip, fvPickDraw) : FV.grp === "지수" || FV.grp === "금리" ? dwIdxHTML(FV.grp === "지수" ? DW_IDX : DW_MAC, chip, (e) => (/^[A-Z]+$/.test(e || "") ? e : ""))
+    ${FV.grp === "검색" ? `<div class="dwq"><input id="fvQ" class="sel" type="search" placeholder="종목 이름·코드 (한국·미국·일본, 예: 엔비디아, 블룸에너지, 호야)" autocomplete="off"><div class="dwlist" id="fvQr"></div></div>` : ""}
+    ${FV.grp === "미국" || FV.grp === "일본" ? dwUsHTML((c, nm, tk) => chip(c, nm, /^[A-Z.]+$/.test(tk || "") ? tk : ""), fvPickDraw, FV.grp === "일본" ? DW_JP_H : DW_US_H) : FV.grp === "지수" || FV.grp === "금리" ? dwIdxHTML(FV.grp === "지수" ? DW_IDX : DW_MAC, chip, (e) => (/^[A-Z]+$/.test(e || "") ? e : ""))
     : `<div class="dwlist">${list.map((c) => chip(c.code, c.name)).join("")}${FV.grp === "검색" && FV.extra.some((c) => c.code === FV.code) ? `<button class="chip" data-rm="${esc(FV.code)}">− 목록에서 빼기</button>` : ""}</div>`}`;
 }
 let fvQT = 0;
@@ -374,12 +374,13 @@ async function fvOpen(code, emb, opt) {
   if (opt?.tf && FV_TF[opt.tf] && opt.tf !== FV.tf) { FV.tf = opt.tf; FV.B = null; }  // 📶 차트 신호: 가장 큰 신호의 봉 종류(일봉·주봉·월봉)로 엶 — 저장한 기본값(fv:opt)은 안 바꿈
   if (code === FV.code && FV.B) return fvAsk();
   const say = (t) => { FV.head = ""; $("#fvHead").innerHTML = `<div class="fvh1"><b>${esc(FV.name)}</b></div><div class="src">${t}</div>`; };
-  FV.code = code; FV.name = (o || ex).name; FV.dec = o ? (o.currency === "USD" ? 2 : 0) : ex.idx || ex.us ? 2 : 0; FV.B = null; FV.cur = -1;
-  if (!emb && !(FV.grp === "검색" && ex0) && !(ix && FV.grp === dwIxGrp(ix)) && !(FV.grp === "미국" && us) && !DASH.stocks.some((x) => x.code === code && (x.group || "보유") === FV.grp)) FV.grp = o ? o.group || "보유" : ex0 ? "검색" : ix ? dwIxGrp(ix) : "미국";
+  FV.code = code; FV.name = (o || ex).name; FV.dec = o ? (o.currency === "USD" ? 2 : 0) : /\.T$/.test(code) ? 1 : ex.idx || ex.us ? 2 : 0; FV.B = null; FV.cur = -1;  // 일본 = 엔 소수 한 자리
+  if (!emb && !(FV.grp === "검색" && ex0) && !(ix && FV.grp === dwIxGrp(ix)) && !(FV.grp === dwNat(code) && us) && !DASH.stocks.some((x) => x.code === code && (x.group || "보유") === FV.grp)) FV.grp = o ? o.group || "보유" : ex0 ? "검색" : ix ? dwIxGrp(ix) : dwNat(code);
   fvPickDraw(); say("불러오는 중…");
   const s = await dwLoad(code, o?.market === "US" || !!ex?.us);
   if (FV.code !== code) return;  // 그 사이 다른 종목을 누름
   if (!s?.d?.c?.length) return say("캔들 자료를 못 받았어요");
+  if (/\.T$/.test(code) && s.d.c.at(-1) >= 1000) FV.dec = 0;  // 일본: 1,000엔 넘으면 소수점 빼기 (내 차트와 같게)
   FV.S = s; fvBuild();
   if (!emb) fvSet("fv:last", { code });
   fvAsk();

@@ -468,7 +468,7 @@ function dwToolPos() {  // 저장해 둔 자리 (차트 밖으로 못 나가게)
 //   [코드, 칩 글자, ETF 이름] — 코드 = /px 가 받는 네이버 코드 (해외 지수는 앞에 점 · 미국 ETF 는 네이버 해외 코드, 뉴욕은 끝에 점)
 //   shortcut: 11/30 네이버 시총으로 손으로 고름 (큰 순서) — 업종 1등 ETF 가 바뀌면 여기만 고침 · 한국은 신호 탭 📊 섹터별 대표 ETF(sector_etf.py)와 거의 같은 목록
 const DW_IDX = [
-  ["대표 지수", [[".INX", "S&P 500"], [".NDX", "나스닥100"], [".DJI", "다우존스"], [".SOX", "필라델피아 반도체"], ["KOSPI", "코스피"], ["KOSDAQ", "코스닥"], ["BTC", "🪙 비트코인 (원화)"]]],  // BTC = 업비트 원화 일봉 (사용자 12/6)
+  ["대표 지수", [[".INX", "S&P 500"], [".NDX", "나스닥100"], [".DJI", "다우존스"], [".SOX", "필라델피아 반도체"], ["KOSPI", "코스피"], ["KOSDAQ", "코스닥"], [".N225", "🇯🇵 닛케이225"], [".TOPX", "🇯🇵 TOPIX"], ["BTC", "🪙 비트코인 (원화)"]]],  // BTC = 업비트 원화 일봉 (사용자 12/6) · 일본 지수 12/19
   ["🇺🇸 미국 업종 ETF", [["VGT.", "기술", "VGT"], ["SMH.O", "반도체", "SMH"], ["XLF.", "금융", "XLF"], ["XLV.", "헬스케어", "XLV"], ["VNQ.", "리츠", "VNQ"], ["XLE.", "에너지", "XLE"], ["XLI.", "산업재", "XLI"],
     ["GDX.", "금광", "GDX"], ["XLU.", "유틸리티", "XLU"], ["XLY.", "경기소비재", "XLY"], ["XLC.", "통신·미디어", "XLC"], ["XLP.", "필수소비재", "XLP"], ["IGV.", "소프트웨어", "IGV"], ["ITA.", "방산·항공", "ITA"],
     ["XBI.", "바이오", "XBI"], ["XLB.", "소재", "XLB"], ["URA.", "우라늄·원전", "URA"], ["KBTY.K", "K-뷰티", "KBTY"]]],  // KBTY = 미국 첫 K-뷰티 ETF (26/11/12 상장, 사용자 12/2)
@@ -481,18 +481,20 @@ const DW_IDX = [
 // 🇺🇸 미국 큰 회사 묶음 (사용자 12/3 "S&P500 100위·나스닥100·다우존스까지 차트 조회") ← data/us_big.json (collector/us_big.py, 네이버 지수 구성 · 시총 큰 순)
 //   내 종목(미국)은 내 종목 코드로 엶 (그은 선 draw:NVDA 를 그대로 보려고) · 나머지는 네이버 해외 코드 (/px, 13년 일봉) · 핀비즈식(fv.js)도 같이 씀
 const DW_US_H = [["sp", "S&P 500 시가총액 1~100위"], ["ndx", "나스닥100"], ["dji", "다우존스 30"]];
+const DW_JP_H = [["jp", "TOPIX 시가총액 1~100위"]];  // 🇯🇵 사용자 12/19 "일본 TOP100 — 호야·소프트뱅크·키옥시아·TEL 흐름" (같은 파일 us_big.json · 코드 7741.T)
+const dwNat = (code) => (/\.T$/.test(code) ? "일본" : "미국");  // 큰 회사 목록 종목이 어느 칸인지
 let DW_US = null;
 const dwUsLoad = () => (DW.usp ||= fetch(`data/us_big.json?v=${encodeURIComponent(DASH.updated_at)}`).then((r) => r.json()).catch(() => ({})).then((j) => {
   const own = new Map(DASH.stocks.filter((c) => c.market === "US").map((c) => [c.code, c])), G = { 관심: "⭐", 공동: "🤝" };
   DW_US = { at: j.at, map: new Map() };
-  for (const [k] of DW_US_H) DW_US[k] = (j[k] || []).map(([code, name, tk]) => { const c = own.get(tk), x = c ? { code: c.code, name: `${G[c.group] || "💼"} ${c.name}`, tk } : { code, name, tk, idx: 1 }; DW_US.map.set(x.code, x); return x; });
+  for (const [k] of [...DW_US_H, ...DW_JP_H]) DW_US[k] = (j[k] || []).map(([code, name, tk]) => { const c = own.get(tk), x = c ? { code: c.code, name: `${G[c.group] || "💼"} ${c.name}`, tk } : { code, name, tk, idx: 1 }; DW_US.map.set(x.code, x); return x; });
   return DW_US;
 }));
-function dwUsHTML(chip, again) {  // again = 목록이 오면 다시 그릴 함수
+function dwUsHTML(chip, again, H = DW_US_H) {  // again = 목록이 오면 다시 그릴 함수 · H = 🇺🇸 DW_US_H / 🇯🇵 DW_JP_H
   if (!DW_US) { dwUsLoad().then(again); return `<div class="src" style="margin:6px 2px">목록 불러오는 중…</div>`; }
-  if (!DW_US.map.size) return `<div class="src" style="margin:6px 2px">목록을 못 받았어요 — 위 🔎 검색창으로 찾아 주세요</div>`;
+  if (!H.some(([k]) => DW_US[k]?.length)) return `<div class="src" style="margin:6px 2px">목록을 못 받았어요${H === DW_JP_H ? " (일본 목록은 다음 평일 갱신부터)" : ""} — 위 🔎 검색창으로 찾아 주세요</div>`;
   const tt = `시가총액 큰 순 · 네이버 지수 구성 (${esc(DW_US.at || "")}) · 💼⭐🤝 = 내 종목 (내 종목 자료·그은 선 그대로)`;  // 설명은 이름표에 손가락 올리면 (12/18 압축)
-  return DW_US_H.map(([k, h]) => `<div class="dwlist"><span class="src dwh" title="${tt}">${h.replace(" 시가총액 1~100위", " 1~100위")} · ${DW_US[k].length}</span>${DW_US[k].map((x) => chip(x.code, x.name, x.tk)).join("")}</div>`).join("");
+  return H.map(([k, h]) => `<div class="dwlist"><span class="src dwh" title="${tt}">${h.replace(" 시가총액 1~100위", " 1~100위")} · ${DW_US[k].length}</span>${DW_US[k].map((x) => chip(x.code, x.name, x.tk)).join("")}</div>`).join("");
 }
 // 🏦 금리·환율·금 (사용자 12/17 "지수 다음에 탭 하나 더 — 미국채 2년·10년, 국고채 3년·10년, 원/달러, 원/엔, 금, 달러 지수 · 며칠선·일·주·월봉으로 보면 사람들 심리가 다 들어가 있음")
 //   /px 가 네이버 시장지표 일별 시세 (채권·금은 3년치, 환율은 종가만 약 9년) · 달러 지수 = 네이버 해외 지수 .DXY (13년)
@@ -509,14 +511,14 @@ const dwIxGrp = (ix) => (ix.mac ? "금리" : "지수");
 // 종목 고르기: 보유 · 관심 · 공동 · 📊 지수·ETF · 🔎 검색 (찾은 종목은 이 기기에 남음) + 일·주·월·연
 function dwPickDraw() {
   const list = DW.grp === "검색" ? DW.extra : DASH.stocks.filter((c) => (c.group || "보유") === DW.grp);
-  const has = (code) => (dwGet("draw:" + code, []) || []).length, GL = { 검색: "🕘 찾은 종목", 지수: "📊 지수·ETF", 금리: "🏦 금리·환율", 미국: "🇺🇸 미국" };
+  const has = (code) => (dwGet("draw:" + code, []) || []).length, GL = { 검색: "🕘 찾은 종목", 지수: "📊 지수·ETF", 금리: "🏦 금리·환율", 미국: "🇺🇸 미국", 일본: "🇯🇵 일본" };
   const chip = (code, name, sub) => `<button class="chip${code === DW.code ? " on" : ""}" data-code="${esc(code)}"${sub ? ` title="${esc(sub)}"` : ""}>${has(code) ? "✏️ " : ""}${esc(name)}${sub && /^[A-Z]+$/.test(sub) ? ` <span class="src">${esc(sub)}</span>` : ""}</button>`;
   // 🔎 검색창은 단추 줄 바로 아래 늘 보임 (사용자 12/13 "종목 검색을 바로 아래 따로 검색창") — 다시 그려도 친 글자·결과·커서 그대로
   const qi = $("#dwQ"), q0 = qi?.value || "", r0 = q0 ? $("#dwQr")?.innerHTML || "" : "", qf = qi && document.activeElement === qi;
-  $("#dwPick").innerHTML = `<div class="dwbar"><div class="seg">${["보유", "관심", "공동", "지수", "금리", "미국", "검색"].map((g) => `<button data-g="${g}" class="${g === DW.grp ? "on" : ""}">${GL[g] || g}</button>`).join("")}</div>
+  $("#dwPick").innerHTML = `<div class="dwbar"><div class="seg">${["보유", "관심", "공동", "지수", "금리", "미국", "일본", "검색"].map((g) => `<button data-g="${g}" class="${g === DW.grp ? "on" : ""}">${GL[g] || g}</button>`).join("")}</div>
     <div class="seg">${DW_TF.map(([k, l]) => `<button data-tf="${k}" class="${k === DW.tf ? "on" : ""}">${l}</button>`).join("")}</div></div>
-    <div class="dwq"><input id="dwQ" class="sel" type="search" value="${esc(q0)}" placeholder="🔎 종목 검색 — 이름·코드 (한국·미국, 예: 하나머티, 엔비디아)" aria-label="종목 검색" autocomplete="off"><div class="dwlist" id="dwQr">${r0}</div></div>
-    ${DW.grp === "미국" ? dwUsHTML(chip, dwPickDraw) : DW.grp === "지수" || DW.grp === "금리" ? dwIdxHTML(DW.grp === "지수" ? DW_IDX : DW_MAC, chip, (e) => e)
+    <div class="dwq"><input id="dwQ" class="sel" type="search" value="${esc(q0)}" placeholder="🔎 종목 검색 — 이름·코드 (한국·미국·일본, 예: 하나머티, 엔비디아, 호야)" aria-label="종목 검색" autocomplete="off"><div class="dwlist" id="dwQr">${r0}</div></div>
+    ${DW.grp === "미국" || DW.grp === "일본" ? dwUsHTML(chip, dwPickDraw, DW.grp === "일본" ? DW_JP_H : DW_US_H) : DW.grp === "지수" || DW.grp === "금리" ? dwIdxHTML(DW.grp === "지수" ? DW_IDX : DW_MAC, chip, (e) => e)
     : `<div class="dwlist">${list.map((c) => chip(c.code, c.name)).join("")}
     ${DW.grp === "검색" && DW.extra.some((c) => c.code === DW.code && !c.keep) ? `<button class="chip" data-rm="${esc(DW.code)}">− 목록에서 빼기</button>` : ""}</div>`}`;
   if (qf) $("#dwQ").focus();
@@ -588,16 +590,16 @@ async function dwSide(code) {
   if (peers) PEERS = peers;
   const px0 = bars?.c.at(-1), pv = (x?.peers || []).filter((r) => r.per != null || r.pbr != null), m3 = (a) => (a.filter((v) => v > 0).length >= 3 ? dwMed(a) : null);  // 값이 3곳 안 되면 가운데 값을 안 씀 (2곳이면 평균이라 한 곳에 휘둘림)
   const c = own || (x?.kr && px0 && x.ann?.length ? { code, market: "KR", currency: "KRW", price: px0, scen: pv.length ? { ind: { wics: x.wics, per: x.secPer, peer_med: m3(pv.map((r) => r.fper)), pbr_med: m3(pv.map((r) => r.pbr)), peers: pv } } : null } : null);
-  const fxu = !c && x?.fx && x.cur === "USD";
+  const fxu = !c && x?.fx && x.cur === "USD", fxj = !c && x?.fx && x.cur === "JPY", won = (v) => (fxj && x.fxr && v ? `약 ${n(v * x.fxr, 0)}원` : "");  // 🇯🇵 엔 + (약 ○원) (12/19)
   const d = own ? d0 : c ? { history: x.ann, now: { frgn: x.frgn, dps: x.dps, div_yield: x.dy, high52: x.hi, low52: x.lo }, price_date: "20" + bars.t.at(-1) } : null;
-  const o = dwSideCalc(c, d, bars, peers), usd = c?.currency === "USD", M = (x) => (x == null ? "–" : c ? money(x, c.currency) : fxu ? "$" + n(x, 2) : n(x, DW.dec)), X = (x, k = 1) => (x > 0 ? times(x, k) : "–");
+  const o = dwSideCalc(c, d, bars, peers), usd = c?.currency === "USD", M = (x) => (x == null ? "–" : c ? money(x, c.currency) : fxu ? "$" + n(x, 2) : fxj ? n(x, x < 1000 ? 1 : 0) + "엔" : n(x, DW.dec)), X =(x, k = 1) => (x > 0 ? times(x, k) : "–");
   const kv = (k, val, sub) => `<div class="k">${k}${sub ? ` <span class="src">${sub}</span>` : ""}</div><div class="v">${val}</div>`, yy = (r) => (r ? `${String(r.year).slice(2)}년${r.fy_end ? ` · ${r.fy_end.slice(2, 7).replace("-", "/")} 결산` : ""}` : "");
   const P = (x, k = 2) => (x == null ? "–" : pct(x, k)), y2 = o.fe ? `${String(o.fe.year).slice(2)}년` : "";
   const r52 = o.hi > o.lo && o.px != null ? Math.min(100, Math.max(0, (o.px - o.lo) / (o.hi - o.lo) * 100)).toFixed(1) : null;  // 52주 최저~최고 사이 지금 자리 (사용자 12/13)
   let h = `<h4>${own ? `<a href="#stock/${esc(code)}" title="종목 상세로">📋 투자정보 <span class="src">${esc(own.name)} 상세 보기 ›</span></a>` : "📋 투자정보"}</h4>`
     + (r52 == null ? "" : `<div class="dw52" role="img" aria-label="52주 최저 ${M(o.lo)}, 최고 ${M(o.hi)}, 지금 ${M(o.px)}"><div class="dw52t"><b style="left:${r52}%;transform:translate(-${r52}%,-50%)">${M(o.px)}</b></div>
       <div class="dw52l"><span>52주 최저<b>${M(o.lo)}</b></span><span>아래에서 ${Math.round(r52)}%<br>고점 대비 ${pct((o.px / o.hi - 1) * 100, 0)}</span><span>52주 최고<b>${M(o.hi)}</b></span></div></div>`)
-    + `<div class="kv">` + (own ? kv("시가총액", capTxt(own), usd ? `약 ${bigWon(own.market_cap)}` : "") : x?.capT ? kv("시가총액", esc(x.capT), x.capW ? `약 ${bigWon(x.capW)}` : "") : "") + kv("현재주가", M(o.px), esc(own ? d?.price_date || "" : bars?.t.at(-1) || ""))
+    + `<div class="kv">` + (own ? kv("시가총액", capTxt(own), usd ? `약 ${bigWon(own.market_cap)}` : "") : x?.capT ? kv("시가총액", esc(x.capT), x.capW ? `약 ${bigWon(x.capW)}` : "") : "") + kv("현재주가", M(o.px), esc(own ? d?.price_date || "" : bars?.t.at(-1) || "") + (won(o.px) ? ` · ${won(o.px)}` : ""))
     + (r52 == null ? kv("52주 최저", M(o.lo), "장중 기준") + kv("52주 최고", M(o.hi)) : "");
   if (c) {
     // 확정 | 12MF 를 한 줄에 나란히 (줄 수를 반으로 — 칸이 차트보다 길어지지 않게)
@@ -630,9 +632,9 @@ async function dwSide(code) {
       + `</tbody></table></div><div class="src" style="margin-top:4px">시총 순 · 단위: PER·PBR = 배 · ${s ? `위 업종 표에 넣은 회사 가운데 나라마다 시총 큰 3곳 + 해외는 그 표에 회사가 많은 두 나라 · PER ${String(s.y).slice(2)}년 = 그해 실적 (적자면 –) · PBR = 주가 ÷ 가장 최근 BPS` : "네이버 같은 업종 회사 가운데 시총 큰 3곳 (해외 비교 묶음이 아직 없어 한국만) · PER 최근 = 최근 4분기 · 추정 PER = 올해 예상 · PBR = 주가 ÷ 가장 최근 BPS"}</div>`;
     h += `<div class="src" style="margin-top:6px">확정 = 마지막으로 확정된 연간 실적${o.fe?.fy_end ? ` (${yy(o.fe)})` : ""} · 주가 ÷ 그해 EPS·연말 BPS — 다음 해 실적이 나오면 저절로 바뀜 · 12MF = 앞으로 12개월 예상 (12M Fwd 와 같은 말) · 배당성향 = 주당 배당금 ÷ EPS${usd ? "" : " · 자사주 비중 = 회사가 가진 자기 주식 ÷ 발행주식 (와이즈리포트 주요주주 표)"} · 52주 = 최근 1년 장중${usd ? " · 미국 종목은 BPS·확정 배당 자료가 없고, 12MF 배당 = 지금 배당 1년치" : ""}${s && new Date().getMonth() < 3 ? " · ⚠ 1~3월엔 업종 '확정' 칸에 아직 발표 전 숫자가 섞여요" : ""}${own ? "" : " · 내 종목이 아니라 지금 받은 값: 확정·12MF = 와이즈리포트 연간 표 (실적 + 추정 3년, 추정이 없으면 –) · 시총·외인·배당 = 네이버"}</div>`;
   } else if (x?.fx) {  // 해외 (내 종목 아님) = 네이버 해외 종목 기본 — 지난 실적 기준, 예상치 없음
-    const F = (v) => (v == null ? "–" : x.cur === "USD" ? "$" + n(v, 2) : `${n(v, 2)} ${esc(x.cur)}`);
+    const F = (v) => (v == null ? "–" : x.cur === "USD" ? "$" + n(v, 2) : fxj ? `${n(v, Math.abs(v) < 100 ? 1 : 0)}엔${won(v) ? ` <span class="src">(${won(v)})</span>` : ""}` : `${n(v, 2)} ${esc(x.cur)}`);
     h += kv("PER", X(x.per), "최근 4분기") + kv("EPS", F(x.eps)) + kv("PBR", X(x.pbr, 2)) + kv("BPS", F(x.bps)) + kv("주당 배당금", F(x.dps)) + kv("배당 수익률", x.dy == null ? "–" : pct(x.dy, 2)) + (x.ind ? kv("업종", esc(x.ind)) : "")
-      + `</div><div class="src" style="margin-top:6px">내 종목이 아니라 네이버 해외 종목 값이에요 (지난 실적 기준) — 12MF(앞으로 12개월 예상)·같은 업종 값은 내 종목만</div>`;
+      + `</div><div class="src" style="margin-top:6px">내 종목이 아니라 네이버 해외 종목 값이에요 (지난 실적 기준) — 12MF(앞으로 12개월 예상)·같은 업종 값은 내 종목만${fxj && x.fxr ? ` · 원화 = 시총(원) ÷ 시총(엔)으로 거꾸로 셈한 오늘 환율 (100엔 ≈ ${n(x.fxr * 100, 0)}원) · 일본은 3월 결산 회사가 많아요` : ""}</div>`;
   } else h += `</div><div class="src" style="margin-top:6px">${ixc ? "지수라 회사 숫자가 없어요" : x?.kr ? "ETF 라 회사 실적 숫자가 없어요" : "나머지 숫자를 서버에서 못 받았어요 (잠시 뒤 다시)"}</div>`;
   el.innerHTML = h;
 }
@@ -688,8 +690,8 @@ async function dwOpen(code, full) {
   const o = own(code), ex0 = DW.extra.find((x) => x.code === code), ix = DW_IDXL.find((x) => x.code === code), us = DW_US?.map.get(code), ex = ex0 || ix || us;
   if (!o && !ex) return dwOpen(DASH.stocks[0].code);
   if (code !== DW.code || !DW.B) {
-    DW.code = code; DW.name = (o || ex).name; DW.dec = o ? (o.currency === "USD" ? 2 : 0) : ex.idx ? 2 : 0;
-    DW.grp = us && (DW.grp === "미국" || (!o && !ex0 && !ix)) ? "미국" : ix && (DW.grp === dwIxGrp(ix) || (!o && !ex0)) ? dwIxGrp(ix) : !o || (DW.grp === "검색" && ex0) ? "검색" : DASH.stocks.some((x) => x.code === code && (x.group || "보유") === DW.grp) ? DW.grp : o.group || "보유";  // 보유·공동 둘 다 있는 종목은 보던 묶음 그대로
+    DW.code = code; DW.name = (o || ex).name; DW.dec = o ? (o.currency === "USD" ? 2 : 0) : /\.T$/.test(code) ? 1 : ex.idx ? 2 : 0;  // 일본 = 엔, 소수 한 자리 (0.1엔 호가)
+    DW.grp = us && (DW.grp === dwNat(code) || (!o && !ex0 && !ix)) ? dwNat(code) : ix && (DW.grp === dwIxGrp(ix) || (!o && !ex0)) ? dwIxGrp(ix) : !o || (DW.grp === "검색" && ex0) ? "검색" : DASH.stocks.some((x) => x.code === code && (x.group || "보유") === DW.grp) ? DW.grp : o.group || "보유";  // 보유·공동 둘 다 있는 종목은 보던 묶음 그대로
     DW.dr = dwGet("draw:" + code, []) || []; DW.hist = []; DW.snap = JSON.stringify(DW.dr); DW.inv = !!(dwGet("draw:inv", null) || {})[code]; DW.sel = -1; DW.pend = null; DW.cross = null; DW.tool = ""; DW.B = null; DW.head = ""; DW.fl = []; DW.fm = []; dwInfo(null);
     dwPickDraw(); dwUi();
     dwFilLoad().then(() => { if (DW.code === code) { DW.fl = dwFilRows(code); dwUi(); } });
@@ -699,6 +701,7 @@ async function dwOpen(code, full) {
     dwSide(code);
     if (!s) { const cv = $("#dwCv"); cv.getContext("2d").clearRect(0, 0, cv.width, cv.height);  // 앞 종목 그림이 새 이름 아래 남지 않게 (12/3 앤트로픽 자리에 다른 종목 캔들)
       $("#dwHead").innerHTML = `<b>${esc(DW.name)}</b><br><span class="src">캔들 자료를 못 받았어요</span>`; return; }
+    if (/\.T$/.test(code) && s.d.c.at(-1) >= 1000) DW.dec = 0;  // 일본: 1,000엔 넘으면 소수점 빼기 (눈금 30,000.0 → 30,000)
     dwSet("draw:last", { code, tf: DW.tf });
     dwTf(DW.tf);
   } else dwSize();
@@ -902,17 +905,17 @@ function cmSeries(bars, per) {
 const cmSave = () => dwSet("draw:cmsel", { sel: CM.sel, per: CM.per, tf: CM.tf });
 function cmSet(o) { Object.assign(CM, o); cmSave(); cmPick(); cmBuild(); }
 function cmPick() {
-  const on = new Map(CM.sel.map((s, k) => [s.code, k])), GL = { 지수: "📊 지수·ETF", 미국: "🇺🇸 미국" };
-  const chip = (code, name, sub) => { const k = on.get(code), nm = !sub ? name : /^[A-Z.]+$/.test(sub) ? `${name} ${sub}` : sub;
+  const on = new Map(CM.sel.map((s, k) => [s.code, k])), GL = { 지수: "📊 지수·ETF", 미국: "🇺🇸 미국", 일본: "🇯🇵 일본" };
+  const chip = (code, name, sub) => { const k = on.get(code), nm = !sub ? name : /^[A-Z.]+$/.test(sub) ? `${name} ${sub}` : /^[\dA-Z]{4}$/.test(sub) ? name : sub;  // 일본 티커(7741·285A)는 이름만
     return `<button class="chip${k != null ? " on" : ""}" data-code="${esc(code)}" data-nm="${esc(nm)}"${sub ? ` title="${esc(sub)}"` : ""}>${k != null ? `<i class="cmdot" style="background:${CM_COL[k]}"></i>` : "＋ "}${esc(name)}</button>`; };
   const qi = $("#cmQ"), q0 = qi?.value || "", r0 = q0 ? $("#cmQr")?.innerHTML || "" : "", qf = qi && document.activeElement === qi;
   const list = DASH.stocks.filter((c) => (c.group || "보유") === CM.grp);
   $("#cmPick").innerHTML = `<div class="dwlist dwwrap"><span class="src dwh">비교 ${CM.sel.length}/8</span>${CM.sel.map((s, k) => `<button class="chip on" data-cmx="${esc(s.code)}" title="누르면 빼요"><i class="cmdot" style="background:${CM_COL[k]}"></i>${esc(s.name)} ✕</button>`).join("")}${CM.sel.length > 1 ? `<button class="chip" data-cmclr="1">전부 빼기</button>` : ""}${CM.msg ? ` <b style="color:var(--bad)">${esc(CM.msg)}</b>` : ""}</div>
-    <div class="dwbar"><div class="seg">${["보유", "관심", "공동", "지수", "미국"].map((g) => `<button data-cg="${g}" class="${g === CM.grp ? "on" : ""}">${GL[g] || g}</button>`).join("")}</div>
+    <div class="dwbar"><div class="seg">${["보유", "관심", "공동", "지수", "미국", "일본"].map((g) => `<button data-cg="${g}" class="${g === CM.grp ? "on" : ""}">${GL[g] || g}</button>`).join("")}</div>
       <div class="seg">${DW_TF.map(([k, l]) => `<button data-ctf="${k}" class="${k === CM.tf ? "on" : ""}">${l}</button>`).join("")}</div>
       <div class="seg">${CM_PER.map(([k, l]) => `<button data-cper="${k}" class="${k === CM.per ? "on" : ""}">${l}</button>`).join("")}</div></div>
-    <div class="dwq"><input id="cmQ" class="sel" type="search" value="${esc(q0)}" placeholder="🔎 종목 검색 — 이름·코드 (한국·미국, 예: 테스, 엔비디아)" aria-label="비교할 종목 검색" autocomplete="off"><div class="dwlist" id="cmQr">${r0}</div></div>
-    ${CM.grp === "미국" ? dwUsHTML(chip, cmPick) : CM.grp === "지수" ? dwIdxHTML(DW_IDX, chip, (e) => e) : `<div class="dwlist">${list.map((c) => chip(c.code, c.name)).join("")}</div>`}`;
+    <div class="dwq"><input id="cmQ" class="sel" type="search" value="${esc(q0)}" placeholder="🔎 종목 검색 — 이름·코드 (한국·미국·일본, 예: 테스, 엔비디아, 호야)" aria-label="비교할 종목 검색" autocomplete="off"><div class="dwlist" id="cmQr">${r0}</div></div>
+    ${CM.grp === "미국" || CM.grp === "일본" ? dwUsHTML(chip, cmPick, CM.grp === "일본" ? DW_JP_H : DW_US_H) : CM.grp === "지수" ? dwIdxHTML(DW_IDX, chip, (e) => e) : `<div class="dwlist">${list.map((c) => chip(c.code, c.name)).join("")}</div>`}`;
   if (qf) $("#cmQ").focus();
 }
 async function cmBuild() {

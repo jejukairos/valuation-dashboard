@@ -50,7 +50,7 @@ const MI = { FX_USDKRW: "exchange", FX_JPYKRW: "exchange", "US2YT=RR": "bond", "
 export async function px(code) {
   code = decodeURIComponent(code);
   const mi = MI[code];
-  const ix = /^\.[A-Z]{2,6}$/.test(code);  // 해외 지수 = 앞에 점 (.INX S&P 500 · .NDX 나스닥100 · .DJI 다우 · .SOX 필라델피아 반도체) — 사용자 11/30 '지수·ETF 묶음'
+  const ix = /^\.[A-Z0-9]{2,6}$/.test(code);  // 해외 지수 = 앞에 점 (.INX S&P 500 · .NDX 나스닥100 · .DJI 다우 · .SOX 필라델피아 반도체 · .N225 닛케이 · .TOPX 토픽스) — 사용자 11/30 '지수·ETF 묶음'
   const fx = ix || /^[A-Za-z0-9]{1,10}\.[A-Za-z]{0,3}$/.test(code);  // 해외 종목 = 네이버 해외 코드에 점 (NVDA.O · 점 없는 뉴욕 종목은 끝에 점: KO.) — 사용자 11/25 '검색하면 다 보이게'
   if (!mi && !fx && !/^[A-Z0-9]{2,12}$/.test(code)) return J({ err: "잘못된 코드" }, 400);
   const now = new Date(Date.now() + 9 * 36e5), ymd = (d) => d.toISOString().slice(0, 10).replace(/-/g, ""), from = ymd(new Date(now - 13 * 365.25 * 864e5));
@@ -138,7 +138,8 @@ export async function pxi(code, only) {
   }
   if (!/^[A-Za-z0-9]{1,10}\.[A-Za-z]{0,3}$/.test(code)) return J({ err: "잘못된 코드" }, 400);
   const b = await (await fetch(`https://api.stock.naver.com/stock/${code.replace(/\.$/, "")}/basic`, NV)).json(), t = nTi(b.stockItemTotalInfos);
-  return J({ fx: 1, cur: b.currencyType?.code || "", capT: t.marketValue, capW: nNum(b.marketValueKrwRaw), per: nNum(t.per), eps: nNum(t.eps), pbr: nNum(t.pbr), bps: nNum(t.bps), dps: nNum(t.dividend), dy: nNum(t.dividendYieldRatio),
+  const capW = nNum(b.marketValueKrwRaw), capL = capOf(t.marketValue);  // fxr = 그 나라 돈 1 = 몇 원 (시총 원화 ÷ 시총 현지 돈) — 주당 값 옆 (약 ○원) 에 씀 (사용자 12/19 일본 종목)
+  return J({ fx: 1, cur: b.currencyType?.code || "", fxr: capW && capL ? capW / capL : null, capT: t.marketValue, capW, per: nNum(t.per), eps: nNum(t.eps), pbr: nNum(t.pbr), bps: nNum(t.bps), dps: nNum(t.dividend), dy: nNum(t.dividendYieldRatio),
     hi: nNum(t.highPriceOf52Weeks), lo: nNum(t.lowPriceOf52Weeks), ind: t.industryGroupKor || "" }, 200, 600);
 }
 
