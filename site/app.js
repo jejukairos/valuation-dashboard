@@ -2378,7 +2378,7 @@ function lineChart(o) {
   S.forEach((s) => { const li = s.v.map((v, i) => (v != null ? i : -1)).filter((i) => i >= 0).pop(); s.last = li == null ? null : [(s.right ? fr : fl)(s.v[li]), li]; });
   // 끝 숫자: 그림 안 마지막 점 옆에 — 숫자 칸 너비 안에서 모든 선보다 위(lab: "above", 기본) 또는 아래(lab: "below")로 비켜서 선을 안 가리게
   const lp = S.filter((s) => !s.bar).flatMap((s) => s.v.map((v, i) => (v == null ? null : [X(i), Y(!!s.right, v)])).filter(Boolean));
-  const placed = [];
+  const placed = [], vb = [0, 146];  // 그림 칸 위·아래 끝 (끝 숫자가 밖으로 나가면 넓힘)
   S.filter((s) => !s.bar && s.last && !s.nolab).sort((a, b) => (b.lab === "below") - (a.lab === "below")).forEach((s) => {  // nolab = 중간에 끝나는 선(고점 대비 -10% 구간)은 그림 안 숫자 없이  // 아래 숫자 먼저 → 위 숫자가 그 위로 (매출 위 · 영업이익 아래 순서 유지)
     const t = s.last[0], xr = X(s.last[1]) + 4, w = String(t).length * 7 + 4, ys = lp.filter(([x]) => x >= xr - w - 8 && x <= xr + 8).map(([, y]) => y);
     const up = Math.min(...ys) - 6, dn = Math.max(...ys) + 14;
@@ -2386,12 +2386,13 @@ function lineChart(o) {
     const below = y === dn;
     for (const p of placed) if (Math.abs(p - y) < 13) y = below ? p + 13 : p - 13;  // 끝 숫자끼리 겹치면 선에서 먼 쪽으로 벌림
     placed.push(y);
+    vb[0] = Math.min(vb[0], y - 15); vb[1] = Math.max(vb[1], y + 5);  // 12px 글자 = 바닥선 위 약 13px  // 사용자 12/20 "위 숫자가 잘림" — 선 3개가 다 위에서 끝나면 숫자가 그림 위로 쌓여 밖으로 나감 → 그림 칸을 그만큼 늘림
     g += `<text x="${xr}" y="${y}" text-anchor="end" class="qv b" style="fill:${s.col};font-size:12px">${esc(t)}</text>`;
   });
   g += tipCols(X, (x1 - x0) / N, 0, 146, Lb.map((l, i) => [l, ...S.map((s) => (s.v[i] == null ? null : `${s.n}: ${(s.right ? fr : fl)(s.v[i])}`))].filter(Boolean).join("\n")));
   const lastQ = (i) => (i === N - 1 ? "" : ` <span style="opacity:.7">(${esc(/^\d\d\.\dQ$/.test(Lb[i]) ? `${Lb[i][3]}Q${Lb[i].slice(0, 2)}` : Lb[i])})</span>`);  // 다른 선보다 일찍 끝나면 그 분기
   const leg = `<div class="src" style="padding:0 4px 4px">${S.map((s) => `<span style="color:${s.col}">${s.bar ? "■" : "●"}</span> ${esc(s.n)}${hasR ? (s.right ? " (오른쪽)" : " (왼쪽)") : ""}${s.last ? ` <b style="color:${s.col};font-size:13px">${esc(s.last[0])}</b>${lastQ(s.last[1])}` : ""}`).join(" · ")}</div>`;
-  return `<div class="qp"><div class="qt"><b>${esc(o.t)}</b>${o.tag || ""}</div>${o.why ? `<div class="src">${esc(o.why)}</div>` : ""}<svg viewBox="0 0 ${W} 146" role="img" aria-label="${esc(o.t)}">${g}</svg>${leg}${o.kid ? `<div class="kidbox" style="margin:4px;font-size:13px">🐣 ${esc(o.kid)}</div>` : ""}</div>`;
+  return `<div class="qp"><div class="qt"><b>${esc(o.t)}</b>${o.tag || ""}</div>${o.why ? `<div class="src">${esc(o.why)}</div>` : ""}<svg viewBox="0 ${vb[0]} ${W} ${vb[1] - vb[0]}" role="img" aria-label="${esc(o.t)}">${g}</svg>${leg}${o.kid ? `<div class="kidbox" style="margin:4px;font-size:13px">🐣 ${esc(o.kid)}</div>` : ""}</div>`;
 }
 const qAgo = (k) => `${String(+k.slice(0, 2) - 1).padStart(2, "0")}${k.slice(2)}`;  // '26.3Q' → '25.3Q'
 const usdB = (v) => (v == null ? "-" : `${v < 0 ? "-" : ""}$${n(Math.abs(v), Math.abs(v) >= 100 ? 0 : 1)}B`), fPct = (v) => `${n(v, 0)}%`;
