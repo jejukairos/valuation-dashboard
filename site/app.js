@@ -5010,20 +5010,41 @@ function capBoxes(L) {
   const box = (xs, up) => (xs.length ? `<div style="flex:1 1 300px;border:1px solid var(--border);border-radius:10px;padding:6px 10px"><b style="font-size:15px;color:var(--${up ? "good" : "bad"}-ink)">${up ? "📈 시총 오른 곳" : "📉 시총 빠진 곳"} ${xs.length}곳</b>${xs.some(capBig) ? ` <span class="src">· 🔥⚠️ = 1주 10%·1개월 25% 넘게</span>` : ""}${xs.map(capRow).join("")}</div>` : "");
   return `<div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0">${box(U, true)}${box(D, false)}</div>`;
 }
-// 📚 오늘 리포트 모음 (사용자 12/15 "DOC_POOL·리포트 갤러리·영타이거·에테르·에픽 + 리폿 현모를 크로스체크 · 중복 빼고 · 보유·관심·공동 + 그 외 꼭 읽을 것 · 인뎁스·이닛 산업 리포트 강조")
+// 📚 리포트 탭 (📰 오늘 묶음 · 사용자 12/20 "새 소식 탭 안에 리포트 탭 — 보유·관심·공동 + 모멘텀·변곡점·새 공시·차트 신호 뜬 종목 + 그 종목들 산업(인뎁스) 리포트 링크 ·
+//   리포트갤러리·소중한추억·리폿 현모·영리한타이거·언젠간 현인 크로스체크해서 빠지지 않게") — 12/15 새 소식 맨 위 '📚 오늘 꼭 볼 리포트'를 옮겨 7일 치로
 //   ← data/rep_day.json (PC tools/tg_day_reports.py, 매시간) · 제목·증권사·링크만 (본문은 안 올림)
-const RD_G = { 보유: "💼 보유", "보유 산업": "💼 보유 종목 업종", 관심: "⭐ 관심", "관심 산업": "⭐ 관심 종목 업종", 공동: "🤝 공동자산", "공동 산업": "🤝 공동자산 업종", "그 외": "🌐 그 외 — 인뎁스·이닛만" };
-function repDayHTML(J) {
-  if (!J?.groups?.length) return "";
+const RD_G = { 보유: "💼 보유", "보유 산업": "💼 보유 종목 업종", 관심: "⭐ 관심", "관심 산업": "⭐ 관심 종목 업종", 공동: "🤝 공동자산", "공동 산업": "🤝 공동자산 업종",
+  신호: "📡 신호 뜬 종목 — 차트 신호·이익 추정 크게 바뀜·새 공시", "신호 산업": "📡 신호 뜬 종목의 업종", "그 외": "🌐 그 외 — 인뎁스·이닛만", 채널: "🗂 리포트 채널에 올라온 그 외" };
+const RD_SRC = { DOC_POOL: "소중한추억", report_figure_by_offset: "리포트 갤러리", YoungTiger_stock: "영리한타이거", aethersemiconductor: "에테르", ked_epic_ai: "한경 에픽", 한경: "한경 컨센서스" };
+function repDayHTML(b, open) {
   const tag = (t) => (t === "인뎁스" ? '<span class="pill yellow" style="font-weight:700;border:1px solid var(--warn-ink)">🔬 인뎁스</span>' : '<span class="pill" style="font-weight:700;border:1px solid var(--good-ink);color:var(--good-ink)">🆕 이닛</span>');
   const tp = (x) => (x.tp ? ` · 목표가 ${x.tp_prev && x.tp_prev !== x.tp ? `${n(x.tp_prev)} → ` : ""}<b${x.tp_prev ? ` class="${x.tp > x.tp_prev ? "up" : x.tp < x.tp_prev ? "dn" : ""}"` : ""}>${n(x.tp)}원</b>` : "");
-  const li = (x) => `<li style="margin:3px 0${x.tags ? ";background:var(--warn-bg);border-radius:6px;padding:2px 6px" : ""}">${(x.tags || []).map(tag).join(" ")} ${x.code ? `<a href="#reports/${esc(x.code)}"><b>${esc(x.co)}</b></a>` : x.co ? `<b>${esc(x.co)}</b>` : `<b>[${esc(x.ind || "산업")}]</b>`}
-    “${esc(x.t)}” — ${esc(x.firm)}${x.who && x.who !== x.firm ? ` <span class="src">${esc(x.who)}</span>` : ""}${tp(x)}${x.my?.length ? ` <span class="src">· 내 종목: ${x.my.map(esc).join("·")}</span>` : ""}
-    <span class="src">· ${esc(x.d.slice(11) || "")}${x.mb ? ` · PDF ${x.mb}MB` : ""} · ${x.srcs.length > 1 ? `<b>${x.srcs.length}곳</b>에 올라옴` : esc(x.srcs[0])}</span>${x.u ? ` <a href="${esc(x.u)}" target="_blank" rel="noopener"><b>${x.pdf ? (/downpdf/.test(x.u) ? "📥 PDF 받기 (한경)" : "📥 PDF 받기 (텔레그램)") : "📄 요약 글 (PDF 못 찾음)"}</b></a>` : ""}</li>`;
-  const tot = J.groups.reduce((s, g) => s + g.items.length, 0), deep = J.groups.reduce((s, g) => s + g.items.filter((x) => x.tags).length, 0);
-  return `<details class="card" open style="margin-bottom:10px"><summary class="chart-title" style="cursor:pointer"><b>📚 오늘 꼭 볼 리포트 ${tot}개</b>${deep ? ` <span class="pill yellow">🔬🆕 인뎁스·이닛 ${deep}</span>` : ""} <span class="src">${esc(J.day.slice(5))} · 채널 ${Object.keys(J.chs).length}곳 글을 맞춰 보고 같은 리포트는 하나로 (중복 뺀 ${J.n}개 중) · ${esc(J.updated_at.slice(11))} 기준</span></summary>
-    ${J.groups.map((g) => `<div style="margin-top:8px"><b>${RD_G[g.g] || esc(g.g)}</b> <span class="src">${g.items.length}개</span><ul class="irl" style="margin:2px 0 0">${g.items.map(li).join("")}</ul></div>`).join("")}
-    <div class="src" style="margin-top:6px">본 곳: ${Object.entries(J.chs).map(([k, v]) => `${esc(k)} ${v}`).join(" · ")} · 🔬 인뎁스 = 제목(전망·밸류체인·톺아보기 등)·사용자 파일 이름 '인뎁스'·PDF 3MB 넘음 · 🆕 이닛 = 신규·커버리지 개시 · '그 외'는 인뎁스·이닛만 · 시장 전체(채권·환율·시황)는 뺌</div></details>`;
+  const src = (x) => x.srcs.map((s) => esc(RD_SRC[s] || s)).join("·");
+  const li = (x) => `<li style="margin:4px 0${x.tags ? ";background:var(--warn-bg);border-radius:6px;padding:2px 6px" : ""}">${(x.tags || []).map(tag).join(" ")} ${x.code ? `<a href="#reports/${esc(x.code)}"><b>${esc(x.co)}</b></a>` : x.co ? `<b>${esc(x.co)}</b>` : `<b>[${esc(x.ind || "산업")}]</b>`}
+    ${x.t && x.t !== x.co ? `“${esc(x.t)}”` : ""}${x.firm ? ` — ${esc(x.firm)}` : ""}${x.who && x.who !== x.firm ? ` <span class="src">${esc(x.who)}</span>` : ""}${tp(x)}${x.my?.length ? ` <span class="src">· 내 종목: ${x.my.map(esc).join("·")}</span>` : ""}
+    ${(x.sig || []).map((s) => `<span class="pill" style="font-size:12px">${esc(s)}</span>`).join(" ")}${x.miss ? ' <span class="pill" style="font-size:12px;border:1px solid var(--warn-ink)">🔁 소중한추억엔 없음</span>' : ""}
+    <span class="src">· ${esc(x.d.slice(11) || "")}${x.mb ? ` · PDF ${x.mb}MB` : ""} · ${src(x)}</span>${x.u ? ` <a href="${esc(x.u)}" target="_blank" rel="noopener"><b>${x.pdf ? (/downpdf/.test(x.u) ? "📥 PDF 받기 (한경)" : "📥 PDF 받기 (텔레그램)") : "📄 요약 글 (PDF 못 찾음)"}</b></a>` : ""}</li>`;
+  const grp = (g) => `<b>${RD_G[g.g] || esc(g.g)}</b> <span class="src">${g.items.length}개</span><ul class="irl" style="margin:2px 0 0">${g.items.map(li).join("")}</ul>`;
+  const tot = b.groups.reduce((s, g) => s + g.items.length, 0), deep = b.groups.reduce((s, g) => s + g.items.filter((x) => x.tags).length, 0);
+  const wd = "일월화수목금토"[new Date(b.day + "T00:00:00+09:00").getDay()];
+  return `<details class="card"${open ? " open" : ""} style="margin-bottom:10px"><summary class="chart-title" style="cursor:pointer"><b style="font-size:16px">${+b.day.slice(5, 7)}/${+b.day.slice(8)} (${wd}) 리포트 ${tot}개</b>${deep ? ` <span class="pill yellow">🔬🆕 인뎁스·이닛 ${deep}</span>` : ""}${b.miss ? ` <span class="pill" style="border:1px solid var(--warn-ink)">🔁 소중한추억에 없던 것 ${b.miss}개 잡음</span>` : ""}
+    <span class="src">채널 ${Object.keys(b.chs).length}곳 글을 맞춰 보고 같은 리포트는 한 줄로 (그날 리포트 ${b.n}개 중 내 종목·업종·신호 종목만)</span></summary>
+    ${b.groups.map((g) => (g.g === "채널" ? `<details class="fvt" style="margin-top:8px"><summary style="cursor:pointer">${RD_G.채널} ${g.items.length}개 <span class="src">— 내 종목과 못 맞춘 것 (눌러서 보기)</span></summary><ul class="irl" style="margin:2px 0 0">${g.items.map(li).join("")}</ul></details>` : `<div style="margin-top:8px">${grp(g)}</div>`)).join("")}
+    <div class="src" style="margin-top:6px">본 곳: ${Object.entries(b.chs).map(([k, v]) => `${esc(RD_SRC[k] || k)} ${v}`).join(" · ")}</div></details>`;
+}
+// 새 소식 맨 위는 한 줄만 (리포트 목록은 📚 리포트 탭 한 곳에 — 같은 칸 두 곳 금지)
+const rdLink = (J) => { const b = J.days[0], tot = b.groups.reduce((s, g) => s + g.items.length, 0); return `<a href="#repday" class="card" style="display:block;margin-bottom:10px;text-decoration:none"><b>📚 리포트 ${+b.day.slice(5, 7)}/${+b.day.slice(8)} ${tot}개</b>${b.miss ? ` <span class="pill">🔁 소중한추억에 없던 것 ${b.miss}개</span>` : ""} <span class="src">· 보유·관심·공동·신호 종목·업종 리포트 링크 7일 치 → 📚 리포트 탭</span></a>`; };
+async function renderRepDay() {
+  const J = await fetch("data/rep_day.json?t=" + Date.now(), { cache: "no-store" }).then((r) => r.json()).catch(() => null), box = $("#repdayBody");
+  if (!J?.days?.length) { box.innerHTML = '<div class="empty">아직 모은 리포트가 없어요 (PC 가 매시간 07~01시에 모아요)</div>'; return; }
+  const t0 = J.days[0].groups.reduce((s, g) => s + g.items.length, 0);  // 주말처럼 첫날이 10개 안 되면 그 앞 날도 펼침
+  box.innerHTML = J.days.map((b, i) => repDayHTML(b, i === 0 || (i === 1 && t0 < 10))).join("")
+    + `<details class="fvt" style="margin-top:6px"><summary class="chart-title" style="cursor:pointer">ⓘ 어디서 모으나 · 어떻게 고르나 (눌러서 보기)</summary><ul class="irl" style="font-size:13px">
+      <li><b>모으는 곳</b>: 소중한추억(DOC_POOL) · 리포트 갤러리 · 영리한타이거 · 에테르 · 한경 에픽 · 내 채널(리폿 현모·인뎁스 리폿·언젠간 현인) · 한경 컨센서스 — 글뿐 아니라 <b>PDF 파일 이름</b>도 읽어요 (12/17 '모멘텀 갈증 해소의 뉴스들'처럼 파일만 올라온 리포트)</li>
+      <li><b>같은 리포트</b> = 증권사가 같고 제목이 12글자 넘게 겹침 (앞뒤 3일) → 한 줄 + 올라온 곳 모두 · <b>🔁 소중한추억엔 없음</b> = 앞뒤 3일 소중한추억 글에 없던 것을 다른 채널에서 잡은 것</li>
+      <li><b>📡 신호 뜬 종목</b> = 📶 이평·차트 모양 신호 5일 안 (내 종목 + 업종 시총판 종목) · 🧲 눌림·200일선 재도전 7일 안 · 📈📉 주간 이익 추정 ±30%·흑자/적자 전환 · 📢 중요 공시 3일 안 — 지금 ${n(J.nsig || 0)}곳</li>
+      <li><b>업종 리포트</b> = 글에 내 종목 이름이 나오거나, 제목·업종 칸에 내 종목 업종 낱말(반도체·화장품·조선…)이 있음 · 🔬 인뎁스 = 전망·밸류체인·톺아보기 등 제목 · PDF 3MB 넘음 · 🆕 이닛 = 신규·커버리지 개시</li>
+      <li>뺀 것: 주간·일간 모음 · 시장 전체(채권·환율·시황·수급·외국인 = 심리매크로 몫) · 증권사가 자기 회사를 쓴 것 · AI 자동 사업보고서 요약 · ${esc(J.updated_at)} 모음</li></ul></details>`;
 }
 // 사용자 11/13 "상세 화면이 아니라 오늘 있었던 일 그대로 · 실적발표면 내용 모두" → 실적은 🧾 실적 탭 카드 그대로, 리포트는 리포트 탭 줄 그대로 펼쳐서
 const feedOpen = (h) => h.replace(/<details class="(fvt|rpd)"/g, '<details open class="$1"');
@@ -5155,7 +5176,7 @@ async function renderFeed() {
     return `<details class="fvt"${i < 2 ? " open" : ""}><summary class="chart-title" style="margin-top:12px"><b>${dl(d)}</b> <span class="src">${data.length}개${data.length ? ` (${cnt(data)})` : ""}${site.length ? ` · 🛠 반영 ${site.length}` : ""}</span></summary>
       <div class="card">${grp || '<div class="note">데이터 변화 없음</div>'}${site.length ? `<details class="fvt"><summary class="chart-title">🛠 사이트에 반영한 것 ${site.length}개 <span class="src">전달받은 글 반영 · 화면·계산 고침 · 자동 정리 기록 (Claude)</span></summary>${site.map((x) => feedRow(x)).join("")}</details>` : ""}</div></details>`;
   };
-  $("#feedBody").innerHTML = head + (FEED_NEWS || RD?.day < kstDay(2) ? "" : repDayHTML(RD)) + [...new Set(it.map((x) => x.d))].map(day).join("")
+  $("#feedBody").innerHTML = head + (FEED_NEWS || !RD?.days?.length ? "" : rdLink(RD)) + [...new Set(it.map((x) => x.d))].map(day).join("")
     + `<div class="note src" style="margin-top:10px">자동 갱신 ${esc(F.updated_at || "")} (하루 여러 번) · 🧾 실적 = 잠정실적 숫자·IR 요약·컨콜 정리 · 📑 리포트 = 한경 목표가 · 🌏 증권사 요약 = 리포트 탭 한 장 요약 · 📢 공시 = 중요 공시 · 📦 수출 = 채널 1~10일 잠정·관세청 확정 · 📈 추정치 = 1주 3% 넘게 바뀐 이익 추정 · 🤖 자동 정리 = PC 예약 작업이 스스로 정리 · 사고팔라는 신호가 아님</div>`;
 }
 /* ---------- 🌐 전체 탭 (사용자 11/20 "보유·관심·공동 모든 종목을 표로 — 무엇이 가장 저평가되고 성장률이 높은지 + 신호 탭·변화 중 가장 중요한 것만 매일")
@@ -7350,7 +7371,7 @@ function showView() {
   NEWS_CODE = nc ? nc[1] : "";
   REP_CODE = rc ? rc[1] : "";
   // 처음 열면 🧾 실적 보유 탭 (사용자 11/5) — 🇰🇷 보유는 #kr · 🧾 실적 관심은 #earnw (11/8, 같은 화면을 관심 종목으로)
-  const view = { "": "feed", "#": "feed", "#scenario": "scenario", "#kr": "main", "#pbr": "pbr", "#signal": "pbr", "#watch": "watch", "#uswatch": "uswatch", "#joint": "joint", "#market": "market", "#us": "us", "#krus": "krus", "#earn": "earn", "#earnw": "earnw", "#earnj": "earnj", "#score": "score", "#news": "news", "#reports": "reports", "#industry": "industry", "#chart": "chart", "#compare": "compare", "#policy": "policy", "#pattern": "pattern", "#concept": "concept", "#check": "check", "#track": "track", "#exports": "exports", "#feed": "feed", "#all": "all", "#draw": "draw", "#fv": "fv", "#masig": "pbr" }[nc ? "#news" : rc ? "#reports" : dc ? "#draw" : location.hash] || "main";
+  const view = { "": "feed", "#": "feed", "#scenario": "scenario", "#kr": "main", "#pbr": "pbr", "#signal": "pbr", "#watch": "watch", "#uswatch": "uswatch", "#joint": "joint", "#market": "market", "#us": "us", "#krus": "krus", "#earn": "earn", "#earnw": "earnw", "#earnj": "earnj", "#score": "score", "#news": "news", "#reports": "reports", "#industry": "industry", "#chart": "chart", "#compare": "compare", "#policy": "policy", "#pattern": "pattern", "#concept": "concept", "#check": "check", "#track": "track", "#exports": "exports", "#feed": "feed", "#repday": "repday", "#all": "all", "#draw": "draw", "#fv": "fv", "#masig": "pbr" }[nc ? "#news" : rc ? "#reports" : dc ? "#draw" : location.hash] || "main";
   $("#drawView").hidden = view !== "draw";
   if (view === "draw") dwOpen(dc[1], !!dc[2]);
   $("#fvView").hidden = view !== "fv";  // 📊 핀비즈식 차트 (fv.js, 내 차트와 따로)
@@ -7383,6 +7404,8 @@ function showView() {
   if (view === "policy") renderPolicy();
   $("#exportsView").hidden = view !== "exports";
   if (view === "exports") renderExports();
+  $("#repdayView").hidden = view !== "repday";
+  if (view === "repday") renderRepDay();  // 📚 리포트 (📰 오늘 묶음, 12/20)
   $("#feedView").hidden = view !== "feed";
   if (view === "feed") renderFeed();
   $("#allView").hidden = view !== "all";
@@ -10125,7 +10148,7 @@ async function cat6HTML() {
   const days = [...new Set(nx.map((a) => a.s))], nNew = CM.filter(isNew).length + on.filter(isNew).length;
   // ✅ 막 끝난 일정 14일 (사용자 12/10 "일정이 끝나면 끝났다고 음영 처리해 주고 알림·언급") ← timeline.json done (feed.py done_rows) · 결과 = PC 매일 점검이 timeline.yaml res 에 적은 한 줄
   const D = (TL.done || []).filter((a) => a.d < td).sort((a, b) => tier(a) - tier(b) || b.d.localeCompare(a.d));
-  const doneH = D.length ? `<details class="fvt" open style="margin-top:8px;padding:2px 10px 4px;border-radius:10px;background:color-mix(in srgb, var(--border) 40%, transparent)"><summary class="chart-title"><b>✅ 막 끝난 일정 ${D.length}개</b> <span class="src">지난 14일 · 회색 = 끝남 · 결과는 PC 매일 점검(17시)이 기사·공시로 찾아 적어요</span></summary><ul class="irl">${D.map((a) => `<li style="margin:6px 0"><span style="opacity:.6">✅ <b>끝남 · ${Math.round((Date.parse(td) - Date.parse(a.d)) / 864e5)}일 전</b> ${gp(a)} ${nm(a)} ${esc(a.dl || ymd(a.d))} ${esc(a.t)}</span><div style="margin-left:1.4em">${a.res ? `→ 결과: <b>${esc(a.res)}</b>` : `<span class="src">결과 확인 중</span>`}${a.u ? ` · <a class="src" href="${esc(a.u)}" target="_blank" rel="noopener">원문</a>` : ""}</div>${react(a)}</li>`).join("")}</ul></details>` : "";
+  const doneH = D.length ? `<details class="fvt" style="margin-top:8px;padding:2px 10px 4px;border-radius:10px;background:color-mix(in srgb, var(--border) 40%, transparent)"><summary class="chart-title"><b>✅ 막 끝난 일정 ${D.length}개</b> <span class="src">지난 14일 · 회색 = 끝남 · 결과는 PC 매일 점검(17시)이 기사·공시로 찾아 적어요</span></summary><ul class="irl">${D.map((a) => `<li style="margin:6px 0"><span style="opacity:.6">✅ <b>끝남 · ${Math.round((Date.parse(td) - Date.parse(a.d)) / 864e5)}일 전</b> ${gp(a)} ${nm(a)} ${esc(a.dl || ymd(a.d))} ${esc(a.t)}</span><div style="margin-left:1.4em">${a.res ? `→ 결과: <b>${esc(a.res)}</b>` : `<span class="src">결과 확인 중</span>`}${a.u ? ` · <a class="src" href="${esc(a.u)}" target="_blank" rel="noopener">원문</a>` : ""}</div>${react(a)}</li>`).join("")}</ul></details>` : "";
   return `<div class="card" style="margin-bottom:10px${ONK.size ? ";border:2px solid #e0a800" : ""}"><div class="chart-title"><b>⏰ 일정 — 앞으로 1년</b> <span class="src">💼 보유 → 🏭 보유 산업 → ⭐ 관심 → 🏭 관심 산업 → 🤝 공동 → 🌐 그 외 순서 · 묶음마다 중요한 것(보유 ★★ 넘게 · 나머지 ★★★) 6개 먼저, 나머지는 접음 · 묶음 안은 <b>별 많은 것 → 가까운 날짜</b> · 같은 일은 한 줄로 · ${ONK.size ? `📣 이번 주 6개월 앞 알림 ${ONK.size}개 (줄에 꼬리표)` : "이번 주 6개월 앞 알림 없음"}${nx.length ? ` · 다음 알림 = ${ymd(nx[0].s)}` : ""}${D.length ? ` · ✅ 막 끝남 ${D.length}개` : ""}</span></div>
     ${nNew ? `<div style="margin:6px 0;padding:6px 10px;border-radius:8px${NEWBG}"><b>🆕 ${prevV ? `지난번(${ymd(prevV)}) 이 탭을 본 뒤` : "최근 7일"} 새로 들어온 일정 ${nNew}개</b> <span class="src">아래 목록에서 노란 칸·빨간 🆕 꼬리표 · 다음에 열면 그때부터 들어온 것만 🆕</span></div>` : `<div class="src" style="margin:6px 0">🆕 ${prevV ? `지난번(${ymd(prevV)}) 본 뒤` : "최근 7일"} 새로 들어온 일정 없음</div>`}
     ${calA[0]}${calA[1]}
