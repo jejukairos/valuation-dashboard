@@ -1087,6 +1087,7 @@ def main():
                 det["card"]["us_tpl"]["street"]["seen"] = sorted(old_ids | {p["id"] for p in posts})[-200:]
             elif posts:
                 det["card"]["us_tpl"]["street"]["seen"] = [p["id"] for p in posts]
+            det["card"]["fl"] = flows.brief(det.get("flow"), det.get("market_cap"))  # 🏚 기관 빈집 (신호 탭, 12/21)
             write_json(DATA / "stocks" / f"{code}.json", det)
             cards.append(det["card"])
             REPORT.success(f"{h['name']} 종목 계산")

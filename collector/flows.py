@@ -44,6 +44,20 @@ def daily(df):
     return df, {"cols": DAY_COLS, "rows": rows}
 
 
+def brief(fl, cap):
+    """🏚 기관 빈집 (사용자 12/21 "기관 빈집을 어떻게 알지 — 신호 쪽에"): 1년·60일·20일 누적 순매수 ÷ 지금 시총 (%) → 카드 fl
+    i·f·p·pen = 1년 기관·외국인·개인·연기금 · i60·i20·f20 = 최근 60·20일."""
+    D = (fl or {}).get("day")
+    if not D or not D.get("rows") or not cap:
+        return None
+    ix = {c: i + 1 for i, c in enumerate(D["cols"])}
+
+    def p(cs, n=None):  # 표 값 = 백만원
+        return rnd(sum(r[ix[c]] for r in D["rows"][:n] for c in cs) * 1e6 / cap * 100, 2)
+    return {"i": p(["기관합계"]), "f": p(["외국인", "기타외국인"]), "p": p(["개인"]), "pen": p(["연기금"]),
+            "i60": p(["기관합계"], 60), "i20": p(["기관합계"], 20), "f20": p(["외국인", "기타외국인"], 20), "n": len(D["rows"])}
+
+
 def collect(code, close):
     from pykrx import stock
     end = now_kst()
@@ -81,4 +95,7 @@ if __name__ == "__main__":  # 자체 점검: 싼 구간에서 외국인, 비싼 
     full, day = daily(det)
     assert full["기관합계"].tolist() == [7e9, 14e9] and full["외국인합계"].tolist() == [2e9, 4e9]
     assert day["rows"][0][0] == "26-01-02" and day["rows"][0][1] == 3457 and day["rows"][1][3] == 7000, day["rows"]  # 최신이 위, 백만원
+    b = brief({"day": day}, 1e12)  # 기관 7,000 + 14,000 백만원 = 210억 ÷ 시총 1조 = 2.1% · 최근 1일 = 14,000 백만원
+    assert b["i"] == 2.1 and b["f"] == 0.6 and brief(None, 1e12) is None, b
+    assert brief({"day": {"cols": day["cols"], "rows": day["rows"][:1]}}, 1e12)["i20"] == 1.4
     print("ok", g)

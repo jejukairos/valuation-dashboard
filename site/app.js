@@ -6662,7 +6662,30 @@ async function quietHTML() {
     <div class="kidbox" style="margin:4px 0;font-size:13px">🐣 리처드 번스타인 『소음과 투자』: 다들 무섭다고 떠들 때보다, <b>아무도 말하지 않을 때</b>가 기회일 수 있어요. 인기 종목은 알려진 정보가 이미 주가에 들어가 있거든요. 리포트가 끊긴 종목은 값이 내릴 만큼 내린 뒤, 리포트가 다시 나오기 시작할 때(🆕) 그게 주가에 반영되는 흐름을 보려는 칸이에요.</div>
     ${S.length ? `<div class="tbl-wrap"><table class="compact" style="width:100%">${th}<tbody>${S.map(tr).join("")}</tbody></table></div>` : `<div class="note">지금 ⭐ 종목 없음</div>`}
     <details class="fvt"><summary class="chart-title">전체 순위 (${rows.length}곳 · 마지막 리포트가 오래된 순 · 우리 한국 종목 리포트 가운데값 ${md ?? "-"}개)</summary><div class="tbl-wrap"><table class="compact" style="width:100%">${th}<tbody>${rows.map(tr).join("")}</tbody></table></div></details>
-    <div class="note src">⭐⭐ = 6개월 리포트 0개 (미국은 애널리스트 5명 이하) · ⭐ = 3개 이하 또는 마지막 리포트가 90일 넘음 (미국 10명 이하) · 🆕 = ⭐ 종목에 7일 안 새 리포트 · 한국 = 한경 컨센서스 공개 기업 리포트 (모든 증권사 리포트가 다 올라오진 않아 실제보다 적게 셈) · 우선주는 보통주와 같아서 뺌 · 관심 밖 = 살펴볼 후보이지 사고팔 판단이 아니에요</div></div>`;
+    <div class="note src">⭐⭐ = 6개월 리포트 0개 (미국은 애널리스트 5명 이하) · ⭐ = 3개 이하 또는 마지막 리포트가 90일 넘음 (미국 10명 이하) · 🆕 = ⭐ 종목에 7일 안 새 리포트 · 한국 = 한경 컨센서스 공개 기업 리포트 (모든 증권사 리포트가 다 올라오진 않아 실제보다 적게 셈) · 우선주는 보통주와 같아서 뺌 · 관심 밖 = 살펴볼 후보이지 사고팔 판단이 아니에요</div></div>${emptyHTML(cnt)}`;
+}
+// 🏚 기관 빈집 (사용자 12/21 "보안 섹터도 테마로만 본 사람은 수익을 놓침 — 구조적 성장·기관 빈집·과소평가 · 기관 빈집은 어떻게 알지? 신호 쪽에")
+//   기관 보유 비중은 공개가 안 돼서 대신: KRX 투자자별 1년 순매수 ÷ 지금 시총 (c.fl ← collector/flows.py brief) + 최근 20·60일 + 리포트 수
+const EH_K = [["🚪 다시 들어오는 중", "빈집인데 최근 20일 기관 순매수가 시총의 0.5%+ 또는 60일 1%+"], ["🏚 기관 빈집", "1년 동안 기관이 시총의 2% 넘게 팔고 나감"],
+  ["👤 개인만 남음", "기관·외국인 둘 다 팔고 개인이 시총의 3% 넘게 받음"], ["🏠 기관이 이미 많이 삼", "1년 기관 순매수가 시총의 8%+ — 빈집의 반대 (기관이 팔면 물량)"]];
+function emptyHTML(cnt) {
+  const rows = DASH.stocks.filter((c) => c.fl?.n >= 120 && !PREF_COMMON[c.code]).map((c) => {
+    const f = c.fl, em = f.i <= -2, solo = f.i < 0 && f.f < 0 && f.p >= 3, on = [(em || solo) && (f.i20 >= 0.5 || f.i60 >= 1), em, solo, f.i >= 8];
+    return { c, f, on, hot: on[0] || em || solo };
+  }).sort((a, b) => b.on[0] - a.on[0] || b.hot - a.hot || a.f.i + a.f.f - (b.f.i + b.f.f));
+  if (!rows.length) return "";
+  const pc = (v) => `<span class="${kcol(v)}">${sg(v, 1)}</span>`;
+  const tr = (r) => `<tr${r.on[0] ? ' style="background:var(--warn-bg)"' : ""}><td>${esc(r.c.group || "")}</td><td style="text-align:left;white-space:nowrap"><a href="#stock/${esc(r.c.code)}">${esc(r.c.name)}</a>${r.c.market_cap < 1e12 ? ' <span class="src">⚠1조↓</span>' : ""}</td>
+    <td><b>${pc(r.f.i)}</b></td><td>${pc(r.f.f)}</td><td>${pc(r.f.p)}</td><td>${pc(r.f.pen)}</td><td>${pc(r.f.i60)}</td><td>${pc(r.f.i20)}</td><td>${cnt[r.c.code] || 0}개</td>
+    <td style="text-align:left;white-space:nowrap">${EH_K.filter((_, j) => r.on[j]).map(([t]) => t).join(" · ")}</td></tr>`;
+  const th = `<thead><tr><th>묶음</th><th style="text-align:left">종목</th><th>기관<br><span class="src">1년</span></th><th>외국인<br><span class="src">1년</span></th><th>개인<br><span class="src">1년</span></th><th>연기금<br><span class="src">1년</span></th><th>기관<br><span class="src">60일</span></th><th>기관<br><span class="src">20일</span></th><th>리포트<br><span class="src">6개월</span></th><th style="text-align:left">표시</th></tr></thead>`;
+  const H = rows.filter((r) => r.hot), nIn = rows.filter((r) => r.on[0]).length;
+  return `<div class="card" style="margin-bottom:10px"><div class="chart-title"><b>🏚 기관 빈집 — 기관이 비워 둔 내 종목</b> <span class="src">한국 ${H.length}곳 · 🚪 다시 들어오는 중 ${nIn}곳 · 숫자 = 순매수 ÷ 지금 시총 (%)</span></div>
+    <div class="kidbox" style="margin:4px 0;font-size:13px">🐣 <b>기관 빈집</b> = 기관이 거의 안 갖고 있는 종목이에요. 이런 종목이 '테마'가 아니라 <b>구조적 성장</b>으로 인정받으면 기관이 뒤늦게 <b>사야만</b> 해서, 살 사람이 계속 붙어요. 반대로 기관이 이미 꽉 채운 집(🏠)은 더 살 사람이 적고, 팔 때 물량이 나와요.<br>
+    기관이 얼마나 갖고 있는지는 공개되지 않아서 세 가지로 대신 봐요. ① 1년 동안 기관이 판 양 (시총 대비) ② 리포트 수 (적으면 관심 밖) ③ 최근 20·60일에 다시 사기 시작했나 (🚪). 1년 동안 비워 둔 집에 기관이 다시 들어오기 시작하는 때(🚪 노란 줄)가 가장 볼 만한 자리예요.</div>
+    ${H.length ? `<div class="tbl-wrap"><table class="compact" style="width:100%">${th}<tbody>${H.map(tr).join("")}</tbody></table></div>` : `<div class="note">지금 빈집 종목 없음</div>`}
+    <details class="fvt"><summary class="chart-title">전체 ${rows.length}곳 (빈집 → 꽉 찬 집 순)</summary><div class="tbl-wrap"><table class="compact" style="width:100%">${th}<tbody>${rows.map(tr).join("")}</tbody></table></div></details>
+    <div class="note src">${EH_K.map(([t, w]) => `${t} = ${w}`).join(" · ")} · 출처: KRX 투자자별 거래실적 (순매수 거래대금, 일별 1년 · 매일 갱신) · ⚠ 보유 비중이 아니라 1년 동안의 흐름이에요 — 1년 전부터 이미 비어 있던 집은 '빈집'으로 안 잡힐 수 있어요 · 미국 종목은 일별 기관 매매 자료가 없어 빠져요 · 살펴볼 후보이지 사고팔 판단이 아니에요</div></div>`;
 }
 /* ---------- PBR 계산기 (📡 신호 탭 아래쪽) ---------- */
 let PBR = null;
