@@ -71,11 +71,11 @@ async def fetch(cut):
 
 fk = lambda f: re.sub(r"\s", "", (f or "").replace("한투", "한국"))[:2].upper()  # noqa: E731 - 증권사 앞 두 글자 (rep_digest.fk · app.js fKey 와 같음)
 nk = lambda t: re.sub(r"[^0-9A-Za-z가-힣]", "", t or "")[:24]  # noqa: E731 - 같은 리포트 찾기용 제목 열쇠
-INIT = re.compile(r"신규|개시|이닛|Initiat|커버리지\s*시작", re.I)
+INIT = re.compile(r"\[신규\]|\(신규\)|신규\s*(?:커버리지|편입|분석|Coverage)|(?:커버리지|분석)\s*(?:개시|시작)|이닛|Initiat", re.I)  # '신규 연체'·'신규 원전'은 아님
 DEEP = re.compile(r"인뎁스|심층|Deep\s*Dive|In-?depth|Outlook|백서|대해부|총정리|톺아보기|밸류체인|(?:20)?\d{2}년\s*[가-힣A-Za-z·]{0,12}\s*(?:섹터|업종|산업)?\s*(?:전망|투자전략)", re.I)
-NOT_REP = re.compile(r"Weekly|위클리|Daily|데일리|모닝|Morning|주간|월간|Monthly|시황|ETF Issue|Brief|Theme Rotation|일간|Monitor|코멘트|at a glance|Letter|레터|Overnight|오버나잇|AI가 묻고 답하다|AI 기업|사업보고서|IR 리포트|IR 릴리즈|인베스터 리포트", re.I)
-MACRO = re.compile(r"채권|환율|원/달러|달러/원|FX|크레딧|금리|시황|글로벌 주식|포트폴리오|자산배분|매크로|경제|KOSPI|코스피|퀀트|퀀틴전시|화수분|산타|증시|주식전략|국내 주식|외국인|순매도|순매수|수급|마켓 브리핑|ETF|시장 동향|펀드|Fund Flow")  # 시장 전체 = 심리매크로 세션 몫
-IND_W = re.compile(r"/|업종|산업|전기전자|반도체|화장품|음식료|유통|건설|은행|증권|보험|자동차|조선|철강|화학|정유|통신|인터넷|게임|미디어|엔터|제약|바이오|헬스케어|운송|해운|항공|유틸리티|전력|기계|방산|2차전지|배터리|디스플레이|IT|소프트웨어|섬유|의류|레저|교육|금융|글로벌|해외|전략|플랫폼|에너지|소재")
+NOT_REP = re.compile(r"이번 주|금주|Weekly|위클리|Daily|데일리|모닝|Morning|주간|월간|Monthly|시황|ETF Issue|Brief|Theme Rotation|일간|Monitor|코멘트|at a glance|Letter|레터|Overnight|오버나잇|AI가 묻고 답하다|AI 기업|사업보고서|IR 리포트|IR 릴리즈|인베스터 리포트|IR Material|IR Book|IR 자료", re.I)
+MACRO = re.compile(r"채권|환율|원/달러|달러/원|FX|크레딧|금리|시황|글로벌 주식|포트폴리오|자산배분|매크로|경제|KOSPI|코스피|퀀트|퀀틴전시|화수분|산타|증시|주식전략|국내 주식|외국인|순매도|순매수|수급|마켓 브리핑|ETF|시장 동향|시장 분석|시장 전망|펀드|Fund Flow")  # 시장 전체 = 심리매크로 세션 몫
+IND_W = re.compile(r"/|업종|산업|전기전자|반도체|화장품|음식료|유통|건설|은행|증권|보험|자동차|조선|철강|화학|정유|통신|인터넷|게임|미디어|엔터|제약|바이오|헬스케어|운송|해운|항공|유틸리티|전력|기계|방산|2차전지|배터리|디스플레이|IT|소프트웨어|섬유|의류|레저|교육|금융|글로벌|해외|전략|플랫폼|에너지|소재|원자재")
 FIRMS = r"IBK|KB|NH|DB|LS|iM|SK|BNK|DS|유안타|교보|키움|대신|신한|하나|삼성|미래에셋|한화|다올|유진|상상인|한양|부국|케이프|흥국|메리츠|현대차|신영|토스|한국|하이|이베스트|카카오페이|우리|리딩|코리아에셋"
 FIRM = re.compile(rf"(?:{FIRMS})(?:투자)?(?:증권|금융투자|투자|대우|자산운용|리서치센터?)?|[가-힣A-Za-z]+(?:증권|금융투자)", re.I)  # fullmatch 로만 씀
 CURATED = lambda ch: ch not in ("DOC_POOL", "aethersemiconductor", "ked_epic_ai")  # noqa: E731 - 사람이 골라 올리는 리포트 방 (갤러리·현인·리폿·영타이거) — 내 종목과 못 맞춰도 '채널에 올라온 그 외'로 남김
@@ -241,7 +241,7 @@ def build_day(posts, day, C):
             co = next((s for s in sg if s in names), None) or (sg[0] if x["ch"].startswith("c/") and len(sg) == 1 and re.fullmatch(r"[가-힣A-Za-z0-9&]{2,15}", sg[0]) else None)
             if co:
                 r["co"], r["t"] = co, " ".join(s for s in sg if s != co) or co
-        if r.get("co") and r["co"] not in names and IND_W.search(r["co"]):  # 소중한추억 '[전기전자 / …]' = 업종 리포트
+        if r.get("co") and r["co"] not in names and (IND_W.match(r["co"]) or re.search(r"및|/", r["co"]) or re.match(r"(한국|중국|미국|일본|유럽|국내|해외|글로벌)\s", r["co"])):  # '지엔원에너지' = 회사 (업종 말로 시작하거나 여러 말일 때만 업종)  # 소중한추억 '[전기전자 / …]' = 업종 리포트
             r["ind"], r["co"] = r["co"], None
         y = same(r)
         if not y:
@@ -282,7 +282,8 @@ def build_day(posts, day, C):
     dp = "DOC_POOL" in chs
     for y in reps:
         t, co, fn = y.get("t", ""), y.get("co"), y.get("fn", "")
-        tags = (["이닛"] if INIT.search(" ".join([t, y.get("rating", ""), fn])) else []) + (["인뎁스"] if DEEP.search(t + " " + fn) or y["mb"] >= 3 else [])
+        # 인뎁스 = 산업 리포트만 (회사 리포트는 커도 아님 · 사용자 12/21 "산업 리포트 10쪽+") — shortcut: 쪽수 대신 제목 말·3MB+, PDF 쪽수 세기는 허락 대기
+        tags = (["이닛"] if INIT.search(" ".join([t, y.get("rating", ""), fn])) else []) + (["인뎁스"] if not co and (DEEP.search(t + " " + fn) or y["mb"] >= 3) else [])
         if NOT_REP.search(t) and "인뎁스" not in fn:
             continue  # 주간·일간 모음은 리포트로 안 셈
         if (co and fk(co) == fk(y.get("firm"))) or (MACRO.search(" ".join([co or "", y.get("ind") or "", t])) and co not in my and co not in sig):
