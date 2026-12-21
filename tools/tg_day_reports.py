@@ -31,6 +31,7 @@ rn = lambda s: re.sub(r"[^0-9A-Za-z가-힣]", "", s or "")  # noqa: E731 - 방 �
 RAW = ROOT / "transcripts" / "rep_day_raw.json"
 HK_PDF = "https://consensus.hankyung.com/analysis/downpdf?report_idx="
 KEEP_DAYS = 8  # 받아 둔 글은 8일 치를 쌓아 둠 (📚 리포트 탭 = 최근 7일) — 매시간 30시간 치만 새로 받아 합침
+UNI_DAYS = 60  # 🎓 대학 동아리는 한 달에 몇 번만 올려서 (12/21 YIG 마지막 12/11 · KUVIC 11/15) 60일 치를 따로 모음
 KST = timezone(timedelta(hours=9))
 
 
@@ -69,11 +70,11 @@ async def fetch(cut, known=None):
         for k in NAMED.keys() - seen:
             print(f"  '{k}': 이 이름의 방을 못 찾음 — 정확한 방 이름이나 주소 필요")
         for ent, key, lab in srcs:
-            n = 0
+            n, cc = 0, min(cut, datetime.now(timezone.utc) - timedelta(days=UNI_DAYS)) if key in UNI else cut
             try:
                 title = getattr(await client.get_entity(ent), "title", key) if isinstance(ent, str) else getattr(ent, "title", key)
-                async for m in client.iter_messages(ent, limit=max(3000, int((datetime.now(timezone.utc) - cut).total_seconds() / 90))):
-                    if m.date < cut:
+                async for m in client.iter_messages(ent, limit=max(3000, int((datetime.now(timezone.utc) - cc).total_seconds() / 90))):
+                    if m.date < cc:
                         break
                     if not (m.message or m.file):
                         continue
@@ -307,7 +308,7 @@ def build_day(posts, day, C):
         else:
             t = re.sub(r"^[^(]*\(\w{6}\)\s*", "", t)
             reps.append({"co": co, "t": t, "nt": rn(t), "firm": firm, "tp": int(tp) if tp else None, "tp_prev": int(tpp) if tpp else None, "rating": rating or "", "d": day, "u": u,
-                         "pdf": 1 if "downpdf" in (u or "") else 0, "srcs": ["한경"], "mb": 0, "fn": "", "body": "", "cur": False})
+                         "pdf": 1 if "downpdf" in (u or "") else 0, "srcs": ["한경"], "mb": 0, "pg": 0, "fn": "", "body": "", "cur": False})
         chs["한경"] = chs.get("한경", 0) + 1
     G = {g: [] for g in ("보유", "보유 산업", "관심", "관심 산업", "공동", "공동 산업", "신호", "신호 산업", "그 외", "채널")}
     gi = ["보유", "관심", "공동"].index
@@ -352,7 +353,10 @@ def build_day(posts, day, C):
 def build(raw, days=7):
     """받아 둔 글 → 최근 7일 (글이 있는 날) 하루씩 묶음 — 📚 리포트 탭 (사용자 12/20)."""
     C = ctx()
-    B = [build_day([x for x in raw if x["dt"][:10] == d], d, C) for d in sorted({x["dt"][:10] for x in raw})]  # 옛날 → 최근
+    B = [build_day([x for x in raw if x["dt"][:10] == d], d, C) for d in sorted({x["dt"][:10] for x in raw if x["ch"] not in UNI})]  # 옛날 → 최근 (대학 글만 있는 옛날은 아래 uni 칸에)
+    # 대학 동아리 글 = PDF 또는 '보고서 원문' 링크 (YIG·KUVIC 는 보통 자기 누리집 링크만 올림 → 쪽수는 못 셈) · 제목 = 링크 뺀 앞 두 줄
+    uni = [{"d": x["dt"], "ch": x["ch"], "t": " · ".join([l.strip() for l in x["text"].split("\n") if l.strip() and not re.search(r"http|원문", l)][:2]) or re.sub(r"\.pdf$", "", x.get("fn") or "", flags=re.I),
+            "u": f"https://t.me/{x['ch']}/{x['id']}", "pg": x.get("pg") or 0, "pdf": x.get("pdf") or 0} for x in reversed(raw) if x["ch"] in UNI and (x.get("pdf") or "원문" in x["text"])]
     near = lambda a, b: abs((datetime.fromisoformat(a) - datetime.fromisoformat(b)).days) <= 3  # noqa: E731
     like = lambda a, b: (min(len(a), len(b)) >= 6 and (a in b or b in a)) or SequenceMatcher(None, a, b, autojunk=False).find_longest_match(0, len(a), 0, len(b)).size >= 12  # noqa: E731
     seen = []  # 12/20 갤러리가 소중한추억보다 하루 늦게 올린 리포트 = 같은 것 → 앞날 줄에 출처만 붙이고 뒷날 줄은 뺌
@@ -376,7 +380,7 @@ def build(raw, days=7):
                 del z["miss"]
         b["miss"] = sum(z.get("miss", 0) for g in b["groups"] for z in g["items"])
     out = [{k: v for k, v in b.items() if k != "_dp"} for b in reversed(B) if b["groups"]][:days]
-    return {"updated_at": now_kst().strftime("%Y-%m-%d %H:%M"), "days": out, "nsig": len(C["sig"])}
+    return {"updated_at": now_kst().strftime("%Y-%m-%d %H:%M"), "days": out, "nsig": len(C["sig"]), "uni": uni}
 
 
 def summary(J):
@@ -403,8 +407,8 @@ def main():
             import time
             time.sleep(60)
     RAW.parent.mkdir(parents=True, exist_ok=True)
-    cut = (now_kst() - timedelta(days=KEEP_DAYS)).strftime("%Y-%m-%d")
-    raw = sorted({(x["ch"], x["id"]): x for x in old + raw if x["dt"][:10] >= cut}.values(), key=lambda x: x["dt"])  # 지난번 받은 글 + 새 글 (같은 글은 새것)
+    cut, ucut = ((now_kst() - timedelta(days=k)).strftime("%Y-%m-%d") for k in (KEEP_DAYS, UNI_DAYS))
+    raw = sorted({(x["ch"], x["id"]): x for x in old + raw if x["dt"][:10] >= (ucut if x["ch"] in UNI else cut)}.values(), key=lambda x: x["dt"])  # 지난번 받은 글 + 새 글 (같은 글은 새것)
     RAW.write_text(json.dumps(raw, ensure_ascii=False), encoding="utf-8")
     print(f"■ 글 {len(raw)}개 → {RAW.name}")
     J = build(raw)

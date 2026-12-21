@@ -5041,7 +5041,9 @@ async function renderRepDay() {
   const J = await fetch("data/rep_day.json?t=" + Date.now(), { cache: "no-store" }).then((r) => r.json()).catch(() => null), box = $("#repdayBody");
   if (!J?.days?.length) { box.innerHTML = '<div class="empty">아직 모은 리포트가 없어요 (PC 가 매시간 07~01시에 모아요)</div>'; return; }
   const t0 = J.days[0].groups.reduce((s, g) => s + g.items.length, 0);  // 주말처럼 첫날이 10개 안 되면 그 앞 날도 펼침
-  box.innerHTML = J.days.map((b, i) => repDayHTML(b, i === 0 || (i === 1 && t0 < 10))).join("")
+  const U = J.uni || [], my = (t) => (DASH?.stocks || []).filter((s) => s.name.length > 1 && t.includes(s.name));  // 🎓 대학 동아리는 드물게 올려서 60일 치 따로 (12/21)
+  box.innerHTML = (U.length ? `<details class="card" style="margin-bottom:10px"><summary class="chart-title" style="cursor:pointer"><b>🎓 대학 동아리 리포트 60일 ${U.length}개</b> <span class="src">YIG(연세대)·KUVIC(고려대) · 최근 ${esc(U[0].d.slice(5, 10))} · 보통 15쪽+ → 📖</span></summary><ul class="irl">${U.map((x) => `<li>${my(x.t).map((s) => `${MA_G[s.group] || ""}<a href="#reports/${esc(s.code)}"><b>${esc(s.name)}</b></a> `).join("")}“${esc(x.t)}” <span class="src">· ${esc(RD_SRC[x.ch] || x.ch)} · ${esc(x.d.slice(5, 10))}${x.pg ? ` · <b>${x.pg}쪽</b>` : ""}</span> <a href="${esc(x.u)}" target="_blank" rel="noopener"><b>${x.pdf ? "📥 PDF 받기 (텔레그램)" : "📄 텔레그램 글 (보고서 원문 링크)"}</b></a></li>`).join("")}</ul></details>` : "")
+    + J.days.map((b, i) => repDayHTML(b, i === 0 || (i === 1 && t0 < 10))).join("")
     + `<details class="fvt" style="margin-top:6px"><summary class="chart-title" style="cursor:pointer">ⓘ 어디서 모으나 · 어떻게 고르나 (눌러서 보기)</summary><ul class="irl" style="font-size:13px">
       <li><b>모으는 곳</b>: 소중한추억(DOC_POOL) · 리포트 갤러리 · 영리한타이거 · 에테르 · 한경 에픽 · 내 채널(리폿 현모·인뎁스 리폿·언젠간 현인) · 🎓 대학 동아리 YIG(연세대)·KUVIC(고려대) · 한경 컨센서스 — 글뿐 아니라 <b>PDF 파일 이름</b>도 읽어요 (12/17 '모멘텀 갈증 해소의 뉴스들'처럼 파일만 올라온 리포트)</li>
       <li><b>같은 리포트</b> = 증권사가 같고 제목이 12글자 넘게 겹침 (앞뒤 3일) → 한 줄 + 올라온 곳 모두 · <b>🔁 소중한추억엔 없음</b> = 앞뒤 3일 소중한추억 글에 없던 것을 다른 채널에서 잡은 것</li>
