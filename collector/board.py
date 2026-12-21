@@ -708,6 +708,19 @@ def run_len(s):
     return k
 
 
+def turn_info(s):
+    """단계 줄 → (지금 단계 몇 주째, 그 앞 단계, 그 앞 단계 몇 주) — 🪜 1→2 '바닥 다지고 30주선 돌파' 찾기 (사용자 12/21 트레일링 매수 그림)."""
+    v = [x for x in s if x is not None]
+    if not v:
+        return 0, None, 0
+    k = run_len(v)
+    p = v[-1 - k] if k < len(v) else None
+    j = k
+    while j < len(v) and v[-1 - j] == p:
+        j += 1
+    return k, p, j - k
+
+
 def cap_index(closes, caps):
     """구성 종목 시총 가중 지수 (처음 = 100): 주마다 '지난주 시총 비중 × 이번 주 수익률'을 더해 이어 붙임.
     지난주 시총 = 지금 시총 × 지난주 종가 ÷ 지금 종가 (그 사이 주식 수는 그대로라고 봄)."""
@@ -789,7 +802,7 @@ def stage(ws, caps, names, fri):
         secs.append({**card, "n": len(cs), "p2": r_(sum(x == 2 for x in now) / len(now) * 100, 0) if now else None,
                      "p4": r_(sum(x == 4 for x in now) / len(now) * 100, 0) if now else None,
                      "wics": sorted({wics.get(c) or "" for c in cs} - {""}),
-                     "mem": [[names[c], c, S[c].iloc[-1], r_(caps[c] / 1e8, 0)] for c in mem]})
+                     "mem": [[names[c], c, S[c].iloc[-1], r_(caps[c] / 1e8, 0), *turn_info(S[c]), r_((ws[c]["Close"].iloc[-1] / ws[c]["Close"].rolling(STAGE_MA).mean().iloc[-1] - 1) * 100, 1)] for c in mem]})  # 뒤 4칸 = 몇 주째·앞 단계·앞 단계 몇 주·30주선 대비 %
     order = {2: 0, 1: 1, 3: 2, 4: 3}
     secs.sort(key=lambda s: (order.get(s["st"], 9), -(s.get("rel3m") if s.get("rel3m") is not None else -999)))
     if unk:
@@ -946,6 +959,7 @@ if __name__ == "__main__":
         assert stage_series(rise).iloc[-1] == 2 and stage_series(top).iloc[-1] == 3
         assert stage_series(-rise + 300).iloc[-1] == 4 and stage_series(-top + 300).iloc[-1] == 1
         assert stage_series(rise).iloc[:29].isna().all() and run_len([1, 2, 2, 2]) == 3
+        assert turn_info([None, 4, 4, 1, 1, 1, 2, 2]) == (2, 1, 3) and turn_info([2, 2]) == (2, None, 0) and turn_info([None]) == (0, None, 0)
         # 시총 가중 지수: 큰 종목(+10%)·작은 종목(-10%) 이 3:1 이면 한 주 +5%
         ci = cap_index({"a": pd.Series([100.0, 110.0], index=wi[:2]), "b": pd.Series([100.0, 90.0], index=wi[:2])}, {"a": 330.0, "b": 90.0})
         assert abs(ci.iloc[-1] - 105) < 1e-6, ci
