@@ -642,6 +642,7 @@ function stockCard(c) {
     ${somongHTML(c)}
     ${somongHTMLcard(c)}
     ${priceBox(c, 6, "span")}
+    ${kfBox(c)}
     ${bandPosHTML(c, pos)}
     ${mine}
     <div class="pills">${pills.join("")}</div>
@@ -4632,13 +4633,28 @@ function syExpHTML() {
       <li>🔎 비중 선 = 이 값 ÷ 우리 관세청 라면 전체 (HS 1902.30.1010) — 한화 그림 비중과 24개월 모두 ±0.3%p 안 ✅</li></ul></details>
     <div class="note src">출처: <a href="${esc(u)}" target="_blank" rel="noopener">${esc(src)}</a> · 새 달 글은 한화 채널에서 자동으로 읽어요 (매달 중순 확정치 뒤) · 그 전 달은 그림에서 읽은 값 ±1 · 사고팔 판단이 아니라 숫자 확인용</div></div>`;
 }
+function expwBody(code) {  // 상세 📦 칸 + 보유·관심 카드 🔑 칸이 같이 씀 · 확정치보다 새 1~10일·1~20일 잠정이 있으면 그 칸을 먼저 (사용자 12/21)
+  const ks = (EXPW[code] || []).filter((k) => EXPW_K[k].s()?.[EXPW_K[k].m]), nw = expNew(code).map((x) => x.k);
+  const ten = (k) => { const T = xTen().find((t) => t[k]);
+    return T && T.ym > Object.keys(EXPW_K[k].s()[EXPW_K[k].m]).sort().at(-1) ? `<div class="card" style="margin-top:8px"><div class="chart-title"><b>${EXPW_K[k].t} — ${esc(T.p)} 잠정</b> <span class="src">${esc(T.who)}</span></div><div class="qgrid">${xpTen(k, true)}</div></div>` : ""; };
+  return `${code === "003230" ? syExpHTML() : ""}${ks.map((k) => ten(k) + expwOne(k, nw.includes(k))).join("")}`;
+}
+// 🔑 핵심 데이터 (사용자 12/21 "삼양이면 라면 수출을 대시보드 탭 카드 아래에 닫아 두고 누르면 펼쳐 보게 — 에이피알·달바도") — 열 때만 그림 (카드가 많아서)
+function kfBox(c) {
+  const ks = EXPW[c.code];
+  return ks ? `<details class="pold kfx" data-code="${esc(c.code)}"><summary class="chart-title" style="margin-top:8px">🔑 핵심 데이터 — ${ks.map((k) => EXPW_K[k].t).join(" · ")} ${expNew(c.code).length ? '<span class="pill red">‼️ 새 숫자</span> ' : ""}<span class="src">눌러서 열기</span></summary><div class="kfx-in"></div></details>` : "";
+}
+document.addEventListener("toggle", (e) => {  // toggle 은 위로 안 올라와서 capture 로
+  const d = e.target;
+  if (d.classList?.contains("kfx") && d.open && !d.dataset.done) { d.dataset.done = "1"; d.querySelector(".kfx-in").innerHTML = expwBody(d.dataset.code) || `<div class="empty">아직 숫자가 없어요.</div>`; }
+}, true);
 function expwHTML(code) {
   const all = EXPW[code] || [], ks = all.filter((k) => EXPW_K[k].s()?.[EXPW_K[k].m]);
   if (!all.length) return "";
   const nw = expNew(code).map((x) => x.k), open = nw.length || GOTO === "expw";
   const wait = all.includes("med") && !ks.includes("med") ? `<div class="warnbox" style="margin-top:8px">💉 강릉 화장품·필러 수출(리쥬란 신호): 관세청 '시군구별 품목별 수출입실적' API 를 공공데이터포털에서 활용신청하면 2020년부터 자동으로 들어와요 (11/10 시험: '등록되지 않은 서비스키')</div>` : "";
   return `<details class="fvt" id="expw"${open ? " open" : ""}><summary class="chart-title" style="margin-top:12px"><b>📦 수출·입국 데이터 추적</b> ${nw.length ? `<span class="pill red">‼️ 새로 나옴</span> ` : ""}<span class="src">${all.map((k) => EXPW_K[k].t).join(" · ")} · 기관도 개인도 같이 보는 원천 숫자 · 누르면 펼침</span></summary>
-    ${code === "003230" ? syExpHTML() : ""}${ks.map((k) => expwOne(k, nw.includes(k))).join("")}${wait}
+    ${expwBody(code)}${wait}
     <div class="note src">📅 발표: 매달 1일 지난달 잠정 · 11일·21일 1~10일·1~20일 잠정 (교보·다올·TRASS-BF 텔레그램 글을 자동으로 읽어 <a href="#exports">📦 수출입 탭</a>에 기간별로) · 15일쯤 지난달 확정 (관세청 API, 여기 그림에 자동) · 외국인 입국자는 다음 달 하순 (자동) · 빨간 ‼️ 는 새 숫자를 받은 뒤 7일 · 사고팔 판단이 아니라 숫자 확인용이에요</div></details>`;
 }
 // 📦 수출입 탭 (사용자 11/11 "수출입 탭 — 화장품·라면·의료기기, 1개월·3개월·6개월·1년·3년·5년·전체, 시각화 · 채널 글로 크로스 체크")
@@ -4768,16 +4784,20 @@ function cosHeroHTML() {
   const U = H?.us_kr, c4 = U ? keyChart({ kind: "line", t: "미국 화장품 수입국 가운데 한국 비중", u: "%", q: U.q, lines: [{ n: "한국", v: U.v }], why: "ITC·현대차증권 · 25년 1위 (2위권 프랑스·캐나다는 그림에 숫자 표시 없음)" }) : "";
   const D = H?.dtc, c5 = D ? keyChart({ t: "K-뷰티 역직구 (해외 직접 판매) 화장품", u: "십억원", q: D.q, col: ["#2f5bea"], bars: [{ n: "역직구", v: D.v }],
     why: "통계청 온라인쇼핑동향·현대차증권", kid: `26년 3분기까지 ${n(D.v.at(-1) / 1000, 2)}조 원 — 벌써 25년 한 해(${n(D.v.at(-2) / 1000, 2)}조 원)보다 많아요.` }) : "";
+  const CN = EXP?.cos_cn_imp, cq = Object.keys(CN?.v || {}).sort(), cl = cq.at(-1), cr = CN?.rows || {}, ck2 = cr["한국 화장품"], ct = cr["중국 화장품 총수입"];  // 🇨🇳 사용자 12/21 글
+  const c6 = cq.length ? lineChart({ t: "중국 화장품 수입 가운데 한국 비중", why: `% · 예) ${CN.v[cl]}% = ${cl.slice(2, 4)}년 ${+cl.slice(5)}월 · ${CN.src}`, labels: cq, zero: true, tick: (i) => (cq[i].endsWith("-01") || i === cq.length - 1 ? `${cq[i].slice(2, 4)}.${+cq[i].slice(5)}` : ""),
+    fl: (v) => `${n(v, 0)}%`, s: [{ n: "한국 비중 %", v: cq.map((x) => CN.v[x]), col: "#2f5bea" }] }) : "";
+  const cnKid = ck2 && ct ? `🇨🇳 중국 화장품 수입 ${+cl.slice(5)}월: 전체 ${n(ct[0] / 100, 1)}억$ (1년 전보다 ${sg(ct[1])}) · 한국 ${n(ck2[0] / 100, 2)}억$ (${sg(ck2[1])}, 지난달보다 ${sg(ck2[2])}) → 한국 비중 ${CN.v[cl]}% (지난달 ${CN.v[ymAdd(cl, -1)]}% · 1년 전 ${CN.v[ymAdd(cl, -12)]}%) — 23년부터 12~19% 사이 옆걸음` : "";
   const eu = ["영국", "네덜란드", "폴란드"].filter((c) => C[c]).map((c) => { const v = ytd(C[c]), h = hY?.more?.[c];
     return barYoy(C[c], c, `${c}향 화장품 수출액 추이 (${mm}월 누적 ${v != null ? `${sg(v)} yoy` : h != null ? `${sg(h)} yoy · 현대차` : "-"})`); });
   const best = R ? Object.entries(R).filter(([k]) => k !== "전세계").sort((a, b) => b[1] - a[1]) : [];
   const kid = [`${yy}년 1~${mm}월 화장품 수출 ${n(ytdM.reduce((a, x) => a + M[x], 0) / 100, 1)}억$ — 1년 전보다 ${sg(all)} (관세청 HS 3304, 매일 자동)${R ? ` · 현대차 그림 ${sg(R["전세계"])}` : ""}`,
     best.length ? `가장 빨리 느는 곳: ${best.slice(0, 3).map(([k, v]) => `${k} ${sg(v)}`).join(" · ")} / 가장 느린 곳: ${best.at(-1)[0]} ${sg(best.at(-1)[1])}` : "",
-    hY?.more ? `유럽 안에서도: ${Object.entries(hY.more).map(([k, v]) => `${k} ${sg(v)}`).join(" · ")} (현대차)` : "", ...(H?.notes || [])].filter(Boolean);
+    hY?.more ? `유럽 안에서도: ${Object.entries(hY.more).map(([k, v]) => `${k} ${sg(v)}`).join(" · ")} (현대차)` : "", cnKid, ...(H?.notes || [])].filter(Boolean);
   const ck = chk.length ? `🔎 관세청·유엔 숫자로 중국·미국·일본 비중을 다시 계산: ${chk.map((c) => `${c.y.slice(2)}년 ${c.our.map((v) => n(v, 0)).join("·")}`).join(" / ")} → ${chk.every((c) => c.ok) ? "그림과 1%p 안 ✅" : "⚠ 1%p 넘게 다른 해가 있어요"}` : "";
   return `<div class="card" style="margin-bottom:8px"><div class="chart-title"><b>💄 화장품 수출 한눈에</b> <span class="src">현대차증권 그림 모양 · ${last}까지</span></div>
     <div class="kidbox" style="margin:4px 0;font-size:13px">🐣 ${kid.map(esc).join("<br>")}</div>
-    <div class="qgrid">${c1}${c2}${c3}${c4}${c5}${eu.join("")}</div>
+    <div class="qgrid">${c1}${c2}${c3}${c4}${c6}${c5}${eu.join("")}</div>
     <div class="note src">${ck ? `${esc(ck)}<br>` : ""}🔁 자동: 총 수출액·증가율 (관세청, 매일) · 영국·폴란드·네덜란드 월별 (관세청 나라별 API 승인 전이라 26년 1~8월은 빈칸 — 승인되면 저절로 채워짐) · ✋ 손으로: 나라 비중·지역별 누적 증가율·미국 수입 비중·역직구·세계 점유율 (${esc(H?.src || "")}) — 새 그림을 받으면 바꿔요</div></div>`;
 }
 // 💾 SK증권 반도체 수출액 잠정치 (사용자 12/1 "월별로 비교 + 분기별로도 비교 — 반도체는 이렇게도 팔로우") ← exp_ten.json sk (collector/exp_ten.py, 1~10일·1~20일·한 달 글 자동)
