@@ -1,7 +1,7 @@
 """📚 오늘 리포트 한눈에 — 리포트 채널 + 텔레그램 '리폿 현모' 폴더 채널의 최근 글을 모아 같은 리포트는 하나로 (사용자 12/15).
 "DOC_POOL·리포트 갤러리·영타이거·에테르·한경 에픽 + 리폿 현모 폴더를 크로스체크해서 중복은 빼고, 내 종목 + 그 외 꼭 읽을 것, 인뎁스·이닛 산업 리포트는 강조"
 ~/.tg-secrets 연결은 그 자리에서 읽기만 (tools/tg_api_reports.py 와 같은 허락 — 값을 찍거나 옮기지 않음).
-'리폿 현모'·'인뎁스 리폿' (사용자 개인 채널) 은 방 이름이 정확히 같은 것만 열고, 다른 방 이름은 찍지 않음. 파일(PDF)은 안 받음 — 이름·크기만 봄.
+'리폿 현모'·'인뎁스 리폿' (사용자 개인 채널) 은 방 이름이 정확히 같은 것만 열고, 다른 방 이름은 찍지 않음. PDF 는 쪽수만 세고 버림 (사용자 12/21 허락 — 저장·공개 안 함).
 결과: transcripts/rep_day_raw.json (글 본문 · git 에 안 올라감) → site/data/rep_day.json (제목·증권사·링크·분류만)
 사용: .venv\\Scripts\\python.exe tools\\tg_day_reports.py [--hours 40] [--push]   ·   --test"""
 import asyncio
@@ -21,7 +21,9 @@ sys.path.insert(0, str(ROOT / "tools"))
 from common import DATA, load_yaml, now_kst, write_json  # noqa: E402
 from tg_api_reports import SECRETS, head, hit  # noqa: E402
 
-CHANNELS = ["DOC_POOL", "report_figure_by_offset", "YoungTiger_stock", "aethersemiconductor", "ked_epic_ai"]  # 사용자 12/15 가 적어 준 5곳
+UNI = {"yigreport": "YIG (연세대)", "ku_kuvic": "KUVIC (고려대)"}  # 사용자 12/21 '대학교 리포트 보내 주는 텔레그램' — 증권사 대신 동아리 이름, 🎓 꼬리표
+CHANNELS = ["DOC_POOL", "report_figure_by_offset", "YoungTiger_stock", "aethersemiconductor", "ked_epic_ai", *UNI]  # 사용자 12/15 가 적어 준 5곳 + 대학 2곳 (12/21)
+DEEP_PG, READ_PG, MAX_NEW_PG = 10, 15, 150  # 사용자 12/21 "기업·산업 모두 10쪽 넘으면 심층 · 15~20쪽 넘으면 IR협의회·대학생 리포트일 수 있으니 꼭 읽어 보라고"
 # 사용자 12/20 "리포트갤러리·소중한추억·리폿 현모·영리한타이거의 리포트·언젠간 현인 = 리포트 받는 곳 — 크로스체크해서 빠지지 않게"
 #   → 방 이름(띄어쓰기·점·이모지 뺀 것)이 이 중 하나와 같은 방만 엶 · 이미 위 주소로 읽는 방은 건너뜀 · 다른 방 이름은 찍지 않음
 NAMED = {"리폿현모": "리폿", "인뎁스리폿": "인뎁스", "언젠간현인": "현인", "리포트갤러리": "갤러리", "소중한추억": "소중한추억", "영리한타이거의리포트": "영타이거"}
@@ -32,10 +34,26 @@ KEEP_DAYS = 8  # 받아 둔 글은 8일 치를 쌓아 둠 (📚 리포트 탭 = 
 KST = timezone(timedelta(hours=9))
 
 
-async def fetch(cut):
+def pdf_pages(data):
+    """PDF 쪽수 (못 읽으면 0) — 파일은 메모리에서만 세고 버림 (사용자 12/21 허락: 저장·공개 안 함)."""
+    import io
+    import logging
+    import pypdf
+    logging.getLogger("pypdf").setLevel(logging.CRITICAL)  # 깨진 PDF 경고는 안 찍음
+    try:
+        R = pypdf.PdfReader(io.BytesIO(data), strict=False)
+        if R.is_encrypted:
+            R.decrypt("")
+        return len(R.pages)
+    except Exception:  # noqa: BLE001
+        return 0
+
+
+async def fetch(cut, known=None):
+    """known = {(크기, 파일 이름): 쪽수} — 한 번 센 PDF 는 다시 안 받음 (여러 채널에 같은 파일)."""
     from telethon import TelegramClient
     cfg = json.loads((SECRETS / "telegram.json").read_text(encoding="utf-8"))
-    out = []
+    out, known, npg = [], dict(known or {}), 0
     async with TelegramClient(str(SECRETS / "session"), cfg["api_id"], cfg["api_hash"]) as client:
         srcs, seen, low = [(c, c, c) for c in CHANNELS], set(), {c.lower() for c in CHANNELS}
         async for d in client.iter_dialogs():  # 사용자가 적어 준 이름의 방만 (다른 방 이름은 찍지 않음)
@@ -60,12 +78,24 @@ async def fetch(cut):
                     if not (m.message or m.file):
                         continue
                     pdf = bool(m.file and (m.file.mime_type or "").endswith("pdf"))
-                    out.append({"ch": key, "lab": lab, "chn": title, "id": m.id, "dt": m.date.astimezone(KST).strftime("%Y-%m-%d %H:%M"), "text": m.message or "",
-                                **({"pdf": 1, "size": m.file.size, "fn": m.file.name or ""} if pdf else {})})
+                    x = {"ch": key, "lab": UNI.get(key, lab), "chn": title, "id": m.id, "dt": m.date.astimezone(KST).strftime("%Y-%m-%d %H:%M"), "text": m.message or "",
+                         **({"pdf": 1, "size": m.file.size, "fn": m.file.name or ""} if pdf else {})}
+                    if pdf:
+                        k = (x["size"], x["fn"])
+                        if k not in known and x["size"] <= 80e6 and npg < MAX_NEW_PG:  # 쪽수 세기 = 받아서 메모리에서만 세고 버림 · 한 번에 150개까지 (남은 건 다음 시간)
+                            npg += 1
+                            try:
+                                known[k] = pdf_pages(await asyncio.wait_for(client.download_media(m, file=bytes), 90))
+                            except (Exception, asyncio.CancelledError):  # noqa: BLE001 - 12/21 받다가 끊김(CancelledError)으로 전체가 멈춤 → 그 파일만 건너뜀
+                                pass
+                        if known.get(k):
+                            x["pg"] = known[k]
+                    out.append(x)
                     n += 1
             except Exception as e:  # noqa: BLE001 - 한 채널이 안 돼도 나머지는
                 print(f"  {key}: 실패 {type(e).__name__}")
             print(f"  {key}: 글 {n}개")
+    print(f"  PDF 쪽수 새로 셈 {npg}개")
     return out
 
 
@@ -245,7 +275,7 @@ def build_day(posts, day, C):
             r["ind"], r["co"] = r["co"], None
         y = same(r)
         if not y:
-            y = {**r, "nt": rn(r["t"]), "d": x["dt"], "u": f"https://t.me/{x['ch']}/{x['id']}", "srcs": [], "mb": 0, "fn": "", "body": "", "cur": False}
+            y = {**r, "nt": rn(r["t"]), "d": x["dt"], "u": f"https://t.me/{x['ch']}/{x['id']}", "srcs": [], "mb": 0, "pg": 0, "fn": "", "body": "", "cur": False}
             reps.append(y)
         elif (y.get("_fn") and not r.get("_fn")) or (y["nt"] == rn(y.get("co")) and rn(r["t"]) != y["nt"]):  # 파일 이름·회사 이름뿐인 제목보다 글에 적힌 제목이 나음
             y.update(t=r["t"], nt=rn(r["t"]), _fn=0)
@@ -256,6 +286,9 @@ def build_day(posts, day, C):
         if lab not in y["srcs"]:
             y["srcs"].append(lab)
         y["cur"] = y["cur"] or CURATED(x["ch"])
+        if x["ch"] in UNI:  # 🎓 대학 동아리 리포트 — 증권사 칸에 동아리 이름
+            y["uni"], y["firm"] = 1, y.get("firm") or UNI[x["ch"]]
+        y["pg"] = max(y["pg"], x.get("pg") or 0)
         if x.get("size"):
             y["mb"] = max(y["mb"], round(x["size"] / 1e6, 1))
         if x.get("pdf") and (not y.get("pdf") or ("t.me/c/" in y["u"] and not x["ch"].startswith("c/"))):  # 링크 = PDF 가 붙은 글 (사용자 12/15 "보거나 내려받게") · 공개 채널 먼저
@@ -282,8 +315,9 @@ def build_day(posts, day, C):
     dp = "DOC_POOL" in chs
     for y in reps:
         t, co, fn = y.get("t", ""), y.get("co"), y.get("fn", "")
-        # 인뎁스 = 산업 리포트만 (회사 리포트는 커도 아님 · 사용자 12/21 "산업 리포트 10쪽+") — shortcut: 쪽수 대신 제목 말·3MB+, PDF 쪽수 세기는 허락 대기
-        tags = (["이닛"] if INIT.search(" ".join([t, y.get("rating", ""), fn])) else []) + (["인뎁스"] if not co and (DEEP.search(t + " " + fn) or y["mb"] >= 3) else [])
+        # 🔬 심층 = 기업·산업 모두 10쪽+ · 📖 꼭 읽기 = 15쪽+ (IR협의회·대학생 리포트일 수도) — 사용자 12/21 · 쪽수를 못 셌으면 산업 리포트만 제목 말·3MB+ 로
+        tags = (["이닛"] if INIT.search(" ".join([t, y.get("rating", ""), fn])) else []) + (["인뎁스"] if (y["pg"] >= DEEP_PG if y["pg"] else not co and (DEEP.search(t + " " + fn) or y["mb"] >= 3)) else []) \
+            + (["꼭 읽기"] if y["pg"] >= READ_PG else []) + (["대학"] if y.get("uni") else [])
         if NOT_REP.search(t) and "인뎁스" not in fn:
             continue  # 주간·일간 모음은 리포트로 안 셈
         if (co and fk(co) == fk(y.get("firm"))) or (MACRO.search(" ".join([co or "", y.get("ind") or "", t])) and co not in my and co not in sig):
@@ -307,7 +341,7 @@ def build_day(posts, day, C):
             g = "채널"
         else:
             continue
-        G[g].append({k: y[k] for k in ("d", "co", "ind", "t", "firm", "who", "tp", "tp_prev", "rating", "u", "pdf", "srcs", "mb") if y.get(k)}
+        G[g].append({k: y[k] for k in ("d", "co", "ind", "t", "firm", "who", "tp", "tp_prev", "rating", "u", "pdf", "srcs", "mb", "pg") if y.get(k)}
                     | ({"code": mine[0]} if mine else {}) | ({"tags": tags} if tags else {}) | ({"my": rel[:6]} if rel else {}) | ({"sig": sg[:3]} if sg else {})
                     | ({"miss": 1} if dp and y["cur"] and "DOC_POOL" not in y["srcs"] else {}) | {"nt": y["nt"]})
     for L in G.values():
@@ -357,9 +391,11 @@ def main():
         print("■ " + summary(J))
         return
     hours = int(a[a.index("--hours") + 1]) if "--hours" in a else 40
+    old = json.loads(RAW.read_text(encoding="utf-8")) if RAW.exists() else []
+    known = {(x["size"], x["fn"]): x["pg"] for x in old if x.get("pg")}  # 이미 센 PDF
     for i in range(3):  # 같은 연결을 다른 프로그램이 쓰는 중이면 잠깐 뒤 다시
         try:
-            raw = asyncio.run(fetch(datetime.now(timezone.utc) - timedelta(hours=hours)))
+            raw = asyncio.run(fetch(datetime.now(timezone.utc) - timedelta(hours=hours), known))
             break
         except Exception as e:  # noqa: BLE001
             if "locked" not in str(e) or i == 2:
@@ -367,7 +403,6 @@ def main():
             import time
             time.sleep(60)
     RAW.parent.mkdir(parents=True, exist_ok=True)
-    old = json.loads(RAW.read_text(encoding="utf-8")) if RAW.exists() else []
     cut = (now_kst() - timedelta(days=KEEP_DAYS)).strftime("%Y-%m-%d")
     raw = sorted({(x["ch"], x["id"]): x for x in old + raw if x["dt"][:10] >= cut}.values(), key=lambda x: x["dt"])  # 지난번 받은 글 + 새 글 (같은 글은 새것)
     RAW.write_text(json.dumps(raw, ensure_ascii=False), encoding="utf-8")
@@ -411,6 +446,13 @@ if __name__ == "__main__":
         assert (p["co"], p["rating"], p["t"]) == ("현대모비스", "BUY", "램프 사업 매각, 주주 환원"), p
         assert not parse_post({"ch": "c/1", "text": "📌오늘의 리포트들\n\n20261218\n\n[SK] 주주환원 강화 기대"}).get("t")
         assert rn("소중한추억.") == "소중한추억" and rn("언젠간 현인") == "언젠간현인"
+        import io
+        import pypdf
+        w, b = pypdf.PdfWriter(), io.BytesIO()
+        for _ in range(12):
+            w.add_blank_page(100, 100)
+        w.write(b)
+        assert pdf_pages(b.getvalue()) == 12 and pdf_pages(b"not a pdf") == 0
         print("ok")
     else:
         main()

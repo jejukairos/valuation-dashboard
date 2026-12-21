@@ -5014,36 +5014,39 @@ function capBoxes(L) {
 //   리포트갤러리·소중한추억·리폿 현모·영리한타이거·언젠간 현인 크로스체크해서 빠지지 않게") — 12/15 새 소식 맨 위 '📚 오늘 꼭 볼 리포트'를 옮겨 7일 치로
 //   ← data/rep_day.json (PC tools/tg_day_reports.py, 매시간) · 제목·증권사·링크만 (본문은 안 올림)
 const RD_G = { 보유: "💼 보유", "보유 산업": "💼 보유 종목 업종", 관심: "⭐ 관심", "관심 산업": "⭐ 관심 종목 업종", 공동: "🤝 공동자산", "공동 산업": "🤝 공동자산 업종",
-  신호: "📡 신호 뜬 종목 — 차트 신호·이익 추정 크게 바뀜·새 공시", "신호 산업": "📡 신호 뜬 종목의 업종", "그 외": "🌐 그 외 — 인뎁스·이닛만", 채널: "🗂 리포트 채널에 올라온 그 외" };
-const RD_SRC = { DOC_POOL: "소중한추억", report_figure_by_offset: "리포트 갤러리", YoungTiger_stock: "영리한타이거", aethersemiconductor: "에테르", ked_epic_ai: "한경 에픽", 한경: "한경 컨센서스" };
+  신호: "📡 신호 뜬 종목 — 차트 신호·이익 추정 크게 바뀜·새 공시", "신호 산업": "📡 신호 뜬 종목의 업종", "그 외": "🌐 그 외 — 🔬 심층(10쪽+)·🆕 이닛·🎓 대학 리포트", 채널: "🗂 리포트 채널에 올라온 그 외" };
+const RD_SRC = { DOC_POOL: "소중한추억", report_figure_by_offset: "리포트 갤러리", YoungTiger_stock: "영리한타이거", aethersemiconductor: "에테르", ked_epic_ai: "한경 에픽", 한경: "한경 컨센서스", yigreport: "YIG (연세대)", ku_kuvic: "KUVIC (고려대)" };
 function repDayHTML(b, open) {
-  const tag = (t) => (t === "인뎁스" ? '<span class="pill yellow" style="font-weight:700;border:1px solid var(--warn-ink)">🔬 인뎁스</span>' : '<span class="pill" style="font-weight:700;border:1px solid var(--good-ink);color:var(--good-ink)">🆕 이닛</span>');
+  // 사용자 12/21 "기업·산업 모두 10쪽 넘으면 심층 · 15~20쪽 넘으면 IR협의회·대학생 리포트일 수 있으니 꼭 읽어 보라고" + 대학 동아리 채널
+  const TAGS = { 인뎁스: ["🔬 심층", "pill yellow", "var(--warn-ink)"], "꼭 읽기": ["📖 꼭 읽어 보기", "pill", "var(--bad-ink)"], 대학: ["🎓 대학 리포트", "pill", "var(--accent, #3b6fd8)"], 이닛: ["🆕 이닛", "pill", "var(--good-ink)"] };
+  const tag = (t) => { const [l, c, k] = TAGS[t] || [t, "pill", "var(--line)"]; return `<span class="${c}" style="font-weight:700;border:1px solid ${k}${c === "pill" ? `;color:${k}` : ""}">${l}</span>`; };
   const tp = (x) => (x.tp ? ` · 목표가 ${x.tp_prev && x.tp_prev !== x.tp ? `${n(x.tp_prev)} → ` : ""}<b${x.tp_prev ? ` class="${x.tp > x.tp_prev ? "up" : x.tp < x.tp_prev ? "dn" : ""}"` : ""}>${n(x.tp)}원</b>` : "");
   const src = (x) => x.srcs.map((s) => esc(RD_SRC[s] || s)).join("·");
   const li = (x) => `<li style="margin:4px 0${x.tags ? ";background:var(--warn-bg);border-radius:6px;padding:2px 6px" : ""}">${(x.tags || []).map(tag).join(" ")} ${x.code ? `<a href="#reports/${esc(x.code)}"><b>${esc(x.co)}</b></a>` : x.co ? `<b>${esc(x.co)}</b>` : `<b>[${esc(x.ind || "산업")}]</b>`}
     ${x.t && x.t !== x.co ? `“${esc(x.t)}”` : ""}${x.firm ? ` — ${esc(x.firm)}` : ""}${x.who && x.who !== x.firm ? ` <span class="src">${esc(x.who)}</span>` : ""}${tp(x)}${x.my?.length ? ` <span class="src">· 내 종목: ${x.my.map(esc).join("·")}</span>` : ""}
     ${(x.sig || []).map((s) => `<span class="pill" style="font-size:12px">${esc(s)}</span>`).join(" ")}${x.miss ? ' <span class="pill" style="font-size:12px;border:1px solid var(--warn-ink)">🔁 소중한추억엔 없음</span>' : ""}
-    <span class="src">· ${esc(x.d.slice(11) || "")}${x.mb ? ` · PDF ${x.mb}MB` : ""} · ${src(x)}</span>${x.u ? ` <a href="${esc(x.u)}" target="_blank" rel="noopener"><b>${x.pdf ? (/downpdf/.test(x.u) ? "📥 PDF 받기 (한경)" : "📥 PDF 받기 (텔레그램)") : "📄 요약 글 (PDF 못 찾음)"}</b></a>` : ""}</li>`;
+    <span class="src">· ${esc(x.d.slice(11) || "")}${x.pg ? ` · <b>${x.pg}쪽</b>` : ""}${x.mb ? ` · PDF ${x.mb}MB` : ""} · ${src(x)}</span>${x.u ? ` <a href="${esc(x.u)}" target="_blank" rel="noopener"><b>${x.pdf ? (/downpdf/.test(x.u) ? "📥 PDF 받기 (한경)" : "📥 PDF 받기 (텔레그램)") : "📄 요약 글 (PDF 못 찾음)"}</b></a>` : ""}</li>`;
   const grp = (g) => `<b>${RD_G[g.g] || esc(g.g)}</b> <span class="src">${g.items.length}개</span><ul class="irl" style="margin:2px 0 0">${g.items.map(li).join("")}</ul>`;
-  const tot = b.groups.reduce((s, g) => s + g.items.length, 0), deep = b.groups.reduce((s, g) => s + g.items.filter((x) => x.tags).length, 0);
+  const tot = b.groups.reduce((s, g) => s + g.items.length, 0), deep = b.groups.reduce((s, g) => s + g.items.filter((x) => x.tags?.includes("인뎁스")).length, 0), must = b.groups.reduce((s, g) => s + g.items.filter((x) => x.tags?.includes("꼭 읽기")).length, 0);
   const wd = "일월화수목금토"[new Date(b.day + "T00:00:00+09:00").getDay()];
-  return `<details class="card"${open ? " open" : ""} style="margin-bottom:10px"><summary class="chart-title" style="cursor:pointer"><b style="font-size:16px">${+b.day.slice(5, 7)}/${+b.day.slice(8)} (${wd}) 리포트 ${tot}개</b>${deep ? ` <span class="pill yellow">🔬🆕 인뎁스·이닛 ${deep}</span>` : ""}${b.miss ? ` <span class="pill" style="border:1px solid var(--warn-ink)">🔁 소중한추억에 없던 것 ${b.miss}개 잡음</span>` : ""}
+  return `<details class="card"${open ? " open" : ""} style="margin-bottom:10px"><summary class="chart-title" style="cursor:pointer"><b style="font-size:16px">${+b.day.slice(5, 7)}/${+b.day.slice(8)} (${wd}) 리포트 ${tot}개</b>${deep ? ` <span class="pill yellow">🔬 심층 ${deep}</span>` : ""}${must ? ` <span class="pill" style="border:1px solid var(--bad-ink);color:var(--bad-ink)">📖 꼭 읽어 보기 ${must}</span>` : ""}${b.miss ? ` <span class="pill" style="border:1px solid var(--warn-ink)">🔁 소중한추억에 없던 것 ${b.miss}개 잡음</span>` : ""}
     <span class="src">채널 ${Object.keys(b.chs).length}곳 글을 맞춰 보고 같은 리포트는 한 줄로 (그날 리포트 ${b.n}개 중 내 종목·업종·신호 종목만)</span></summary>
     ${b.groups.map((g) => (g.g === "채널" ? `<details class="fvt" style="margin-top:8px"><summary style="cursor:pointer">${RD_G.채널} ${g.items.length}개 <span class="src">— 내 종목과 못 맞춘 것 (눌러서 보기)</span></summary><ul class="irl" style="margin:2px 0 0">${g.items.map(li).join("")}</ul></details>` : `<div style="margin-top:8px">${grp(g)}</div>`)).join("")}
     <div class="src" style="margin-top:6px">본 곳: ${Object.entries(b.chs).map(([k, v]) => `${esc(RD_SRC[k] || k)} ${v}`).join(" · ")}</div></details>`;
 }
 // 새 소식 맨 위는 한 줄만 (리포트 목록은 📚 리포트 탭 한 곳에 — 같은 칸 두 곳 금지)
-const rdLink = (J) => { const b = J.days[0], tot = b.groups.reduce((s, g) => s + g.items.length, 0); return `<a href="#repday" class="card" style="display:block;margin-bottom:10px;text-decoration:none"><b>📚 리포트 ${+b.day.slice(5, 7)}/${+b.day.slice(8)} ${tot}개</b>${b.miss ? ` <span class="pill">🔁 소중한추억에 없던 것 ${b.miss}개</span>` : ""} <span class="src">· 보유·관심·공동·신호 종목·업종 리포트 링크 7일 치 → 📚 리포트 탭</span></a>`; };
+const rdLink = (J) => { const b = J.days[0], tot = b.groups.reduce((s, g) => s + g.items.length, 0); const cnt = (k) => b.groups.reduce((s, g) => s + g.items.filter((x) => x.tags?.includes(k)).length, 0), dp = cnt("인뎁스"), mu = cnt("꼭 읽기");  // 사용자 12/21 "심층은 꼭 언급"
+  return `<a href="#repday" class="card" style="display:block;margin-bottom:10px;text-decoration:none"><b>📚 리포트 ${+b.day.slice(5, 7)}/${+b.day.slice(8)} ${tot}개</b>${dp ? ` <span class="pill yellow">🔬 심층 ${dp}</span>` : ""}${mu ? ` <span class="pill" style="color:var(--bad-ink)">📖 꼭 읽어 보기 ${mu}</span>` : ""}${b.miss ? ` <span class="pill">🔁 소중한추억에 없던 것 ${b.miss}개</span>` : ""} <span class="src">· 보유·관심·공동·신호 종목·업종 리포트 링크 7일 치 → 📚 리포트 탭</span></a>`; };
 async function renderRepDay() {
   const J = await fetch("data/rep_day.json?t=" + Date.now(), { cache: "no-store" }).then((r) => r.json()).catch(() => null), box = $("#repdayBody");
   if (!J?.days?.length) { box.innerHTML = '<div class="empty">아직 모은 리포트가 없어요 (PC 가 매시간 07~01시에 모아요)</div>'; return; }
   const t0 = J.days[0].groups.reduce((s, g) => s + g.items.length, 0);  // 주말처럼 첫날이 10개 안 되면 그 앞 날도 펼침
   box.innerHTML = J.days.map((b, i) => repDayHTML(b, i === 0 || (i === 1 && t0 < 10))).join("")
     + `<details class="fvt" style="margin-top:6px"><summary class="chart-title" style="cursor:pointer">ⓘ 어디서 모으나 · 어떻게 고르나 (눌러서 보기)</summary><ul class="irl" style="font-size:13px">
-      <li><b>모으는 곳</b>: 소중한추억(DOC_POOL) · 리포트 갤러리 · 영리한타이거 · 에테르 · 한경 에픽 · 내 채널(리폿 현모·인뎁스 리폿·언젠간 현인) · 한경 컨센서스 — 글뿐 아니라 <b>PDF 파일 이름</b>도 읽어요 (12/17 '모멘텀 갈증 해소의 뉴스들'처럼 파일만 올라온 리포트)</li>
+      <li><b>모으는 곳</b>: 소중한추억(DOC_POOL) · 리포트 갤러리 · 영리한타이거 · 에테르 · 한경 에픽 · 내 채널(리폿 현모·인뎁스 리폿·언젠간 현인) · 🎓 대학 동아리 YIG(연세대)·KUVIC(고려대) · 한경 컨센서스 — 글뿐 아니라 <b>PDF 파일 이름</b>도 읽어요 (12/17 '모멘텀 갈증 해소의 뉴스들'처럼 파일만 올라온 리포트)</li>
       <li><b>같은 리포트</b> = 증권사가 같고 제목이 12글자 넘게 겹침 (앞뒤 3일) → 한 줄 + 올라온 곳 모두 · <b>🔁 소중한추억엔 없음</b> = 앞뒤 3일 소중한추억 글에 없던 것을 다른 채널에서 잡은 것</li>
       <li><b>📡 신호 뜬 종목</b> = 📶 이평·차트 모양 신호 5일 안 (내 종목 + 업종 시총판 종목) · 🧲 눌림·200일선 재도전 7일 안 · 📈📉 주간 이익 추정 ±30%·흑자/적자 전환 · 📢 중요 공시 3일 안 — 지금 ${n(J.nsig || 0)}곳</li>
-      <li><b>업종 리포트</b> = 글에 내 종목 이름이 나오거나, 제목·업종 칸에 내 종목 업종 낱말(반도체·화장품·조선…)이 있음 · 🔬 인뎁스 = 전망·밸류체인·톺아보기 등 제목 · PDF 3MB 넘음 · 🆕 이닛 = 신규·커버리지 개시</li>
+      <li><b>업종 리포트</b> = 글에 내 종목 이름이 나오거나, 제목·업종 칸에 내 종목 업종 낱말(반도체·화장품·조선…)이 있음 · <b>🔬 심층</b> = 기업·산업 모두 <b>10쪽 넘음</b> (PDF 를 받아 쪽수만 세고 버려요 · 못 센 건 산업 리포트만 전망·밸류체인·톺아보기 제목이나 3MB+) · <b>📖 꼭 읽어 보기</b> = 15쪽 넘음 (IR협의회·대학생 리포트일 수도) · 🆕 이닛 = [신규]·커버리지 개시 · 🎓 = 대학 동아리 리포트</li>
       <li>뺀 것: 주간·일간 모음 · 시장 전체(채권·환율·시황·수급·외국인 = 심리매크로 몫) · 증권사가 자기 회사를 쓴 것 · AI 자동 사업보고서 요약 · ${esc(J.updated_at)} 모음</li></ul></details>`;
 }
 // 사용자 11/13 "상세 화면이 아니라 오늘 있었던 일 그대로 · 실적발표면 내용 모두" → 실적은 🧾 실적 탭 카드 그대로, 리포트는 리포트 탭 줄 그대로 펼쳐서
@@ -7332,7 +7335,7 @@ async function renderMaSig() {
   const alBox = `<div class="card" style="margin-top:10px;border:2px solid var(--good)"><div class="chart-title"><b>🌱 정배열 초입 모음 + 첫 눌림 (20일선)</b> <span class="src">우리 종목 ${alMine.length}곳 · 업종 시총판 ${alOth.length}곳 · 노란 칸 = 첫 눌림 · ${esc((MAS_D.date?.KR || "").slice(5))} 종가</span></div>
     <div class="kidbox" style="margin:6px 0">🐣 12/17 전달 글 (눌림·돌파 매매를 잘하는 분 · 나눠 사고 나눠 팔기)의 원칙: ① <b>정배열 초입을 여러 개 모아 두기</b> — 그중에서 오르는 종목이 나와요. 어느 게 갈지는 살 때 몰라요 (편견 없이) ② <b>역배열보다 늘 정배열 먼저</b> — 그래서 아래 칸들도 정배열 종목이 위로 와요 ③ <b>정배열의 첫 눌림 (20일선 근처)</b> = 노란 칸 ④ 고점 대비 크게 빠진 역배열 안에도 기회는 있어요 → 아래 🔁 200일선 다시 넘기 칸 ⑤ <b>100% 수익엔 한 달은 걸려요</b> — 그 사이 음봉(내린 날)이 여러 번 나와도 참는 인내.<br>정배열 초입 = 20·50·100·200일선이 위에서부터 차례로 줄 선 지 20거래일(약 한 달) 안 (5일선은 눌릴 때 먼저 내려가서 뺐어요) · <b>실패선</b> = 종가가 20일선 −3% 아래면 눌림 실패, 50일선 아래면 정배열이 흔들림.</div>
     ${alMine.map(alRow).join("") || `<div class="note">지금은 정배열 초입인 우리 종목이 없어요 (크게 빠진 장에선 드물어요).</div>`}
-    ${alOth.length ? `<details class="fvt"${alMine.length ? "" : " open"}><summary class="chart-title">🏁 그 외 — 업종 시총판 종목 ${alOth.length}곳</summary>${alOth.map(alRow).join("")}</details>` : ""}</div>`;
+    ${alOth.length ? `<details class="fvt" open><summary class="chart-title">🏁 그 외 — 업종 시총판 종목 ${alOth.length}곳</summary>${alOth.map(alRow).join("")}</details>` : ""}</div>`;
   const SH = ["ihs", "hs", "cup", "wihs", "whs"];  // ← ma_signal.py SHAPE
   const oa = hot(by(["업종"])).filter((r) => !R2K.includes(r.ev[0].k) && (r.score >= 92 || r.ev.some((e) => SH.includes(e.k)))), others = [...oa.slice(0, 20), ...oa.slice(20).filter((r) => r.ev.some((e) => SH.includes(e.k))).slice(0, 8)], D = MAS_D.date || {};  // 업종: 큰 선 신호 20곳 + 차트 모양 돌파·이탈은 점수가 낮아도 (8곳까지) · 🔁 이 가장 큰 신호인 줄은 위 🔁 칸에만
   box.innerHTML = `<div class="kidbox">🐣 이동평균선 = 최근 며칠 종가의 평균을 이은 선이에요. <b>정배열</b> = 5·20·50·100·200일선이 위에서부터 차례로 = 올라가는 힘이 갖춰짐, <b>역배열</b> = 거꾸로. <b>골든크로스</b> = 짧은 선이 긴 선을 뚫고 위로, <b>데드크로스</b> = 아래로. 초록 ▲ = 오르는 쪽 신호 · 빨강 ▼ = 내리는 쪽 신호 · 막 생긴 신호일수록 위에 와요.<br><b>오른쪽 작은 차트</b> (최근 80일): 검정 굵은 선 = 주가 · <span style="color:#8e44ad">보라 = 50일선</span> · 검정 점선 = 200일선 · 동그라미 = 신호가 생긴 날. <b>누르면 바로 아래에 큰 차트</b>가 열리고 신호가 생긴 자리에 표시가 돼요 (또 누르면 닫혀요).<br><b>차트 모양</b>: <b>역헤드앤숄더</b> = 바닥에서 왼쪽 어깨·머리(가장 깊음)·오른쪽 어깨, 세 번 찍고 <b>목선</b>(두 반등 고점을 이은 선) 위로 올라서면 ▲ · <b>헤드앤숄더</b> = 거꾸로 천장에서 세 번 찍고 목선 아래로 내려가면 ▼ · <b>컵앤핸들</b> = 주봉으로 둥근 컵 + 짧은 손잡이, 손잡이 고점 위로 올라서면 ▲.<br><b>하락 추세선</b> = 내려오는 동안 고점과 고점을 이은 선. 주가가 이 선에 <b>닿으면</b> 넘는지 볼 자리, 종가가 선 <b>위로 올라서면</b> ▲ 돌파. 저점을 이은 선과 점점 모이면 <b>하락 쐐기</b>라고 불러요. <b>RSI 다이버전스</b> = 주가 저점은 더 낮아졌는데 RSI(힘 지표) 저점은 더 높음 → 내리는 힘이 약해졌다는 뜻 (▲) · 거꾸로 고점에서는 ▼.<br><b>긴 흐름 (주봉·월봉)</b>: 몇 년짜리 <b>하락 추세선</b>을 주봉·월봉 종가로 넘으면 ▲ · 오르는 동안 저점과 저점을 이은 <b>상승 추세선</b> 아래로 내려가면 ▼ · <b>200주선</b> = 약 4년 평균값, 크게 빠질 때 마지막으로 버티곤 해서 '침체 방어선'이라고 불러요 · <b>주봉 RSI 30 아래</b> = 많이 팔린 자리 (과매도) · <b>전고점</b> = 오래 못 넘던 옛 고점, 넘은 뒤 다시 내려오면 그 자리에서 버티는지 봐요 · <b>둥근 바닥</b> = 접시처럼 1~2년 천천히 바닥을 다지고 올라오는 모양. 이런 신호의 줄을 누르면 큰 차트가 주봉·월봉으로 열려요.<br><b>W 바닥</b> = 크게 내려온 뒤 비슷한 높이의 바닥을 두세 번 찍는 모양, 그 사이 가장 높았던 자리(<b>목선</b>) 위로 올라서면 ▲ · <b>월봉 저항선</b> = 최근 4년 동안 월봉으로 가장 높았던 자리 (역대 최고가가 아니어도 여러 번 막힌 가로선), 넘으면 ▲ · <b>월봉 컵앤핸들</b> = 2~5년짜리 큰 컵 + 손잡이.</div>
@@ -8029,7 +8032,13 @@ const CPT_CARDS = [  // 📚 개념 카드 — 윤지호 12/16 강의 그림을 
     <li><b>리스부채</b>: 빌려 쓰는 권리 = 사실상 돈을 빌려 산 것 (감가상각 + 이자). 시작 전 계약은 장부에 없음</li>
     <li><b>장부 밖 의무</b>: 아직 시작 안 한 리스 · 잔존가치 보증 → 아래 🌐 연준 보고서 · 메타 하이페리온</li></ul>`],
   ["🛡 하워드 막스 '방어' (2003/7/1 메모, 윤지호 인용)", () => `<ul class="irl"><li>방어적으로 하면 홈런은 줄지만 삼진·병살도 줄어요.</li><li>방어 = 두려움을 갖고 하는 투자 — 손실·모르는 것·운 나쁜 일을 걱정하고 안전마진을 고집. 순조로우면 오를 건 알아서 올라요.</li>
-    <li>공격은 목표를 자주 못 채우고, 방어는 꾸준히 좋은 성과를 낸다는 게 신중한 투자자의 생각 → 바벨 오른쪽·🛡🚀 와 같은 결</li></ul>`]];
+    <li>공격은 목표를 자주 못 채우고, 방어는 꾸준히 좋은 성과를 낸다는 게 신중한 투자자의 생각 → 바벨 오른쪽·🛡🚀 와 같은 결</li></ul>`],
+  // 사용자 12/21 "FOMO에서 조심해야 하는 것" — @going_tothe_moon '남해회사 주가와 뉴턴' 그림 (마크 파버 인용) + 소수의견 "사고 싶어도 참는 중 · 추세는 똥고집과 무관심"
+  ["😱 FOMO — 뉴턴도 남해회사 주식에서 크게 잃었어요 (1720)", () => `<ul class="irl"><li><b>순서</b> (그림 눈대중, 파운드): 1720년 2월 약 175 에 <b>조금 투자</b> → 약 350 에서 <b>2배 벌고 기쁘게 팔기</b> → 팔고 나서 약 500 까지 오르며 <b>친구들이 부자가 됨</b> → 약 730 에서 <b>큰돈으로 다시 들어감</b> → 6월 고점 약 950 → 11~12월 약 200 에서 <b>큰 손실로 팔기</b> → 1721년 말 약 100 (오르기 전 자리)</li>
+    <li><b>조심할 것</b>: 가장 위험한 때는 '내가 판 뒤 더 오르고 주변이 다 벌었을 때' — 처음보다 <b>더 큰 돈</b>을 <b>더 높은 값</b>에 넣게 돼요. 이때는 계획이 아니라 남과 비교한 마음이 결정을 해요.</li>
+    <li><b>미리 정해 둘 것</b>: 다시 산다면 어디서 (눌림·20/50일선·기준봉 중심선) · 얼마까지 · 틀리면 어디서 나오나 → <a href="#check">📝 체크 탭</a> 질문 5개</li>
+    <li><b>꼭대기 냄새</b>: 처음 듣는 새 밸류 논리 · 너도나도 목표가 올림 · CEO 예능 · IPO 광풍 → <a href="#signal">📡 신호 탭</a> 🎤·🚨 칸 · <a href="#reports">🔄 목표가 사이클</a></li>
+    <li><b>반대쪽도 있어요</b> (소수의견 12/21): 추세를 먹으려면 '똥고집과 무관심'도 필요 — 이미 들고 있는 종목은 미리 정한 선(추세선·200일선)이 깨지기 전엔 흔들리지 않기. FOMO 를 참는 것과 추세를 버티는 것은 둘 다 '미리 정한 기준'으로 해요.</li></ul>`]];
 window.rgCalc = () => { const p = +$("#rgP")?.value, r = +$("#rgRin")?.value, o = $("#rgOut"); if (o) o.textContent = p > 0 ? `이익수익률 ${n(100 / p, 1)}% · 시장이 믿는 성장률 g = ${sg(r - 100 / p, 1)}` : ""; };
 let ROIC = null;
 async function bigPicHTML() {
