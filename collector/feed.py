@@ -90,7 +90,7 @@ def base_day(d, dl=""):
     m = re.search(r"(\d\d)년", dl or "")
     if not m:
         return d
-    s = re.split(r"[~(]", dl[m.end():])[0]  # '27년 하반기~28년 초' 는 앞쪽 · 괄호 안 설명('(FY27 하반기)')은 안 봄
+    s = re.split(r"[~(→]", dl[m.end():])[0]  # '27년 하반기~28년 초' · '27년 1분기 착공 → 28년 5월 준공' 은 앞쪽 · 괄호 안 설명('(FY27 하반기)')은 안 봄
     mo, q = re.search(r"(\d{1,2})월", s), re.search(r"([1-4])\s*분기|([1-4])Q", s)
     mm = int(mo[1]) if mo else 3 * int(q[1] or q[2]) - 2 if q else 7 if "하반기" in s else 1 if "상반기" in s else 6 if "중반" in s else 12 if "말" in s else 1
     return f"20{m[1]}-{mm:02d}-01"
@@ -639,6 +639,7 @@ if __name__ == "__main__":
         assert [bd(x) for x in ("28년 (회사 계획)", "27년 하반기", "27년 4월", "27년 1분기", "27년 말 (목표)", "2027년 3Q", "27년 상반기 (FY27 하반기)")] == [
             "2027-07-01", "2027-01-01", "2026-10-01", "2026-07-01", "2027-06-01", "2027-01-01", "2026-07-01"], "기준일 − 6개월"
         assert base_day("2027-01-06") == "2027-01-06" and months_before("2027-08-31") == "2027-02-28" and base_day("2027-01-31", "1월 말") == "2027-01-31"
+        assert base_day("2027-03-31", "27년 1분기 착공 → 28년 5월 준공") == "2027-01-01"  # 12/21 '→' 뒤 5월을 읽어 기준일이 날짜보다 늦어져 🔔 새 소식이 멈췄음
         assert all(a["s"] >= a["al"] and a["d0"] <= a["d"] for a in alarms()), "알림 줄"
         assert [who5(x) for x in ("FILLIMITED", "MiriCapitalManagementLLC", "M&GINVESTMENTMANAGEMENTLIMITED", "국민연금공단", "SomeNewFundLLC")] == [
             "피델리티(FIL)", "미리캐피탈", "M&G", "국민연금공단", "Some New Fund LLC"], "5% 보고자 이름"
