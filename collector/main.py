@@ -1197,6 +1197,11 @@ def main():
     print("■ 증권사 리포트")
     import reports
     write_json(DATA / "reports.json", reports.collect(todo))
+    try:  # 📚 리포트 서재 — 7일 목록·한경 목록을 지우지 않고 쌓음 (사용자 12/22)
+        import rep_lib
+        rep_lib.collect()
+    except Exception as e:  # noqa: BLE001 - 서재가 안 돼도 나머지 갱신은
+        REPORT.block("📚 리포트 서재", str(e)[:80])
 
     write_json(DATA / "broker_targets.json", load_yaml("broker_targets.yaml") or {})  # 손으로 적는 증권사 목표주가
     write_json(DATA / "defense.json", {**(load_yaml("defense.yaml") or {}), "sector": SECTORS.get("방산")})  # 🛡 산업 탭 방산 칸
