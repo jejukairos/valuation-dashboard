@@ -252,7 +252,10 @@ function fvRender() {
   if (A) for (const g of [...A.res, ...A.sup]) if (Y(g.p) > top + 9 && Y(g.p) < top + ph - 9) tag(Y(g.p), fmt(g.p), FV_HZ, "#fff");
   const badge = (x, y, t, fg) => { c.font = "bold 12px system-ui, sans-serif"; const w = c.measureText(t).width + 8, yy = Math.max(top + 9, Math.min(top + ph - 9, y)), xx = Math.max(0, Math.min(pw - w, x - w / 2));
     c.globalAlpha = 0.85; c.fillStyle = K.bg; c.fillRect(xx, yy - 9, w, 18); c.globalAlpha = 1; c.fillStyle = fg; c.textAlign = "left"; c.fillText(t, xx + 4, yy + 0.5); c.font = "11px system-ui, sans-serif"; };
-  if (A?.hs) { const h = A.hs, d = h.top ? -14 : 14; [[h.ls, "LS"], [h.h, "H"], [h.rs, "RS"]].forEach(([[i, p], t]) => badge(X(i), Y(p) + d, t, FV_MK)); if (h.out >= 0) badge(X(h.out), Y(h.nk(h.out)) - d, h.top ? "⚠ 목선 이탈" : "목선 돌파", h.top ? FV_DN : FV_UP); }  // LS = 왼쪽 어깨 · H = 머리 · RS = 오른쪽 어깨
+  // 사용자 12/22 팔란티어·로블록스 그림 "이 모양으로": 어깨·머리마다 둥근 그릇(역헤드앤숄더 = 아래 U · 헤드앤숄더 = 위 ∩) + 그 밖에 LS·H·RS
+  const bowl = (i, p, hw, dn) => { const s = dn ? 1 : -1, y = Y(p); c.save(); c.strokeStyle = FV_MK; c.lineWidth = 3; c.globalAlpha = 0.7; c.lineCap = "round"; c.beginPath();
+    c.moveTo(X(i - hw), y + s * 4); c.quadraticCurveTo(X(i), y + s * 36, X(i + hw), y + s * 4); c.stroke(); c.restore(); };
+  if (A?.hs) { const h = A.hs, d = h.top ? -32 : 32, hw = Math.max(2, (h.h[0] - h.ls[0]) / 4); [[h.ls, "LS"], [h.h, "H"], [h.rs, "RS"]].forEach(([[i, p], t]) => { bowl(i, p, hw, !h.top); badge(X(i), Y(p) + d, t, FV_MK); }); if (h.out >= 0) badge(X(h.out), Y(h.nk(h.out)) - d, h.top ? "⚠ 목선 이탈" : "목선 돌파", h.top ? FV_DN : FV_UP); }  // LS = 왼쪽 어깨 · H = 머리 · RS = 오른쪽 어깨
   if (A?.brk) badge(X(A.brk.out), Y(A.brk.at(A.brk.out)) + 16, "⚠ 추세 이탈", FV_DN);
   if (A?.bo) badge(X(A.bo.out), Y(A.bo.at(A.bo.out)) - 16, "✅ 하락선 돌파", FV_UP);
   // 지금 가격 꼬리표 (핀비즈처럼 노란 칸) · 이동평균 이름표 (왼쪽 위, 고른 날 값)
@@ -280,7 +283,8 @@ function fvRender() {
           c[on ? "lineTo" : "moveTo"](X(k < 0 ? b.N - 1 : k), Y(v)); on = true; }); c.stroke(); };
         c.save(); c.beginPath(); c.rect(0, top, pw, ph); c.clip(); c.strokeStyle = FV_MK; c.globalAlpha = 0.85; c.lineJoin = "round";
         c.lineWidth = 2.5; path(m.pts); c.lineWidth = 1.5; c.setLineDash([6, 4]); path(m.ln || []); c.restore();
-        if (/^w?i?hsf?$/.test(m.k || "")) [[0, "LS"], [2, "H"], [4, "RS"]].forEach(([q, t]) => { const p = m.pts[q], k = p ? mkI(p[0], ib) : -1; if (k >= i0 && k <= i1) badge(X(k), Y(p[1]) + (m.up ? 14 : -14), t, FV_MK); });  // 사용자 12/16 달바 "LS·RS 표시" ← pts = 왼쪽 어깨·골·머리·골·오른쪽 어깨·끝
+        if (/^w?i?hsf?$/.test(m.k || "")) { const K3 = [0, 2, 4].map((q) => (m.pts[q] ? mkI(m.pts[q][0], ib) : -1)), hw = Math.max(2, (K3[1] - K3[0]) / 4);
+          [[0, "LS"], [2, "H"], [4, "RS"]].forEach(([q, t], n) => { const p = m.pts[q], k = K3[n]; if (k >= i0 && k <= i1) { bowl(k, p[1], hw, m.up); badge(X(k), Y(p[1]) + (m.up ? 32 : -32), t, FV_MK); } }); }  // 사용자 12/16 달바 "LS·RS 표시" ← pts = 왼쪽 어깨·골·머리·골·오른쪽 어깨·끝
       }
       const i = FV.tf === "d" ? ib - m.d : m.on ? mkI(m.on) : -1; if (i < i0 || i > i1) return;
       const x = X(i); let row = 0; while (put.some((p) => p[1] === row && Math.abs(p[0] - x) < 18)) row++;  // 같은 날·바로 옆 날 신호는 번호를 아래로 쌓음 (안 겹치게)
