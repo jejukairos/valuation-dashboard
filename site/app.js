@@ -6383,6 +6383,35 @@ function cyberHTML(L) {
 let ETFD = null, ETFS = "ma", ETFO = -1, ETFM = "kr";  // 받은 자료 · 줄 순서 (사용자 12/5 "세 선 위에 다 올라가 있는 순으로 먼저 · 시가총액·현재가·등락률 누르면 오름·내림차순") · -1 = 큰 순서 · 🇰🇷/🇺🇸 (12/6)
 function etfSort(k) { ETFO = ETFS === k ? -ETFO : -1; ETFS = k; etfHTML(true).then((h) => { $("#sigEtf").innerHTML = h; }); }
 function etfMkt(m) { ETFM = m; $("#sigEtfCh").hidden = true; const h = $("#sigEtfHold"); if (h) h.hidden = true; etfHTML(true).then((x) => { $("#sigEtf").innerHTML = x; }); }  // 나라를 바꾸면 열려 있던 비중·차트는 닫음
+// 🌡 섹터 과열판 (사용자 12/22 '⚠️ 보안주 단기 과열권' 그림): 업종 ETF 마다 1년 선 (200일선 위 = 회색 · 아래 = 빨강) + 파란 200일선 + RSI(14) 70·30 점선
+//   과열 = 200일선 이격도 HT_GAP% 이상 또는 RSI 70 이상 · 둘 다면 🔥 단기 과열권 ← sector_etf.json r.ht
+const HT_GAP = 25;  // shortcut: ETF 는 여러 종목 평균이라 개별 종목보다 덜 벌어짐 — 고정 +25%, 업종마다 자기 과거 이격도 상위 5% 로 바꿀 수 있음
+const htSt = (r) => { const g = r.m200 ? (r.p / r.m200 - 1) * 100 : null, s = r.ht?.rsi?.at(-1); return { g, s, hot: (g != null && g >= HT_GAP) + (s != null && s >= 70), below: g != null && g < 0 }; };
+function heatHTML(R, nm, US) {
+  const L = R.filter((r) => r.ht?.c?.length > 20).map((r) => ({ r, ...htSt(r) })).sort((a, b) => b.hot - a.hot || (b.g ?? -99) - (a.g ?? -99));
+  if (!L.length) return `<div class="card" style="margin-top:10px"><b>🌡 섹터 과열판</b> <span class="src">다음 데이터 갱신(18:10) 뒤부터 그림이 나와요</span></div>`;
+  const W = 150, H = 62, RH = 26, one = ({ r, g, s, hot, below }) => {
+    const c = r.ht.c, m = r.ht.m, N = c.length, v = [...c, ...m].filter((x) => x != null), mx = Math.max(...v), mn = Math.min(...v);
+    const X = (i) => 2 + (i / (N - 1)) * (W - 4), Y = (x) => 3 + ((mx - x) / (mx - mn || 1)) * (H - 6), RY = (x) => 2 + ((100 - x) / 100) * (RH - 4);
+    let seg = "", run = [], lo0 = null;  // 200일선 아래 구간만 빨강 — 색이 같은 동안 한 줄로, 바뀌면 그 점에서 새 줄
+    const flush = () => { if (run.length > 1) seg += `<polyline points="${run.join(" ")}" fill="none" stroke="${lo0 ? "var(--bad)" : "var(--muted)"}" stroke-width="${lo0 ? 2 : 1.6}"/>`; };
+    for (let i = 0; i < N; i++) { const lo = m[i] != null && c[i] < m[i], p = `${X(i).toFixed(1)},${Y(c[i]).toFixed(1)}`;
+      if (i && lo !== lo0) { flush(); run = [run.at(-1)]; } lo0 = lo; run.push(p); }
+    flush();
+    const pl = (A, f) => A.map((x, i) => (x == null ? "" : `${X(i).toFixed(1)},${f(x).toFixed(1)}`)).filter(Boolean).join(" ");
+    const tag = hot === 2 ? `<b style="color:var(--bad)">🔥 단기 과열권</b>` : hot ? `<b style="color:var(--warn-ink)">⚠ 과열 신호 1개</b>` : below ? `<b style="color:var(--s1)">🧊 200일선 아래</b>` : `<span class="src">보통</span>`;
+    return `<div style="border:1px solid var(--grid);border-radius:8px;padding:6px 8px;width:${W + 18}px">
+      <div style="font-size:12.5px;line-height:1.3"><b>${esc(nm(r))}</b><br>${tag}</div>
+      <svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(nm(r))} 1년 주가와 200일선"><polyline points="${pl(m, Y)}" fill="none" stroke="var(--s1)" stroke-width="2" opacity=".8"/>${seg}</svg>
+      <div style="font-size:12px;display:flex;justify-content:space-between"><span>이격도 <b style="color:${g != null && g >= HT_GAP ? "var(--bad)" : "var(--ink)"}">${g == null ? "-" : (g > 0 ? "+" : "") + n(g, 1) + "%"}</b></span><span>RSI <b style="color:${s >= 70 ? "var(--bad)" : s <= 30 ? "var(--s1)" : "var(--ink)"}">${s ?? "-"}</b></span></div>
+      <svg viewBox="0 0 ${W} ${RH}" width="${W}" height="${RH}" role="img" aria-label="RSI"><line x1="0" x2="${W}" y1="${RY(70)}" y2="${RY(70)}" stroke="var(--bad)" stroke-dasharray="3 3" opacity=".7"/><line x1="0" x2="${W}" y1="${RY(30)}" y2="${RY(30)}" stroke="var(--good, #1baf7a)" stroke-dasharray="3 3" opacity=".7"/><polyline points="${pl(r.ht.rsi, RY)}" fill="none" stroke="#7c3aed" stroke-width="1.3"/></svg></div>`;
+  };
+  const hot2 = L.filter((x) => x.hot === 2).map((x) => esc(nm(x.r))), hot1 = L.filter((x) => x.hot === 1).map((x) => esc(nm(x.r))), cold = L.filter((x) => x.below).map((x) => esc(nm(x.r)));
+  return `<details class="card" style="margin-top:10px" open><summary class="chart-title" style="margin-top:0"><b>🌡 ${US ? "🇺🇸 미국 " : ""}섹터 과열판 — 200일선 이격도 · RSI</b> <span class="src">${esc(R[0].d)} · 1년 · 과열 먼저</span></summary>
+    <div class="note">🔥 단기 과열권 (이격도 +${HT_GAP}%↑ 그리고 RSI 70↑): ${hot2.join(" · ") || "없음"}<br>⚠ 하나만: ${hot1.join(" · ") || "없음"}<br>🧊 200일선 아래 (빨간 선): ${cold.join(" · ") || "없음"}</div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:6px">${L.map(one).join("")}</div>
+    <div class="kidbox" style="margin-top:6px;font-size:13px">🐣 <b>파란 선 = 200일선</b> (1년 가까운 평균). 주가 선이 그 위면 회색, <b style="color:var(--bad)">아래로 내려간 구간은 빨강</b>이에요. <b>이격도</b> = 지금 값이 200일선보다 몇 % 위인지 — 많이 벌어질수록 평균으로 돌아오려는 힘(조정)이 커져요. <b>RSI</b> 70 위 = 짧은 기간에 너무 많이 오름, 30 아래 = 너무 많이 빠짐. 둘 다 높으면 <b>🔥 단기 과열권</b> — 오르는 흐름이 끝났다는 뜻은 아니고, 쉬어 가거나 흔들릴 수 있는 자리예요. 기준 이격도 +${HT_GAP}% 는 ETF(여러 종목 평균) 기준이라 개별 종목보다 낮게 잡았어요. 사고팔라는 신호가 아님.</div></details>`;
+}
 async function etfHTML(keep) {
   let E = keep && ETFD;
   try { E = ETFD = E || await (await fetch("data/sector_etf.json?t=" + Date.now(), { cache: "no-store" })).json(); } catch (_) { return ""; }
@@ -6420,10 +6449,11 @@ async function etfHTML(keep) {
     ${hasMa ? `<div class="note">📈 세 선(20일·20주·200일선) <b>모두 위</b>: ${all3(true) || "없음"}<br>📉 세 선 <b>모두 아래</b>: ${all3(false) || "없음"}</div>` : ""}
     <div class="src" style="margin:4px 2px">👆 줄을 누르면 표 아래에 🍩 안에 든 종목 비중 + 차트가 떠요 — 같은 줄을 또 누르면 닫혀요 · 줄 순서 = <b>${ORD} ${ETFO < 0 ? "큰" : "작은"} 순서</b> (칸 이름 현재가·등락률·세 선·시가총액·거래대금을 누르면 바뀌고, 한 번 더 누르면 반대로) · 오른쪽 칸 ${US ? "윗줄 = 시가총액 (= 순자산, $B = 10억 달러) · 가운데 = 그 시가총액을 오늘 환율로 바꾼 원화 · 아랫줄 = 거래대금 ($B)" : "윗줄 = 시가총액, 아랫줄 = 거래대금 (억원)"}</div>
     <div class="tbl-wrap"><table class="compact"><thead><tr><th style="text-align:left">종목명 <span class="src">업종</span></th><th style="line-height:1.35">${sth("p", "현재가")}<br>${sth("r", "등락률")}</th>${hasMa ? `<th style="text-align:center;white-space:normal;line-height:1.2">${sth("ma", "20일·20주<br>·200일선")}</th>` : ""}<th style="text-align:center">L 일봉 H</th><th style="line-height:1.35">${sth("cap", "시가총액")}<br>${sth("amt", "거래대금")}</th></tr></thead><tbody>
-      ${R.map((r) => `<tr data-etf="${esc(r.c)}" class="${r.c === open ? "on" : ""}" onclick="etfPick('${esc(r.c)}')"><td style="text-align:left;white-space:normal;min-width:6em;line-height:1.3">${esc(r.n)}${r.sec ? `<br><span class="src">${esc(r.sec)}</span>` : ""}</td><td style="color:${cl(r.r)};line-height:1.35">${n(r.p, US ? 2 : 0)}<br><b>${r.r > 0 ? "+" : ""}${n(r.r, 2)}%</b></td>${hasMa ? `<td style="text-align:center;letter-spacing:3px;white-space:nowrap" title="${MAK.map(([k, l]) => `${l} ${r[k] == null ? "봉 모자람" : n(r[k], US ? 2 : 0)}`).join(" · ")}">${MAK.map(([k]) => ab(r, k)).join("")}</td>` : ""}<td style="text-align:center">${cnd(r)}</td><td style="line-height:1.35">${capCell(r)}</td></tr>`).join("")}
+      ${R.map((r) => `<tr data-etf="${esc(r.c)}" class="${r.c === open ? "on" : ""}" onclick="etfPick('${esc(r.c)}')"><td style="text-align:left;white-space:normal;min-width:6em;line-height:1.3">${esc(r.n)}${htSt(r).hot === 2 ? ' <span title="🌡 단기 과열권 (아래 과열판)">🔥</span>' : ""}${r.sec ? `<br><span class="src">${esc(r.sec)}</span>` : ""}</td><td style="color:${cl(r.r)};line-height:1.35">${n(r.p, US ? 2 : 0)}<br><b>${r.r > 0 ? "+" : ""}${n(r.r, 2)}%</b></td>${hasMa ? `<td style="text-align:center;letter-spacing:3px;white-space:nowrap" title="${MAK.map(([k, l]) => `${l} ${r[k] == null ? "봉 모자람" : n(r[k], US ? 2 : 0)}`).join(" · ")}">${MAK.map(([k]) => ab(r, k)).join("")}</td>` : ""}<td style="text-align:center">${cnd(r)}</td><td style="line-height:1.35">${capCell(r)}</td></tr>`).join("")}
     </tbody></table></div>
     ${a2s.length ? `<div class="note src" style="margin-top:6px">💧 거래대금은 다른 ETF 가 1등인 업종: ${a2s.map((r) => `${esc(r.sec)} = ${esc(r.a2[1])} (${n(r.a2[2], 0)}억)`).join(" · ")}</div>` : ""}
     <div class="kidbox" style="margin-top:6px">🐣 업종마다 그 업종에서 <b>시가총액이 가장 큰 ETF</b> 하나씩이라 (사람들이 그 업종에서 가장 많이 담은 ETF), 오늘 돈이 어느 업종으로 갔는지 한눈에 보여요. <b>일봉</b>: 가운데 회색 세로선 = 어제 종가, 가로선 = 오늘 최저가 ~ 최고가, 네모 = 시가 → 종가 (빨강 = 시가보다 올라서 끝남, 파랑 = 내려서 끝남). 모든 줄이 같은 눈금 (어제 종가 ±${n(S, 1)}%).${hasMa ? `<br><b>세모 3개</b> = 지금 값이 차례로 <b>20일선</b>(한 달 흐름) · <b>20주선</b>(다섯 달 흐름) · <b>200일선</b>(1년 가까운 큰 흐름)보다 위면 <span style="color:var(--bad)">▲</span>, 아래면 <span style="color:var(--s1)">▼</span>예요. 세 개가 다 ▲ 면 짧게·길게 모두 오르는 흐름, 다 ▼ 면 모두 내리는 흐름이에요. <b>거래대금</b>이 클수록 그날 돈이 많이 오간 업종이에요.` : ""}</div>
+    ${heatHTML(R, sn, US)}
     ${US ? cyberHTML(E.us) : ""}
     ${US ? `<div class="note src">고르는 법 = 업종마다 순자산이 가장 큰 ETF 하나 (11/30 손으로 고름 · ✏️ 내 차트 📊 지수·ETF 와 같은 목록) + 사이버보안 CIBR·BUG 둘 다 (사용자 12/6) · 자동으로 다시 고르지는 않아요 · 가격 = 야후 일봉 (분배금 안 뺀 실제 가격) · 시가총액 = 순자산 · 거래대금 = 그날 종가 × 거래량 · 둘 다 $B (10억 달러) · 원화 = 오늘 환율 ·비중 = 야후 위 10종목 · ${esc(E.updated_at || "")} · 사고팔라는 신호가 아님</div></div>` : `<div class="note src">고르는 법 (사용자 12/5) = 네이버 ETF 목록의 국내 업종·테마 ETF 중 업종 말이 이름에 든 것의 <b>시가총액 1등</b> (레버리지·인버스·커버드콜·해외 ETF 는 뺌) · 7일마다 다시 골라요 · 코스피200·코스닥150 은 늘 맨 앞 · 가격 = 네이버 · 시가총액·거래대금 = 억원 · 20주선 = 금요일 종가 20개 평균 (이번 주 포함) · 데이터 갱신 때마다 (장 마감 뒤 18:30 무렵 = 그날 종가) · ${esc(E.updated_at || "")} · 사고팔라는 신호가 아님</div></div>`}`;
 }

@@ -60,7 +60,16 @@ def row(code, name, df, cap=None, amt=None):
     f = lambda v: round(float(v), 2)  # noqa: E731 - 미국 달러 가격 소수점 둘째 자리까지
     return {"c": code, "n": name, "d": f"{df.index[-1]:%Y-%m-%d}", "p": f(t["Close"]), "o": f(t["Open"]), "h": f(t["High"]),
             "l": f(t["Low"]), "pc": f(y["Close"]), "r": round(float(t["Close"] / y["Close"] - 1) * 100, 2), "cap": cap, "amt": amt,
-            "m20": ma(c, 20), "w20": ma(w, 20), "m200": ma(c, 200)}
+            "m20": ma(c, 20), "w20": ma(w, 20), "m200": ma(c, 200), "ht": heat(c)}
+
+
+def heat(c, n=250):
+    """🌡 섹터 과열판 (사용자 12/22 '보안주 단기 과열권' 그림): 최근 n 거래일 종가·200일선·RSI(14) 줄 → 신호 탭 작은 그림.
+    200일선이 모자란 앞쪽은 None · 값은 4자리 반올림 (파일 크기)."""
+    from bigtech import rsi_s
+    m, r = c.rolling(200).mean(), rsi_s(c)
+    g = lambda v: None if v is None or v != v else float(f"{float(v):.4g}")  # noqa: E731 - NaN → None
+    return {"t0": f"{c.index[-min(n, len(c))]:%Y-%m-%d}", "c": [g(v) for v in c.iloc[-n:]], "m": [g(v) for v in m.iloc[-n:]], "rsi": [None if v is None else round(v) for v in r[-n:]]}
 
 
 def _pct(s):
@@ -155,7 +164,7 @@ def collect():
     rows = []
     for p in pick:
         try:
-            df = kr_ohlcv(p["c"], years=1.25)  # 약 300거래일 — 200일선·20주선까지
+            df = kr_ohlcv(p["c"], years=2.1)  # 약 500거래일 — 🌡 과열판 1년 그림에 200일선이 처음부터 (12/22, 예전 1.25년)
             if len(df) < 2:
                 raise RuntimeError("일봉 2개 미만")
             r = row(p["c"], p["n"], df, caps.get(p["c"]), amts.get(p["c"]))
@@ -190,6 +199,8 @@ if __name__ == "__main__":
         r = row("x", "x", pd.DataFrame({"Open": 1.0, "High": 1.0, "Low": 1.0, "Close": [100.0 + i for i in range(220)]}, index=ix), 1, 5)
         wk = pd.Series([100.0 + i for i in range(220)], index=ix).resample("W-FRI").last()
         assert (r["m20"], r["m200"], r["w20"], r["amt"]) == (309.5, 219.5, round(float(wk.iloc[-20:].mean()), 2), 5) and r["p"] > r["m20"] > r["w20"], r
+        ht = r["ht"]  # 220봉: 앞 30칸만 200일선 없음 · 마지막 = 200일선 219.5 · 계속 오르면 RSI 100
+        assert len(ht["c"]) == 220 and ht["m"][198] is None and ht["m"][-1] == 219.5 and ht["c"][-1] == 319 and ht["rsi"][-1] == 100 and ht["t0"] == "2025-06-02", ht["m"][-3:]
         it = [{"itemcode": "069500", "itemname": "KODEX 200", "etfTabCode": 1, "marketSum": 9e5},
               {"itemcode": "a", "itemname": "TIGER 반도체TOP10", "etfTabCode": 2, "marketSum": 500, "amonut": 1000},
               {"itemcode": "b", "itemname": "KODEX 반도체", "etfTabCode": 2, "marketSum": 300, "amonut": 90000},
