@@ -42,6 +42,37 @@ def ccsi(ch):
         print(f"  ⚠ 소비자심리지수 ECOS: {type(e).__name__}: {str(e)[-80:]}")
 
 
+def ecos(ch):
+    """📈 kind: ecos — 한국은행 ECOS 월 통계 한 줄을 꺾은선으로 (사용자 12/22 '외국인 카드 소비 같은 데이터도 트래킹').
+    ch.ecos = {stat, item, start: YYYYMM, div: 단위 나눔, n: 선 이름} · show: yoy → 1년 전 같은 달 대비 % · 키 없거나 실패하면 YAML 값 그대로."""
+    import os
+
+    from common import HTTP, now_kst
+    key, e = os.environ.get("ECOS_KEY"), ch.get("ecos") or {}
+    if not key:
+        return
+    try:
+        rows = HTTP.get(f"https://ecos.bok.or.kr/api/StatisticSearch/{key}/json/kr/1/1000/{e['stat']}/M/{e['start']}/{now_kst():%Y%m}/{e['item']}", timeout=20).json() \
+            .get("StatisticSearch", {}).get("row") or []
+        got = {f"{r['TIME'][2:4]}.{r['TIME'][4:6]}": float(r["DATA_VALUE"]) / e.get("div", 1) for r in rows}
+        if len(got) < 13:
+            raise RuntimeError(f"ECOS 줄 {len(got)}개")
+        ch.update(ecos_lines(got, ch.get("show"), e.get("n", "")))
+        ch["src_auto"] = f"ECOS {max(got)}"
+    except Exception as ex:  # noqa: BLE001
+        print(f"  ⚠ ECOS {e.get('stat')}/{e.get('item')}: {type(ex).__name__}: {str(ex)[-80:]}")
+
+
+def ecos_lines(got, show, n):
+    """{'25.10': 값} → kind line 칸 (yoy = 12달 전 대비 %, 12달 전 값이 없는 앞쪽은 뺌)."""
+    q = sorted(got)
+    if show == "yoy":
+        ago = lambda m: f"{int(m[:2]) - 1:02d}{m[2:]}"  # noqa: E731
+        q = [m for m in q if got.get(ago(m))]
+        return {"kind": "line", "q": q, "lines": [{"n": n, "v": [round((got[m] / got[ago(m)] - 1) * 100, 1) for m in q]}]}
+    return {"kind": "line", "q": q, "lines": [{"n": n, "v": [round(got[m], 1) for m in q]}]}
+
+
 def qtr(ch, L):
     """📊 kind: qtr — 종목 json longq {'26.3Q': {rev, op}} (한국 억원) 로 분기 그림을 채움 (사용자 11/12 삼양 '매출만 말고 영업이익·이익률·YoY 까지, 트래킹').
     show: bars → 매출·영업이익 나란히 막대 + 영업이익률 pct (keyChart side) · show: yoy → 매출·영업이익 1년 전 대비 꺾은선 (kind line)."""
@@ -64,6 +95,8 @@ def fill(k):
             for ch in card.get("charts") or []:
                 if ch.get("kind") == "ccsi":
                     ccsi(ch)
+                if ch.get("ecos"):
+                    ecos(ch)
                 if ch.get("kind") == "qtr":
                     try:
                         qtr(ch, json.loads((DATA / "stocks" / f"{ch['code']}.json").read_text(encoding="utf-8")).get("longq") or {})
