@@ -549,8 +549,10 @@ def build_day(posts, day, C):
             co = next((s for s in sg if s in names), None) or (sg[0] if x["ch"].startswith("c/") and len(sg) == 1 and re.fullmatch(r"[가-힣A-Za-z0-9&]{2,15}", sg[0]) else None)
             if co:
                 r["co"], r["t"] = co, " ".join(s for s in sg if s != co) or co
-        if r.get("firm") == SMIC:  # '26_2_4주차_수정보고서_3팀_에이피알.pdf'
-            r["co"], r["t"] = r.get("co") or (sg or [""])[-1], "학생 보고서 (서울대 투자연구회)"
+        if re.match(r"SMIC\b", r.get("firm") or ""):  # 'SMIC 3팀' (소중한추억)
+            r["firm"] = SMIC
+            if "수정보고서" in unicodedata.normalize("NFC", r["t"]):  # '26_2_4주차_수정보고서_3팀_에이피알.pdf'
+                r["co"], r["t"] = r.get("co") or (sg or [""])[-1], "학생 보고서 (서울대 투자연구회)"
         if not r.get("co") and (m := re.match(r"([가-힣A-Za-z&]{2,20})\s*\(\d{6}\)", r["t"])):  # 'LX인터내셔널(001120) Earnings Preview'
             r["co"] = m[1]
         if r.get("co"):
