@@ -65,6 +65,7 @@ def naver_now(code):
         "div_yield": num(info.get("dividendYieldRatio")), "dps": num(info.get("dividend")),
         "high52": num(info.get("highPriceOf52Weeks")), "low52": num(info.get("lowPriceOf52Weeks")),
         "frgn": num(info.get("foreignRate")),  # 외인소진율 % → 내 차트 📋 투자정보 칸 (사용자 12/13)
+        "hold": num((j.get("dealTrendInfos") or [{}])[0].get("foreignerHoldRatio")),  # 외국인 진짜 보유율 % — 한도 있는 종목은 소진율과 다름 (한국전력 소진 49% = 보유 20%) → 🌏 외국인 빈집 (12/24)
     }
 
 

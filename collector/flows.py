@@ -44,9 +44,9 @@ def daily(df):
     return df, {"cols": DAY_COLS, "rows": rows}
 
 
-def brief(fl, cap):
+def brief(fl, cap, own=None):
     """🏚 기관 빈집 (사용자 12/21 "기관 빈집을 어떻게 알지 — 신호 쪽에"): 1년·60일·20일 누적 순매수 ÷ 지금 시총 (%) → 카드 fl
-    i·f·p·pen = 1년 기관·외국인·개인·연기금 · i60·i20·f20 = 최근 60·20일."""
+    i·f·p·pen = 1년 기관·외국인·개인·연기금 · i60·i20·f60·f20 = 최근 60·20일 · own = 외국인 지금 보유율 % (사용자 12/24 "외국인 빈집인지도, 다시 들어오는지")."""
     D = (fl or {}).get("day")
     if not D or not D.get("rows") or not cap:
         return None
@@ -55,7 +55,8 @@ def brief(fl, cap):
     def p(cs, n=None):  # 표 값 = 백만원
         return rnd(sum(r[ix[c]] for r in D["rows"][:n] for c in cs) * 1e6 / cap * 100, 2)
     return {"i": p(["기관합계"]), "f": p(["외국인", "기타외국인"]), "p": p(["개인"]), "pen": p(["연기금"]),
-            "i60": p(["기관합계"], 60), "i20": p(["기관합계"], 20), "f20": p(["외국인", "기타외국인"], 20), "n": len(D["rows"])}
+            "i60": p(["기관합계"], 60), "i20": p(["기관합계"], 20),
+            "own": own, "f60": p(["외국인", "기타외국인"], 60), "f20": p(["외국인", "기타외국인"], 20), "n": len(D["rows"])}
 
 
 def collect(code, close):
@@ -98,4 +99,5 @@ if __name__ == "__main__":  # 자체 점검: 싼 구간에서 외국인, 비싼 
     b = brief({"day": day}, 1e12)  # 기관 7,000 + 14,000 백만원 = 210억 ÷ 시총 1조 = 2.1% · 최근 1일 = 14,000 백만원
     assert b["i"] == 2.1 and b["f"] == 0.6 and brief(None, 1e12) is None, b
     assert brief({"day": {"cols": day["cols"], "rows": day["rows"][:1]}}, 1e12)["i20"] == 1.4
+    assert b["f60"] == 0.6 and b["own"] is None and brief({"day": day}, 1e12, 19.65)["own"] == 19.65
     print("ok", g)

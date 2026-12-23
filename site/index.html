@@ -263,31 +263,34 @@
 </main>
 <main class="wrap" id="pbrView" hidden>
   <h2>📡 신호 — 지금 어디쯤?</h2>
-  <div class="seg sigtop" style="margin-bottom:8px"><button data-st="sig" class="on">📡 신호</button><button data-st="etf">📊 ETF</button><button data-st="mas">📶 차트 신호</button></div>
-  <div id="sigEtfP" hidden><!-- 📊 ETF 단추 (사용자 12/3 "ETF 탭 하나") — 표 + 줄을 누르면 아래 차트 -->
+  <!-- 📡 신호 탭 안 단추 8개 (사용자 12/24 "일정은 일정 탭 · 업종 신호판 탭 · 이익 추정치 탭 · 나머지는 성격대로 분류") — 단추 data-st = 칸 data-sigp = 주소 #signal/○○ (app.js sigTab). 새 칸은 성격이 맞는 data-sigp 안에 넣기 -->
+  <div class="seg sigtop" style="margin-bottom:8px"><button data-st="cat" class="on">⏰ 일정</button><button data-st="sec">🏭 업종 신호판</button><button data-st="est">📈 이익 추정치</button><button data-st="pick">🔎 종목 찾기</button><button data-st="data">📦 수출·가격</button><button data-st="pbr">📏 PBR·PER</button><button data-st="etf">📊 ETF</button><button data-st="mas">📶 차트 신호</button></div>
+  <div id="sigEtfP" data-sigp="etf" hidden><!-- 📊 ETF 단추 (사용자 12/3 "ETF 탭 하나") — 표 + 줄을 누르면 아래 차트 -->
   <div id="sigEtf"><div class="empty">불러오는 중…</div></div>
   <div id="sigEtfCh" class="card" style="margin-bottom:12px;scroll-margin-top:110px" hidden></div>
   </div>
-  <div id="sigMasP" hidden><!-- 📶 차트 신호 (사용자 12/10 "차트 신호 탭을 신호 탭에 넣는 게 낫지 않아?" → 차트 묶음에서 이리로, #masig 주소는 이 단추로) -->
+  <div id="sigMasP" data-sigp="mas" hidden><!-- 📶 차트 신호 (사용자 12/10 "차트 신호 탭을 신호 탭에 넣는 게 낫지 않아?" → 차트 묶음에서 이리로, #masig 주소는 이 단추로) -->
   <p class="sub">이동평균선 신호를 중요한 순서로 — 🔥 먼저 볼 것 → 📈 시장 지수 (코스피·코스닥 · 하락 추세선·RSI 다이버전스) · 주봉·월봉 긴 흐름 (몇 년짜리 추세선·200주선·주봉 RSI·전고점·둥근 바닥) →🧭 섹터 단계판 (주도주·2등주·조정·턴어라운드·하락·횡보) → 💼 보유 → ⭐ 관심·🤝 공동 → 🏁 업종 시총판 종목은 가장 큰 신호만 · 평일 아침·장 마감 뒤 · 참고용 (사고팔라는 신호가 아님)</p>
   <div id="masigBody"><div class="empty">불러오는 중…</div></div>
   <div id="masigCh" class="card" style="margin:8px 0;scroll-margin-top:110px" hidden><div class="src" id="masigLk" style="margin-top:6px"></div></div><!-- 작은 차트를 누르면 그 줄 바로 아래로 옮겨 와 큰 차트 (fv.js #fvWrap 을 빌려 씀, 사용자 12/3) -->
   </div>
   <div id="sigMain">
-  <!-- 순서 (사용자 12/3 "업종 시총판 · 일정표 · 이익 추정치 바뀐 것이 가장 위로"): ⏰ 일정 → 📊 시총판 → 📈 이익 추정치 (내 종목 → 주간) → ⛰·🏁 → 추세판 → D램 → … -->
   <div id="sigNav"></div><!-- 🧭 바로가기 (사용자 12/5 "아래 항목 키워드를 만들어 누르면 바로 이동") — app.js sigNavBuild -->
-  <div id="sigCat"></div>
-  <div id="sigBoard"></div>
-  <div id="sigEst"></div>
-  <div id="sigRev"></div>
+  <div data-sigp="cat"><div id="sigCat"></div></div>
+  <div data-sigp="sec" hidden><div id="sigBoard"></div><div id="sigRank"></div></div>
+  <div data-sigp="est" hidden><div id="sigEst"></div><div id="sigRev"></div></div>
+  <div data-sigp="pick" hidden>
   <div id="sigRS"></div><!-- 🛡🚀 약세장에서 강한 종목·업종 (사용자 12/16 "밀릴 때 덜 밀리고 오를 때 더 오르는") — app.js rsBearHTML -->
-  <div id="sigRank"></div>
-  <div id="sigBig5"></div><!-- 🏦 5%·⭐ 관심 밖도 추세판 위 (사용자 12/3) -->
+  <div id="sigBig5"></div>
   <div id="sigQuiet"></div>
-
+  <div id="sigCheap"></div><!-- 💎 싼데 주주환원·숨은 자산 (12/18) -->
+  </div>
+  <div data-sigp="data" hidden>
   <div id="sigXp"></div><!-- ⚡ 수출 속보 10일·20일·한 달 잠정 (사용자 12/11) — app.js xpFlashHTML -->
   <div id="sigTrend"></div>
   <div id="sigDram"></div>
+  </div>
+  <div data-sigp="pbr" hidden>
   <div class="seg sigmk" style="margin-bottom:8px"><button data-mk="KR" class="on">🇰🇷 한국</button><button data-mk="US">🇺🇸 미국</button></div>
   <div id="sigKR">
   <p class="sub">코스피·코스닥·삼성전자·SK하이닉스: 지수(주가)가 얼마면 PBR·PER 이 몇 배인지 · 사고팔라는 신호가 아님</p>
@@ -297,6 +300,7 @@
   <div class="grid g2" id="pbrCards"></div>
   </div>
   <div id="sigUS" hidden><div class="empty">불러오는 중…</div></div>
+  </div>
   </div>
 </main>
 <main class="wrap" id="marketView" hidden>
