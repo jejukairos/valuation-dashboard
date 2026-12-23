@@ -10025,6 +10025,11 @@ function repMerge(code, r) {
     if (y) { y.dg = g; y.tp ??= g.tp; y.tp_prev ??= g.tp_prev; y.who ||= g.who; y.tp_dir ||= g.dir; y.tu ||= g.u; y.rating ||= g.rating; y.rating_prev ||= g.rating_prev; }  // 요약에서 읽은 의견·의견 변경도 (미국 텔레그램 글은 의견 칸이 비어 옴, 12/9)
     else rows.push({ d: g.d, firm: g.firm, who: g.who, t: g.t, tp: g.tp, tp_prev: g.tp_prev, tp_dir: g.dir, rating: g.rating, rating_prev: g.rating_prev, dg: g, tu: g.u, links: [] });
   }
+  for (const z of RDM[code] || []) {  // 위에 이미 있는 리포트면 건너뜀: 주소가 같거나, 같은 증권사 + 같은 날 (하루 차이면 목표가나 제목이 같을 때 — feed.py same_rep 과 같은 규칙)
+    const d = z.d.slice(0, 10), us = [z.u, ...(z.al || [])];
+    if (rows.some((y) => !y.rd && ([y.u, y.tu, ...y.links.map((l) => l.u)].some((u) => u && us.includes(u)) || (fKey(y.firm) === fKey(z.firm) && (y.d === d || (gap(y.d, d) <= 1 && ((z.tp && y.tp === z.tp) || y.t === z.t))))))) continue;
+    rows.push({ d, hm: z.d.slice(11), firm: z.firm, who: z.who, t: z.t, tp: z.tp, tp_prev: z.tp_prev, rating: z.rating, rd: 1, links: [{ u: z.u, pdf: z.pdf, ib: z.ib }] });
+  }
   const last = {};  // 이전 목표가가 빈 줄(한경 목록에 많음)은 같은 증권사 바로 전 리포트 목표가로 채움
   [...rows].sort((a, b) => a.d.localeCompare(b.d)).forEach((x) => { const k = fKey(x.firm); if (x.tp && !x.tp_prev && !x.tp_dir && last[k]) x.tp_prev = last[k]; if (x.tp) last[k] = x.tp; });
   // 방향: 목표가 비교 → 채널이 적은 방향 → 미국 의견 변경(신규 = 커버리지 시작, 상향·하향 = 의견 올림·내림) → 제목에 '커버리지 개시'
@@ -10123,7 +10128,7 @@ function repRow(x, mkt, code) {
   const li = (L) => ((L || []).length ? `<ul class="irl">${L.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : "");
   const sec = (h, body) => (body ? `<div style="margin-top:6px"><b>${h}</b>${body}</div>` : "");
   const links = [x.u ? `<a href="${esc(x.u)}" target="_blank" rel="noopener">📄 원문 PDF</a>` : "", ...(x.links || []).filter((y, i, a) => a.findIndex((z) => tgLab(z) === tgLab(y)) === i).map((y) => `<a href="${esc(y.u)}" target="_blank" rel="noopener">${tgLab(y)}</a>`),  // 같은 리포트를 여러 채널이 올리면 종류마다 하나만
-    x.tu ? `<a href="${esc(x.tu)}" target="_blank" rel="noopener">${/stockeasy/.test(x.tu) ? "🔁 스탁이지 요약" : "🔗 텔레그램 글"}</a>` : "", nt.u && nt.u !== x.u ? `<a href="${esc(nt.u)}" target="_blank" rel="noopener">원문</a>` : ""].filter(Boolean);
+    x.tu ? `<a href="${esc(x.tu)}" target="_blank" rel="noopener">${/stockeasy/.test(x.tu) ? "🔁 스탁이지 요약" : /\/\/t\.me\//.test(x.tu) ? "🔗 텔레그램 글" : "📰 기사 (원문 PDF 는 못 찾음)"}</a>` : "", nt.u && nt.u !== x.u ? `<a href="${esc(nt.u)}" target="_blank" rel="noopener">원문</a>` : ""].filter(Boolean);
   const restS = (g.sched || []).filter((s) => !S2.includes(s)), restP = pts.filter((t) => !P2.includes(t));  // 위에 보인 줄은 안쪽에서 또 안 씀
   const body = has ? [sec("📐 왜 그 배수인지", g.val_why ? ` ${esc(g.val_why)}` : ""),
     sec("📅 다른 일정·촉매", restS.length ? `<ul class="irl">${restS.map((s) => `<li><span class="qtag ${KIND_CLS[s.kind] ?? "warn"}">${esc(s.kind || "?")}</span> <b>${esc(s.when || "")}</b> ${esc(s.what || "")}</li>`).join("")}</ul>` : ""),
@@ -10186,6 +10191,7 @@ function tpCyc(code, r) {
 }
 // 📨 텔레그램 리포트 채널 (data/tg_reports.json ← collector/tg_reports.py, 하루 두 번): 최근 7개월 글 — 제목·그 종목 줄·목표가만, 원문은 링크
 let TGR = null;
+let RDM = {};  // 종목 코드 → 📚 리포트 탭의 7일 치 리포트
 const tgGet = async () => {
   if (TGR) return TGR;
   TGR = await (await fetch("data/tg_reports.json?t=" + Date.now(), { cache: "no-store" })).json();
@@ -10195,6 +10201,10 @@ const tgGet = async () => {
     TGR.kr = [...(TGR.kr || []), ...(A.channels || [])];
     TGR.api_at = A.updated_at;
   } catch (_) { /* API 채널만 빠짐 */ }
+  try {  // + 📚 리포트 탭의 내 종목 리포트 (사용자 12/24 "삼성전자 1개뿐이 맞아?" — 리포트 탭엔 있는데 새 소식·종목 칸엔 없던 것: 에이피알 · 엔비디아 · 삼성전자 KB)
+    const J = await (await fetch("data/rep_day.json?t=" + Date.now(), { cache: "no-store" })).json();
+    for (const z of (J.days || []).flatMap((b) => b.groups.flatMap((g) => g.items))) if (z.code && z.firm) (RDM[z.code] ??= []).push(z);
+  } catch (_) { /* 리포트 탭 목록만 빠짐 */ }
   for (const c in TGR.stocks) TGR.stocks[c] = tgSort(TGR.stocks[c].filter((x) => x.est_w != null || x.rev || x.sum || coRep(x, c))).slice(0, 40);  // 추정치 순위·주간 리비전·리포트 종합 글은 다른 칸이 씀
   return TGR;
 };

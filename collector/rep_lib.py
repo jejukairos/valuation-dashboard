@@ -11,7 +11,7 @@ from common import DATA, load_yaml, now_kst, read_json, write_json
 
 D, CODE, CO, IND, T, FIRM, WHO, PG, U, F = range(10)
 FN = {"하이투자증권": "iM증권", "IM증권": "iM증권", "하나금융투자": "하나증권", "신한금융투자": "신한투자증권", "이베스트투자증권": "LS증권", "DS증권": "DS투자증권", "한국": "한국투자증권",
-      "한투증권": "한국투자증권", "DAISHINSECURITIES": "대신증권", "EUGENEFN.COM": "유진투자증권", "SAMSUNGSECURITIES": "삼성증권", "한국IR협의회기업리서치센터": "한국IR협의회"}  # 같은 곳 다른 이름
+      "한투증권": "한국투자증권", "DAISHINSECURITIES": "대신증권", "EUGENEFN.COM": "유진투자증권", "SAMSUNGSECURITIES": "삼성증권", "한국IR협의회기업리서치센터": "한국IR협의회", "DAOL투자증권": "다올투자증권"}  # 같은 곳 다른 이름
 CH = {"ked_epic_ai", "HanaResearch", "aethersemiconductor", "aethersemiresearch", "bumgore", "bornlupin", "aicorporateanalysisdeepdive", "report_figure_by_offset", "DOC_POOL", "YoungTiger_stock"}  # 리포트 글이 있는 채널만 (실적·콜 요약 채널은 뺌)
 FOREIGN = {"aethersemiconductor", "aethersemiresearch", "bumgore", "bornlupin"}  # 해외 증권사 리포트 요약 채널
 LISTY = re.compile(r"Weekly Hot|유망종목|실시간|컨콜|어닝콜|컨퍼런스|Conference|모닝|Morning|데일리|Daily|시황|보고서$|설문")

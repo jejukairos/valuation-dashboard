@@ -14,6 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "collector"))
 from common import DATA, load_yaml, now_kst, write_json  # noqa: E402
+from rep_lib import firm as fnm  # noqa: E402
 from tg_reports import DAYS, about, parse  # noqa: E402
 
 SECRETS = Path.home() / ".tg-secrets"
@@ -39,6 +40,16 @@ def head(text):
     r = re.search(r"^투자의견:\s*(\S.*)$", text, re.M)
     return {**({"t": t.group(1).strip()} if t else {}), **({"who": w.group(1).strip()} if w and w.group(1).strip() else {}),
             **({"firm": w.group(2).strip()} if w and w.group(2) else {}), **({"rating": r.group(1).strip()} if r else {})}  # 증권사 = 작성자 괄호 (목표가 없는 리포트는 parse 가 증권사를 못 읽어 줄에서 빠졌음)
+
+
+def own_rep(p, text, own):
+    """'제목:·작성자:' 글 → 첫 줄 '[종목 / 업종]' 이 우리 종목이면 제목·쓴 사람을 읽고, 아니면 증권사를 뺌 = 그 종목 리포트로 안 셈
+    (12/23 '[하나증권 / 산업분석] 배당락 전후 실전 전략' 이 현대차·기아 리포트로 새 소식에 떴음)."""
+    if own:
+        p.update(head(text))
+    elif re.search(r"^제목:", text, re.M):
+        p.pop("firm", None), p.pop("who", None)
+    return {**p, "firm": fnm(p["firm"])} if p.get("firm") else p  # 'DAOL투자증권'·'eugenefn.com' → 우리말 이름 (같은 리포트가 두 줄로 떴음)
 
 
 async def fetch(cut):
@@ -118,7 +129,7 @@ def main():
                     kst = dt.astimezone(timezone(timedelta(hours=9)))
                     p = {"d": kst.strftime("%Y-%m-%d"), "hm": kst.strftime("%H:%M"), "ch": ch,
                          "u": f"https://t.me/{ch}/{mid}", **({"pdf": True} if pdf else {}), **parse(text, names)}
-                    p.update(head(text) if pdf and hit(text.split("\n", 1)[0], names, us) else {})  # 첫 줄 '[종목 / 업종]' 이 우리 종목일 때만 — 남의 리포트(엠로) 본문에 이름만 나온 글은 우리 종목 리포트가 아님
+                    p = own_rep(p, text, hit(text.split("\n", 1)[0], names, us)) if pdf else p  # 남의 리포트(엠로) 본문에 이름만 나온 글은 우리 종목 리포트가 아님
                     posts.append(p)
                     # 증권사 리포트 글(요약 + PDF)은 글 본문을 한 장 요약 재료로 남김 (사용자 11/28 "근거가 '아직 요약 전'이 말이 돼?") — transcripts/ 는 git 에 안 올라감, rep_digest.py todo 가 집어 감
                     f = TXT / f"tg_{ch}_{mid}.txt"
@@ -148,6 +159,7 @@ if __name__ == "__main__":
         assert hit("9. 두산(000150) 목표가 상향", ["두산", "000150"], False) and not hit("두산에너빌리티 수주", ["두산"], False)
         assert hit("NVDA beats, $MU next", ["엔비디아", "NVDA"], True) and not hit("NVDAX fund", ["NVDA"], True)
         assert head("[에이피알 / 화장품]\n제목: 중요한 시기\n작성자: 한유정 (한화투자증권)\n") == {"t": "중요한 시기", "who": "한유정", "firm": "한화투자증권"} and head("작성자: 리서치센터\n투자의견: NR") == {"who": "리서치센터", "rating": "NR"} and head("그냥 글") == {}
+        assert own_rep({"firm": "하나증권", "who": "산업분석", "t": "x"}, "[하나증권 / 산업분석]\n제목: 배당락\n현대차", False) == {"t": "x"} and own_rep({"firm": "iM증권"}, "현대차 목표가", False) == {"firm": "iM증권"}
         print("ok")
     elif sys.argv[1:2] == ["--sched"]:  # --sched [며칠]
         asyncio.run(sched(int(sys.argv[2]) if len(sys.argv) > 2 else 9))

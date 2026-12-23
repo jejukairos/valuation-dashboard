@@ -693,7 +693,7 @@ def build(raw, days=7):
             keep = []
             for z in g["items"]:
                 nt, f, sz = z.pop("nt"), fk(z.get("firm")), {s for s in z.pop("sz") if s > 5e4}
-                o = next((o for d, ont, of, osz, o in seen if near(d, b["day"]) and (sz & osz or z.get("co") and f and z["co"] == o.get("co") and f == of and not (z.get("pdf") and o.get("pdf")) or (not f or not of or f == of) and (z.get("co") or "") == (o.get("co") or "") and like(nt, ont))), None)
+                o = next((o for d, ont, of, osz, o in seen if near(d, b["day"]) and (sz & osz or z.get("co") and f and z["co"] == o.get("co") and f == of and bool(z.get("pdf")) != bool(o.get("pdf")) or (not f or not of or f == of) and (z.get("co") or "") == (o.get("co") or "") and like(nt, ont))), None)
                 if o:
                     o["al"] += [z["u"], *z["al"]]
                     o.update({k: z[k] for k in ("firm", "who", "ind", "tp", "rating", "code") if z.get(k) and not o.get(k)})

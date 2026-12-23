@@ -175,7 +175,23 @@ def todo(days=3, mx=10):
             if x.get("pdf") and x.get("firm") and x["d"] >= cut and k not in done and k not in hk and (TXT / f"tg_{x['ch']}_{x['u'].rsplit('/', 1)[-1]}.txt").exists():
                 done.add(k)
                 rows.append((S[code], {**x, "tg": True}))
+    # ④ 📚 리포트 탭에만 있는 내 종목 리포트 (다른 채널·미국 종목·대학 보고서) — 받아 둔 글(transcripts/rep_day_raw.json)이 200자 넘을 때 (사용자 12/24)
+    try:
+        RD = json.loads((ROOT / "site" / "data" / "rep_day.json").read_text(encoding="utf-8")).get("days") or []
+        raw = {f"https://t.me/{x['ch']}/{x['id']}": x for x in json.loads((ROOT / "transcripts" / "rep_day_raw.json").read_text(encoding="utf-8"))}
+    except (OSError, ValueError):
+        RD, raw = [], {}
     TXT.mkdir(parents=True, exist_ok=True)
+    for z in (z for b in RD for g in b["groups"] for z in g["items"] if z.get("code") in SA and z.get("firm") and z["d"] >= cut):
+        us = [z["u"], *(z.get("al") or [])]
+        x = max((raw[u] for u in us if u in raw), key=lambda x: len(x["text"]), default=None)
+        d = z["d"][:10]
+        if x and len(x["text"]) > 200 and not have_u & set(us) and not {(z["code"], k, fk(z["firm"])) for k in (d, prev(d))} & (done | hk):
+            u = f"https://t.me/{x['ch']}/{x['id']}"
+            f = TXT / f"tg_{x['ch'].replace('/', '_')}_{x['id']}.txt"
+            if not f.exists():
+                f.write_text(f"# {SA[z['code']]['name']} ({z['code']}) · {z['d']} · {z['firm']} · 텔레그램 {x['ch']}\n# 제목: {z['t']}\n# 목표가 {z.get('tp')} · 직전 {z.get('tp_prev')}\n# 원문: {u}\n\n{x['text']}", encoding="utf-8")
+            rows.append((SA[z["code"]], {"d": d, "firm": z["firm"], "who": z.get("who"), "t": z["t"], "u": u, "ch": x["ch"], "tg": True}))
     sent =set((TXT / ".sent").read_text(encoding="utf-8-sig").split()) if (TXT / ".sent").exists() else set()  # 이미 Claude 에 넘긴 파일 (요약할 게 없다고 뺀 글을 매시간 다시 넘기지 않게)
     name = lambda x: f"tg_{x['u'].split('t.me/', 1)[-1].replace('/', '_')}.txt" if x.get("tg") else f"{x['u'].rsplit('=', 1)[-1]}.txt"  # noqa: E731
     B = best()  # 사용자 12/11 "베스트 애널리스트 리포트는 꼭 찾아서" → 순위 높은 사람 것 먼저 요약

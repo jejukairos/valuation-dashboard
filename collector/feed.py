@@ -47,6 +47,12 @@ def co_rep(x, nm, code):
     return bool(x.get("who") or x.get("firm")) if x.get("ch") == "DOC_POOL" else bool(x.get("tp") and x.get("firm") and has(t))
 
 
+def same_rep(y, z):
+    """같은 증권사 리포트 둘이 같은 것인가 — 같은 날이거나, 하루 차이면 목표가나 제목이 같을 때 (app.js repMerge 와 같은 규칙)."""
+    gap = abs((date.fromisoformat(y["d"][:10]) - date.fromisoformat(z["d"][:10])).days)
+    return not gap or gap == 1 and bool(z.get("tp") and y.get("tp") == z["tp"] or y.get("t") and y["t"] == z.get("t"))
+
+
 def _eok(v):
     """억원 숫자 → '1,962억' · 1조 넘으면 '1.2조'."""
     return "-" if v is None else f"{v / 1e4:,.1f}조" if abs(v) >= 1e4 else f"{v:,.0f}억"
@@ -212,13 +218,18 @@ def build(today=None, days=DAYS, git=True):
                 if x.get("firm") and (x.get("pdf") or x.get("tp")) and (x.get("d") or "") >= cut and co_rep(x, S.get(code, ("",))[0], code):
                     rs = BY.setdefault(code, {}).setdefault(x["d"], [])
                     if not any(fk(r.get("firm")) == fk(x["firm"]) for r in rs):
-                        rs.append({"d": x["d"], "firm": x["firm"], "tp": x.get("tp"), "tp_prev": x.get("tp_prev")})
+                        rs.append({"d": x["d"], "firm": x["firm"], "tp": x.get("tp"), "tp_prev": x.get("tp_prev"), "t": x.get("t"), "u": x.get("u")})
     for code, v in (_j("rep_digest").get("stocks") or {}).items():  # 한경·텔레그램에 없고 요약에만 있는 리포트 (스탁이지 화면 등, 사용자 12/15) 목표가도
         for x in v.get("reps") or []:
             if x.get("tp") and (x.get("d") or "") >= cut:
                 rs = BY.setdefault(code, {}).setdefault(x["d"], [])
                 if not any(fk(r.get("firm")) == fk(x.get("firm")) for r in rs):
-                    rs.append({"d": x["d"], "firm": x.get("firm", ""), "tp": x["tp"], "tp_prev": x.get("tp_prev")})
+                    rs.append({"d": x["d"], "firm": x.get("firm", ""), "tp": x["tp"], "tp_prev": x.get("tp_prev"), "t": x.get("t"), "u": x.get("u")})
+    have = {c: [r for rs in by.values() for r in rs] for c, by in BY.items()}
+    for z in (z for b in _j("rep_day").get("days") or [] for g in b["groups"] for z in g["items"]):  # 📚 리포트 탭에 있는 내 종목 리포트도 새 소식에 (사용자 12/24 "삼성전자도 1개뿐이라는 게 의문")
+        code, d = str(z.get("code") or ""), z["d"][:10]
+        if code and z.get("firm") and d >= cut and not any(r.get("u") in (z["u"], *(z.get("al") or [])) or fk(r.get("firm")) == fk(z["firm"]) and same_rep(r, z) for r in have.get(code) or []):  # 주소가 같으면 증권사 이름이 달라도 같은 것 ('eugenefn.com' = 유진투자증권)
+            BY.setdefault(code, {}).setdefault(d, []).append({"d": d, "firm": z["firm"], "tp": z.get("tp"), "tp_prev": z.get("tp_prev")})
     for code, by in BY.items():
         if code not in S:
             continue
@@ -640,6 +651,7 @@ if __name__ == "__main__":
         b = "2026-12-08"
         assert [when_date(w, b) for w in ("2027년 1월 말", "내년 2월 18일", "2027년 상반기", "연내", "2027년 2~3월", "2027년 1분기", "12월 15일", "3월", "미정", "2026년 안", "내년")] == \
             ["2027-01-31", "2027-02-18", "2027-06-30", "2026-12-31", "2027-03-31", "2027-03-31", "2026-12-15", "2027-03-31", None, "2026-12-31", "2027-12-31"]
+        assert [same_rep({"d": "2026-12-22", "t": "가", "tp": 10}, z) for z in ({"d": "2026-12-22 08:00", "t": "나"}, {"d": "2026-12-23", "t": "나"}, {"d": "2026-12-23", "t": "나", "tp": 10}, {"d": "2026-12-23", "t": "가"}, {"d": "2026-12-24", "t": "가"})] == [True, False, True, True, False]
         assert body_lines("- 가 줄\n\n- 나 줄\nCo-Authored-By: x\nClaude-Session: y") == ["가 줄", "나 줄"]
         assert [co_rep(x, n, c) for x, n, c in [({"ch": "DOC_POOL", "t": "[삼성생명 / 생명보험]", "pdf": True}, "삼성전자", "005930"), ({"ch": "DOC_POOL", "t": "[삼양식품 (003230) / 음식료]"}, "삼양식품", "003230"),
                 ({"ch": "ked_epic_ai", "t": "[✨ 리서치 요약] 에스피지 목표주가 상향", "tp": 1}, "삼성전자", "005930"), ({"ch": "DOC_POOL", "t": "KIWOOM WEEKLY", "firm": "키움증권"}, "키움증권", "039490"),
