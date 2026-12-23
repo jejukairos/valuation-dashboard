@@ -8830,7 +8830,7 @@ function keyCard(c, open) {
   return `<details class="card" style="margin-top:8px;background:var(--surface-2)${c.warn ? ";border:2px solid var(--bad)" : ""}"${c.id ? ` id="kc-${esc(c.id)}"` : ""}${open ? " open" : ""}><summary><b>📌 ${esc(c.t)}</b> <span class="src">${esc(c.d || "")}</span></summary>
     <div class="qgrid" style="margin-top:6px">${(c.charts || []).map((ch) => kcTabs(ch)).join("")}${(c.wf || []).map(keyWf).join("")}</div>
     ${(c.img || []).map((x) => `<figure style="margin:6px 0"><img src="${esc(x.src)}" alt="${esc(x.alt || c.t)}" loading="lazy" style="width:100%;height:auto;border-radius:8px;background:#fff"><figcaption class="src">${esc(x.cap || "")}</figcaption></figure>`).join("")}
-    ${(c.lines || []).length ? `<ul class="irl">${c.lines.map(li).join("")}</ul>` : ""}${keyTrack(c.track)}
+    ${(c.lines || []).length ? `<ul class="irl">${c.lines.map(li).join("")}</ul>` : ""}${vcHTML(c.vc)}${keyTrack(c.track)}
     ${c.go ? `<div class="note"><a href="#industry" data-kc="${esc(c.go)}">👉 자세한 내용: 산업 탭 '${esc(c.go_t || "전체 카드")}' 보기 →</a></div>` : ""}
     ${(c.turn || []).length ? `<div class="kidbox" style="margin-top:6px">🔄 <b>변곡점 체크</b><ul class="irl">${c.turn.map(li).join("")}</ul></div>` : ""}
     <div class="note src">출처: ${esc(c.src || "")}${(c.u || []).map((x) => ` · <a href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.t)}</a>`).join("")}</div></details>`;
