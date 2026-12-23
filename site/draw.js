@@ -440,7 +440,7 @@ function dwUi() {
   const full = $("#dwBox").classList.contains("full");
   $("#dwFs").innerHTML = `<svg viewBox="0 0 28 28" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8">${DW_FS[+full]}</svg>`;
   $("#dwFs").title = full ? "전체 화면 끄기" : "전체 화면";
-  $("#dwBtns").innerHTML = `${full ? DW_TF.map(([k, l]) => `<button data-tf="${k}" class="${k === DW.tf ? "on" : ""}">${l}</button>`).join("") : ""}${full && DW.cm ? CM_PER.map(([k, l]) => `<button data-per="${k}" class="${k === CM.per ? "on" : ""}">${l}</button>`).join("") : ""}${DW.cm ? "" : `<button data-inv="1" class="${DW.inv ? "on" : ""}" title="가격 눈금 뒤집기: 싼 가격이 위로">⇅ 거꾸로</button>`}${DW.fl.length ? `<button data-fil="1" class="${DW.fil ? "on" : ""}" title="중요 공시 표시 켜기·끄기">📢 공시</button>` : ""}${DW.hist.length ? `<button data-undo="1" title="방금 한 것 되돌리기">↶ 이전</button>` : ""}${DW.fix ? `<button data-auto="1">↕ 눈금 자동</button>` : ""}<button data-fit="1">↺ 처음 화면</button>${DW.dr.some((d) => d.k === "p") ? `<button data-pen="1" title="형광펜으로 칠한 것만 지우기 (선은 그대로 · ↶ 이전으로 되돌릴 수 있어요)">🧽 형광펜 지우기</button>` : ""}${DW.dr.length ? `<button data-all="1">${DW.arm ? "한 번 더 누르면 전부 지움" : "🗑 선 전부"}</button>` : ""}`;
+  $("#dwBtns").innerHTML = `${full || !DW.cm ? DW_TF.map(([k, l]) => `<button data-tf="${k}" class="${k === DW.tf ? "on" : ""}">${l}</button>`).join("") : ""}${full && DW.cm ? CM_PER.map(([k, l]) => `<button data-per="${k}" class="${k === CM.per ? "on" : ""}">${l}</button>`).join("") : ""}${DW.cm ? "" : `<button data-inv="1" class="${DW.inv ? "on" : ""}" title="가격 눈금 뒤집기: 싼 가격이 위로">⇅ 거꾸로</button>`}${DW.fl.length ? `<button data-fil="1" class="${DW.fil ? "on" : ""}" title="중요 공시 표시 켜기·끄기">📢 공시</button>` : ""}${DW.hist.length ? `<button data-undo="1" title="방금 한 것 되돌리기">↶ 이전</button>` : ""}${DW.fix ? `<button data-auto="1">↕ 눈금 자동</button>` : ""}<button data-fit="1">↺ 처음 화면</button>${DW.dr.some((d) => d.k === "p") ? `<button data-pen="1" title="형광펜으로 칠한 것만 지우기 (선은 그대로 · ↶ 이전으로 되돌릴 수 있어요)">🧽 형광펜 지우기</button>` : ""}${DW.dr.length ? `<button data-all="1">${DW.arm ? "한 번 더 누르면 전부 지움" : "🗑 선 전부"}</button>` : ""}`;
   const bt = $("#dwBtns").offsetHeight; if ((bt ? bt + 8 : 0) !== DWG.bb) dwSize();  // 단추 수가 바뀌어 줄 수가 달라지면 캔버스 높이도 다시
   dwEditPos();
   dwAsk();
@@ -508,15 +508,14 @@ const dwIdxHTML = (G, chip, sub) => { const one = G.reduce((s, [, L]) => s + L.l
   const row = ([h, L]) => `<span class="src dwh" title="${esc(h)}${/ETF/.test(h) ? " — 업종마다 시총이 가장 큰 것 하나" : ""}">${esc(h.split(" — ")[0])}</span>${L.map(([code, s, etf]) => chip(code, s, sub(etf))).join("")}`;
   return one ? `<div class="dwlist dwwrap">${G.map(row).join("")}</div>` : G.map((g) => `<div class="dwlist">${row(g)}</div>`).join(""); };  // 📊 지수·ETF · 🏦 금리·환율·금 칸 (내 차트·핀비즈식 같이)
 const dwIxGrp = (ix) => (ix.mac ? "금리" : "지수");
-// 종목 고르기: 보유 · 관심 · 공동 · 📊 지수·ETF · 🔎 검색 (찾은 종목은 이 기기에 남음) + 일·주·월·연
+// 종목 고르기: 보유 · 관심 · 공동 · 📊 지수·ETF · 🔎 검색 (찾은 종목은 이 기기에 남음) · 일·주·월·연은 전체 화면처럼 차트 아래 줄 (dwUi, 사용자 12/23)
 function dwPickDraw() {
   const list = DW.grp === "검색" ? DW.extra : DASH.stocks.filter((c) => (c.group || "보유") === DW.grp);
   const has = (code) => (dwGet("draw:" + code, []) || []).length, GL = { 검색: "🕘 찾은 종목", 지수: "📊 지수·ETF", 금리: "🏦 금리·환율", 미국: "🇺🇸 미국", 일본: "🇯🇵 일본" };
   const chip = (code, name, sub) => `<button class="chip${code === DW.code ? " on" : ""}" data-code="${esc(code)}"${sub ? ` title="${esc(sub)}"` : ""}>${has(code) ? "✏️ " : ""}${esc(name)}${sub && /^[A-Z]+$/.test(sub) ? ` <span class="src">${esc(sub)}</span>` : ""}</button>`;
   // 🔎 검색창은 단추 줄 바로 아래 늘 보임 (사용자 12/13 "종목 검색을 바로 아래 따로 검색창") — 다시 그려도 친 글자·결과·커서 그대로
   const qi = $("#dwQ"), q0 = qi?.value || "", r0 = q0 ? $("#dwQr")?.innerHTML || "" : "", qf = qi && document.activeElement === qi;
-  $("#dwPick").innerHTML = `<div class="dwbar"><div class="seg">${["보유", "관심", "공동", "지수", "금리", "미국", "일본", "검색"].map((g) => `<button data-g="${g}" class="${g === DW.grp ? "on" : ""}">${GL[g] || g}</button>`).join("")}</div>
-    <div class="seg">${DW_TF.map(([k, l]) => `<button data-tf="${k}" class="${k === DW.tf ? "on" : ""}">${l}</button>`).join("")}</div></div>
+  $("#dwPick").innerHTML = `<div class="dwbar"><div class="seg">${["보유", "관심", "공동", "지수", "금리", "미국", "일본", "검색"].map((g) => `<button data-g="${g}" class="${g === DW.grp ? "on" : ""}">${GL[g] || g}</button>`).join("")}</div></div>
     <div class="dwq"><input id="dwQ" class="sel" type="search" value="${esc(q0)}" placeholder="🔎 종목 검색 — 이름·코드 (한국·미국·일본, 예: 하나머티, 엔비디아, 호야)" aria-label="종목 검색" autocomplete="off"><div class="dwlist" id="dwQr">${r0}</div></div>
     ${DW.grp === "미국" || DW.grp === "일본" ? dwUsHTML(chip, dwPickDraw, DW.grp === "일본" ? DW_JP_H : DW_US_H) : DW.grp === "지수" || DW.grp === "금리" ? dwIdxHTML(DW.grp === "지수" ? DW_IDX : DW_MAC, chip, (e) => e)
     : `<div class="dwlist">${list.map((c) => chip(c.code, c.name)).join("")}
@@ -558,9 +557,9 @@ function dwSideCalc(c, d, bars, peers) {  // 숫자만 (아래 dwSideTest 가 �
   o.payA = o.fe?.payout ?? (o.dpsA != null && o.fe.eps > 0 ? o.dpsA / o.fe.eps * 100 : null); o.payF = o.dpsF != null && o.epsF > 0 ? o.dpsF / o.epsF * 100 : null;
   const G = peers?.groups || [];
   let gi = G.findIndex((g) => (g.main || []).includes(c.code)); if (gi < 0) gi = G.findIndex((g) => g.rows.some((r) => r.code === c.code));
-  if (gi >= 0) {  // shortcut: 업종의 '확정' 해 = 올해 − 1 (🏷 표와 같은 잣대) — 1~3월엔 아직 추정이 섞임, peers.py 가 확정 표시를 주면 바꾸기
+  if (gi >= 0) {  // 업종의 '확정' PER = 회사마다 마지막 확정 해 (peers.py act · 사용자 12/23) · shortcut: 확정 PBR 은 아직 올해 − 1 — 1~3월엔 추정이 섞임
     const R = G[gi].rows, [Y, pw] = dwW0(peers.updated_at), K = R.filter((r) => r.ann?.[Y - 1]?.bps > 0 && r.price);  // PBR 두 칸은 한국 회사만 (해외는 연도별 BPS 가 없어, 섞으면 확정·12MF 가 서로 다른 회사 묶음이 됨)
-    o.sec = { gi, name: G[gi].name, y: Y - 1, rows: R, nk: K.length, perA: dwMed(R.map((r) => r.per_y?.[Y - 1])), perF: dwMed(R.map((r) => r.fwd_per)),
+    o.sec = { gi, name: G[gi].name, y: Y - 1, rows: R, nk: K.length, perA: dwMed(R.map((r) => (r.act ? r.act.per : r.per_y?.[Y - 1]))), perF: dwMed(R.map((r) => r.fwd_per)),
       pbrA: dwMed(K.map((r) => r.price / r.ann[Y - 1].bps)),
       pbrF: dwMed(K.map((r) => { const a = r.ann[Y]?.bps, b = r.ann[Y + 1]?.bps; return a > 0 && b > 0 ? r.price / (pw * a + (1 - pw) * b) : null; })) };
   } else if (c.scen?.ind?.peers?.length) { const x = c.scen.ind; o.nav = { wics: x.wics, perA: x.per, perF: x.peer_med, pbrA: x.pbr_med, names: x.peers.map((r) => r.name) }; }
@@ -606,7 +605,7 @@ async function dwSide(code) {
     const k3 = (k, x, f, sub) => `<div class="k">${k}${sub ? ` <span class="src">${sub}</span>` : ""}</div><div class="v">${x}</div><div class="v">${f}</div>`;
     h += kv("외인소진율", o.frgn == null ? "–" : pct(o.frgn, 2), usd ? "한국 종목만" : o.frgn == null ? "다음 갱신부터" : "")
       + `</div><div class="kv kv3"><div></div><div class="v src">확정${y2 ? ` ${y2}` : ""}</div><div class="v src">12MF</div>`
-      + k3("PER", X(o.perA), X(o.perF)) + k3("PBR", X(o.pbrA, 2), X(o.pbrF, 2)) + k3("BPS", M(o.fb?.bps), M(o.bpsF)) + k3("EPS", M(o.fe?.eps), M(o.epsF))
+      + k3("PER", o.fe?.eps < 0 ? "적자" : X(o.perA), o.epsF < 0 ? "적자" : X(o.perF)) + k3("PBR", X(o.pbrA, 2), X(o.pbrF, 2)) + k3("BPS", M(o.fb?.bps), M(o.bpsF)) + k3("EPS", M(o.fe?.eps), M(o.epsF))
       + k3("주당 배당금", M(o.dpsA), M(o.dpsF)) + k3("배당 수익률", P(o.dyA), P(o.dyF)) + k3("배당성향", P(o.payA, 1), P(o.payF, 1))
       + (o.dpsN != null && o.dpsN !== o.dpsA ? `<div class="src" style="grid-column:1/-1;text-align:right">최근 배당금 ${M(o.dpsN)}${o.dyN != null ? ` · ${pct(o.dyN, 2)}` : ""} (네이버)</div>` : "")
       // 배당 바로 밑 = 주주환원 한 묶음 (사용자 12/15 "자사주 비중 꼭 · 배당성향 아래") — 한 값이라 두 칸을 합침
@@ -622,14 +621,14 @@ async function dwSide(code) {
       <div style="margin-top:6px"><a href="#compare" data-secgo="${s.gi}">비교 탭 🏷 업종별 주요 지표에서 보기 →</a></div>`;
     else if (a) h += `<div class="src" style="margin-top:6px">넣은 회사 (네이버가 고름): ${a.names.map(esc).join(" · ")}</div>`;
     const nv = own ? t0 : x, nm = own?.name || DW.extra.find((e) => e.code === code)?.name || code;
-    const [TR, TH] = s ? [s.rows.map((r) => ({ code: r.code, name: r.name, market: r.market, cap: r.cap_krw, per: r.per_y?.[s.y], fper: r.fwd_per, pbr: r.pbr })), [`PER ${String(s.y).slice(2)}년`, "12MF PER"]]
+    const [TR, TH] = s ? [s.rows.map((r) => ({ code: r.code, name: r.name, market: r.market, cap: r.cap_krw, per: r.act ? (r.act.loss ? -1 : r.act.per) : r.per_y?.[s.y], fy: r.act && r.act.fy !== `${s.y}-12` ? r.act.fy.slice(2).replace("-0", "/").replace("-", "/") : "", fper: r.fwd_per ?? (r.eps_12mf <= 0 ? r.eps_12mf : null), pbr: r.pbr })), [`PER ${String(s.y).slice(2)}년`, "12MF PER"]]
       : nv?.peers?.length && nv.me ? [[...nv.peers.map((r) => ({ ...r, market: "KR" })), { code, name: nm, market: "KR", ...nv.me }], ["PER 최근", "추정 PER"]] : [[], []];
-    const T = dwTop(code, TR), cs = (v) => (v >= 1e14 ? n(v / 1e12, 0) + "조" : v >= 1e12 ? n(v / 1e12, 1) + "조" : n(v / 1e8, 0) + "억"), N = (v, k = 1) => (v > 0 ? n(v, k) : "–");
+    const T = dwTop(code, TR), cs = (v) => (v >= 1e14 ? n(v / 1e12, 0) + "조" : v >= 1e12 ? n(v / 1e12, 1) + "조" : n(v / 1e8, 0) + "억"), N = (v, k = 1) => (v > 0 ? n(v, k) : v < 0 ? `<span class="src">적자</span>` : "–");  // 빈칸 이유를 나눔: 적자 / – = 자료 없음 (사용자 12/23)
     if (T.length) h += `<div class="k kgrp" style="margin-top:10px">🏁 같은 업종 시총 TOP3 — ${T.map(([k]) => FLAG[k] || k).join(" ")}</div>
       <div class="tbl-wrap"><table class="compact" style="width:100%"><thead><tr><th style="text-align:left">회사</th><th>시총</th><th>${TH[0]}</th><th>${TH[1]}</th><th>PBR</th></tr></thead><tbody>`
       + T.map(([k, L]) => `<tr><td colspan="5" class="src" style="text-align:left">${FLAG[k] || ""} ${DW_NAT[k] || k} ${L.filter((r) => r.rk <= 3).length < 3 ? `${L.filter((r) => r.rk <= 3).length}곳 (표에 있는 곳만)` : "TOP3"}</td></tr>`
-        + L.map((r) => `<tr${r.code === code ? ` style="font-weight:700"` : ""}><td style="text-align:left">${esc(r.name)}${r.rk > 3 ? ` <span class="src">${r.rk}위</span>` : ""}</td><td>${cs(r.cap)}</td><td>${N(r.per)}</td><td>${N(r.fper)}</td><td>${N(r.pbr, 2)}</td></tr>`).join("")).join("")
-      + `</tbody></table></div><div class="src" style="margin-top:4px">시총 순 · 단위: PER·PBR = 배 · ${s ? `위 업종 표에 넣은 회사 가운데 나라마다 시총 큰 3곳 + 해외는 그 표에 회사가 많은 두 나라 · PER ${String(s.y).slice(2)}년 = 그해 실적 (적자면 –) · PBR = 주가 ÷ 가장 최근 BPS` : "네이버 같은 업종 회사 가운데 시총 큰 3곳 (해외 비교 묶음이 아직 없어 한국만) · PER 최근 = 최근 4분기 · 추정 PER = 올해 예상 · PBR = 주가 ÷ 가장 최근 BPS"}</div>`;
+        + L.map((r) => `<tr${r.code === code ? ` style="font-weight:700"` : ""}><td style="text-align:left">${esc(r.name)}${r.rk > 3 ? ` <span class="src">${r.rk}위</span>` : ""}</td><td>${cs(r.cap)}</td><td>${N(r.per)}${r.fy ? ` <span class="src">${r.fy}</span>` : ""}</td><td>${N(r.fper)}</td><td>${N(r.pbr, 2)}</td></tr>`).join("")).join("")
+      + `</tbody></table></div><div class="src" style="margin-top:4px">시총 순 · 단위: PER·PBR = 배 · ${s ? `위 업종 표에 넣은 회사 가운데 나라마다 시총 큰 3곳 + 해외는 그 표에 회사가 많은 두 나라 · PER ${String(s.y).slice(2)}년 = 그해 실적, 옆에 작은 숫자(26/8)가 있으면 그달에 끝난 마지막 확정 해 · – = 자료 없음 · PBR = 주가 ÷ 가장 최근 BPS` : "네이버 같은 업종 회사 가운데 시총 큰 3곳 (해외 비교 묶음이 아직 없어 한국만) · PER 최근 = 최근 4분기 (– = 적자이거나 자료 없음) · 추정 PER = 올해 예상 · PBR = 주가 ÷ 가장 최근 BPS"}</div>`;
     h += `<div class="src" style="margin-top:6px">확정 = 마지막으로 확정된 연간 실적${o.fe?.fy_end ? ` (${yy(o.fe)})` : ""} · 주가 ÷ 그해 EPS·연말 BPS — 다음 해 실적이 나오면 저절로 바뀜 · 12MF = 앞으로 12개월 예상 (12M Fwd 와 같은 말) · 배당성향 = 주당 배당금 ÷ EPS${usd ? "" : " · 자사주 비중 = 회사가 가진 자기 주식 ÷ 발행주식 (와이즈리포트 주요주주 표)"} · 52주 = 최근 1년 장중${usd ? " · 미국 종목은 BPS·확정 배당 자료가 없고, 12MF 배당 = 지금 배당 1년치" : ""}${s && new Date().getMonth() < 3 ? " · ⚠ 1~3월엔 업종 '확정' 칸에 아직 발표 전 숫자가 섞여요" : ""}${own ? "" : " · 내 종목이 아니라 지금 받은 값: 확정·12MF = 와이즈리포트 연간 표 (실적 + 추정 3년, 추정이 없으면 –) · 시총·외인·배당 = 네이버"}</div>`;
   } else if (x?.fx) {  // 해외 (내 종목 아님) = 네이버 해외 종목 기본 — 지난 실적 기준, 예상치 없음
     const F = (v) => (v == null ? "–" : x.cur === "USD" ? "$" + n(v, 2) : fxj ? `${n(v, Math.abs(v) < 100 ? 1 : 0)}엔${won(v) ? ` <span class="src">(${won(v)})</span>` : ""}` : `${n(v, 2)} ${esc(x.cur)}`);
@@ -721,7 +720,7 @@ function dwTf(tf) {
   const s = DW.src[DW.code]; if (!s) return;
   DW.tf = tf; DW.B = dwBars(s, tf) || dwBars(s, "d"); DW.cross = null; DW.pend = null; DW.refit = true; DW.head = ""; dwInfo(null);
   dwSet("draw:last", { code: DW.code, tf });
-  dwPickDraw(); dwUi(); dwSize();
+  dwUi(); dwSize();
 }
 
 function dwInit() {
@@ -838,7 +837,7 @@ function dwInit() {
   });
   $("#dwBtns").addEventListener("click", (e) => {
     const b = e.target.closest("button"); if (!b) return;
-    if (b.dataset.tf) return DW.cm ? cmSet({ tf: b.dataset.tf }) : dwTf(b.dataset.tf);  // 전체 화면일 때만 나오는 일·주·월·연
+    if (b.dataset.tf) return DW.cm ? cmSet({ tf: b.dataset.tf }) : dwTf(b.dataset.tf);  // 일·주·월·연 (⚖️ 비교는 전체 화면일 때만)
     if (b.dataset.per) return cmSet({ per: b.dataset.per });  // ⚖️ 비교 전체 화면: 기간
     if (b.dataset.inv) { DW.inv = !DW.inv; const m = dwGet("draw:inv", null) || {}; if (DW.inv) m[DW.code] = 1; else delete m[DW.code]; dwSet("draw:inv", m); }  // 종목마다 기억
     else if (b.dataset.fil) { DW.fil = !DW.fil; dwSet("draw:fil2", DW.fil); dwInfo(null); }
@@ -854,7 +853,6 @@ function dwInit() {
     const b = e.target.closest("button"); if (!b) return;
     const s = b.dataset;
     if (s.g) { DW.grp = s.g; dwPickDraw(); }
-    else if (s.tf) dwTf(s.tf);
     else if (s.code) location.hash = "#draw/" + s.code;
     else if (s.add) dwPickAdd(s);
     else if (s.rm) { DW.extra = DW.extra.filter((c) => c.code !== s.rm); dwSet("draw:extra", DW.extra); location.hash = "#draw/KOSPI"; }

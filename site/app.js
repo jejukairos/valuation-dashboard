@@ -2608,7 +2608,7 @@ function secTblHTML() {
   const heat = (v, s) => (v == null ? "<td>-</td>" : `<td style="background:color-mix(in srgb, var(--${v >= 0 ? "bad" : "s1"}) ${Math.round(Math.min(1, Math.abs(v) / s) * 38)}%, transparent)">${n(v, 1)}</td>`);  // 빨강 = 오름·늘음, 파랑 = 내림·줄음
   const th = (t, k) => `<th colspan="${k}" style="text-align:center">${t}</th>`;
   const rows = g.rows.map((r) => `<tr${mine.has(r.code) ? ' class="me"' : ""}><td style="text-align:left;white-space:nowrap">${FLAG[r.market] || ""} ${mine.has(r.code) ? `<b>${esc(r.name)}</b>` : esc(r.name)}</td><td>${cap(r.cap_krw)}</td>
-    ${heat(r.ret?.d1, 5)}${heat(r.ret?.m1, 20)}${heat(r.ret?.ytd, 50)}${ys.map((y) => `<td>${r.per_y?.[y] != null ? n(r.per_y[y], 1) : "-"}</td>`).join("")}
+    ${heat(r.ret?.d1, 5)}${heat(r.ret?.m1, 20)}${heat(r.ret?.ytd, 50)}${ys.map((y) => `<td>${r.per_y?.[y] != null ? n(r.per_y[y], 1) : r.loss?.includes(String(y)) ? `<span class="src">적자</span>` : "-"}</td>`).join("")}
     ${gy.map((y) => heat(r.sg?.[y], 40)).join("")}${gy.map((y) => heat(r.og?.[y], 60).replace(/(<\/td>)$/, r.og_eps && r.og?.[y] != null ? "*$1" : "$1")).join("")}
     <td>${r.roe == null ? "-" : n(r.roe, 1)}</td><td>${r.pbr == null ? "-" : n(r.pbr, 2)}</td></tr>`).join("");
   return `<div id="secBox"><h3>🏷 업종별 주요 지표 <span class="src">DS증권 표 모양 · 업종을 고르면 그 업종 국내외 회사 (보유·관심·공동 = 굵게)</span></h3><div class="card">

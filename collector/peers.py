@@ -1,6 +1,6 @@
 """동종업계 비교: 시가총액(원화), EPS TTM·12MF, PER TTM·12MF, 영업이익률, PBR, ROE, 배당수익률.
 + 🏷 업종별 주요 지표 (사용자 12/9 DS증권 '국내외 방산 기업 주요 지표' 표): 수익률 1D·1M·YTD (ret) · 연도별 PER (per_y) · 매출·영업이익 증가율 (sg·og)."""
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import pandas as pd
 
@@ -48,18 +48,34 @@ def years_kr(w, price, y0):
     """와이즈리포트 연도별 → PER (작년 확정 + 3년 추정) · 매출·영업이익 증가율."""
     ann = {str(y): r for y, r in w.items() if y >= y0 - 2}
     per = {str(y): rnd(price / r["eps"], 1) for y, r in w.items() if y0 - 1 <= y <= y0 + 2 and price and (r.get("eps") or 0) > 0}
-    return {"per_y": per, "sg": growth(ann, "sales"), "og": growth(ann, "op")}
+    a = max((y for y, r in w.items() if not r.get("estimate") and r.get("eps") is not None), default=None)
+    return {"per_y": per, "sg": growth(ann, "sales"), "og": growth(ann, "op"), "loss": [str(y) for y, r in w.items() if y0 - 1 <= y <= y0 + 2 and r.get("eps") is not None and r["eps"] <= 0],
+            "act": act(f"{a}-{w[a].get('fy_month') or 12:02d}", w[a]["eps"], price) if a else None}
 
 
-def years_yf(tk, i, price, eps_ok):
+def act(fy, eps, price):
+    """마지막 확정 회계연도 PER — 적자면 per 없이 loss (사용자 12/23 "25 PER 이 왜 없지?" → 화면에서 '적자'와 '자료 없음'을 나눔)."""
+    return {"fy": fy, "loss": True} if eps <= 0 else {"fy": fy, "per": rnd(price / eps, 1)} if price else None
+
+
+def years_yf(tk, i, price, cur, fx):
     """야후 애널리스트 평균 → 그 회사 회계연도 (끝나는 해 이름) 기준 PER · 매출·EPS 증가율. 28E 는 야후에 없음.
     shortcut: 해외는 영업이익 증가율 대신 EPS 증가율 (og_eps) — 무료로 영업이익 예상치를 주는 곳이 없어서."""
     ee, rv = tk.earnings_estimate, tk.revenue_estimate
-    fy = datetime.fromtimestamp(i["lastFiscalYearEnd"]).year + 1  # 0y = 지금 진행 중인 회계연도
+    end = datetime.fromtimestamp(i["lastFiscalYearEnd"]) - timedelta(days=7)  # 52주 결산이 1월 2일에 끝나는 회사(L3해리스)도 앞 해로
+    fy = end.year + 1  # 0y = 지금 진행 중인 회계연도
     g = lambda df, k: rnd(float(df.loc[k, "growth"]) * 100, 1) if df is not None and k in df.index and pd.notna(df.loc[k, "growth"]) else None  # noqa: E731
     eps = {fy - 1: ee.loc["0y", "yearAgoEps"], fy: ee.loc["0y", "avg"], fy + 1: ee.loc["+1y", "avg"]} if ee is not None and "0y" in ee.index else {}
-    per = {str(y): rnd(price / float(e), 1) for y, e in eps.items() if eps_ok and price and pd.notna(e) and e > 0}
-    return {"per_y": per, "sg": {str(y): v for y, v in ((fy, g(rv, "0y")), (fy + 1, g(rv, "+1y"))) if v is not None},
+    c = ee.loc["0y", "currency"] if eps else cur
+    k = 1 if c == cur else fx.get(c, 0) / fx[cur]  # EPS 예상이 다른 돈으로 온 회사 (BYD = 위안, 주가 = 홍콩달러) → 주가 돈으로
+    eps = {y: float(e) * k for y, e in eps.items() if k and pd.notna(e)}
+    per = {str(y): rnd(price / e, 1) for y, e in eps.items() if price and e > 0}
+    a = act(f"{end:%Y-%m}", eps[fy - 1], price) if fy - 1 in eps else None
+    if not a:  # 애널리스트 표에 작년 값이 없는 새 상장사 (CXMT·CSG) = 시가총액 ÷ 작년 순이익
+        q = tk.income_stmt
+        ni = q.loc["Net Income"].dropna() if q is not None and "Net Income" in q.index else []
+        a = act(f"{ni.index[0]:%Y-%m}", float(ni.iloc[0]) * fx[i.get("financialCurrency") or cur], i["marketCap"] * fx[cur]) if len(ni) and i.get("marketCap") else None
+    return {"per_y": per, "act": a, "loss": [str(y) for y, e in eps.items() if e <= 0], "sg": {str(y): v for y, v in ((fy, g(rv, "0y")), (fy + 1, g(rv, "+1y"))) if v is not None},
             "og": {str(y): v for y, v in ((fy, g(ee, "0y")), (fy + 1, g(ee, "+1y"))) if v is not None}, "og_eps": True}
 
 FX_TICKERS = {"USD": "KRW=X", "EUR": "EURKRW=X", "GBP": "GBPKRW=X", "JPY": "JPYKRW=X",
@@ -121,9 +137,13 @@ def yf_row(p, fx):
     warn = None
     pbr = i.get("priceToBook")
     if i.get("financialCurrency") and i.get("financialCurrency") != cap_cur:
-        # 주가(예: 달러)와 장부가(예: 대만달러) 통화가 다르면 야후 PBR 이 틀리므로 비운다
-        warn = f"PBR N/A: 재무제표 통화({i['financialCurrency']})와 주가 통화({cap_cur})가 달라 계산 불가"
-        pbr = None
+        # 주가(예: 달러)와 장부가(예: 대만달러) 통화가 다르면 야후 PBR 이 틀릴 때가 있음 (TSMC 66배) → 시가총액 ÷ 자본(원화)으로 확인, 30% 넘게 다르면 우리 셈
+        try:
+            own = cap * rate / (float(tk.quarterly_balance_sheet.loc["Common Stock Equity"].dropna().iloc[0]) * fx[i["financialCurrency"]])
+            pbr = pbr if pbr and 0.7 < pbr / own < 1.3 else own if own > 0 else None
+        except Exception:  # noqa: BLE001 - 자본을 못 받으면 비움
+            warn = f"PBR N/A: 재무제표 통화({i['financialCurrency']})와 주가 통화({cap_cur})가 달라 계산 불가"
+            pbr = None
     roe = i.get("returnOnEquity")
     opm = i.get("operatingMargins")
     price = i.get("currentPrice") or i.get("regularMarketPrice")
@@ -133,7 +153,7 @@ def yf_row(p, fx):
     # 선행 PER 은 지금 가격 ÷ 야후 선행 EPS 로 다시 계산 (야후 forwardPE 는 갱신이 늦을 때가 있음), 적자면 비움
     fwd = price / eps_f if (price and eps_f and eps_f > 0) else (None if (eps_f is not None and eps_f <= 0) else i.get("forwardPE"))
     try:
-        yrs = years_yf(tk, i, price, warn is None)  # 재무 통화가 주가 통화와 다르면 PER 은 비움 (PBR 과 같은 이유)
+        yrs = years_yf(tk, i, price, cap_cur, fx)
     except Exception:  # noqa: BLE001 - 추정치가 없는 회사도 나머지 칸은 그대로
         yrs = {}
     return {**yrs, "cap_krw": cap * rate if (cap and rate) else None, "fwd_per": fwd,
@@ -189,9 +209,15 @@ def _test():
     idx = pd.to_datetime(["2025-12-30", "2026-11-01", "2026-11-30", "2026-12-08", "2026-12-09"])
     r = rets(pd.Series([100, 110, 120, 125, 150], index=idx))
     assert r == {"d1": 20.0, "m1": 36.4, "ytd": 50.0}, r  # 1M = 11/1 (12/9 − 30일 = 11/9 이전 마지막) · YTD = 25년 마지막 종가
-    w = {2024: {"eps": 50, "sales": 80, "op": 8}, 2025: {"eps": 100, "sales": 100, "op": 10}, 2026: {"eps": -5, "sales": 120, "op": 9}, 2027: {"eps": 200, "sales": 150, "op": 0}}
+    w = {2024: {"eps": 50, "sales": 80, "op": 8}, 2025: {"eps": 100, "sales": 100, "op": 10}, 2026: {"eps": -5, "sales": 120, "op": 9, "estimate": True}, 2027: {"eps": 200, "sales": 150, "op": 0, "estimate": True}}
     y = years_kr(w, 1000, 2026)
-    assert y == {"per_y": {"2025": 10.0, "2027": 5.0}, "sg": {"2025": 25.0, "2026": 20.0, "2027": 25.0}, "og": {"2025": 25.0, "2026": -10.0, "2027": -100.0}}, y
+    assert y == {"per_y": {"2025": 10.0, "2027": 5.0}, "sg": {"2025": 25.0, "2026": 20.0, "2027": 25.0}, "og": {"2025": 25.0, "2026": -10.0, "2027": -100.0},
+                 "loss": ["2026"], "act": {"fy": "2025-12", "per": 10.0}}, y
+    assert act("2025-12", -8325, 435000) == {"fy": "2025-12", "loss": True}  # 삼성SDI 25년
+    import types
+    E = pd.DataFrame({"avg": [4.0, 5.0], "yearAgoEps": [2.0, 4.0], "growth": [1.0, 0.25], "currency": ["CNY", "CNY"]}, index=["0y", "+1y"])
+    b = years_yf(types.SimpleNamespace(earnings_estimate=E, revenue_estimate=None), {"lastFiscalYearEnd": datetime(2026, 1, 2).timestamp()}, 48, "HKD", {"CNY": 200, "HKD": 100})
+    assert b["per_y"] == {"2025": 12.0, "2026": 6.0, "2027": 4.8} and b["act"] == {"fy": "2025-12", "per": 12.0}, b  # 위안 EPS → 홍콩달러 · 1월 2일 결산 = 앞 해
     print("ok")
 
 
