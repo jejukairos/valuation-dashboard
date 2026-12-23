@@ -67,6 +67,9 @@ jobs:
         run: |
           git config user.name "valuation-bot"
           git config user.email "valuation-bot@users.noreply.github.com"
+          # 도는 동안 keychart.yaml 이 새로 올라왔으면, 옛 글로 만든 keychart.json 은 올리지 않음 (12/23 로봇 표가 덮여 사라짐)
+          git fetch -q origin main || true
+          git diff --quiet HEAD origin/main -- config/keychart.yaml || git checkout -q HEAD -- site/data/keychart.json
           git add site/data cache
           if git diff --cached --quiet; then echo "변경 없음"; exit 0; fi
           git commit -m "데이터 갱신 $(TZ=Asia/Seoul date '+%Y-%m-%d %H:%M')"

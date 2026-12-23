@@ -202,7 +202,7 @@ if ($slot -and -not (Test-Path $stamp)) {
     New-Item $stamp -ItemType File -Force | Out-Null
     # earnings_task.md 가 고치는 파일 전부 (핵심 지표·빅테크 숨은 숫자·부문 예상·쉬운 이벤트·성장률·경쟁사 콜도 같이 올림)
     $daily = @("config/earnings.yaml", "config/segments.yaml", "config/kpi.yaml", "config/bigtech.yaml", "config/seg_cons.yaml", "config/events.yaml", "config/keychart.yaml", "config/ir_brief.yaml", "config/growth.yaml", "config/peer_calls.yaml")
-    $prompt = "tools/earnings_task.md 를 읽고 그 순서대로 오늘 실적발표 요약을 해줘. 한국 종목 자막은 transcripts 폴더에 있으면 그걸 써 (네이버 자막이 없는 발표는 DART 잠정실적 공시·회사 IR 자료·기사로). 파일 수정만 하고 git 은 하지 마. 모든 답변은 쉬운 한국어로."
+    $prompt = "tools/earnings_task.md 를 읽고 그 순서대로 오늘 실적발표 요약을 해줘. 한국 종목 자막은 transcripts 폴더에 있으면 그걸 써 (네이버 자막이 없는 발표는 DART 잠정실적 공시·회사 IR 자료·기사로). 새 실적이 없는 날에도 3-15 (⏱ 리드타임 · 📰 트렌드포스 새 소식)는 꼭 해 — 이 부탁의 범위 안이야. 파일 수정만 하고 git 은 하지 마. 모든 답변은 쉬운 한국어로."
     $fix = BadYaml $daily
     if ($fix.Count) {  # 깨진 YAML 은 먼저 고치게 (안 고치면 그 파일만 계속 못 올라감)
         $why = ($fix | ForEach-Object { "$_ → " + ((& $py -c "import sys, yaml; yaml.safe_load(open(sys.argv[1], encoding='utf-8'))" $_ 2>&1 | Select-Object -Last 2) -join " ") }) -join " / "
