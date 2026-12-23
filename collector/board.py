@@ -777,7 +777,7 @@ def wics_map(codes):
     if need:
         write_json(f, m)
         print(f"  WICS 업종 새로 {len(need)}종목")
-    return m
+    return {**m, **{str(c): w for c, w in ((load_yaml("sector_rank.yaml") or {}).get("fix") or {}).items()}}  # 하는 일과 다른 분류는 손으로 고친 값이 먼저 (메지온 = 식품 → 제약)
 
 
 def stage_card(name, close, bench=None, n=104):

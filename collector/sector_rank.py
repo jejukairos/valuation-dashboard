@@ -47,12 +47,22 @@ def _grp(ses, url):
     return [(r["itemCode"], r["stockName"], _num(r.get("marketValue"))) for r in rows if r.get("itemCode")]
 
 
+def refile(out, fix):
+    """yaml fix {코드: 업종} — 네이버 분류가 하는 일과 다른 회사를 그 업종으로 옮김 (테마 묶음은 손으로 고른 거라 그대로 · 업종 이름이 없으면 안 옮김)."""
+    for c, to in (fix or {}).items():
+        row = next((r for L in out.values() for r in L if r[0] == str(c)), None)
+        if row and to in out:
+            out.update({n: [r for r in L if r[0] != str(c)] for n, L in out.items() if not n.startswith("테마:")})
+            out[to].append(row)
+    return out
+
+
 def industries(ses, cfg=None):
     """네이버 업종 이름 → [(코드, 이름, 시총 억원)] + yaml up 에 적은 '테마:번호' (사용자 12/5 원전·로봇 — 업종 분류엔 없는 묶음 · 네이버 테마 api/stocks/theme)."""
     out = {g["name"]: _grp(ses, f"{API}/{g['no']}") for g in ses.get(f"{API}?page=1&pageSize=100", headers=UA, timeout=20).json()["groups"]}
     for no in sorted({str(u)[3:] for s in (cfg or {}).get("sectors") or [] for u in s.get("up") or [] if str(u).startswith("테마:")}):
         out["테마:" + no] = _grp(ses, f"{API.rsplit('/', 1)[0]}/theme/{no}")
-    return out
+    return refile(out, (cfg or load_yaml("sector_rank.yaml") or {}).get("fix"))
 
 
 def closes(ses, code, days=130, tf="day", vol=False):
@@ -471,6 +481,7 @@ def _test():
     assert weeks(D[:4]) == [("20261120", "20261123", "20261127")] and weeks([]) == []  # 금요일로 끝난 주 = 이번 주 하나 (그 앞 기준일이 없음)
     assert weeks(["20261113", "20261130"]) == [("20261113", "20261130", "20261130")]  # 지난주가 통째로 쉼 → 뺌
     assert ranks({"x": 3, "y": 9, "z": 1}) == {"y": 1, "x": 2, "z": 3}
+    assert refile({"식품": [("1", "가", 5), ("2", "나", 3)], "제약": [], "테마:9": [("1", "가", 5)]}, {"1": "제약", "2": "없는업종", "3": "제약"}) == {"식품": [("2", "나", 3)], "제약": [("1", "가", 5)], "테마:9": [("1", "가", 5)]}
     # 코스피 전체 순위: 다(150억)는 1주 새 주가 2배 → 그때 75억 = 3위 → 지금 1위 · 우선주는 셈에서 뺌
     MKT.update({"a": "코스피", "b": "코스피", "c": "코스피", "bp": "코스피"})
     ev2 = [("업", {"typ": "up", "h": 5, "code": "c", "name": "다", "r0": 1, "rh": 2, "pass": [], "p": 100.0, "med": 0.0})]
