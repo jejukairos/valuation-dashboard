@@ -8316,6 +8316,7 @@ async function loadScenario() {
       ${x.q ? `<div class="kidbox" style="margin:4px 0">❓ <b>${esc(x.q)}</b></div>` : ""}
       ${x.who ? `<div class="note">🎯 <b>누가 가장 이득인가</b> — ${esc(x.who)}</div>` : ""}${x.pol ? `<div class="note">🏛 <b>정책이 받쳐 주나</b> — ${esc(x.pol)}</div>` : ""}
       ${(x.base || []).length ? `<div class="note"><b>📝 시나리오</b><ul class="irl" style="margin-top:2px">${li(x.base)}</ul></div>` : ""}
+      ${(x.chk || []).length ? `<div class="note"><b>📋 일정표 대조</b></div><table class="compact" style="width:100%"><tbody>${x.chk.map(([w, m, a, r]) => `<tr><td style="text-align:left;vertical-align:top;width:84px;white-space:normal"><b>${esc(w)}</b><br><span style="font-size:12px">${esc(m)}</span></td><td style="text-align:left;white-space:normal"><span class="src">📄 ${esc(a)}</span><br>📌 ${esc(r)}</td></tr>`).join("")}</tbody></table>` : ""}
       ${x.when ? `<div class="note">⏰ <b>움직일 때 (예상)</b> <span style="${UP_HL2}">${esc(x.when.l || x.when.d)}</span> <b>${dd(x.when.d)}</b></div>` : ""}
       <div style="display:flex;flex-wrap:wrap;gap:8px;margin:8px 0">${box("✅ 맞아 가는 신호", x.hit, true)}${box("❌ 틀렸다는 신호", x.miss, false)}</div>
       ${x.alt ? `<div class="note">🔄 ${esc(x.alt)}</div>` : ""}
