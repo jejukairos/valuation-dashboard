@@ -1746,7 +1746,7 @@ function irBriefHTML(code, name, k) {
   const story = e.story?.length ? det("📖 핵심 요약", e.story.map((p) => `<p class="note" style="margin:8px 0;line-height:1.6">${tag(p)}</p>`).join("")) : "";
   const src = e.u ? `<a href="${esc(e.u)}" target="_blank" rel="noopener">${esc(e.src || "회사 IR 자료")}</a>` : esc(e.src || "");
   // 📌 사용자가 보낸 IR노트 (11/17 삼양) — 제목·날짜만 보이고 내용은 닫힘, IR 칸 맨 위
-  const nt = e.note?.s?.length ? box(`${e.note.t || "📌 IR노트"} (${String(e.note.d || "").slice(5).replace("-", "/")})`, e.note.s, e.note.src ? `<div class="src" style="margin-top:6px">${tag(e.note.src)}</div>` : "") : "";
+  const nt = [].concat(e.note || []).filter((x) => x.s?.length).map((x) => box(`${x.t || "📌 IR노트"} (${String(x.d || "").slice(5).replace("-", "/")})`, x.s, x.src ? `<div class="src" style="margin-top:6px">${tag(x.src)}</div>` : "")).join("");  // 여러 개면 목록, 새것이 위 (12/24)
   return `<div class="card irbox" style="margin-top:8px;background:var(--surface-2)">${nt}${raw}${rawHTML(e.raw, "📄 IR노트 원문 (받아 적은 글)")}${story}${box("IR 요약", e.sum, cd.s)}${box("IR 분석", e.ana, cd.a)}${e.qa?.length ? box("🎤 어닝콜 질의응답", e.qa) : ""}
     ${e.bear?.length ? box("⚖️ 반대 의견 · 리스크", e.bear) : ""}${e.pts?.length && !(EARNINGS[code] || []).find((x) => x.quarter === e.quarter)?.easy?.length ? box("⭐ 핵심 포인트", [{ l: e.pts }]) : ""}
     <div class="src" style="margin-top:6px">📋 ${esc(e.date || "")} · ${src} · ${e.auto ? "회사 설명·해석은 발표가 끝나면 예약 작업이 바꿔 넣어요" : "증감률·이익률은 발표 숫자로 계산한 값"} · 분석은 해석이고 매매 추천이 아니에요</div></div>`;
@@ -4628,7 +4628,8 @@ function syExpHTML() {
     C && Object.values(C).some(([a, b]) => b && a > b) ? `늘어난 곳: ${Object.entries(C).filter(([, [a, b]]) => b && a > b).map(([k, [a, b]]) => `${k} ${n(b, 1)} → ${n(a, 1)}백만$ (${sg((a / b - 1) * 100)})`).join(" · ")}` : ""].filter(Boolean);
   const src = A[last] ? `한화 한유정 텔레그램 ${A[last].d} (자동)` : S.src, u = A[last]?.u || S.u;
   return `<div class="card" style="margin-top:8px" data-jump="sy-exp" data-jname="🍜 삼양 추정 수출"><div class="chart-title"><b>🍜 삼양식품 추정 수출 — 매달 (🔑 키팩터)</b> <span class="src">${esc(last)}까지</span></div>
-    <div class="kidbox" style="margin:4px 0;font-size:13px">🐣 ${kid.map(esc).join("<br>")}</div><div class="qgrid">${c1}${c2}</div>
+    <div class="kidbox" style="margin:4px 0;font-size:13px">🐣 ${kid.map(esc).join("<br>")}</div>
+    <div class="note" style="background:var(--warn-bg);border-left:3px solid var(--warn);padding:6px 10px;border-radius:6px;line-height:1.6">⚠ <b>27년 1월부터는 이 숫자가 줄어도 나쁜 신호가 아닐 수 있어요.</b> 중국 자싱 공장이 돌면 한국에서 중국으로 보내던 물량(한국 생산의 약 30%)이 빠져요. <b>중국행만 줄고 미국·유럽행이 늘면</b> 공장 이사가 잘 되는 것, <b>미국·유럽행까지 줄면</b> 진짜 조심할 신호예요. <span class="src">회사 12월 초 콜 (IR노트 12/23)</span></div><div class="qgrid">${c1}${c2}</div>
     <details class="fvt"><summary class="chart-title">📐 어떻게 추정했나 (짧게)</summary><ul class="irl">${(S.how || []).map((x) => `<li>${esc(x)}</li>`).join("")}
       <li>🔎 비중 선 = 이 값 ÷ 우리 관세청 라면 전체 (HS 1902.30.1010) — 한화 그림 비중과 24개월 모두 ±0.3%p 안 ✅</li></ul></details>
     <div class="note src">출처: <a href="${esc(u)}" target="_blank" rel="noopener">${esc(src)}</a> · 새 달 글은 한화 채널에서 자동으로 읽어요 (매달 중순 확정치 뒤) · 그 전 달은 그림에서 읽은 값 ±1 · 사고팔 판단이 아니라 숫자 확인용</div></div>`;
