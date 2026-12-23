@@ -63,6 +63,20 @@ HEAD = ("# 📑 증권사 리포트 한 장 요약 — tools/rep_digest_task.md 
 rkey = lambda r: str(r.get("idx") or r.get("u") or f"{r['d']}|{fk(r.get('firm'))}")  # noqa: E731
 
 
+def dedup(L):
+    """같은 증권사·같은 제목이 7일 안에 또 = 다시 올린 것 → 먼저 나온 날짜 하나만 (링크는 PDF 글로) · '(영문판)'은 7일 안에 그 증권사 한글판이 있으면 뺌 (사용자 12/22 "중복된 건 지워 줘", 12/23 15쌍 있었음)."""
+    nz, near = lambda r: re.sub(r"\W", "", r.get("t") or ""), lambda a, b: fk(a.get("firm")) == fk(b.get("firm")) and abs((datetime.fromisoformat(str(a["d"])) - datetime.fromisoformat(str(b["d"]))).days) <= 7
+    out = []
+    for r in sorted(L, key=lambda r: str(r["d"])):
+        p = next((p for p in out if near(p, r) and nz(r) and nz(p) == nz(r)), None)
+        if p is None:
+            out.append(r)
+        elif "DOC_POOL" in (r.get("u") or "") and "DOC_POOL" not in (p.get("u") or "") and not p.get("idx"):
+            p["u"] = r["u"]
+    en = lambda r: "(영문판)" in (r.get("t") or "")  # noqa: E731
+    return [r for r in out if not (en(r) and any(near(r, p) and not en(p) for p in out))]
+
+
 def merge(path):
     """새 요약 파일(이번에 쓴 것만) → config/rep_digest.yaml 에 합침: 같은 리포트(idx·u)는 새 것으로, 최신 순, 7개월(214일) 지난 건 뺌, flow 는 새로 쓴 게 있으면 바꿈."""
     if not Path(path).exists():  # Claude 가 넣을 게 없다고 본 때 (같은 리포트가 이미 있음 등)
@@ -77,7 +91,7 @@ def merge(path):
         cur = D.setdefault(str(code), {"reps": []})
         new = {rkey(r) for r in v.get("reps") or []}
         L = [*(v.get("reps") or []), *[r for r in cur.get("reps") or [] if rkey(r) not in new]]
-        cur["reps"] = sorted([r for r in L if str(r["d"]) >= cut], key=lambda r: str(r["d"]), reverse=True)
+        cur["reps"] = sorted(dedup([r for r in L if str(r["d"]) >= cut]), key=lambda r: str(r["d"]), reverse=True)
         cur.update({k: v[k] for k in ("flow", "flow_d") if v.get(k)})
     Y.write_text(HEAD + yaml.safe_dump(D, allow_unicode=True, sort_keys=False, width=1000), encoding="utf-8")
     print(f"합침: {len(N)}종목 {sum(len(v.get('reps') or []) for v in N.values())}개 → 전체 {sum(len(v['reps']) for v in D.values())}개")
@@ -213,6 +227,9 @@ if __name__ == "__main__":
         assert check({"005930": {"reps": [{"d": "2026-11-04", "firm": "x"}]}}) and check({"005930": [1]})
         assert check({"005930": {"reps": [{"d": "2026-11-04", "firm": "x", "val": "v", "risk": "a"}]}})[0].endswith("목록이어야 함")
         assert rkey({"d": "2026-11-04", "firm": "iM증권", "idx": 653749}) == "653749" and rkey({"d": "2026-11-04", "firm": "IM증권"}) == "2026-11-04|IM"
+        r = lambda d, t, u, f="삼성증권": {"d": d, "firm": f, "t": t, "u": u, "pts": ["a"]}
+        z = dedup([r("2026-12-21", "램프 매각, 환원", "https://t.me/DOC_POOL/2"), r("2026-12-18", "램프 매각 환원", "https://t.me/ked_epic_ai/1"), r("2026-12-22", "램프 매각 (영문판)", "x"), r("2026-12-22", "램프 매각 환원", "y", "KB증권"), r("2026-12-30", "램프 매각 환원", "z")])
+        assert [(x["d"], x["u"][-3:]) for x in z] == [("2026-12-18", "L/2"), ("2026-12-22", "y"), ("2026-12-30", "z")], z
         assert unfx({"a": ["HBM 매출 60억 달러 (약 8조원) 넘음", "5억$ (약 6,700억원)", "$4/Gb (약 5,400원)"]}) == {"a": ["HBM 매출 60억 달러 넘음", "5억$", "$4/Gb (약 5,400원)"]}
         assert fk("IM증권") == fk("iM증권") and fk("한투") == fk("한국투자증권") and fk("한화투자증권") != fk("한국투자증권")
         B = best()
