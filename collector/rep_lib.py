@@ -126,6 +126,8 @@ def build(prev, new_rows, al=None):
         k, n = (al.get(r[U], r[U]), r[CODE]), date.fromisoformat(r[D]).toordinal()
         o = url.get(k) or next((o for i in range(-3, 4) for o in by.get(n + i, ()) if same(o, r)), None)
         if o:
+            if r[PG] and al.get(o[U]) == r[U]:  # 오늘 묶음이 대표로 고른 글의 링크·쪽수가 맞음 (모닝미팅 묶음 16쪽 → 그 리포트 4쪽)
+                o[U], o[PG] = r[U], r[PG]
             o[:] = merge(o, r)
         else:
             by.setdefault(n, []).append(o := r)
@@ -170,5 +172,7 @@ if __name__ == "__main__":
     h = ["2026-12-21", "012330", "현대모비스", "", "램프 사업 매각", "삼성증권", "임은영", 12, "https://t.me/D/1", "p"]
     L = build([e], [h], {e[U]: h[U]})
     assert len(L) == 1 and (L[0][D], L[0][T], L[0][PG], L[0][U]) == (h[D], h[T], 12, h[U]), L
+    L = build([[*h[:PG], 16, "https://t.me/D/9", "p"]], [[*h[:PG], 4, h[U], "p"]], {"https://t.me/D/9": h[U]})
+    assert len(L) == 1 and (L[0][PG], L[0][U]) == (4, h[U]), L
     assert build([[*h[:PG], 16, h[U], "p"]], [[*h[:PG], 3, h[U], "p"]])[0][PG] == 3
     print("ok")

@@ -5040,7 +5040,7 @@ function capBoxes(L) {
 //   ← data/rep_day.json (PC tools/tg_day_reports.py, 매시간) · 제목·증권사·링크만 (본문은 안 올림)
 const RD_G = { 보유: "💼 보유", "보유 산업": "💼 보유 종목 업종", 관심: "⭐ 관심", "관심 산업": "⭐ 관심 종목 업종", 공동: "🤝 공동자산", "공동 산업": "🤝 공동자산 업종",
   신호: "📡 신호 뜬 종목 — 차트 신호·이익 추정 크게 바뀜·새 공시", "신호 산업": "📡 신호 뜬 종목의 업종", "그 외": "🌐 그 외 — 🔬 심층(10쪽+)·🆕 이닛·🎓 대학 리포트", 채널: "🗂 리포트 채널에 올라온 그 외", 기타: "📄 그날 올라온 나머지" };
-const RD_SRC = { DOC_POOL: "소중한추억", report_figure_by_offset: "리포트 갤러리", YoungTiger_stock: "영리한타이거", aethersemiconductor: "에테르", ked_epic_ai: "한경 에픽", 한경: "한경 컨센서스", HanaResearch: "하나증권 리서치", bumgore: "범고래", bornlupin: "루팡", yigreport: "YIG (연세대)", ku_kuvic: "KUVIC (고려대)", kirs: "IR협의회" };
+const RD_SRC = { aicorporateanalysisdeepdive: "AI 기업분석", DOC_POOL: "소중한추억", report_figure_by_offset: "리포트 갤러리", YoungTiger_stock: "영리한타이거", aethersemiconductor: "에테르", ked_epic_ai: "한경 에픽", 한경: "한경 컨센서스", HanaResearch: "하나증권 리서치", bumgore: "범고래", bornlupin: "루팡", yigreport: "YIG (연세대)", ku_kuvic: "KUVIC (고려대)", kirs: "IR협의회" };
 // 🚨 12/22: PC 가 모으고도 못 올려 하루치가 통째로 빠졌는데 화면이 조용했음 → 마지막 모음이 8시간 넘으면 빨간 줄 (PC 는 07~01시 매시간)
 const rdStale = (J) => { const h = (Date.now() - new Date(J.updated_at.replace(" ", "T") + ":00+09:00")) / 36e5; return h > 8 ? `<div class="warnbox" style="margin-bottom:10px;border-color:var(--bad);background:var(--bad-bg)">🚨 <b>리포트 모음이 ${Math.floor(h)}시간째 안 올라와요</b> <span class="src">(마지막 ${esc(J.updated_at)}) — PC 가 꺼져 있거나 올리기가 막힌 것 · 채팅으로 알려 주세요</span></div>` : ""; };
 function rdLi(x) {
@@ -5062,7 +5062,8 @@ function repDayHTML(b, open, posts) {
   const li = rdLi;
   // 사용자 12/23 읽는 순서: ① 내 종목 기업(국내·해외) + 다른 기업 심층 = 매일 다 읽기 → ② 내 종목이 든 산업·인뎁스 = 여유 날 때 → (화면 아래) ③ 서재
   const all = b.groups.flatMap((g) => g.items.map((x) => ({ ...x, g: g.g }))), big = (x) => x.tags?.some((t) => t !== "이닛");
-  const ord = (A) => A.slice().sort((p, q) => (big(q) ? 1 : 0) - (big(p) ? 1 : 0) || (q.pg || 0) - (p.pg || 0));
+  const aged = (x) => (x.pub && Date.parse(x.d.slice(0, 10)) - Date.parse(x.pub) >= 7 * 864e5 ? 1 : 0);  // 1주 넘은 리포트는 같은 칸 맨 아래 (12/23 "오늘 올라온 것처럼 해서 설레게")
+  const ord = (A) => A.slice().sort((p, q) => aged(p) - aged(q) || (big(q) ? 1 : 0) - (big(p) ? 1 : 0) || (q.pg || 0) - (p.pg || 0));
   const box = (t, A, none) => (A.length || none ? `<div style="margin-top:6px"><b>${t}</b> <span class="src">${A.length}개</span>${A.length ? `<ul class="irl" style="margin:2px 0 0">${ord(A).map(li).join("")}</ul>` : `<div class="src" style="margin-left:12px">${none}</div>`}</div>` : "");
   const pick = (g, co) => all.filter((x) => x.g === g && !!x.co === co);
   const etcCo = all.filter((x) => x.co && !MYG.includes(x.g) && big(x)), etcInd = all.filter((x) => !x.co && !/^(보유|관심|공동)/.test(x.g) && big(x)), seen = new Set([...MYG.flatMap((g) => [...pick(g, true), ...pick(g + " 산업", false)]), ...etcCo, ...etcInd]);
@@ -5075,7 +5076,7 @@ function repDayHTML(b, open, posts) {
     ${head("① 🏢 기업 리포트", "매일 다 읽기", co)}${MYG.map((g) => box(RD_G[g], pick(g, true), none(g))).join("")}${box("🔬 다른 기업 심층 — 10쪽+ 또는 용량이 평균의 3배+", etcCo)}
     ${ind.length ? head("② 🏭 내 종목이 든 산업 리포트 · 인뎁스", "여유 날 때", ind) : ""}${MYG.map((g) => box(RD_G[g + " 산업"], pick(g + " 산업", false))).join("")}${box("🔬 다른 산업 심층", etcInd)}
     ${rest.length ? `<details class="fvt" style="margin-top:8px"><summary style="cursor:pointer"><b>③ 📄 나머지 전부 ${rest.length}개</b> <span class="src">— 그날 올라온 다른 회사·업종 리포트, 하나도 안 뺌 · 회사 → 업종 순 (눌러서 보기)</span></summary><ul class="irl" style="margin:2px 0 0">${rest.sort((p, q) => !!q.co - !!p.co || (p.co || p.ind || "").localeCompare(q.co || q.ind || "", "ko")).map(li).join("")}</ul></details>` : ""}
-    ${b.pick ? `<div class="src" style="margin-top:6px">📌 '리폿 현모'에 직접 모은 ${b.pick}개도 모두 넣었어요</div>` : ""}<div class="src" style="margin-top:6px">본 곳: ${Object.entries(b.chs).map(([k, v]) => `${esc(RD_SRC[k] || k)} ${v}`).join(" · ")}</div></details>`;
+    ${b.pick ? `<div class="src" style="margin-top:6px">📌 '리폿 현모'에 직접 모은 ${b.pick}개도 모두 넣었어요</div>` : ""}${b.skip ? `<div class="src" style="margin-top:6px">뺀 것: 시황·환율·채권·ETF·주간 모음처럼 시장 전체를 다룬 글 ${b.skip}개 <span class="src">(소중한추억 채널에 있어요)</span></div>` : ""}<div class="src" style="margin-top:6px">본 곳: ${Object.entries(b.chs).map(([k, v]) => `${esc(RD_SRC[k] || k)} ${v}`).join(" · ")}</div></details>`;
 }
 // ✔ 읽음 표시 (이 기기에만, 60일) — 목표: 내 종목 기업 리포트는 매일 다 · 인뎁스는 여유 날 때 · 가장 중요한 인뎁스는 주말에 (사용자 12/23)
 const MYG = ["보유", "관심", "공동"];
