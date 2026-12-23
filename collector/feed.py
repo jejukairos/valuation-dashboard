@@ -281,7 +281,7 @@ def build(today=None, days=DAYS, git=True):
             code = e.get("code", "")
             items.append({"d": e["d"], "hm": "", "code": code if code in S else "", "name": S.get(code, ("", ""))[0], "g": S[code][1] if code in S else "공통",
                           "k": {"up": "🏁 시총 순위 ↑", "down": "🏁 시총 빠짐", "king": "🏁 업종 1등 바뀜", "wz": "⛰ 업종 비중 구간", "mkup": "📈 시총 순위 계속 ↑", "mkdn": "📉 시총 순위 계속 ↓"}.get(e.get("typ"), "🏁 시총 순위"), "t": e.get("t", ""),
-                          "go": "#signal", **({"bad": 1} if e.get("typ") == "down" or e.get("bad") else {}), **({"cap": CAP[code], "nm": e.get("name", "")} if CAP.get(code) else {})})
+                          "go": "#signal", **({"bad": 1} if e.get("typ") == "down" or e.get("bad") else {}), "nm": e.get("name", ""), **({"cap": CAP[code]} if CAP.get(code) else {})})
     # 🧲 일봉 눌림 (ma_signal.py pbl = 우리 종목에 눌림 신호가 처음 보인 날 · 첫날 한꺼번에 잡힌 seed 는 뺌) — 사용자 12/13 "일봉 기준 눌림 나오면 꼭 언급 · 강조 음영" → hl = 노란 칸
     for e in _j("ma_signals").get("pbl") or []:
         if (e.get("d") or "") >= cut and not e.get("seed") and e.get("code") in S:
@@ -357,6 +357,15 @@ def build(today=None, days=DAYS, git=True):
         if a.get("imp") == 3 and cut <= (a.get("d") or "")[:10] <= today.isoformat():
             for c in [c for c in a.get("codes") or [] if c in S][:2]:
                 add(a["d"][:10], c, "📌 꼭 알 소식", a["t"] + (f" (채널 {len(a['src'])}곳)" if len(a.get("src") or []) > 1 else ""), u=a.get("u", ""), x=(a.get("x") or [])[:2], hm=a.get("hm", ""))
+    # 📖 IR협의회·대학 동아리 심층 리포트 (사용자 12/23 "올라오면 나한테 언급하고 저장받을 수 있게") — 내 종목이면 그 종목 줄, 아니면 날짜·곳마다 한 줄 · 받는 링크는 📚 리포트 탭
+    U, nm = {}, {v[0]: c for c, v in S.items()}
+    for x in _j("rep_day").get("uni") or []:
+        if cut <= x["d"][:10] <= today.isoformat():
+            c = nm.get(x.get("co")) or next((c for n, c in nm.items() if len(n) > 2 and x["ch"] != "kirs" and n in x["t"]), "")
+            U.setdefault((x["d"][:10], c, x["ch"]), []).append(x)
+    for (d, c, ch), L in U.items():
+        one = lambda x: " ".join(p for p in (x.get("co"), f"“{x['t'][:70]}”", f"({x['pg']}쪽)" if x.get("pg") else "") if p)  # noqa: E731
+        add(d, c, "📖 심층 리포트", f"{ {'kirs': '한국IR협의회', 'yigreport': 'YIG(연세대)', 'ku_kuvic': 'KUVIC(고려대)'}.get(ch, ch)} — " + " · ".join(map(one, L)), u=L[0]["u"] if len(L) == 1 else "", go="#repday", g=None if c else "공통")
     # 📌 큰 사건 (events.json) · 📈 이익 추정치 1주 변화 (3% 넘게)
     for ev in _j("events") if isinstance(_j("events"), list) else []:
         if (ev.get("date") or "") >= cut and str(ev.get("code")) in S:
@@ -679,6 +688,11 @@ if __name__ == "__main__":
         write_json(DATA / "track.json", load_yaml("track.yaml") or {})  # 🎯 트래킹 탭 '✍️ 지켜보는 선' (config/track.yaml 그대로)
         write_json(DATA / "best_an.json", load_yaml("best_analyst.yaml") or {})  # 🏆 매경 베스트 애널리스트 → 리포트 줄 꼬리표 (config/best_analyst.yaml 그대로)
         f = build()
+        try:  # 💬 시총이 크게 오르고 빠진 이유 한 줄 (사용자 12/22) — 뉴스가 막혀도 새 소식은 그대로
+            import cap_why
+            cap_why.attach(f["items"], _j("feed").get("items"))
+        except Exception as e:  # noqa: BLE001
+            print(f"  💬 이유 줄 건너뜀: {str(e)[:80]}")
         write_json(DATA / "feed.json", f)
         print(f"■ 새 소식 {len(f['items'])}개 (7일)")
         a = archive(f["items"])

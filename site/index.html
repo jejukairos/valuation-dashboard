@@ -36,7 +36,8 @@
     <a href="#check" data-view="check" data-g="m">📝 체크</a>
     <a href="#score" data-view="score" data-g="m">✅ 점수</a>
     <a href="#reports" data-view="reports" data-g="d">📑 리포트</a>
-    <a href="#industry" data-view="industry" data-g="d">🏭 산업</a>
+    <a href="#replib" data-view="replib" data-g="d">📖 서재</a>
+  <a href="#industry" data-view="industry" data-g="d">🏭 산업</a>
     <a href="#exports" data-view="exports" data-g="d">📦 수출입</a>
     <a href="#concept" data-view="concept" data-g="d">🧠 개념·큰그림</a>
     <a href="#draw" data-view="draw" data-g="c">✏️ 내 차트</a>
@@ -138,6 +139,7 @@
   <div id="fvMk" hidden></div><!-- 📶 차트 신호에서 열었을 때: 번호 + 신호 이름 칩 (차트 안엔 번호만) -->
   <div class="fvbox" id="fvBox"><canvas id="fvCv"></canvas></div>
   <div class="note" id="fvAuto" style="line-height:1.8" hidden></div>
+  <div class="card" id="fvPb" style="line-height:1.8;margin:8px 0" hidden></div><!-- 🎲 확률 계산 (fv.js fvProb) -->
   <div class="note src" id="fvSrc"></div>
   </div>
   <details class="note src" style="margin-top:8px"><summary>📊 핀비즈식 차트 읽는 법 (눌러서 보기)</summary>
@@ -240,9 +242,14 @@
 </main>
 <main class="wrap" id="repdayView" hidden>
   <h2>📚 리포트</h2>
-  <p class="sub">최근 7일 리포트 링크 — 💼 보유 → 업종 → ⭐ 관심 → 업종 → 🤝 공동 → 업종 → 📡 신호 뜬 종목(차트·이익 추정·공시) → 업종 순서 · 리포트 채널 여러 곳을 맞춰 보고 같은 리포트는 한 줄로 · 종목별 지난 리포트·한 장 요약은 📚 자료 › 📑 리포트 · 사고팔라는 신호가 아님</p>
-  <div id="repLib"></div>
+  <p class="sub">읽는 순서: ① 🏢 내 종목(보유·관심·공동, 국내·해외) 기업 리포트 + 다른 기업 심층 = 매일 → ② 🏭 내 종목이 든 산업·인뎁스 = 여유 날 때 → 📖 주말에 읽을 인뎁스 → ③ 서재 · 읽은 건 네모를 눌러 표시 (이 기기에만) · 한 장 요약은 📚 자료 › 📑 리포트 · 사고팔라는 신호가 아님</p>
   <div id="repdayBody"><div class="empty">불러오는 중…</div></div>
+  <div id="repLibDay"></div>
+</main>
+<main class="wrap" id="replibView" hidden>
+  <h2>📖 리포트 서재</h2>
+  <p class="sub">산업을 공부할 때 — 여러 채널과 한경 컨센서스 리포트를 산업별·종목별·애널리스트별로 모아 읽는 곳 · 지우지 않고 계속 쌓임 · 링크만 (PDF 는 저작권 때문에 안 올림)</p>
+  <div id="repLibTab"><div id="repLib"><div class="empty">불러오는 중…</div></div></div>
 </main><main class="wrap" id="exportsView" hidden>
   <h2>📦 수출입</h2>
   <p class="sub">보유·관심 종목과 이어진 수출 숫자예요 — 기관도 개인도 같이 보는 원천 숫자. 1개월 = 11일·21일·1일 잠정 (교보·다올·TRASS-BF 텔레그램 글 자동, 채널끼리 크로스 체크) · 3개월~전체 = 관세청 월별 확정치 · 사고팔라는 신호가 아님</p>

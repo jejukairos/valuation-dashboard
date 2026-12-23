@@ -167,6 +167,31 @@ function fvAuto(b, i0, i1) {
   return { top, bot, pat, hs, brk, bo, ru, ...fvLevels(H, L, b.c[i1]) };
 }
 
+// 🎲 확률 계산 (사용자 12/22 현대로템 "기술적인 지표만으로 상승·하락 확률 — 월스트리트·여의도 기술로") — 늘 일봉으로 셈
+//   ① 방향 = 비슷한 자리(200일선에서 떨어진 거리)의 과거 20·60거래일 뒤 오른 비율 (tools/prob_study.py → data/prob.json) ② 폭 = 최근 20·60·250일 출렁임 평균 σ√t ③ 닿을 확률 = 2·N(−|ln(자리/지금)| ÷ σ√t)
+let FV_PB = null;
+const fvN = (x) => { const t = 1 / (1 + 0.2316419 * Math.abs(x)), q = Math.exp((-x * x) / 2) * t * (0.31938153 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429)))) / Math.sqrt(2 * Math.PI); return x < 0 ? q : 1 - q; };  // 표준정규 누적 (오차 1e-7)
+function fvSig(c) {  // 하루 출렁임: 로그 수익률 표준편차 20·60·250일을 섞음 (어느 하나만 쓴 것보다 과거에 더 잘 맞음)
+  const r = c.slice(1).map((v, i) => Math.log(v / c[i])), sd2 = (k) => { const a = r.slice(-k), m = a.reduce((x, y) => x + y, 0) / k; return a.reduce((x, y) => x + (y - m) ** 2, 0) / (k - 1); };
+  return r.length < 250 ? null : Math.sqrt((sd2(20) + sd2(60) + sd2(250)) / 3);
+}
+const fvTouch = (p, now, sig, h) => 2 * fvN(-Math.abs(Math.log(p / now)) / (sig * Math.sqrt(h)));
+function fvProb(d, mk, T, fmt) {  // T = prob.json 의 그 시장 (없으면 ②③ 만: 지수·ETF·일본·환율)
+  const c = d.c, N = c.length, sig = fvSig(c); if (!sig || sig < 0.002) return "";
+  const now = c[N - 1], [A, A2] = [190, 110].map((k) => fvAuto(d, Math.max(0, N - k), N - 1)), hs = [A.hs, A2.hs].find((h) => h && h.out < 0), avg = (k) => c.slice(-k).reduce((x, y) => x + y, 0) / k, m2 = avg(200), g = now / m2 - 1, z = T?.z.find((x) => g > x.a && g <= x.b), S = (v) => (v >= 0 ? "+" : "−") + n(Math.abs(v), 1);
+  const dir = !z?.[20] ? "" : [20, 60].map((h) => { const [u, a, e, , pa, pe] = z[h], up = Math.round(u), t = pa > 0 ? "또래보다 조금 높음" : pe < 0 ? "또래보다 낮음" : "평소와 차이 없음";
+    return `<div style="margin:4px 0"><b>${h}거래일(${h === 20 ? "약 한 달" : "약 석 달"}) 뒤</b> <span class="src">과거 범위 ${n(a)}~${n(e)}% · 평소 ${n(T.base[h])}% · ${t}</span>
+      <div style="display:flex;height:22px;border-radius:6px;overflow:hidden;color:#fff;font-size:12px;font-weight:700;line-height:22px;text-align:center"><span style="width:${up}%;background:${FV_UP}">오름 ${up}%</span><span style="width:${100 - up}%;background:${FV_DN}">내림 ${100 - up}%</span></div></div>`; }).join("")
+    + `<span class="src">비슷한 자리 = 200일선보다 ${S(g * 100)}% (${z.a < -1 ? `${n(z.b * 100)}% 아래` : z.b > 9 ? `+${n(z.a * 100)}% 위` : `${n(z.a * 100)}~${n(z.b * 100)}%`} 구간) · 과거 ${n(z.n)}번 · ${n(z.c)}종목</span>`;
+  const w = (h) => { const k = sig * Math.sqrt(h); return `${h}거래일 뒤 <b>${fmt(now * Math.exp(-k))} ~ ${fmt(now * Math.exp(k))}</b>`; };
+  const res = [...A.res, ...A2.res].map((x) => x.p), sup = [...A.sup, ...A2.sup].map((x) => x.p), L = [[Math.max(...d.h.slice(-250)), "1년 최고"], [m2, "200일선"], [avg(50), "50일선"], hs && [hs.nk(N - 1), `${hs.top ? "" : "역"}헤드앤숄더 목선`], res.length && [Math.min(...res), "가까운 저항"], sup.length && [Math.max(...sup), "가까운 지지"], [Math.min(...d.l.slice(-250).filter((x) => x > 0)), "1년 최저"]].filter((x) => x && Math.abs(x[0] / now - 1) > 0.005).sort((x, y) => y[0] - x[0]);
+  const ev = T && mk ? mk.L.filter((m) => !(m.d > 5)).map((m) => [m, T.s[m.k + (m.up ? "" : "-")]?.[20]]).filter((x) => x[1]) : [], hit = ev.filter(([, r]) => r[4] * r[5] > 0);
+  return `<b>🎲 확률 계산</b> (월가 방식 · 과거에 그랬다는 숫자일 뿐, 추천이 아니에요)${dir ? `<br><b>① 방향</b> ${dir}` : ""}
+    ${hit.length ? `<br><b>갓 켜진 신호</b> (일주일 안 · 같은 달 다른 종목보다 한 달 뒤 오른 비율 차이): ${hit.map(([m, r]) => `${esc(m.t.split(/[(—]/)[0].trim())} <b style="color:${r[3] > 0 ? FV_UP : FV_DN}">${S(r[3])}</b>`).join(" · ")}` : ""}${ev.length > hit.length ? `<span class="src"> · 갓 켜진 다른 신호 ${ev.length - hit.length}개는 차이가 뚜렷하지 않음</span>` : ""}
+    <br><b>② 폭</b> 10번 중 7번은 이 안: ${w(20)} · ${w(60)}
+    <br><b>③ 닿을 확률</b> <span class="src">(그 사이 한 번이라도)</span><table class="tbl" style="margin-top:4px"><tr><th>자리</th><th>가격</th><th>거리</th><th>20일 안</th><th>60일 안</th></tr>${L.map(([p, t]) => `<tr><td>${t}</td><td>${fmt(p)}</td><td>${S((p / now - 1) * 100)}%</td>${[20, 60].map((h) => `<td><b>${n(fvTouch(p, now, sig, h) * 100)}%</b></td>`).join("")}</tr>`).join("")}</table>`;
+}
+
 // ── 화면
 const fvAsk = () => { if (!FV.raf) FV.raf = requestAnimationFrame(fvRender); };
 function fvRender() {
@@ -335,6 +360,13 @@ function fvRender() {
   const note = !FV.al ? "" : `<b>📐 자동 선</b> (우리 규칙으로 계산 · 참고용)${A.pat.length ? ` · 🔖 모양: <b>${A.pat.join(" · ")}</b>` : ""}${A.hs ? hsN(A.hs) : ""}${A.brk ? brN(A.brk) : ""}${A.bo ? boN(A.bo) : ""}<br><span style="color:${FV_TR}">━</span> 고점 잇는 선: ${A.top ? pos(A.top) : "지금은 없음"}<br><span style="color:${FV_TR}">━</span> 저점 잇는 선: ${A.bot ? pos(A.bot) + (A.bot.m > 0 ? " — 오르는 선이라 종가가 이 아래로 내려가면 조심" : "") : "지금은 없음"}<br>
     <span style="color:${FV_HZ}">┅</span> 가로 저항: ${lv(A.res) || "보이는 기간 안엔 없음"} · 가로 지지: ${lv(A.sup) || "보이는 기간 안엔 없음"}`;
   if (note !== FV.note) { FV.note = note; $("#fvAuto").innerHTML = note; $("#fvAuto").hidden = !note; }
+  const D = FV.S?.d, pk = [FV.code, D?.t.at(-1), FV.mk?.L.length, !!FV_PB].join();  // 🎲 는 종목이 바뀔 때만 다시 셈 (차트를 끌어도 그대로)
+  if (D && pk !== FV.pk) {
+    FV.pk = pk; const st = DASH.stocks.find((x) => x.code === FV.code), mk = /^\d{6}$/.test(FV.code) && !/^(KODEX|TIGER|ACE|SOL|RISE|PLUS|HANARO|KIWOOM|KoAct|TIMEFOLIO|WON|1Q) ?/.test(FV.name) ? "KR" : st?.market === "US" ? "US" : "";
+    const h = fvProb(D, FV.mk, FV_PB?.[mk], fmt), el = $("#fvPb");
+    el.innerHTML = h && h + `<div class="src">${mk && FV_PB?.[mk] ? `${mk === "KR" ? `한국 상장사 ${n(FV_PB.KR.co)}곳 (그때 시총 5,000억 넘던 날만 · 망가진 회사도 포함) · ${FV_PB.from.slice(0, 4)}년부터` : `미국은 지금 보는 ${n(FV_PB.US.co)}종목뿐이라 살아남은 회사만 센 셈 → 실제보다 높게 나왔을 수 있어요`} · ` : ""}폭은 최근 출렁임으로 셈 (과거 확인: ${mk === "US" ? 70 : 72}%가 안에 듦) · 실적·수주·뉴스는 안 들어가요 · 차트 지표를 다 합친 모델도 맞힌 비율이 동전 던지기 수준이었어요 · 과거에 그랬다고 앞으로도 그런 건 아님</div>`; el.hidden = !h;
+    if (!FV_PB) fetch("data/prob.json").then((r) => r.json()).then((j) => { FV_PB = j; fvAsk(); }).catch(() => {});
+  }
   if (FV.full && boxTop() !== ot) fvAsk();  // 머리글·칩 줄 높이가 방금 바뀌었으면 한 번 더 (전체 화면에서 차트 아래가 화면 밖으로 안 나가게)
 }
 
@@ -503,5 +535,12 @@ function fvTest() {
   ok(fvTwin(tb(90), [[1, 110], [3, 110]], true, 110, 0.06) === 2 && fvTwin(tb(105), [[1, 110], [3, 110]], true, 110, 0.06) === 1 && fvTwin(tb(90), [[1, 110], [3, 110]], true, 120, 0.06) === 0, "쌍봉");
   const lv = fvLevels([[1, 100], [9, 101], [20, 120]], [[5, 90], [15, 90.5], [30, 80]], 95);
   ok(lv.res.length === 1 && near(lv.res[0].p, 100.5) && lv.res[0].n === 2 && lv.sup.length === 1 && near(lv.sup[0].p, 90.25), "가로 지지·저항");
+  // 🎲 확률: 정규분포 표값 · 지금 자리는 100% · 멀수록 낮음 · 출렁임 1% 짜리 톱니의 σ · 한 화면 글
+  ok(Math.abs(fvN(0) - 0.5) < 1e-6 && Math.abs(fvN(-1) - 0.158655) < 1e-5 && Math.abs(fvN(1.96) - 0.975) < 1e-4, "정규분포");
+  const sw = Array.from({ length: 300 }, (_, i) => 100 * (i % 2 ? 1.01 : 1)), sg = fvSig(sw);
+  ok(Math.abs(sg - Math.log(1.01)) < 2e-4 && fvSig(sw.slice(0, 200)) === null && Math.abs(fvTouch(100, 100, sg, 20) - 1) < 1e-6 && fvTouch(120, 100, sg, 20) < fvTouch(110, 100, sg, 20) && fvTouch(120, 100, sg, 20) < fvTouch(120, 100, sg, 60), "닿을 확률");
+  const pd = { o: sw, c: sw, h: sw.map((x) => x + 1), l: sw.map((x) => x - 1), v: sw.map(() => 1) }, pz = { base: { 20: 45, 60: 44 }, z: [{ a: -9, b: 9, n: 10, c: 2, 20: [40, 35, 44, -5, -9, -1], 60: [44, 40, 50, 0, -2, 2] }], s: { wrsi: { 20: [56, 50, 60, 6, 2, 9] } } };
+  const ph = fvProb(pd, { L: [{ k: "wrsi", up: true, t: "주봉 RSI (x)" }] }, pz, (v) => n(v));
+  ok(/오름 40%/.test(ph) && /내림 60%/.test(ph) && /또래보다 낮음/.test(ph) && /\+6/.test(ph) && !/① 방향/.test(fvProb(pd, null, null, (v) => n(v))), "확률 칸");
   return "fvTest ok";
 }
