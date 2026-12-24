@@ -35,7 +35,7 @@ def collect():
         t = "googl" if code == "GOOG" else code.lower()
         for k, page in KIND.items():
             try:
-                q = sa_parse(HTTP.get(f"https://stockanalysis.com/stocks/{t}/metrics/revenue-by-{page}/", tries=2, timeout=30).text)
+                q = sa_parse(HTTP.get(f"https://stockanalysis.com/{f'quote/tyo/{t[:-2]}' if t.upper().endswith('.T') else f'stocks/{t}'}/metrics/revenue-by-{page}/", tries=2, timeout=30).text)
             except Exception as e:  # noqa: BLE001 - 없는 회사(리츠 등)·잠깐 오류는 쌓아 둔 그대로
                 if "404" not in str(e):
                     REPORT.block("분기 제품·지역 매출", f"{h['name']} {page}: {str(e)[:60]}")

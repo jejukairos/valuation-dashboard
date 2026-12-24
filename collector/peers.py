@@ -75,7 +75,9 @@ def years_yf(tk, i, price, cur, fx):
         q = tk.income_stmt
         ni = q.loc["Net Income"].dropna() if q is not None and "Net Income" in q.index else []
         a = act(f"{ni.index[0]:%Y-%m}", float(ni.iloc[0]) * fx[i.get("financialCurrency") or cur], i["marketCap"] * fx[cur]) if len(ni) and i.get("marketCap") else None
-    return {"per_y": per, "act": a, "loss": [str(y) for y, e in eps.items() if e <= 0], "sg": {str(y): v for y, v in ((fy, g(rv, "0y")), (fy + 1, g(rv, "+1y"))) if v is not None},
+    w = min(1.0, max(0.0, ((end + timedelta(days=372)) - datetime.now()).days / 365))  # 진행 중인 회계연도가 앞으로 12개월에서 차지하는 몫
+    f12 = w * eps[fy] + (1 - w) * eps[fy + 1] if fy in eps and fy + 1 in eps else None
+    return {"per_y": per, "f12": f12, "act": a, "loss": [str(y) for y, e in eps.items() if e <= 0], "sg": {str(y): v for y, v in ((fy, g(rv, "0y")), (fy + 1, g(rv, "+1y"))) if v is not None},
             "og": {str(y): v for y, v in ((fy, g(ee, "0y")), (fy + 1, g(ee, "+1y"))) if v is not None}, "og_eps": True}
 
 FX_TICKERS = {"USD": "KRW=X", "EUR": "EURKRW=X", "GBP": "GBPKRW=X", "JPY": "JPYKRW=X",
@@ -156,6 +158,9 @@ def yf_row(p, fx):
         yrs = years_yf(tk, i, price, cap_cur, fx)
     except Exception:  # noqa: BLE001 - 추정치가 없는 회사도 나머지 칸은 그대로
         yrs = {}
+    f12 = yrs.pop("f12", None)  # 일본 등은 야후 forwardEps 가 액면분할 전 값이거나 엉뚱함 (12/24 도쿄일렉트론 6배·어드반테스트 114배) → 애널리스트 올해·내년 평균으로 만든 12MF 와 30% 넘게 다르면 우리 셈
+    if f12 and f12 > 0 and price and not (fwd and 0.7 < fwd / (price / f12) < 1.3):
+        eps_f, fwd = f12, price / f12
     return {**yrs, "cap_krw": cap * rate if (cap and rate) else None, "fwd_per": fwd,
             "pbr": pbr, "roe": roe * 100 if roe is not None else None,
             "div": i.get("dividendYield"), "currency": cap_cur, "src": "야후 파이낸스", "warn": warn,

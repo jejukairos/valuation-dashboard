@@ -410,7 +410,7 @@ async function fvOpen(code, emb, opt) {
   if (opt?.tf && FV_TF[opt.tf] && opt.tf !== FV.tf) { FV.tf = opt.tf; FV.B = null; }  // 📶 차트 신호: 가장 큰 신호의 봉 종류(일봉·주봉·월봉)로 엶 — 저장한 기본값(fv:opt)은 안 바꿈
   if (code === FV.code && FV.B) return fvAsk();
   const say = (t) => { FV.head = ""; $("#fvHead").innerHTML = `<div class="fvh1"><b>${esc(FV.name)}</b></div><div class="src">${t}</div>`; };
-  FV.code = code; FV.name = (o || ex).name; FV.dec = o ? (o.currency === "USD" ? 2 : 0) : /\.T$/.test(code) ? 1 : ex.idx || ex.us ? 2 : 0; FV.B = null; FV.cur = -1;  // 일본 = 엔 소수 한 자리
+  FV.code = code; FV.name = (o || ex).name; FV.dec = o && !o.pcur ? (o.currency === "USD" ? 2 : 0) : /\.T$/.test(code) ? 1 : ex.idx || ex.us ? 2 : 0; FV.B = null; FV.cur = -1;  // 일본 = 엔 소수 한 자리
   if (!emb && !(FV.grp === "검색" && ex0) && !(ix && FV.grp === dwIxGrp(ix)) && !(FV.grp === dwNat(code) && us) && !DASH.stocks.some((x) => x.code === code && (x.group || "보유") === FV.grp)) FV.grp = o ? o.group || "보유" : ex0 ? "검색" : ix ? dwIxGrp(ix) : dwNat(code);
   fvPickDraw(); say("불러오는 중…");
   const s = await dwLoad(code, o?.market === "US" || !!ex?.us);

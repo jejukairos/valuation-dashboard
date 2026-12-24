@@ -2,6 +2,7 @@
 import os
 import re
 from datetime import date
+from functools import lru_cache
 
 import pandas as pd
 
@@ -19,6 +20,45 @@ def _ticker(t):
     return yf.Ticker(t)
 
 
+@lru_cache(None)
+def rate(a, b):
+    """a 나라 돈 1 = b 나라 돈 얼마. shortcut: 지난 분기·지난해도 지금 환율 하나로 (증가율은 그 나라 돈 기준과 같음) — 옛 금액까지 정확해야 하면 분기 평균 환율로."""
+    return 1.0 if not a or not b or a == b else float(_ticker(f"{a}{b}=X").fast_info["last_price"])
+
+
+_info = lru_cache(None)(lambda t: _ticker(t).info)
+
+
+def fin_usd(t):
+    """재무제표·매출 예상 돈 → 달러 (ASML·스포티파이 = 유로, 도쿄일렉트론 = 엔). 한국은 원화 그대로 (화면이 원화로 씀)."""
+    return 1.0 if t.endswith((".KS", ".KQ")) else rate(_info(t).get("financialCurrency"), "USD")
+
+
+def fin_px(t):
+    """주당 이익(재무제표 돈) → 주가 돈."""
+    return rate(_info(t).get("financialCurrency"), _info(t).get("currency"))
+
+
+@lru_cache(None)
+def earn_dates(t):
+    """[(발표일, 발표 EPS, 예상 EPS)] 옛날 → 최근, 주가 돈 (야후 실적발표 표, 2000년대 초부터)."""
+    ed = _ticker(t).get_earnings_dates(limit=70)
+    f = lambda v: None if v != v else float(v) * fin_px(t)  # noqa: E731 (NaN → None)
+    return [] if ed is None or ed.empty else [(d.strftime("%Y-%m-%d"), f(r["Reported EPS"]), f(r["EPS Estimate"])) for d, r in ed.sort_index().iterrows()]
+
+
+def fy_eps(rep, last_end, y_min):
+    """{회계연도 끝: 네 분기 발표 EPS 합}. 회계연도가 끝난 뒤 첫 발표 = 4분기, 그 앞 세 번 = 1~3분기. 넉 번이 60~130일 간격으로 이어질 때만 (빠지거나 겹친 분기가 있는 해는 뺌)."""
+    R, out, end = [(pd.Timestamp(d), a) for d, a, _ in rep if a is not None], {}, pd.Timestamp(last_end)
+    while end.year >= y_min:
+        i = next((k for k, (d, _) in enumerate(R) if d > end), None)
+        q = R[max(0, i - 3):i + 1] if i is not None else []
+        if len(q) == 4 and (q[3][0] - end).days <= 100 and all(60 <= (b[0] - a[0]).days <= 130 for a, b in zip(q, q[1:])):
+            out[end] = sum(a for _, a in q)
+        end -= pd.DateOffset(years=1)
+    return out
+
+
 def price_history(t, div=False):
     # div: 배당 방식 종목(리츠 등)은 배당만큼 깎지 않은 주가 (배당으로 깎은 주가로 재면 과거 배당수익률이 부풀어요). 액면분할은 둘 다 반영
     h = _ticker(t).history(period="max", auto_adjust=not div)["Close"]
@@ -27,7 +67,7 @@ def price_history(t, div=False):
     if h.empty:
         raise RuntimeError("야후 가격 데이터 없음")
     h.index = h.index.tz_localize(None)
-    return h
+    return h.dropna()  # 도쿄는 장이 열리기 전 오늘 칸이 빈 채로 옴
 
 
 def rev_next(t):
@@ -42,7 +82,7 @@ def now_info(t):
     price = i.get("currentPrice") or i.get("regularMarketPrice")
     if not price:
         raise RuntimeError("야후 현재가 없음")
-    return {"name": i.get("shortName"), "price": float(price), "market_cap": i.get("marketCap"),
+    return {"name": i.get("shortName"), "price": float(price), "market_cap": i.get("marketCap") and round(i["marketCap"] * rate(i.get("currency"), "USD")),  # 늘 달러 (도쿄 상장은 엔으로 옴)
             "currency": i.get("currency", "USD"), "fwd_eps": i.get("forwardEps"), "eps": i.get("trailingEps"),
             "last_fy_end": i.get("lastFiscalYearEnd"), "div_yield": i.get("dividendYield"), "div_rate": i.get("dividendRate")}
 
@@ -116,22 +156,24 @@ def history(t):
                     v /= ratio
             eps[e] = (v, "SEC EDGAR (10-K, 저장본)")
     info = tk.info
-    fx = 1.0  # 스포티파이처럼 실적은 유로·주가는 달러면 야후 EPS 를 주가 통화로 (사용자 12/8 관심 추가) — shortcut: 지난 해도 지금 환율 하나로
-    fin, cur = info.get("financialCurrency"), info.get("currency")
-    if fin and cur and fin != cur:
+    fx = fin_px(t)  # 스포티파이·ASML 처럼 실적은 유로·주가는 달러면 야후 EPS 를 주가 돈으로 (사용자 12/8 관심 추가)
+    last_end = pd.Timestamp(info.get("lastFiscalYearEnd"), unit="s") if info.get("lastFiscalYearEnd") else None
+
+    def from_annual():
+        from global_pe import annual_eps
+        a, act = annual_eps(tk, info)
+        return {e: a[e] for e in act}
+
+    # 2) 지난 실적: 야후가 12/2 무렵 손익계산서에서 희석 EPS 줄을 빼서 미국 종목 PER 밴드·적정주가가 비었음 (12/24 고침)
+    #    → 분기마다 발표한 EPS(예상치와 같은 조정 기준) 넉 번 합, 12년 치 · 빈 해는 정상화 이익으로 만든 연간 EPS
+    for src, get in (("야후 발표 EPS (네 분기 합)", lambda: fy_eps(earn_dates(t), last_end, now_kst().year - 12)), ("야후 정상화 이익 EPS", from_annual)):
         try:
-            fx = float(_ticker(f"{fin}{cur}=X").fast_info["last_price"])
-        except Exception as e:  # noqa: BLE001
-            REPORT.block(f"{t} 환율 {fin}→{cur}", str(e)[:80])
-    # 2) 최근 실적: 야후 (새 연간 실적이 나오면 자동으로 추가)
-    try:
-        inc = tk.income_stmt
-        row = [r for r in inc.index if "Diluted EPS" in r]
-        for c, v in (inc.loc[row[0]].items() if row else []):
-            if v == v and str(c.date()) not in eps:
-                eps[str(c.date())] = (float(v) * fx, "야후 파이낸스" + (f" ({fin}→{cur} 환산)" if fx != 1 else ""))
-    except Exception as e:  # noqa: BLE001
-        REPORT.block("야후 재무제표", str(e)[:80])
+            got = get()
+        except Exception as e:  # noqa: BLE001 - 한쪽이 막히면 다른 쪽으로
+            REPORT.block(src, f"{t}: {str(e)[:60]}")
+            continue
+        have = {_label(e) for e in eps}
+        eps.update({str(e.date()): (v, src + (f" ({info.get('financialCurrency')}→{info.get('currency')} 환산)" if fx != 1 else "")) for e, v in got.items() if _label(e) not in have})
     for e, (v, src) in eps.items():
         y = _label(e)
         hist[y] = {"eps": round(v, 4), "src": src, "estimate": False, "fy_end": e,
@@ -141,7 +183,6 @@ def history(t):
     if est is not None and fx != 1:
         est = est.copy()
         est[["avg", "low", "high"]] *= fx
-    last_end = pd.Timestamp(info.get("lastFiscalYearEnd"), unit="s") if info.get("lastFiscalYearEnd") else None
     if est is not None and last_end is not None:
         for k, add in (("0y", 1), ("+1y", 2)):
             if k in est.index and est.loc[k, "avg"] == est.loc[k, "avg"]:
@@ -204,6 +245,8 @@ def sa_eps(t, today=None):
 
 def nasdaq_eps(t):
     """나스닥 '연간 EPS 컨센서스' [(회계연도 끝, EPS, 애널리스트 수)] — 무료, 보통 4개 연도."""
+    if "." in t:  # 도쿄(8035.T) 등 미국 밖 상장은 나스닥·Finviz·Zacks·TipRanks 에 없음
+        return []
     import requests
     r = requests.get(f"https://api.nasdaq.com/api/analyst/{t}/earnings-forecast", timeout=30,
                      headers={"User-Agent": HTTP.s.headers["User-Agent"], "Accept": "application/json",
@@ -223,6 +266,8 @@ _FV = {}  # 같은 종목 Finviz 화면은 한 번만 받음 (EPS next 5Y · EPS
 
 
 def _finviz(t):
+    if "." in t:
+        return ""
     if t not in _FV:
         _FV[t] = HTTP.get(f"https://finviz.com/quote.ashx?t={t}").text
     return _FV[t]
@@ -246,6 +291,8 @@ ZK = read_json(CACHE / "zacks_ltg.json") or {}  # 종목 → [값, 받은 날] �
 def zacks_ltg(t):
     """Zacks 'Growth Estimates' 표의 Next 5 Years (향후 5년 연평균 EPS 성장률 %, 첫 칸 = 종목) → (값, 이름표).
     봇 차단 화면·접속 실패면 30일 안에 받아 둔 값을 'Zacks(12-03 값)' 이름표로 (비교표는 '(' 앞만 봄)."""
+    if "." in t:
+        return None, "Zacks"
     try:
         txt = HTTP.get(f"https://www.zacks.com/stock/quote/{t}/detailed-earning-estimates").text
         if "_Incapsula_Resource" in txt:  # 200 이지만 봇 차단 화면 (12/5 내 PC·깃허브) — 뚫지 않고 받아 둔 값으로
@@ -267,6 +314,8 @@ def zacks_ltg(t):
 def tipranks(t):
     """애널리스트 목표주가: 최저·평균·최고 + 매수·보유·매도 의견 수 + src (어느 곳 숫자인지).
     TipRanks(최근 3개월) 먼저 → 막히면 (12/5 403 차단 화면) 야후 파이낸스 목표주가·이번 달 의견 수."""
+    if "." in t:
+        return yahoo_targets(t)
     try:
         j = HTTP.get(f"https://www.tipranks.com/api/stocks/getData/?name={t}", headers={"Accept": "application/json"}).json()
         pts = j.get("ptConsensus") or []
@@ -317,6 +366,9 @@ if __name__ == "__main__":  # python us_stock.py --test : Zacks 봇 차단 화�
             raise AssertionError(bad)
         except RuntimeError:
             pass
+    # 네 분기 합: 9월 결산(어플라이드형 11월 발표) · 분기가 빠진 해(24년)는 뺌
+    rep = [(d, v, None) for d, v in (("2023-11-16", 9.0), ("2024-02-15", 1.0), ("2024-05-16", 1.0), ("2024-11-14", 1.0), ("2025-02-13", 2.0), ("2025-05-15", 2.0), ("2025-08-14", 2.5), ("2025-11-13", 2.5))] + [("2026-02-12", None, 3.0)]
+    assert {str(k.date()): v for k, v in fy_eps(rep, "2025-10-26", 2023).items()} == {"2025-10-26": 9.0}
     # 시킹알파 연간 EPS (12/5 엔비디아 화면: Jan 2027 = 9.66 → 화면 연도 2026) · 45일 지나면 안 씀
     assert sa_eps("NVDA", "2026-12-06") == {2026: 9.66, 2027: 16.61} and sa_eps("NVDA", "2027-03-01") == {}, sa_eps("NVDA", "2026-12-06")
     print("ok")

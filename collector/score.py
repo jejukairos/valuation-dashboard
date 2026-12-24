@@ -1,11 +1,14 @@
 """점수 체크리스트 (내 엑셀 '점수 체크리스트' 자동화) + 미국 '소몽 적정주가 템플릿'.
 숫자로 매길 수 있는 항목은 자동, 나머지(비즈니스 모델 등)는 config/checklist.yaml 에 직접 적은 점수를 쓴다.
 항목마다 10점 만점, 총점 = 받은 점수 ÷ (점수가 있는 항목 수 × 10) × 100."""
+import re
 import statistics
 
+import pandas as pd
 import yfinance as yf
 
 from common import load_yaml, now_kst, rnd
+from us_stock import fin_usd
 
 MANUAL = load_yaml("checklist.yaml") or {}
 
@@ -23,10 +26,23 @@ def yf_ticker(code, mkt):
     return None
 
 
+def money(df, tkr):
+    """야후 재무제표 → 달러 (한국은 원화 그대로) + 빈 매출 줄 채움. 세율·주식 수·주당 줄은 안 바꿈.
+    야후가 12/2 무렵부터 '매출(Total Revenue)' 줄을 안 줌 → 매출원가 + 매출총이익, 없으면 총비용 + 영업이익 (120종목 예전 값과 같음 — 영업수익 줄은 메타·리얼티인컴·서클이 달랐음)."""
+    if df is None or df.empty:
+        return df
+    if "Operating Income" in df.index and ("Total Revenue" not in df.index or df.loc["Total Revenue"].isna().all()):
+        g = lambda k: pd.to_numeric(df.loc[k]) if k in df.index else pd.Series(float("nan"), index=df.columns)  # noqa: E731
+        rev = (g("Cost Of Revenue") + g("Gross Profit")).fillna(g("Total Expenses") + g("Operating Income")).fillna(g("Operating Revenue"))
+        df = pd.concat([df.drop(index="Total Revenue", errors="ignore"), rev.rename("Total Revenue").to_frame().T])
+    m = fin_usd(tkr)
+    return df if m == 1 else df.apply(lambda r: r if re.search(r"Tax Rate|Share|EPS", r.name) else pd.to_numeric(r) * m, axis=1)
+
+
 def fin(tkr):
     """연간 재무제표 주요 줄 {키: [최근, 1년 전, 2년 전, …]} + 연도 목록."""
     tk = yf.Ticker(tkr)
-    inc, bs, cf = tk.income_stmt, tk.balance_sheet, tk.cashflow
+    inc, bs, cf = (money(x, tkr) for x in (tk.income_stmt, tk.balance_sheet, tk.cashflow))
     pick = {"rev": (inc, "Total Revenue"), "gp": (inc, "Gross Profit"), "op": (inc, "Operating Income"),
             "ni": (inc, "Net Income"), "sga": (inc, "Selling General And Administration"),
             "rnd": (inc, "Research And Development"), "tax": (inc, "Tax Rate For Calcs"),
@@ -84,10 +100,10 @@ def quarters(tkr, saved=None):
     야후는 최근 5~6분기만 주므로 예전에 받아 둔 분기(saved)와 합쳐 1년 전 같은 분기 대비 성장률을 계산할 수 있게 쌓는다."""
     tk = yf.Ticker(tkr)
     out = dict(saved or {})
-    for e, d in _by_period(tk.quarterly_income_stmt, tk.quarterly_cashflow).items():
+    for e, d in _by_period(money(tk.quarterly_income_stmt, tkr), money(tk.quarterly_cashflow, tkr)).items():
         out[e] = {**(out.get(e) or {}), **d}
     try:  # 📊 상세 맨 위 '재무상태' 칸 (사용자 11/14 이오테크닉스 그림): 손익이 있는 분기에만 붙임 (분기 목록 = 손익 기준 그대로)
-        bs = tk.quarterly_balance_sheet
+        bs = money(tk.quarterly_balance_sheet, tkr)
         for col in bs.columns:
             e = str(col.date())
             if e in out:

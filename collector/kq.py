@@ -244,18 +244,18 @@ def collect_us(tkr, qtrs, hist):
     """미국: 야후 실적발표 표(조정 EPS 예상 vs 발표) + 분기 재무제표(매출·영업이익, qtrs) + 발표 전 매출 예상(저장해 둠).
     한국 collect() 와 같은 모양으로 돌려줘서 화면을 같이 쓴다 (cur = USD)."""
     import yfinance as yf
+
+    from us_stock import earn_dates, fin_px, fin_usd
     if not qtrs:
         return None
-    tk = yf.Ticker(tkr)
-    ed = tk.get_earnings_dates(limit=16)
-    if ed is None or ed.empty:
+    tk, rep, mu, mp = yf.Ticker(tkr), earn_dates(tkr), fin_usd(tkr), fin_px(tkr)  # mu·mp: 매출 → 달러, EPS → 주가 돈 (ASML 유로 · 도쿄일렉트론 엔)
+    if not rep:
         return None
     today, key = now_kst().strftime("%Y-%m-%d"), "US:" + tkr
     first = key not in HIST
     cons, seen = CONS.setdefault(key, {}), HIST.setdefault(key, {})
     ends = sorted(qtrs)
-    f_ = lambda v: None if v != v else float(v)  # noqa: E731 (NaN → None)
-    rep = [(dt.strftime("%Y-%m-%d"), f_(r["Reported EPS"]), f_(r["EPS Estimate"])) for dt, r in ed.sort_index().iterrows()]
+    f_ = lambda v, m: None if v != v else float(v) * m  # noqa: E731 (NaN → None)
     eps = {}
     for d, a, e in (x for x in rep if x[1] is not None):
         # 발표일 10~75일 전에 끝난 분기 = 그 발표가 다룬 분기. 재무제표가 아직 안 들어온 새 분기면 마지막 분기 + 91일
@@ -274,15 +274,15 @@ def collect_us(tkr, qtrs, hist):
     try:  # 다음 분기(아직 발표 전) 매출 예상을 저장 → 발표되면 '예상 대비'
         rv = tk.revenue_estimate
         if up is not None and rv is not None and "0q" in rv.index:
-            cons[_qlabel(nxt_end)] = {"sales": f_(rv.loc["0q", "avg"]), "eps": up[2], "date": today}
+            cons[_qlabel(nxt_end)] = {"sales": f_(rv.loc["0q", "avg"], mu), "eps": up[2], "date": today}
         ee = tk.earnings_estimate  # 다음 2개 분기 예상 (0q = 아직 발표 전 분기) → 분기 막대 E · ⭐ 성장률 점선 (사용자 11/16 "예상치 나온 거까지")
         lt = pd.Timestamp(last)
         for i, r in enumerate(("0q", "+1q"), 1):
             e = lt + pd.DateOffset(months=3 * i)
             e = (e + pd.offsets.MonthEnd(0) if lt.is_month_end else e).strftime("%Y-%m-%d")  # 12/31 + 91일 = 4/1 이 되지 않게
             if rv is not None and r in rv.index:
-                fwd.append({"q": _qlabel(e) + "E", "end": e, "est": True, "sales": f_(rv.loc[r, "avg"]),
-                            "eps": f_(ee.loc[r, "avg"]) if ee is not None and r in ee.index else None})
+                fwd.append({"q": _qlabel(e) + "E", "end": e, "est": True, "sales": f_(rv.loc[r, "avg"], mu),
+                            "eps": f_(ee.loc[r, "avg"], mp) if ee is not None and r in ee.index else None})
     except Exception:  # noqa: BLE001
         pass
     val = lambda k, f: None if k is None else (eps.get(k) or {}).get("eps") if f == "eps" else (qtrs.get(k) or {}).get("rev" if f == "sales" else f)  # noqa: E731

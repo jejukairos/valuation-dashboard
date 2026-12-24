@@ -138,7 +138,7 @@ SOX:
     - {t: LRCX, n: 램리서치}
     - {t: 8035.T, n: 도쿄일렉트론}
     - {t: KLAC, n: KLA}
-  codes: [AMAT]
+  codes: [AMAT, LRCX, ASML, "8035.T"]
   mean: true
   sd: true
   avg_name: "장비 Top-5 평균 12MF PER"

@@ -141,6 +141,25 @@ groups:
       - {name: SK하이닉스, market: KR, code: "000660"}
       - {name: 한미반도체, market: KR, code: "042700"}
 
+  # 사용자 12/24: "반도체 장비기업들 비교할 때 TEL 까지 해서 비교하고 싶어"
+  - name: 🛠 반도체 · 장비 (AMAT·램리서치·ASML·TEL)
+    holdings: [AMAT, LRCX, ASML, "8035.T"]
+    main: [AMAT, LRCX, ASML, "8035.T"]
+    why: 칩을 만드는 기계 회사 — 앞 공정(깎기·쌓기·그리기·씻기·검사) 큰 4곳 + KLA, 유럽·일본·한국 장비사까지
+    peers:
+      - {name: ASML, market: US, code: ASML}
+      - {name: 어플라이드 머티리얼즈, market: US, code: AMAT}
+      - {name: 램리서치, market: US, code: LRCX}
+      - {name: KLA, market: US, code: KLAC}
+      - {name: 도쿄일렉트론(TEL), market: JP, code: 8035.T}
+      - {name: 어드반테스트, market: JP, code: 6857.T}
+      - {name: ASM인터내셔널, market: EU, code: ASM.AS}
+      - {name: BESI, market: EU, code: BESI.AS}
+      - {name: 고쿠사이일렉트릭, market: JP, code: 6525.T}
+      - {name: 한미반도체, market: KR, code: "042700"}
+      - {name: 원익IPS, market: KR, code: "240810"}
+      - {name: 주성엔지니어링, market: KR, code: "036930"}
+
   # 사용자 11/20 (iM증권 삼성전기 표5): "동종업계 MLCC·PCB 나눠서 보는 것도 좋다" → 한 묶음이던 '기판·전자부품'을 둘로 (삼성전기는 두 표 다, 대덕전자·이수페타시스는 기판 표만)
   - name: 🔩 MLCC (적층세라믹콘덴서)
     holdings: ["009150"]

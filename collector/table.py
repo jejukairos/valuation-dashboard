@@ -25,7 +25,8 @@ def _drawdown(px):
 def net_cash(ticker, cap):
     """순현금 = (현금 + 단기투자자산) − 총차입금(리스 포함), 최근 분기 재무상태표 (야후, 한국은 'XXXXXX.KS')."""
     import yfinance as yf
-    bs = yf.Ticker(ticker).quarterly_balance_sheet
+    from score import money
+    bs = money(yf.Ticker(ticker).quarterly_balance_sheet, ticker)
     c = bs.columns[0]
     get = lambda k: float(bs.loc[k, c]) if k in bs.index and bs.loc[k, c] == bs.loc[k, c] else None  # noqa: E731
     cash = get("Cash Cash Equivalents And Short Term Investments") or get("Cash And Cash Equivalents")
@@ -158,7 +159,8 @@ def us_row(code, hist, price, cap, px, ltg_cmp=None, my_per=None):
     ltg_cmp = 3~5년 성장률 출처 비교 [[시킹알파, %], [Zacks, %], …] · my_per = 내가 정한 성장률 → PEG (peg_us)."""
     import yfinance as yf
 
-    from us_stock import _label
+    from score import money
+    from us_stock import _label, fin_px
     tk = yf.Ticker(code)
     y = now_kst().year
     out = {"years": [f"{str(y - 1)[2:]}", f"{str(y)[2:]}E", f"{str(y + 1)[2:]}E", f"{str(y + 2)[2:]}E"],
@@ -172,7 +174,7 @@ def us_row(code, hist, price, cap, px, ltg_cmp=None, my_per=None):
     except Exception:  # noqa: BLE001
         pass
     try:
-        inc, bs = tk.income_stmt, tk.balance_sheet
+        inc, bs = money(tk.income_stmt, code), money(tk.balance_sheet, code)
         c0 = inc.columns[0]
         if _label(c0) == y - 1:
             rev, op = inc.loc["Total Revenue", c0], inc.loc["Operating Income", c0]
@@ -187,7 +189,10 @@ def us_row(code, hist, price, cap, px, ltg_cmp=None, my_per=None):
         pass
     info = tk.info
     if info.get("priceToBook"):
-        out["pbr"][0] = rnd(info["priceToBook"], 2)
+        try:  # 유로 재무 ÷ 달러 주가(ASML·스포티파이)는 야후 PBR 이 엉터리 (ASML 1,155배) → 시가총액 ÷ 자본총계(달러)로
+            out["pbr"][0] = rnd(info["priceToBook"] if fin_px(code) == 1 else cap / float(money(tk.quarterly_balance_sheet, code).loc["Stockholders Equity"].dropna().iloc[0]), 2)
+        except Exception:  # noqa: BLE001
+            pass
     if info.get("dividendRate"):
         out["dy"][0] = rnd(info["dividendRate"] / price * 100, 2)
     eps = lambda yy: (hist.get(yy) or {}).get("eps")  # noqa: E731

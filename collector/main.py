@@ -174,7 +174,7 @@ def stock_detail(h, rates_now, fx):
     det = {"name": name, "code": code, "market": mkt, "methods": methods, "price": price,
            "price_date": px.index[-1].strftime("%Y-%m-%d"), "market_cap": cap_krw,
            "market_cap_usd": now.get("market_cap") if currency == "USD" else None, "fx": fx if currency == "USD" else None,
-           "currency": currency, "now": now, "note": h.get("note", ""),
+           "currency": currency, "pcur": h.get("pcur"), "now": now, "note": h.get("note", ""),
            "avg_price": h.get("avg_price"), "quantity": h.get("quantity"),
            "history": [{"year": y, **{k: (rnd(v, 2) if isinstance(v, float) else v) for k, v in r.items()}}
                        for y, r in sorted(hist.items())],
@@ -430,7 +430,7 @@ def stock_detail(h, rates_now, fx):
     elif mkt == "US":
         try:
             import yfinance as yf
-            re_ = yf.Ticker(code).revenue_estimate
+            re_ = yf.Ticker(code).revenue_estimate.select_dtypes("number") * us_stock.fin_usd(code)  # 달러로 (ASML 유로 · 도쿄일렉트론 엔)
             psr = now.get("market_cap") / float(re_.loc["0y", "avg"]) if (now.get("market_cap") and re_ is not None and "0y" in re_.index) else None
             if tbl is not None and psr:  # 올해·내년 (야후 매출 예상은 2년뿐 — 28E 는 빈칸)
                 p1 = now["market_cap"] / float(re_.loc["+1y", "avg"]) if "+1y" in re_.index and float(re_.loc["+1y", "avg"]) > 0 else None
@@ -541,6 +541,8 @@ def stock_detail(h, rates_now, fx):
             det["kq"] = kq.collect_us(code, QTRS.get(tkr), hist)
         except Exception as e:  # noqa: BLE001
             REPORT.block("최신 분기 실적 (미국)", f"{name}: {str(e)[:60]}")
+    if det["kq"] and h.get("pcur"):
+        det["kq"]["pcur"] = h["pcur"]  # EPS 만 주가 돈(엔), 매출·영업이익은 달러
     if det["kq"]:  # 야후·네이버가 아직 안 준 최신 분기 → 실적 정리(회사 발표) 숫자로 먼저 (11/11 코어위브 '그래프는 2Q26')
         try:
             det["kq"] = kq.fill(det["kq"], EARN.get(oc) or EARN.get(code) or [], mkt)
@@ -636,7 +638,7 @@ def stock_detail(h, rates_now, fx):
         # 이익이 크게 출렁여 적정가를 PBR 로만 보는 종목 → 비교표에서 PER·PEG 주의 표시
         "cyclical": fm == ["PBR"] or bool(h.get("cyclical")),
         "market_cap": cap_krw, "market_cap_usd": det["market_cap_usd"],
-        "currency": currency, "verdict": verdict, "why": why, "fair": rnd(fair, 2 if currency == "USD" else 0),
+        "currency": currency, "pcur": h.get("pcur"), "verdict": verdict, "why": why, "fair": rnd(fair, 2 if currency == "USD" else 0),
         "gap": rnd(gap, 4),
         "fair_basis": _scen_text(scen) if scen else _basis_text([n for n, _ in fairs], ey, mkey),
         "scen": _round_scen(scen, 2 if currency == "USD" else 0),
@@ -689,7 +691,7 @@ def stock_detail(h, rates_now, fx):
         elif mkt == "US":
             vals, trend = est_track.us(tkr, det.get("qtrs_y"))
             est_track.record(code, vals)
-            det["est"] = est_track.view(code, "$", "EPS", trend)
+            det["est"] = est_track.view(code, {"EUR": "€", "JPY": "엔"}.get(us_stock._info(code).get("financialCurrency"), "$"), "EPS", trend)  # 회사가 쓰는 돈 그대로 (환율 때문에 바뀐 것처럼 안 보이게)
         det["card"]["est"] = b = est_track.brief(det.get("est"))
         if mkt == "KR" and b and abs(b.get("1주") or 0) >= 3:  # 🔔 새 소식에 오를 만큼 바뀐 날만 — 그 무렵 증권사 리포트 (사용자 12/3 "어디에서 내렸는지")
             try:
@@ -717,7 +719,7 @@ def stock_detail(h, rates_now, fx):
     if kd and (td - kd).days <= 3:
         det["card"]["kq_new"] = k["latest"]
     if kd and (kd >= td.replace(month=(td.month - 1) // 3 * 3 + 1, day=1) or (td - kd).days <= 3):  # 사용자 11/10: 이번 분기(달력 분기 시작 뒤) 발표는 다 보이게
-        det["card"]["kq_brief"] = {f: k.get(f) for f in ("cur", "latest", "prelim", "date", "rows", "quarters", "est_bar", "filing", "annual", "fwd", "points")}  # 첫 화면 '🧾 실적 발표'
+        det["card"]["kq_brief"] = {f: k.get(f) for f in ("cur", "pcur", "latest", "prelim", "date", "rows", "quarters", "est_bar", "filing", "annual", "fwd", "points")}  # 첫 화면 '🧾 실적 발표'
     if k.get("waiting"):
         det["card"]["kq_wait"] = (k.get("next") or {}).get("q")
     return det
@@ -1065,7 +1067,9 @@ def main():
                 todo.append((first[str(h["code"])], g))
     budget = float(os.environ.get("STOCK_BUDGET_MIN") or 55) * 60  # ⏱ 시작부터 이만큼 지나면 남은 종목은 직전 값 → 뒤 작업·저장은 끝까지
     skipped = []
-    for i, (h, g) in enumerate(todo):
+    # 보유 먼저, 그다음은 지난번에 시간이 모자라(또는 실패해) 직전 값으로 둔 종목부터 — 순서가 늘 같아서 뒤쪽 약 40곳(미국 관심 전부)이 12/14 부터 안 바뀌고 있었음 (12/24)
+    queue = sorted(enumerate(todo), key=lambda x: (x[1][1] != "보유", not (prev_cards.get(str(x[1][0]["code"])) or {}).get("stale")))
+    for i, (h, g) in queue:
         code = str(h["code"])
         if (now_kst() - t0).total_seconds() > budget and code in prev_cards:
             cards.append(dict(prev_cards[code], stale=True, order=i, group=g, also=h["_also"]))
@@ -1097,6 +1101,7 @@ def main():
             if code in prev_cards:
                 c = dict(prev_cards[code], stale=True, order=i, group=g, also=h["_also"])
                 cards.append(c)
+    cards.sort(key=lambda c: c["order"])  # 화면은 stocks.yaml 순서 그대로
 
     print("■ 실적발표·컨퍼런스콜 일정")
     cal = []

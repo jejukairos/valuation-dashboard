@@ -2,7 +2,7 @@
 #
 #  - name: 종목 이름
 #    market: KR            # KR(한국) 또는 US(미국)
-#    code: "000270"        # 한국은 6자리 종목코드, 미국은 티커(예: MSFT)
+#    code: "000270"        # 한국은 6자리 종목코드, 미국은 티커(예: MSFT), 일본은 market: US + "8035.T" + pcur: JPY
 #    industry: 자동차        # 비교표의 산업 (같은 이름끼리 묶여요)
 #    methods: [PER]        # PER / PBR / DIV(배당) 중 골라서
 #    per_basis: forward    # (선택) 조정 PER: 이익이 급증한 종목은 1년 뒤 실적 기준으로 밴드 계산
@@ -315,6 +315,11 @@ watchlist:
   - {name: 코어위브, market: US, code: CRWV, industry: AI 클라우드, methods: [PER]}
   - {name: 네비우스, market: US, code: NBIS, industry: AI 클라우드, methods: [PER]}
   - {name: 어플라이드 머티리얼즈, market: US, code: AMAT, industry: 반도체장비, methods: [PER]}
+  # 🛠 반도체 장비 3곳 — 2026-12-24 사용자: "미국 관심종목에 AMAT·램리서치·ASML, 일본은 TEL — 장비 회사끼리 TEL 까지 비교하고 싶어"
+  # pcur: JPY = 도쿄 상장이라 주가·EPS·목표가는 엔, 시총·매출은 달러로 바꿔서 (미국 묶음에서 같이 봄) · ASML 은 실적이 유로라 us_stock 이 달러로 바꿈
+  - {name: 램리서치, market: US, code: LRCX, industry: 반도체장비, methods: [PER], tag: "깎는(식각) 장비 1위 · 낸드에 강함"}
+  - {name: ASML, market: US, code: ASML, industry: 반도체장비, methods: [PER], tag: "빛으로 회로를 그리는(노광) 장비 · EUV 는 이 회사뿐"}
+  - {name: 도쿄일렉트론, market: US, code: "8035.T", pcur: JPY, industry: 반도체장비, methods: [PER], tag: "🇯🇵 TEL · 약 바르고 씻는(코터·디벨로퍼) 장비 1위"}
   # 🤖 AI 모델(클로드) — 2026-11-20 사용자: "ANT 로 상장했으니 관심 종목에 · 매출·실적발표·컨콜·SEC 서류(S-1·10-K·10-Q) 다 트래킹 · 싼지 비싼지 적정주가도" (11/19 나스닥 상장, 그전엔 keychart.yaml ipo 카드)
   # 적자라 PER 적정주가가 안 나옴 → fair_methods [PSR]: 내년 예상 매출 × 동종 내년 PSR 중앙값 × 1·1.25·1.5 (main.py psr_scen) · shares_dil = 완전 희석 주식 수(억 주, 보도 1.76조$ ÷ 97.17$)
   - name: 앤트로픽

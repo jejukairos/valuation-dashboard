@@ -42,7 +42,7 @@ def kr(code, limit=8):
 
 def us(t):
     """stockanalysis.com '직원 수' 표 → {회계연도 말 날짜: 직원 수}."""
-    html = re.sub(r"<!--.*?-->", "", HTTP.get(f"https://stockanalysis.com/stocks/{t.lower()}/employees/", tries=2, timeout=30).text)
+    html = re.sub(r"<!--.*?-->", "", HTTP.get(f"https://stockanalysis.com/{f'quote/tyo/{t[:-2]}' if t.endswith('.T') else f'stocks/{t.lower()}'}/employees/", tries=2, timeout=30).text)
     mon = {m: i + 1 for i, m in enumerate(("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"))}
     out = {}
     for m, d, yy, n in re.findall(r"<td[^>]*>\s*([A-Z][a-z]{2}) (\d{1,2}), (\d{4})\s*</td>\s*<td[^>]*>\s*([\d,]+)\s*</td>", html):

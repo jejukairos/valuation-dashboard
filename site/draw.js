@@ -409,7 +409,7 @@ async function dwmDraw(el) {
   if (!r.width) return;
   const keep = { ...DW }, keepG = { ...DWG }, dpr = window.devicePixelRatio || 1;
   try {
-    Object.assign(DW, { code, B, dec: DASH.stocks.find((x) => x.code === code)?.currency === "USD" ? 2 : 0, dr: dwGet("draw:" + code, []) || [], fl: dwFilRows(code), inv: false, sel: -1, pend: null, cross: null, ink: null, cm: null });  // 카드는 늘 바로 선 그림 (⚖️ 비교 모양 끔)
+    Object.assign(DW, { code, B, dec: pxCur(DASH.stocks.find((x) => x.code === code) || {}) === "USD" ? 2 : 0, dr: dwGet("draw:" + code, []) || [], fl: dwFilRows(code), inv: false, sel: -1, pend: null, cross: null, ink: null, cm: null });  // 카드는 늘 바로 선 그림 (⚖️ 비교 모양 끔)
     cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
     const c = cv.getContext("2d"); c.font = "12px system-ui, sans-serif";
     DWG.W = r.width; DWG.H = r.height; DWG.ax = Math.ceil(c.measureText(dwFmt(B.hi * 1.3)).width) + 16; DWG.pw = DWG.W - DWG.ax; DWG.ph = DWG.H - DWG.bx;
@@ -591,7 +591,7 @@ async function dwSide(code) {
   const c = own || (x?.kr && px0 && x.ann?.length ? { code, market: "KR", currency: "KRW", price: px0, scen: pv.length ? { ind: { wics: x.wics, per: x.secPer, peer_med: m3(pv.map((r) => r.fper)), pbr_med: m3(pv.map((r) => r.pbr)), peers: pv } } : null } : null);
   const fxu = !c && x?.fx && x.cur === "USD", fxj = !c && x?.fx && x.cur === "JPY", won = (v) => (fxj && x.fxr && v ? `약 ${n(v * x.fxr, 0)}원` : "");  // 🇯🇵 엔 + (약 ○원) (12/19)
   const d = own ? d0 : c ? { history: x.ann, now: { frgn: x.frgn, dps: x.dps, div_yield: x.dy, high52: x.hi, low52: x.lo }, price_date: "20" + bars.t.at(-1) } : null;
-  const o = dwSideCalc(c, d, bars, peers), usd = c?.currency === "USD", M = (x) => (x == null ? "–" : c ? money(x, c.currency) : fxu ? "$" + n(x, 2) : fxj ? n(x, x < 1000 ? 1 : 0) + "엔" : n(x, DW.dec)), X =(x, k = 1) => (x > 0 ? times(x, k) : "–");
+  const o = dwSideCalc(c, d, bars, peers), usd = c?.currency === "USD", M = (x) => (x == null ? "–" : c ? money(x, pxCur(c)) : fxu ? "$" + n(x, 2) : fxj ? n(x, x < 1000 ? 1 : 0) + "엔" : n(x, DW.dec)), X =(x, k = 1) => (x > 0 ? times(x, k) : "–");
   const kv = (k, val, sub) => `<div class="k">${k}${sub ? ` <span class="src">${sub}</span>` : ""}</div><div class="v">${val}</div>`, yy = (r) => (r ? `${String(r.year).slice(2)}년${r.fy_end ? ` · ${r.fy_end.slice(2, 7).replace("-", "/")} 결산` : ""}` : "");
   const P = (x, k = 2) => (x == null ? "–" : pct(x, k)), y2 = o.fe ? `${String(o.fe.year).slice(2)}년` : "";
   const r52 = o.hi > o.lo && o.px != null ? Math.min(100, Math.max(0, (o.px - o.lo) / (o.hi - o.lo) * 100)).toFixed(1) : null;  // 52주 최저~최고 사이 지금 자리 (사용자 12/13)
@@ -689,7 +689,7 @@ async function dwOpen(code, full) {
   const o = own(code), ex0 = DW.extra.find((x) => x.code === code), ix = DW_IDXL.find((x) => x.code === code), us = DW_US?.map.get(code), ex = ex0 || ix || us;
   if (!o && !ex) return dwOpen(DASH.stocks[0].code);
   if (code !== DW.code || !DW.B) {
-    DW.code = code; DW.name = (o || ex).name; DW.dec = o ? (o.currency === "USD" ? 2 : 0) : /\.T$/.test(code) ? 1 : ex.idx ? 2 : 0;  // 일본 = 엔, 소수 한 자리 (0.1엔 호가)
+    DW.code = code; DW.name = (o || ex).name; DW.dec = o && !o.pcur ? (o.currency === "USD" ? 2 : 0) : /\.T$/.test(code) ? 1 : ex.idx ? 2 : 0;  // 일본 = 엔, 소수 한 자리 (0.1엔 호가)
     DW.grp = us && (DW.grp === dwNat(code) || (!o && !ex0 && !ix)) ? dwNat(code) : ix && (DW.grp === dwIxGrp(ix) || (!o && !ex0)) ? dwIxGrp(ix) : !o || (DW.grp === "검색" && ex0) ? "검색" : DASH.stocks.some((x) => x.code === code && (x.group || "보유") === DW.grp) ? DW.grp : o.group || "보유";  // 보유·공동 둘 다 있는 종목은 보던 묶음 그대로
     DW.dr = dwGet("draw:" + code, []) || []; DW.hist = []; DW.snap = JSON.stringify(DW.dr); DW.inv = !!(dwGet("draw:inv", null) || {})[code]; DW.sel = -1; DW.pend = null; DW.cross = null; DW.tool = ""; DW.B = null; DW.head = ""; DW.fl = []; DW.fm = []; dwInfo(null);
     dwPickDraw(); dwUi();
