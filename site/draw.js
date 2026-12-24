@@ -434,13 +434,13 @@ function dwUi() {
   const d = DW.dr[DW.sel], e = $("#dwEdit");
   e.hidden = !d;
   // 선을 고르면 작은 단추 셋(🎨·📋·🗑)만, 그 선 바로 옆에 (dwEditPos) — 색·굵기 막대는 🎨 를 눌러야 펼쳐짐 (사용자 11/25: 막대가 차트를 가림)
-  if (d && DW.pal !== DW.sel) e.innerHTML = `<button data-pal="1" title="색·굵기 바꾸기" aria-label="색·굵기 바꾸기">🎨</button><button data-cp="1" title="이 선 복사 — 옆에 똑같은 선이 생겨요, 끌어서 옮기세요" aria-label="이 선 복사">📋</button><button data-del="1" title="이 선 지우기" aria-label="이 선 지우기">🗑</button>`;
+  if (d && DW.pal !== DW.sel) e.innerHTML = `<button data-pal="1" title="색·굵기 바꾸기" aria-label="색·굵기 바꾸기">🎨</button><button data-cp="1" title="이 선 복사 — 옆에 똑같은 선이 생겨요, 끌어서 옮기세요" aria-label="이 선 복사">📋</button><button data-del="1" title="이 선 지우기" aria-label="이 선 지우기">🗑</button><button data-all="1" class="dwall" title="그은 선 전부 지우기 (↶ 이전으로 되돌릴 수 있어요)" aria-label="그은 선 전부 지우기">🗑 전부</button>`;
   else if (d) e.innerHTML = DW_COL.map((v) => `<button data-c="${v}" class="dwsw${d.c === v ? " on" : ""}" style="background:${v === "ink" ? "var(--ink)" : v}" aria-label="색"></button>`).join("")
     + [1, 2, 3, 4].map((w) => `<button data-w="${w}" class="${(d.w || 1) === w ? "on" : ""}" aria-label="굵기 ${w}"><i style="border-top-width:${w}px"></i>${w}px</button>`).join("") + `<button data-del="1" title="이 선 지우기">🗑</button><button data-x="1" title="이 막대 닫기" aria-label="닫기">✕</button>`;
   const full = $("#dwBox").classList.contains("full");
   $("#dwFs").innerHTML = `<svg viewBox="0 0 28 28" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8">${DW_FS[+full]}</svg>`;
   $("#dwFs").title = full ? "전체 화면 끄기" : "전체 화면";
-  $("#dwBtns").innerHTML = `${full || !DW.cm ? DW_TF.map(([k, l]) => `<button data-tf="${k}" class="${k === DW.tf ? "on" : ""}">${l}</button>`).join("") : ""}${full && DW.cm ? CM_PER.map(([k, l]) => `<button data-per="${k}" class="${k === CM.per ? "on" : ""}">${l}</button>`).join("") : ""}${DW.cm ? "" : `<button data-inv="1" class="${DW.inv ? "on" : ""}" title="가격 눈금 뒤집기: 싼 가격이 위로">⇅ 거꾸로</button>`}${DW.fl.length ? `<button data-fil="1" class="${DW.fil ? "on" : ""}" title="중요 공시 표시 켜기·끄기">📢 공시</button>` : ""}${DW.hist.length ? `<button data-undo="1" title="방금 한 것 되돌리기">↶ 이전</button>` : ""}${DW.fix ? `<button data-auto="1">↕ 눈금 자동</button>` : ""}<button data-fit="1">↺ 처음 화면</button>${DW.dr.some((d) => d.k === "p") ? `<button data-pen="1" title="형광펜으로 칠한 것만 지우기 (선은 그대로 · ↶ 이전으로 되돌릴 수 있어요)">🧽 형광펜 지우기</button>` : ""}${DW.dr.length ? `<button data-all="1">${DW.arm ? "한 번 더 누르면 전부 지움" : "🗑 선 전부"}</button>` : ""}`;
+  $("#dwBtns").innerHTML = `${full || !DW.cm ? DW_TF.map(([k, l]) => `<button data-tf="${k}" class="${k === DW.tf ? "on" : ""}">${l}</button>`).join("") : ""}${full && DW.cm ? CM_PER.map(([k, l]) => `<button data-per="${k}" class="${k === CM.per ? "on" : ""}">${l}</button>`).join("") : ""}<button data-zm="0.7" title="축소 — 더 긴 기간" aria-label="축소">🔍−</button><button data-zm="1.4" title="확대 — 봉을 크게" aria-label="확대">🔍+</button>${DW.cm ? "" : `<button data-inv="1" class="${DW.inv ? "on" : ""}" title="가격 눈금 뒤집기: 싼 가격이 위로">⇅ 거꾸로</button>`}${DW.fl.length ? `<button data-fil="1" class="${DW.fil ? "on" : ""}" title="중요 공시 표시 켜기·끄기">📢 공시</button>` : ""}${DW.hist.length ? `<button data-undo="1" title="방금 한 것 되돌리기">↶ 이전</button>` : ""}${DW.fix ? `<button data-auto="1">↕ 눈금 자동</button>` : ""}<button data-fit="1">↺ 처음 화면</button>${DW.dr.some((d) => d.k === "p") ? `<button data-pen="1" title="형광펜으로 칠한 것만 지우기 (선은 그대로 · ↶ 이전으로 되돌릴 수 있어요)">🧽 형광펜 지우기</button>` : ""}${DW.dr.length ? `<button data-all="1">${DW.arm ? "한 번 더 누르면 전부 지움" : "🗑 선 전부"}</button>` : ""}`;
   const bt = $("#dwBtns").offsetHeight; if ((bt ? bt + 8 : 0) !== DWG.bb) dwSize();  // 단추 수가 바뀌어 줄 수가 달라지면 캔버스 높이도 다시
   dwEditPos();
   dwAsk();
@@ -823,6 +823,7 @@ function dwInit() {
     const b = e.target.closest("button"), d = DW.dr[DW.sel]; if (!b || !d) return;
     if (b.dataset.pal) { DW.pal = DW.sel; return dwUi(); }  // 🎨 = 색·굵기 펼치기
     if (b.dataset.x) { DW.pal = -1; return dwUi(); }  // ✕ = 다시 작은 단추로
+    if (b.dataset.all) { DW.dr = []; DW.sel = DW.pal = -1; dwSave(); dwUi(); return dwPickDraw(); }  // 🗑 전부 (사용자 12/24 "한 번에 다"): 그은 것만 — 이평선은 그대로, ↶ 이전으로 되돌림
     if (b.dataset.cp) {  // 📋 복사 (사용자 12/2): 조금 오른쪽에 똑같은 선 → 바로 골라 둠, 끌어서 옮기면 '이만큼 오르내림'을 다른 자리에 대 봄
       const c = JSON.parse(JSON.stringify(d)), T = DW.B.T, di = Math.max(2, Math.round(40 / DW.bw));
       if (c.k === "p") c.pts = c.pts.map((q) => [Math.round(dwDayF(dwIdxF(q[0]) + di) * 100) / 100, q[1]]);
@@ -844,6 +845,7 @@ function dwInit() {
     else if (b.dataset.undo) dwUndo();
     else if (b.dataset.auto) DW.fix = null;
     else if (b.dataset.fit) dwFit();
+    else if (b.dataset.zm) dwZoom(+b.dataset.zm, Math.min(DWG.pw, dwX(DW.B.N - 1)));  // 🔍 확대·축소 단추 (사용자 12/24): 맨 끝 봉은 제자리 (두 손가락 벌리기는 원래 있음)
     else if (b.dataset.pen) { DW.dr = DW.dr.filter((d) => d.k !== "p"); DW.sel = DW.pal = -1; dwSave(); dwPickDraw(); }  // 형광펜만 지움 (사용자 11/28) — 선·가로줄·반값은 그대로, ↶ 이전으로 되돌림
     else if (!DW.arm) { DW.arm = true; setTimeout(() => { DW.arm = false; dwUi(); }, 3000); }  // 실수로 전부 지우지 않게 두 번 누르기
     else { DW.arm = false; DW.dr = []; DW.sel = -1; dwSave(); dwPickDraw(); }

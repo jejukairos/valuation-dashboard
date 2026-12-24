@@ -196,6 +196,7 @@ table.flow tr.now td { background: var(--surface-2); }
 .dwinfo p { margin: 0 0 8px; } .dwinfo p:last-child { margin: 0; }
 .dwix { position: absolute; right: 2px; top: 2px; width: 32px; height: 32px; border: 0; background: none; color: var(--ink); cursor: pointer; font-size: 14px; }
 .dwedit button { min-width: 30px; height: 30px; font-size: 12px; padding: 0 5px; }
+.dwedit .dwall { margin-left: 6px; padding-left: 10px; border-left: 1px solid var(--border); border-radius: 0 8px 8px 0; white-space: nowrap; }  /* 하나 지우기 🗑 와 떨어뜨림 (잘못 누르지 않게) */
 .dwedit button.on { background: var(--surface-2); box-shadow: 0 0 0 1px var(--axis); }
 .dwedit button i { display: inline-block; width: 14px; border-top: 1px solid var(--ink); vertical-align: middle; margin-right: 3px; }
 .dwedit .dwsw { min-width: 22px; width: 22px; height: 22px; border-radius: 50%; margin: 3px; padding: 0; }

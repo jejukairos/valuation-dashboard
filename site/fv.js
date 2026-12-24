@@ -375,7 +375,7 @@ function fvPickDraw() {
   const chip = (code, name, sub) => `<button class="chip${code === FV.code ? " on" : ""}" data-code="${esc(code)}">${esc(name)}${sub ? ` <span class="src">${esc(sub)}</span>` : ""}</button>`;
   const bar = `<div class="seg">${Object.entries(FV_TF).map(([k, [l]]) => `<button data-tf="${k}" class="${k === FV.tf ? "on" : ""}">${l}</button>`).join("")}</div>
     <div class="seg"><button data-tg="vp" class="${FV.vp ? "on" : ""}" aria-pressed="${FV.vp}">▤ 매물대</button><button data-tg="al" class="${FV.al ? "on" : ""}" aria-pressed="${FV.al}">📐 자동 선</button><button data-tg="bb" class="${FV.bb ? "on" : ""}" aria-pressed="${FV.bb}">볼린저</button>${FV.mk ? `<button data-tg="sg" class="${FV.sg ? "on" : ""}" aria-pressed="${FV.sg}" title="차트 안 ①②③ 번호·선 숨기기/보이기">① 신호</button>` : ""}${"dw".includes(FV.tf) ? `<button data-tg="m240" class="${FV.m240 ? "on" : ""}" aria-pressed="${FV.m240}">240${FV_TF[FV.tf][1]}선</button>` : ""}</div>
-    <div class="seg"><button data-fs="1" class="${FV.full ? "on" : ""}" aria-pressed="${FV.full}">${FV.full ? "✕ 전체 화면 끄기" : "⤢ 전체"}</button></div>`;
+    <div class="seg"><button data-zm="1.4" title="축소 — 더 긴 기간" aria-label="축소">🔍−</button><button data-zm="0.7" title="확대 — 봉을 크게" aria-label="확대">🔍+</button><button data-fs="1" class="${FV.full ? "on" : ""}" aria-pressed="${FV.full}">${FV.full ? "✕ 전체 화면 끄기" : "⤢ 전체"}</button></div>`;
   if (FV.emb) { $("#fvPick").innerHTML = `<div class="dwbar">${bar}</div>${FV.emb.length > 1 ? `<div class="dwlist">${FV.emb.map((c) => chip(c.code, c.name)).join("")}</div>` : ""}`; return; }  // 신호 탭 ETF 표 아래: 그 표의 ETF 만 칩으로 (표로 안 올라가도 바로 바꿈)
   if (FV.full) { $("#fvPick").innerHTML = `<div class="dwbar">${bar}</div>`; return; }  // 전체 화면: 종목 고르는 줄은 숨김 (차트 자리 넓게)
   $("#fvPick").innerHTML = `<div class="dwbar"><div class="seg">${["보유", "관심", "공동", "지수", "금리", "미국", "일본", "검색"].map((g) => `<button data-g="${g}" class="${g === FV.grp ? "on" : ""}">${GL[g] || g}</button>`).join("")}</div>
@@ -452,6 +452,7 @@ function fvInit() {
     else if (d.tf) { FV.tf = d.tf; save(); if (FV.S) fvBuild(); fvPickDraw(); fvAsk(); }
     else if (d.tg) { FV[d.tg] = !FV[d.tg]; save(); fvPickDraw(); fvAsk(); }
     else if (d.fs) fvFull(!FV.full);
+    else if (d.zm) zoom(+d.zm);
     else if (d.add) { if (!FV.extra.some((x) => x.code === d.add)) { FV.extra.push({ code: d.add, name: d.nm, idx: d.idx ? 1 : 0 }); fvSet("fv:extra", FV.extra); } fvOpen(d.add); }
     else if (d.rm) { FV.extra = FV.extra.filter((x) => x.code !== d.rm); fvSet("fv:extra", FV.extra); fvPickDraw(); }
     else if (d.code) { if (FV.emb) etfPick(d.code, true); else fvOpen(d.code); }
@@ -461,6 +462,7 @@ function fvInit() {
   // 사용자 12/3 "전체 화면에서도 옛날 기간을 못 봐 — 내 차트처럼": 한 손가락(마우스)으로 끌면 옆으로 · 두 손가락 벌리면 봉 수 · 전체 화면에선 휠 · 두 번 누르면 처음 화면 · 그냥 누르면 그날 값
   const P = new Map(); let dr = null, lastTap = 0;
   const span = () => ({ end: FV.G.i1, cnt: FV.G.i1 - FV.G.i0 + 1, bw: FV.G.bw }), dist = () => { const [a, z] = [...P.values()]; return Math.abs(a - z) || 1; };
+  const zoom = (k) => { if (!FV.G) return; const s = span(); FV.cnt = Math.round(s.cnt * k); FV.end = s.end; FV.cur = -1; fvAsk(); };  // 🔍 단추(사용자 12/24)·휠: 보이는 봉 수 × k, 맨 끝 봉은 제자리
   cv.addEventListener("pointerdown", (e) => {
     if (!FV.G) return;
     P.set(e.pointerId, e.clientX); try { cv.setPointerCapture(e.pointerId); } catch (_) { /* 오래된 브라우저 */ }
@@ -483,7 +485,7 @@ function fvInit() {
     dr = P.size ? { x: [...P.values()][0], moved: true, ...span() } : null;  // 두 손가락 중 하나만 뗐으면 남은 손가락으로 계속 끌기
   };
   cv.addEventListener("pointerup", lift); cv.addEventListener("pointercancel", lift);
-  cv.addEventListener("wheel", (e) => { if (!FV.full || !FV.G) return; e.preventDefault(); const s = span(); FV.cnt = Math.round(s.cnt * (e.deltaY > 0 ? 1.15 : 1 / 1.15)); FV.end = s.end; fvAsk(); }, { passive: false });  // 휠은 전체 화면에서만 (작은 화면에서 쓰면 페이지가 안 내려감)
+  cv.addEventListener("wheel", (e) => { if (!FV.full || !FV.G) return; e.preventDefault(); zoom(e.deltaY > 0 ? 1.15 : 1 / 1.15); }, { passive: false });  // 휠은 전체 화면에서만 (작은 화면에서 쓰면 페이지가 안 내려감)
   cv.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse" && !P.size && FV.cur !== -1) { FV.cur = -1; fvAsk(); } });  // 손가락은 눌러 둔 날이 그대로 남음
   window.addEventListener("resize", fvAsk);
 }
