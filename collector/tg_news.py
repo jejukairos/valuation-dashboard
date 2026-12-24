@@ -249,6 +249,11 @@ def collect(today=None):
                       **({"p": a["p"]} if a.get("p") else {}), "first": now_kst().strftime("%Y-%m-%d %H:%M")})
     items = sorted((x for x in items if x["d"] >= cut), key=lambda x: (x["d"], x["hm"]), reverse=True)
     write_json(CACHE / "tg_news.json", {"items": items})
+    try:  # 🌏 중국·아시아 소식 (12/24) — 이쪽이 안 돼도 뉴스는 그대로
+        import cn_news
+        cn_news.collect()
+    except Exception as e:  # noqa: BLE001
+        fails.append(f"HANAchina: {type(e).__name__} {str(e)[:50]}")
     return export(items, T, today), fails
 
 
@@ -302,6 +307,12 @@ def fetch(max_n=8):
         f = td / f"{x['id']}.txt"
         f.write_text(f"# id: {x['id']}\n# 날짜: {x['d']} {x['hm']}\n# 종목: {', '.join(T[c][0] for c in x['codes'] if c in T)}\n# 제목: {x['t']}\n# 주소: {x['u']}\n# 채널 요약: {' / '.join(x['x'])}\n\n{body}\n", encoding="utf-8")
         print(f"transcripts/news/{f.name}")
+    try:
+        import cn_news
+        if n := cn_news.bundle():
+            print(f"transcripts/news/{n}")
+    except Exception as e:  # noqa: BLE001 - 못 받으면 내일
+        print(f"중국·아시아 소식 묶음 실패: {type(e).__name__}", file=sys.stderr)
 
 
 def merge(path):
@@ -312,14 +323,16 @@ def merge(path):
     dg = read_json(CACHE / "news_digest.json") or {}
     cut = (now_kst().date() - timedelta(days=30)).isoformat()
     for k, v in new.items():
-        if isinstance(v, dict) and (v.get("pts") or v.get("sched") or v.get("tk")):
+        if isinstance(v, dict) and (v.get("pts") or v.get("sched") or v.get("tk") or v.get("imp")):
             dg[str(k)] = {"pts": [str(p) for p in v.get("pts") or []][:4], "sched": [{"when": str(s.get("when", "")), "what": str(s.get("what", "")), **({"kind": s["kind"]} if s.get("kind") else {})}
                                                                              for s in v.get("sched") or [] if isinstance(s, dict)][:3], "d": now_kst().strftime("%Y-%m-%d"),
-                         **({"imp": int(v["imp"])} if str(v.get("imp", "")).isdigit() else {}), **({"tk": str(v["tk"])[:120]} if v.get("tk") else {})}
+                         **({"imp": int(v["imp"])} if str(v.get("imp", "")).isdigit() else {}), **({"tk": str(v["tk"])[:120]} if v.get("tk") else {}), **({"codes": [str(c) for c in v["codes"]][:4]} if v.get("codes") else {})}
     write_json(CACHE / "news_digest.json", {k: v for k, v in dg.items() if v.get("d", "") >= cut})
 
 
 def test():
+    import cn_news
+    cn_news._test()
     meritz = "▶ 현대차, 자율주행 실증 지연…“주행평가 이달 내 통과할것” (서울경제)\nhttps://han.gl/UuLGg\n- 현대차가 주행 평가에서 부적합 판정\n\n▶ France Backs Tesla's FSD Ahead of Dec. 15 EU Vote (BigGo)\nhttps://han.gl/plwAI\n- 12월 15일 열리는 회의에서 찬성표"
     a = split_items(meritz)
     assert [x["t"][:6] for x in a] == ["현대차, 자", "France"] and a[0]["x"] == ["현대차가 주행 평가에서 부적합 판정"], a
@@ -373,6 +386,8 @@ if __name__ == "__main__":
         fetch(int(a[1]) if a[1:] else 8)  # 12/18: 저녁 한 번에 몰아서 (ir_live.ps1 이 30)
     elif a[:1] == ["merge"]:
         merge(a[1])
+        import cn_news
+        cn_news.export((read_json(cn_news.OUT) or {}).get("items") or [])
         T = terms()
         write_json(DATA / "tg_news.json", export((read_json(CACHE / "tg_news.json") or {}).get("items") or [], T, now_kst().date()))
     else:

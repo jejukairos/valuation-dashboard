@@ -263,8 +263,8 @@
 </main>
 <main class="wrap" id="pbrView" hidden>
   <h2>📡 신호 — 지금 어디쯤?</h2>
-  <!-- 📡 신호 탭 안 단추 8개 (사용자 12/24 "일정은 일정 탭 · 업종 신호판 탭 · 이익 추정치 탭 · 나머지는 성격대로 분류") — 단추 data-st = 칸 data-sigp = 주소 #signal/○○ (app.js sigTab). 새 칸은 성격이 맞는 data-sigp 안에 넣기 -->
-  <div class="seg sigtop" style="margin-bottom:8px"><button data-st="cat" class="on">⏰ 일정</button><button data-st="sec">🏭 업종 신호판</button><button data-st="est">📈 이익 추정치</button><button data-st="pick">🔎 종목 찾기</button><button data-st="data">📦 수출·가격</button><button data-st="pbr">📏 PBR·PER</button><button data-st="etf">📊 ETF</button><button data-st="mas">📶 차트 신호</button></div>
+  <!-- 📡 신호 탭 안 단추 9개 (사용자 12/24 "일정은 일정 탭 · 업종 신호판 탭 · 이익 추정치 탭 · 나머지는 성격대로 분류") — 단추 data-st = 칸 data-sigp = 주소 #signal/○○ (app.js sigTab). 새 칸은 성격이 맞는 data-sigp 안에 넣기 -->
+  <div class="seg sigtop" style="margin-bottom:8px"><button data-st="cat" class="on">⏰ 일정</button><button data-st="sec">🏭 업종 신호판</button><button data-st="est">📈 이익 추정치</button><button data-st="pick">🔎 종목 찾기</button><button data-st="asia">🌏 중국·아시아</button><button data-st="data">📦 수출·가격</button><button data-st="pbr">📏 PBR·PER</button><button data-st="etf">📊 ETF</button><button data-st="mas">📶 차트 신호</button></div>
   <div id="sigEtfP" data-sigp="etf" hidden><!-- 📊 ETF 단추 (사용자 12/3 "ETF 탭 하나") — 표 + 줄을 누르면 아래 차트 -->
   <div id="sigEtf"><div class="empty">불러오는 중…</div></div>
   <div id="sigEtfCh" class="card" style="margin-bottom:12px;scroll-margin-top:110px" hidden></div>
@@ -285,7 +285,8 @@
   <div id="sigQuiet"></div>
   <div id="sigCheap"></div><!-- 💎 싼데 주주환원·숨은 자산 (12/18) -->
   </div>
-  <div data-sigp="data" hidden>
+  <div data-sigp="asia" hidden><div id="sigAsia"></div></div>
+      <div data-sigp="data" hidden>
   <div id="sigXp"></div><!-- ⚡ 수출 속보 10일·20일·한 달 잠정 (사용자 12/11) — app.js xpFlashHTML -->
   <div id="sigTrend"></div>
   <div id="sigDram"></div>

@@ -259,8 +259,8 @@ if ($nf.Count) {
         if ($ok) { Add-Content -Path "transcripts/news/.sent" -Value ($nf | ForEach-Object { [IO.Path]::GetFileNameWithoutExtension($_) }) -Encoding UTF8 } else { Log "뉴스 요약 YAML 읽기 실패 - 다음에 다시" }
     } else { Log "뉴스 요약 파일이 안 생김 - 다음에 다시" }
 }
-if (git status --porcelain cache/tg_news.json cache/news_digest.json) {
+if (git status --porcelain cache/tg_news.json cache/news_digest.json site/data/cn_news.json) {  # cn_news = 🌏 중국·아시아 소식 (12/24, 바뀐 게 있을 때만 파일이 바뀜)
     Push-Location collector; & $py -X utf8 feed.py 2>&1 | Out-Null; Pop-Location
-    $nfiles = @("cache/tg_news.json", "site/data/tg_news.json", "site/data/feed.json", "site/data/feed_all.json", "site/data/timeline.json") + @(if (Test-Path cache/news_digest.json) { "cache/news_digest.json" })
+    $nfiles = @("cache/tg_news.json", "site/data/tg_news.json", "site/data/feed.json", "site/data/feed_all.json", "site/data/timeline.json") + @(if (Test-Path site/data/cn_news.json) { "site/data/cn_news.json" }) + @(if (Test-Path cache/news_digest.json) { "cache/news_digest.json" })
     if (Publish "📰 뉴스 (텔레그램 채널·구글 뉴스 → 내 종목$(if ($nf.Count) { " · 원문 요약 $($nf.Count)개" }))" $nfiles) { Log "뉴스 올림 (원문 요약 $($nf.Count)개)" }
 } else { git checkout -- site/data/tg_news.json 2>$null }  # 새 기사 없으면 갱신 시각만 바뀐 파일은 되돌림

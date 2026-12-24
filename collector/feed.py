@@ -364,7 +364,7 @@ def build(today=None, days=DAYS, git=True):
                 + (f" → 결과: {a['res']}" if a.get("res") else " · 결과는 확인 중"), u=a.get("u", ""), go="#signal", g=a["g"])
     # 📌 꼭 알 소식 (사용자 12/10 "내가 꼭 알아야 되는 뉴스 · 채널끼리 중복되는 내용도 있어서") — 텔레그램 채널 기사 가운데 PC Claude 가
     #   원문을 읽고 ★★★(imp 3: 실적·수주·증설·규제·소송·대주주·가격 인상)로 매긴 내 종목 것만 · 여러 채널이 같은 기사면 tg_news 가 이미 한 줄로 합침
-    for a in _j("tg_news").get("items") or []:
+    for a in (_j("tg_news").get("items") or []) + (_j("cn_news").get("items") or []):  # + 🌏 중국·아시아 소식 (12/24)
         if a.get("imp") == 3 and cut <= (a.get("d") or "")[:10] <= today.isoformat():
             for c in [c for c in a.get("codes") or [] if c in S][:2]:
                 add(a["d"][:10], c, "📌 꼭 알 소식", a["t"] + (f" (채널 {len(a['src'])}곳)" if len(a.get("src") or []) > 1 else ""), u=a.get("u", ""), x=(a.get("x") or [])[:2], hm=a.get("hm", ""))
@@ -543,7 +543,7 @@ def timeline(today=None):
     wd = lambda t: set(re.findall(r"[가-힣A-Za-z]{2,}", t)) - {"예정", "발표", "계획", "목표", "예상", "전망", "내년", "올해", "연내", "상반기", "하반기"}  # noqa: E731
     near = lambda c, d, t, L: any(x["code"] == c and abs((date.fromisoformat(x["d"]) - date.fromisoformat(d)).days) <= 45 and len(wd(t) & wd(x["t"])) >= 2 for x in L)  # noqa: E731
     mine, ncal = [{"code": c, "d": r["d"], "t": r["t"]} for c, rows in tl.items() for r in rows if r.get("up")], []
-    for a in _j("tg_news").get("items") or []:
+    for a in (_j("tg_news").get("items") or []) + (_j("cn_news").get("items") or []):
         for s in a.get("sch") or []:
             d, w = when_date(s.get("when", ""), a.get("d") or td), s.get("when", "")
             if not d or not td <= d <= yr or (s.get("kind") == "예상" and "월" not in w):  # 날짜 없는 '예상'(업계 전망)은 뺌

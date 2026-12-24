@@ -21,13 +21,15 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "collector"))
 sys.path.insert(0, str(ROOT / "tools"))
 from common import DATA, HTTP, load_yaml, now_kst, write_json  # noqa: E402
+import sect  # noqa: E402
 from rep_lib import firm as fnm  # noqa: E402
 from tg_api_reports import SECRETS, head, hit  # noqa: E402
 
 UNI = {"yigreport": "YIG (연세대)", "ku_kuvic": "KUVIC (고려대)", "kirs": "한국IR협의회"}  # 사용자 12/21 '대학교 리포트 보내 주는 텔레그램' — 증권사 대신 동아리 이름, 🎓 꼬리표
 HANA = "HanaResearch"  # 하나증권 리서치 — 12/22 말한 채널 24곳을 맞춰 보니 여기만 우리 모음에 없던 리포트가 있었음 (지씨지놈 등, 애널리스트 뉴스 채널 17곳은 기사·공시뿐)
 # 요약해서 올리는 채널 (사용자 12/23 "에테르·루팡은 해외 증권사 리포트를 다 올려 주니 내 종목·산업이면 다 · 에픽·AI 기업분석은 요약이니 원문을 찾아") — 증권사 글만 리포트로 셈 (parse_sum)
-SUM = ["bornlupin", "bumgore", "aicorporateanalysisdeepdive"]
+PK = "pikachu_aje"  # ⚡ 피카츄 아저씨 (사용자 12/24 "전력기기·원자재·광통신·연료전지·에너지 전문가 — 해외·국내 증권사 리포트 요약 퀄리티가 좋아서 리포트 쪽에 붙여 줘") — 제목·한 줄 요약·링크만 (글쓴이가 통째로 퍼 가는 걸 싫어함)
+SUM = ["bornlupin", "bumgore", "aicorporateanalysisdeepdive", PK]
 CHANNELS = ["DOC_POOL", "report_figure_by_offset", "YoungTiger_stock", "aethersemiconductor", "ked_epic_ai", HANA, *SUM, *(c for c in UNI if c != "kirs")]  # 사용자 12/15 가 적어 준 5곳 + 하나증권 + 대학 2곳 (12/21)
 DEEP_PG, READ_PG, MAX_NEW_PG, BIG, OLD_D = 10, 15, 150, 3, 7  # 사용자 12/21 "기업·산업 모두 10쪽 넘으면 심층 · 15~20쪽 넘으면 IR협의회·대학생 리포트일 수 있으니 꼭 읽어 보라고"
 # 사용자 12/20 "리포트갤러리·소중한추억·리폿 현모·영리한타이거의 리포트·언젠간 현인 = 리포트 받는 곳 — 크로스체크해서 빠지지 않게"
@@ -369,6 +371,19 @@ def parse_sum(s):
         return {}
     return {"firm": ibn(f), "t": re.sub(r"\s+", " ", t)[:160], "sm": 1, "ib": 1} if len(t) > 5 else {}
 
+
+def parse_pk(s):
+    """⚡ 피카츄 아저씨 '[⚡️증권사] 제목 (2026.12.23)\n작성: 피카츄 아저씨 …\n📌 한 줄 요약\n• …' → {firm, t, pub 발행일, one 한 줄 요약, sec 업종, o 증권사 원문 글} · 잡담·광고·영상은 {}."""
+    m = re.match(r"\[\W*([^\]]+)\]\s*(.+?)\s*\((20\d\d)\.(\d\d)\.(\d\d)\)", s)
+    if not m or "피카츄" not in s[:400]:
+        return {}
+    f, one = m[1].strip(), re.search(r"한 줄 요약\W*(.+?)(?:\n|\s{2,}|\s*1️⃣|$)", s)
+    o = next((u for u in re.findall(r"https?://[^\s)]+", s) if not re.search(rf"t\.me/(?:c/|{PK})", u)), None)
+    sec = sect.labels(m[2], one[1] if one else "")
+    return {"firm": ibn(f) if re.fullmatch(IBS, f, re.I) else f, "t": m[2], "pub": "-".join(m.groups()[2:]), "sm": 1, "pk": 1, "sec": sec, "ind": "·".join(x.split(" ", 1)[1] for x in sec) or "산업",
+            **({"ib": 1} if not re.fullmatch(KFIRM, f) else {}), **({"one": one[1][:120]} if one else {}), **({"o": o} if o else {})}
+
+
 def from_fn(fn):
     """PDF 파일 이름 → {firm, who, t, ind, segs} — 사용자 12/20 '모멘텀 갈증 해소의 뉴스들'(12/17)이 리포트 갤러리·언젠간 현인에 파일로만 올라와 빠졌던 것.
     갤러리 '증권사_이름_업종_제목' · '[증권사 이름]_업종_제목' · 소중한추억 '제목_증권사_날짜' · 현인 '2026년_12월_17일_회사' · '[시리즈] 제목'."""
@@ -413,6 +428,8 @@ def parse_post(x):
         p = re.search(r"목표주가\s*([\d,]+)원?\s*>>\s*([\d,]+)", s)
         if p:
             r.update({"tp_prev": int(p.group(1).replace(",", "")), "tp": int(p.group(2).replace(",", ""))})
+    elif x["ch"] == PK:
+        r.update(parse_pk(s))
     elif x["ch"] in SUM or x["ch"] == "aethersemiconductor":
         r.update(parse_sum(s))
     elif x["ch"] == "report_figure_by_offset" and not x.get("fn") and len(s.split("\n")[0].strip()) > 9:  # 갤러리가 글로 올리는 표·그림 (리포트에서 뽑은 것)
@@ -514,7 +531,7 @@ def ctx():
     J = lambda f, d: (json.loads((DATA / f).read_text(encoding="utf-8")) if (DATA / f).exists() else d)  # noqa: E731
     ra = J("rep_all.json", {}).get("rows") or []
     sig = signals(my, now_kst())
-    return {"us": us, "kn": {**{kn(k): v for k, v in ALT.items() if v in my}, **{kn(n): n for n in my}}, "my": my, "kw": kw, "sig": sig, "names": set(my) | set(sig) | {r[2] for r in ra}, "hk": J("reports.json", {}).get("stocks") or [], "ra": ra, "cd": {r[1]: r[2] for r in ra}}
+    return {"sy": sy, "us": us, "kn": {**{kn(k): v for k, v in ALT.items() if v in my}, **{kn(n): n for n in my}}, "my": my, "kw": kw, "sig": sig, "names": set(my) | set(sig) | {r[2] for r in ra}, "hk": J("reports.json", {}).get("stocks") or [], "ra": ra, "cd": {r[1]: r[2] for r in ra}}
 
 
 def build_day(posts, day, C):
@@ -567,6 +584,8 @@ def build_day(posts, day, C):
             at = [(m.start(), n) for n, v in us.items() if (m := v[3].search(h))]
             at += [(m.start(), v) for k, v in [*((n, n) for n in my), *ALT.items()] if v in my and fk(v) != fk(r["firm"]) and (m := re.search(rf"(?<![가-힣A-Za-z]){re.escape(k)}(?![A-Za-z]|[가-힣]{{3}})", h))]
             r["co"] = min((a for a in at if a[0] <= 25), default=(0, C.get("kn", {}).get(kn(sj))))[1]
+            if r.get("pk") and not r["co"] and sj.strip() in names:  # '고려아연, 제련 찌꺼기가 효자…' = 내 종목이 아니어도 그 회사 리포트
+                r["co"] = sj.strip()
             if not r["co"]:
                 r.setdefault("ind", sj[:24].strip())
         if r.get("co") and not r.get("tp") and r["co"] not in names and r["co"] not in us and (IND_W.match(r["co"]) or re.search(r"및|/", r["co"]) or re.match(r"(한국|중국|미국|일본|유럽|국내|해외|글로벌)\s", r["co"])):  # '지엔원에너지' = 회사 (업종 말로 시작하거나 여러 말일 때만 업종)  # 소중한추억 '[전기전자 / …]' = 업종 리포트
@@ -625,11 +644,11 @@ def build_day(posts, day, C):
             + (["꼭 읽기"] if y["pg"] >= READ_PG else []) + (["대학"] if y.get("uni") else []) + (["IR협의회"] if "IR협의회" in (y.get("firm") or "") else []) \
             + (["용량"] if co and not y.get("mix") and y["pg"] < DEEP_PG and y["mb"] >= max(2, BIG * C.get("avg", 1)) else [])  # 📦 쪽수는 적어도 용량이 기업 리포트 평균의 3배+ (사용자 12/23)
         one = co and fk(co) != fk(y.get("firm")) and (co in names or co in us or y.get("tp")) and not NOT_CO.search(t)  # 회사 리포트는 제목 말로 안 거름 ('좋은 시황에 덜 좋은 실적'·'환율 부담'·'… 코멘트' 가 버려졌음, 사용자 12/23 "왜 빠진 게 많지")
-        wk = NOT_REP.search(t) and "인뎁스" not in fn and not y.get("pick") and not one
+        wk = NOT_REP.search(t) and "인뎁스" not in fn and not y.get("pick") and not y.get("pk") and not one
         if wk and (y["pg"] < DEEP_PG or co and co not in my and co not in us):
             skip += 1
             continue  # 주간·일간 모음은 리포트로 안 셈 (10쪽+ 업종 주간은 아래에서 내 종목 업종이면 남김 — 12/21 iM 'Auto With Robot' 26쪽)
-        if y.get("pick") or one and y.get("firm"):
+        if y.get("pick") or y.get("pk") or one and y.get("firm"):
             pass
         elif (co and fk(co) == fk(y.get("firm"))) or (MACRO.search(" ".join([co or "", y.get("ind") or "", t])) and (y.get("ind") or "?").split("/")[0].strip() not in kw and co not in my and co not in us and co not in sig):
             skip += 1
@@ -639,6 +658,8 @@ def build_day(posts, day, C):
         mine, sg, txt = my.get(co) or us.get(co) if co else None, sig.get(co, []) if co else [], y["body"][:1500] + " " + t
         rel = [] if co else [n for n in my if fk(n) != fk(y.get("firm")) and hit(n, txt)]
         kwm = [] if co or rel else list(dict.fromkeys(n for w in kw if re.search(rf"(?<![가-힣]){re.escape(w)}", " ".join([y.get("ind") or "", t])) for n in kw[w]))
+        if y.get("pk") and not co and not rel:  # ⚡ 업종 낱말 대신 업종 표로 (전력기기·원자재·에너지 → 내 종목)
+            kwm = [n for _, n, _ in sect.names(y.get("sec") or [], C.get("sy") or {}) if n in my or n in us]
         rel += [] if co else [n for n, v in us.items() if fk(n) != fk(y.get("firm")) and v[3].search(t)]  # 해외 종목은 제목에 나올 때만 (본문엔 너무 자주 나옴)
         rels = [] if co or rel or kwm else [n for n in sig if n not in my and hit(n, txt)]
         if mine:
@@ -666,10 +687,10 @@ def build_day(posts, day, C):
             tags = [t for t in tags if t in ("대학", "IR협의회")]
         if y.get("pub", "") >= y["d"][:10]:
             y["pub"] = ""
-        G[g].append({k: y[k] for k in ("pub", "en", "d", "co", "ind", "t", "firm", "who", "tp", "tp_prev", "rating", "u", "pdf", "ib", "srcs", "mb", "pg", "mix", "ln") if y.get(k)}
+        G[g].append({k: y[k] for k in ("pub", "en", "d", "co", "ind", "t", "firm", "who", "tp", "tp_prev", "rating", "u", "pdf", "ib", "srcs", "mb", "pg", "mix", "ln", "pk", "one", "o") if y.get(k)}
                     | ({"zip": 1} if y.get("zu") and y["u"] == y["zu"] else {})
                     | ({"code": mine[0]} if mine else {}) | ({"tags": tags} if tags else {}) | ({"my": rel[:6]} if rel else {}) | ({"sig": sg[:3]} if sg else {})
-                    | ({"miss": 1} if dp and y["cur"] and "DOC_POOL" not in y["srcs"] else {}) | {"nt": y["nt"], "sz": y.get("sz") or [], "al": [a for a in y.get("al") or [] if a != y["u"]]})  # al = 같은 리포트의 다른 글 주소 (📚 서재가 옛 줄과 합치는 데 씀)
+                    | ({"miss": 1} if dp and y["cur"] and not y.get("pk") and "DOC_POOL" not in y["srcs"] else {}) | {"nt": y["nt"], "sz": y.get("sz") or [], "al": [a for a in y.get("al") or [] if a != y["u"]]})  # al = 같은 리포트의 다른 글 주소 (📚 서재가 옛 줄과 합치는 데 씀)
     for L in G.values():
         L.sort(key=lambda z: (-len(z.get("sig", [])), -len(z.get("tags", [])), z["d"]))
     return {"_dp": [(y["nt"], fk(y.get("firm"))) for y in reps if "DOC_POOL" in y["srcs"]], "day": day, "chs": chs, "n": len(reps), "skip": skip, "miss": sum(z.get("miss", 0) for L in G.values() for z in L), "groups": [{"g": g, "items": L} for g, L in G.items() if L]}
@@ -696,7 +717,7 @@ def build(raw, days=7):
                 o = next((o for d, ont, of, osz, o in seen if near(d, b["day"]) and (sz & osz or z.get("co") and f and z["co"] == o.get("co") and f == of and bool(z.get("pdf")) != bool(o.get("pdf")) or (not f or not of or f == of) and (z.get("co") or "") == (o.get("co") or "") and like(nt, ont))), None)
                 if o:
                     o["al"] += [z["u"], *z["al"]]
-                    o.update({k: z[k] for k in ("firm", "who", "ind", "tp", "rating", "code") if z.get(k) and not o.get(k)})
+                    o.update({k: z[k] for k in ("firm", "who", "ind", "tp", "rating", "code", "pk", "one", "o") if z.get(k) and not o.get(k)})
                     if z.get("ln"):
                         o["ln"] = o.get("ln", 0) + z["ln"]
                     if z.get("pdf") and not o.get("pdf"):  # 요약이 먼저, 원문 PDF 가 나중에 올라옴 → 원문으로 바꿈 (사용자 12/23)
@@ -796,6 +817,9 @@ if __name__ == "__main__":
         assert p == {"t": "가격표", "who": "고의영", "firm": "iM증권", "rating": "Buy", "co": "LG전자", "ind": "가전", "tp": 250000}, p
         p = parse_post({"ch": "c/1", "text": "[iM증권 고의영(반도체/전기전자)]\n[LG전자/Buy/250,000원]\n\n★ 경쟁사가 제시한 가격표\n"})
         assert p["firm"] == "iM증권" and p["co"] == "LG전자" and p["t"] == "경쟁사가 제시한 가격표", p
+        p = parse_post({"ch": PK, "text": "[⚡️하나금융투자] 이턴, 반도체 변압기 판매 개시…800V DC 시계는 2028년으로 (2026.12.23)\n\n작성: 피카츄 아저씨 텔레그램 (http://t.me/pikachu_aje)\n\n📌 한 줄 요약\n• 이턴의 SST 상용 판매가 시작됐지만 실적 기여는 2028년부터\n\n1️⃣ 핵심 내용\nhttps://t.me/hanaglobalbottomup/9380"})
+        assert (p["firm"], p["t"][:4], p["pub"], p["one"][:7], p["o"], p.get("ib")) == ("하나금융투자", "이턴, ", "2026-12-23", "이턴의 SST", "https://t.me/hanaglobalbottomup/9380", None), p
+        assert not parse_post({"ch": PK, "text": "빠진 종목들 중에서 상황 개선된 종목들 찾아보시져"}).get("t")
         assert parse_post({"ch": "DOC_POOL", "text": "[건설 / 산업분석]\n제목: 2027 전망\n작성자: 김 (삼성증권)\n"})["ind"] == "건설"
         assert fk("iM증권") == fk("IM증권") and nk("2027년, 웨이모가 뜨고") == nk("2027년 웨이모가 뜨고")
         # 12/20 파일 이름만 올라온 리포트 (갤러리·현인·소중한추억)
