@@ -253,7 +253,7 @@ def collect(today=None):
         import cn_news
         cn_news.collect()
     except Exception as e:  # noqa: BLE001
-        fails.append(f"HANAchina: {type(e).__name__} {str(e)[:50]}")
+        fails.append(f"중국·아시아 소식: {type(e).__name__} {str(e)[:50]}")
     return export(items, T, today), fails
 
 
@@ -323,10 +323,10 @@ def merge(path):
     dg = read_json(CACHE / "news_digest.json") or {}
     cut = (now_kst().date() - timedelta(days=30)).isoformat()
     for k, v in new.items():
-        if isinstance(v, dict) and (v.get("pts") or v.get("sched") or v.get("tk") or v.get("imp")):
+        if isinstance(v, dict) and (v.get("pts") or v.get("sched") or v.get("tk") or v.get("imp") or v.get("dup")):
             dg[str(k)] = {"pts": [str(p) for p in v.get("pts") or []][:4], "sched": [{"when": str(s.get("when", "")), "what": str(s.get("what", "")), **({"kind": s["kind"]} if s.get("kind") else {})}
                                                                              for s in v.get("sched") or [] if isinstance(s, dict)][:3], "d": now_kst().strftime("%Y-%m-%d"),
-                         **({"imp": int(v["imp"])} if str(v.get("imp", "")).isdigit() else {}), **({"tk": str(v["tk"])[:120]} if v.get("tk") else {}), **({"codes": [str(c) for c in v["codes"]][:4]} if v.get("codes") else {})}
+                         **({"imp": int(v["imp"])} if str(v.get("imp", "")).isdigit() else {}), **({"tk": str(v["tk"])[:120]} if v.get("tk") else {}), **({"codes": [str(c) for c in v["codes"]][:4]} if v.get("codes") else {}), **({"dup": str(v["dup"])} if v.get("dup") else {})}
     write_json(CACHE / "news_digest.json", {k: v for k, v in dg.items() if v.get("d", "") >= cut})
 
 

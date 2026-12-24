@@ -7107,7 +7107,7 @@ async function cnHTML() {
   const li = (a) => `<li style="margin:7px 0${a.imp === 3 ? ";background:var(--warn-bg);border-radius:8px;padding:6px 8px" : ""}">${a.imp === 3 ? "⭐ " : ""}<a href="${esc(a.u)}" target="_blank" rel="noopener"><b>${esc(a.t)}</b></a>
     ${a.nm.map((m, i) => `<a class="pill" style="font-size:12px;font-weight:700" href="#stock/${esc(a.codes[i])}">${esc(m)}</a>`).join(" ")} ${a.sec.map((s) => `<span class="src">${esc(s)}</span>`).join(" · ")}
     ${a.imp ? a.x.map((x) => `<div class="src" style="margin-top:2px">· ${esc(x)}</div>`).join("") : ""}${(a.sch || []).map((s) => `<div style="font-size:13px;margin-top:2px">📅 <b>${esc(s.when)}</b> ${esc(s.what)}</div>`).join("")}
-    ${a.u !== a.p ? `<div class="src">${esc(a.hm)} · <a href="${esc(a.p)}" target="_blank" rel="noopener">한글 요약 글</a> · <a href="${esc(a.u)}" target="_blank" rel="noopener">원문 (중국어)</a></div>` : ""}</li>`;
+    <div class="src">${esc(a.hm)} · <a href="${esc(a.p)}" target="_blank" rel="noopener">${esc(a.src[0])} 글</a>${a.u !== a.p ? ` · <a href="${esc(a.u)}" target="_blank" rel="noopener">원문${/wallstreetcn|udn\.com|ctee|\.cn\//.test(a.u) ? " (중국어)" : ""}</a>` : ""}${(a.also || []).map((z) => ` · <a href="${esc(z.p)}" target="_blank" rel="noopener">같은 소식: ${esc(z.who)}</a>`).join("")}</div></li>`;
   const day = (d, i) => {
     const D = L.filter((a) => a.d === d), ok = D.filter((a) => a.imp >= 2), rest = D.filter((a) => a.imp === 1), nw = D.filter((a) => !a.imp);
     const g = CN_R.map((t, r) => [t, ok.filter((a) => a.r === r).sort((a, b) => b.imp - a.imp)]).filter(([, x]) => x.length), top = ok.filter((a) => a.imp === 3).length;
@@ -7117,7 +7117,7 @@ async function cnHTML() {
       ${rest.length ? `<details style="margin-top:8px"><summary class="src">안 봐도 되는 글 ${rest.length}개</summary><ul class="irl">${rest.map((a) => `<li class="src"><a href="${esc(a.p)}" target="_blank" rel="noopener">${esc(a.t)}</a></li>`).join("")}</ul></details>` : ""}</details>`;
   };
   return `<div class="card" style="margin-bottom:10px"><div class="chart-title"><b>🌏 중국·아시아 소식</b> <span class="src">${esc(J.who)} 채널 · 갱신 ${esc(J.updated_at.slice(5))}</span></div>
-    <div class="src">중국·대만 기사를 한글로 요약해 주는 채널에서 <b>내 종목 → 내 업종 → 그 외</b> 순서로 골랐어요. ⭐ = 실적·주문·규제에 바로 닿는 소식. 날짜가 있는 소식은 ⏰ 일정에도 들어가요.</div></div>${[...new Set(L.map((a) => a.d))].map(day).join("")}`;
+    <div class="src">중국·미국 기사를 한글로 요약해 주는 두 채널에서 <b>내 종목 → 내 업종 → 그 외</b> 순서로 골랐어요. 겹치는 소식은 더 알찬 글 하나만 남겨요. ⭐ = 실적·주문·규제에 바로 닿는 소식. 날짜가 있는 소식은 ⏰ 일정에도 들어가요.</div></div>${[...new Set(L.map((a) => a.d))].map(day).join("")}`;
 }
 async function loadPBR() {
   if ($("#sigMain") && !SIGOBS) { let tm = 0; SIGOBS = new MutationObserver((m) => { if (m.every((x) => $("#sigNav").contains(x.target))) return; clearTimeout(tm); tm = setTimeout(sigNavBuild, 400); }); SIGOBS.observe($("#sigMain"), { childList: true, subtree: true }); }
