@@ -2348,6 +2348,7 @@ function lineChart(o) {
       const st = [1, 2, 2.5, 5, 10].map((k) => k * 10 ** Math.floor(Math.log10((hi - lo) / 3))).find((x) => (hi - lo) / x <= 3);
       return [Math.floor(lo / st) * st, Math.ceil(hi / st) * st, st];
     }
+    if (o.minSpan && !side && hi - lo < Math.abs(hi) * o.minSpan) { const m = (hi + lo) / 2, h = (Math.abs(hi) * o.minSpan) / 2; lo = m - h; hi = m + h; }  // 조금 바뀐 걸 절벽처럼 안 보이게 (🧮 컨센서스)
     const pad = (hi - lo) * 0.08 || Math.abs(hi) * 0.1 || 1;
     return [lo < 0 || !(o.zero || ss.some((s) => s.bar)) ? lo - pad : lo, hi + pad];
   };
@@ -2373,8 +2374,9 @@ function lineChart(o) {
     const side = !!s.right;
     let d = "", pen = false;
     s.v.forEach((v, i) => { if (v == null) { pen = false; return; } d += `${pen ? "L" : "M"}${X(i).toFixed(1)},${Y(side, v).toFixed(1)}`; pen = true; });
-    g += `<path d="${d}" fill="none" stroke="${s.col}" stroke-width="${s.dash ? 1.2 : N > 30 ? 1.8 : 2.4}"${s.dash ? ' stroke-dasharray="4 3"' : ""} stroke-linejoin="round"/>`;
-    if (N <= 24) s.v.forEach((v, i) => { if (v != null) g += `<circle cx="${X(i)}" cy="${Y(side, v)}" r="2" fill="${s.col}"/>`; });
+    if (s.area) s.v.forEach((v, i) => { const w = s.v[i + 1]; if (v != null && w != null) g += `<path d="M${X(i)},${Y(side, v)}L${X(i + 1)},${Y(side, w)}V${bot}H${X(i)}Z" fill="${s.col}" opacity=".12"/>`; });  // 🧮 목표주가 색 채움 (네이버 컨센서스 그림)
+    g += `<path d="${d}" fill="none" stroke="${s.col}" stroke-width="${s.dash || s.area ? 1.2 : N > 30 ? 1.8 : 2.4}"${s.dash ? ' stroke-dasharray="4 3"' : ""} stroke-linejoin="round"/>`;
+    if (N <= 24 && !s.area) s.v.forEach((v, i) => { if (v != null) g += `<circle cx="${X(i)}" cy="${Y(side, v)}" r="2" fill="${s.col}"/>`; });
     const li = s.v.map((v, i) => (v != null ? i : -1)).filter((i) => i >= 0).pop();
     if (li != null && !s.dash) g += `<circle cx="${X(li)}" cy="${Y(side, s.v[li])}" r="3.2" fill="var(--surface)" stroke="${s.col}" stroke-width="2"/>`;
   });
@@ -6066,7 +6068,7 @@ async function openStock(code) {
       ["past", "📚 과거 실적 · IR 자료 · 점검표", (d.kq ? "" : (d.longq ? `<div class="card">${longHTML(d)}</div>` : "") + qtrHTML(d)) + profileHTML(code) + precheckHTML(d)],
       ["flow", "👥 수급 · 내부자 · 수주", flowDayHTML(d) + brokerHtml + usedCar + orderHtml + holderHtml + flowHTML(d) + tourHtml],
       ["peer", "🏁 동종업계 · 경쟁사 컨콜", peerHtml]].filter(([, , h]) => h && h.trim());
-    const chips = `<div class="seg" style="display:flex;flex-wrap:wrap;margin-top:10px">${G.map(([id, t]) => `<a class="segl" href="#" data-jg="g-${id}" style="font-size:12px;padding:5px 9px;min-height:30px">${esc(t.split(" · ")[0].replace(/ \(.*/, ""))}</a>`).join("")}</div>`;
+    const chips = `<div class="seg" style="display:flex;flex-wrap:wrap;margin-top:10px">${G.map(([id, t]) => `<a class="segl" href="#" data-jg="g-${id}" style="font-size:12px;padding:5px 9px;min-height:30px">${esc(t.split(" · ")[0].replace(/ \(.*/, ""))}</a>`).join("")}<a class="segl" href="#cons/${esc(code)}" style="font-size:12px;padding:5px 9px;min-height:30px;color:var(--s1);font-weight:700">🧮 컨센서스 화면 →</a></div>`;
     const grp = ([id, t, h]) => `<details class="grp" id="g-${id}" style="margin-top:10px"><summary style="cursor:pointer;padding:12px 14px;border-radius:12px;background:var(--surface-2);font-weight:700;font-size:15px">${esc(t)} <span class="src">눌러서 보기</span></summary>${h}</details>`;
     const upBox = upHTML(code);  // ⭐ 앞으로 일정 — 상세 맨 위에도 (사용자 11/25 "구체적인 탭에서도 계속 언급")
     const memHtml = await memHTML(d);  // 🧭 메모리 공부 순서 (삼성전자·SK하이닉스·마이크론만)
@@ -7621,11 +7623,12 @@ async function renderMaSig() {
 function showView() {
   const nc = location.hash.match(/^#news\/([\w.]+)/), rc = location.hash.match(/^#reports\/([\w.]+)/);  // 종목 상세에서 들어오면 그 종목만
   const dc = location.hash.match(/^#draw(?:\/([\w.=]+?))?(\/full)?$/);  // ✏️ 내 차트 (#draw/코드 = 그 종목 · 끝에 /full = 전체 화면으로, draw.js) · '=' = 금리 코드 US10YT=RR (12/17)
+  const cc = location.hash.match(/^#cons(?:\/([\w.]+))?$/);  // 🧮 컨센서스 (#cons/코드, cons.js)
   NEWS_CODE = nc ? nc[1] : "";
   REP_CODE = rc ? rc[1] : "";
   // 처음 열면 🧾 실적 보유 탭 (사용자 11/5) — 🇰🇷 보유는 #kr · 🧾 실적 관심은 #earnw (11/8, 같은 화면을 관심 종목으로)
   const sc = { "#masig": "mas", "#pbr": "pbr" }[location.hash] || location.hash.match(/^#signal\/(\w+)/)?.[1];  // 📡 신호 탭 안 칸 (#signal/sec 등 · 옛 주소 #masig·#pbr 도)
-  const view = sc ? "pbr" : { "": "feed", "#": "feed", "#scenario": "scenario", "#kr": "main", "#pbr": "pbr", "#signal": "pbr", "#watch": "watch", "#uswatch": "uswatch", "#joint": "joint", "#market": "market", "#us": "us", "#krus": "krus", "#earn": "earn", "#earnw": "earnw", "#earnj": "earnj", "#score": "score", "#news": "news", "#reports": "reports", "#industry": "industry", "#chart": "chart", "#compare": "compare", "#policy": "policy", "#pattern": "pattern", "#concept": "concept", "#check": "check", "#track": "track", "#exports": "exports", "#feed": "feed", "#repday": "repday", "#replib": "replib", "#all": "all", "#draw": "draw", "#fv": "fv", "#masig": "pbr" }[nc ? "#news" : rc ? "#reports" : dc ? "#draw" : location.hash] || "main";
+  const view = sc ? "pbr" : { "": "feed", "#": "feed", "#scenario": "scenario", "#kr": "main", "#pbr": "pbr", "#signal": "pbr", "#watch": "watch", "#uswatch": "uswatch", "#joint": "joint", "#market": "market", "#us": "us", "#krus": "krus", "#earn": "earn", "#earnw": "earnw", "#earnj": "earnj", "#score": "score", "#news": "news", "#reports": "reports", "#industry": "industry", "#chart": "chart", "#compare": "compare", "#policy": "policy", "#pattern": "pattern", "#concept": "concept", "#check": "check", "#track": "track", "#exports": "exports", "#feed": "feed", "#repday": "repday", "#replib": "replib", "#all": "all", "#draw": "draw", "#fv": "fv", "#cons": "cons", "#masig": "pbr" }[nc ? "#news" : rc ? "#reports" : dc ? "#draw" : cc ? "#cons" : location.hash] || "main";
   $("#drawView").hidden = view !== "draw";
   if (view === "draw") dwOpen(dc[1], !!dc[2]);
   $("#fvView").hidden = view !== "fv";  // 📊 핀비즈식 차트 (fv.js, 내 차트와 따로)
@@ -7641,6 +7644,8 @@ function showView() {
   if (view === "concept") renderConcept();
   $("#scenarioView").hidden = view !== "scenario";
   if (view === "scenario") loadScenario();
+  $("#consView").hidden = view !== "cons";
+  if (view === "cons") csOpen(cc[1] || "");
   $("#checkView").hidden = view !== "check";
   if (view === "check") renderCheck();
   $("#trackView").hidden = view !== "track";

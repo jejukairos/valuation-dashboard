@@ -128,8 +128,8 @@ export async function pxi(code, only) {
       const ys = [];
       for (const m of h.matchAll(/(\d{4})\/\d{2}(\(E\))?/g)) { if (ys.some((y) => y[0] === +m[1])) break; ys.push([+m[1], !!m[2]]); }  // 머리글 칸 = 처음 한 바퀴
       const row = (lab) => { const m = h.match(new RegExp(`<th[^>]*>\\s*${lab}[^<]*</th>([\\s\\S]*?)</tr>`)); return m ? [...m[1].matchAll(/title="([^"]*)"/g)].map((x) => nNum(x[1])) : []; };
-      const [E, B, D, P] = ["EPS", "BPS", "현금DPS", "현금배당성향"].map(row);
-      o.ann = ys.map(([year, estimate], i) => ({ year, estimate, eps: E[i] ?? null, bps: B[i] ?? null, dps: D[i] ?? null, payout: P[i] ?? null }));
+      const K = { eps: "EPS", bps: "BPS", dps: "현금DPS", payout: "현금배당성향", sales: "매출액", op: "영업이익", ni: "당기순이익\\(지배\\)", per: "PER", pbr: "PBR", roe: "ROE" }, V = Object.entries(K).map(([k, lab]) => [k, row(lab)]);  // 매출액~ROE 는 🧮 컨센서스 탭 (내 종목이 아닌 종목, 12/25)
+      o.ann = ys.map(([year, estimate], i) => ({ year, estimate, ...Object.fromEntries(V.map(([k, a]) => [k, a[i] ?? null])) }));
     }
     o.peers = await Promise.all((ig.industryCompareInfo || []).filter((x) => x.itemCode && x.itemCode !== code).slice(0, 6).map(async (x) => {
       try { const u = nTi((await (await fetch(`https://m.stock.naver.com/api/stock/${x.itemCode}/integration`, NV)).json()).totalInfos); return { code: x.itemCode, name: x.stockName, per: nNum(u.per), fper: nNum(u.cnsPer), pbr: nNum(u.pbr), cap: capOf(u.marketValue) }; } catch { return { code: x.itemCode, name: x.stockName }; }
@@ -235,7 +235,7 @@ s+='쿠키 사용: '+navigator.cookieEnabled+'\\n';o.textContent=s;})();</script
     for (const [label, f] of [["/px 한국 일봉", () => px("005930")], ["/px 해외 일봉", () => px("NVDA.O")], ["/px 해외 지수", () => px(".INX")], ["/pxq 검색", () => pxq("삼성전자")], ["/pxi 투자정보", () => pxi("006110")]]) {
       try { const r = await f(), d = await r.json(); out.push(`${label} → ${r.status} (${d.t ? d.t.length + "봉" : Array.isArray(d) ? d.length + "개" : d.ann ? `${d.ann.length}년 · 같은 업종 ${d.peers?.length}곳 · 자사주 ${d.tsy}%` : d.err})`); } catch (_) { out.push(`${label} → 네이버 응답 없음`); }
     }
-    for (const p of ["/", "/icon.svg", "/style.css", "/app.js", "/draw.js", "/fv.js"]) {  // app.js 는 글자 수만 (배포가 됐는지 Claude 가 로그인 없이 확인)
+    for (const p of ["/", "/icon.svg", "/style.css", "/app.js", "/draw.js", "/fv.js", "/cons.js"]) {  // app.js 는 글자 수만 (배포가 됐는지 Claude 가 로그인 없이 확인)
       const fake = { ...ctx, request: new Request(new URL(p, ctx.request.url), { method: "GET" }),
         next: (req) => ctx.next(req || new Request(new URL(p, ctx.request.url))) };
       const r = await serveSite(fake);

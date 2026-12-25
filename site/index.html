@@ -31,6 +31,7 @@
     <a href="#kr" data-view="main" data-g="m">💼 보유</a>
     <a href="#watch" data-view="watch" data-g="m">⭐ 관심</a>
     <a href="#track" data-view="track" data-g="m">🎯 트래킹</a>
+    <a href="#cons" data-view="cons" data-g="m">🧮 컨센서스</a>
     <a href="#joint" data-view="joint" data-g="m">🤝 공동자산</a>
     <a href="#all" data-view="all" data-g="m">🌐 전체</a>
     <a href="#check" data-view="check" data-g="m">📝 체크</a>
@@ -167,6 +168,12 @@
   <h2>🎯 트래킹</h2>
   <p class="sub">곧 무언가 일어날 것 같은 내 종목만 모았어요 — ⏰ 한 달 안 일정 · ⚖️ 위는 넓고 아래는 좁은 종목 · 🎯 여러 칸에 겹친 종목 · 차트(선·신호)는 📰 오늘 › 📈 차트 탭 · 보유 → 관심 → 공동 · 사고팔라는 신호가 아님</p>
   <div id="trkBody"><div class="empty">불러오는 중…</div></div>
+</main>
+<main class="wrap" id="consView" hidden>
+  <h2>🧮 컨센서스</h2>
+  <p class="sub">증권사들이 내는 실적 예상과 주가를 한 그림에 겹쳐 봐요 (네이버 증권 컨센서스 화면 모양). <b style="color:var(--bad)">빨강</b> = 증권사 예상 평균 · <b style="color:var(--s3)">초록</b> = 주가 · <b style="color:var(--s1)">파란 바탕</b> = 목표주가 평균 (우리가 모은 리포트의 최근 3개월) · 점을 누르면 그날 숫자 · 참고용 (사고팔라는 신호가 아님)</p>
+  <div id="consPick"></div>
+  <div id="consBody"><div class="empty">불러오는 중…</div></div>
 </main>
 <main class="wrap" id="checkView" hidden>
   <h2>📝 체크</h2>
@@ -363,6 +370,7 @@
 
 <script src="draw.js"></script>
 <script src="fv.js"></script>
+<script src="cons.js"></script>
 <script src="app.js"></script>
 <script>
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
