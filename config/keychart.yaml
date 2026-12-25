@@ -5348,8 +5348,6 @@ leadtime:  # ⏱ AI 서버 부품 리드타임 (사용자 11/17 "리드타임 �
     - {d: "2026-12-22", k: "AI 서버 수요", t: "⚠ 중국 AI 데이터센터 서버 가동률 36.8%, 계산 능력의 60% 넘게 놀고 있다는 중국 관영 매체 보도 · 모건스탠리: 중국 HBM3E 로는 27년 AI 칩 80만 개분뿐", u: "https://www.trendforce.com/news/2026/12/22/news-chinas-ai-data-center-boom-hits-snags-as-over-60-of-ai-compute-reportedly-sits-idle/"}
     - {d: "2026-12-22", k: "AI 칩", t: "인텔이 바이트댄스·알리바바·텐센트에서 AI 칩 200만 개+ 구매 약속(약 160~220억 달러)을 받았다는 로이터 보도 · 양산 27년 2분기", u: "https://www.trendforce.com/news/2026/12/22/news-intel-reportedly-secures-up-to-us22b-in-china-ai-chip-commitments-amid-nvidia-shipment-disruptions/"}
     - {d: "2026-12-22", k: "AI 칩·패키징", t: "네트워크 칩(스위치)이 102.4 → 204.8Tbps 로 가며 칩을 조각내 붙이는(칩렛) 방식이 늘 전망 · 27년엔 첨단 패키징 생산능력이 경쟁의 병목", u: "https://www.trendforce.com/presscenter/news/20261222-13368.html"}
-    - {d: "2026-12-18", k: "AI 칩", t: "3분기 세계 10대 반도체 설계 회사 매출 1,686억 달러, 1년 전보다 +81% · 엔비디아 약 1,091억 달러(+104%) · 브로드컴 246억 달러+, 맞춤 AI 칩이 약 75%", u: "https://www.trendforce.com/presscenter/news/20261218-13365.html"}
-    - {d: "2026-12-18", k: "MLCC", t: "무라타가 2030년까지 5년간 MLCC 에 약 1조 엔 투자 계획 (고급 MLCC 점유율 50%+, 닛케이) · 트렌드포스: 고급 MLCC 부족은 27년 1~2분기가 꼭대기, ⚠ 현물값은 약해지는 중", u: "https://www.trendforce.com/news/2026/12/18/news-murata-reportedly-plans-jpy-1t-mlcc-expansion-on-ai-boom-but-inventory-concerns-and-softer-spot-prices-cloud-outlook/"}
     - {d: "2026-12-21", k: "AI 서버 부품 주간 표", t: "상태 7개 모두 그대로 · HDD 50 → 52주 (정상의 3배 넘음, 28년까지 부족 전망) · D램 15 → 14주 (3주째 짧아짐) · ⚠ 소비자용 MLCC 주문 한 달 새 −15%, 중·저용량 현물값은 오른 폭의 절반 넘게 되돌림 (메리츠 정리) · 마이크론은 실적은 좋았지만 27년 메모리 수요 위험을 언급", u: "https://insights.trendforce.com/p/weekly-radar-015"}
   items:
     MLCC: {g: 기판, n: "MLCC (적층세라믹콘덴서)", bal: "12", who: "삼성전기"}
