@@ -270,9 +270,10 @@ def collect_us(tkr, qtrs, hist):
     seen.setdefault(last, {"seen": "" if first else today})
     lab, nxt_end = _qlabel(last), (pd.Timestamp(last) + pd.Timedelta(days=91)).strftime("%Y-%m-%d")
     up = next((x for x in rep if x[1] is None and x[0] >= today), None)
-    fwd = []
+    fwd, sales_y = [], None
     try:  # 다음 분기(아직 발표 전) 매출 예상을 저장 → 발표되면 '예상 대비'
         rv = tk.revenue_estimate
+        sales_y = [f_(rv.loc[r, "avg"], mu) if rv is not None and r in rv.index else None for r in ("0y", "+1y")]  # 올해·내년 매출 예상 (🧮 컨센서스 탭)
         if up is not None and rv is not None and "0q" in rv.index:
             cons[_qlabel(nxt_end)] = {"sales": f_(rv.loc["0q", "avg"], mu), "eps": up[2], "date": today}
         ee = tk.earnings_estimate  # 다음 2개 분기 예상 (0q = 아직 발표 전 분기) → 분기 막대 E · ⭐ 성장률 점선 (사용자 11/16 "예상치 나온 거까지")
@@ -296,7 +297,7 @@ def collect_us(tkr, qtrs, hist):
     annual = [{"q": f"{str(y)[2:]}{'E' if r.get('estimate') else ''}", "est": bool(r.get("estimate")), "eps": r.get("eps")}
               for y, r in sorted((hist or {}).items()) if isinstance(r, dict) and r.get("eps") is not None][-8:]
     return {"cur": "USD", "latest": lab, "prelim": None, "seen": seen[last]["seen"], "date": (eps.get(last) or {}).get("date") or seen[last]["seen"], "rows": rows, "quarters": qs, "est_bar": est,
-            "est_date": (cons.get(lab) or {}).get("date"), "points": points(qs), "waiting": False, "annual": annual, "fwd": fwd,
+            "est_date": (cons.get(lab) or {}).get("date"), "points": points(qs), "waiting": False, "annual": annual, "fwd": fwd, "sales_y": sales_y,
             "filing": {"date": (eps.get(last) or {}).get("date"), "name": "실적발표 (야후)", "url": f"https://finance.yahoo.com/quote/{tkr}/"},
             "next": {"q": _qlabel(nxt_end), "eps": up[2], "sales": (cons.get(_qlabel(nxt_end)) or {}).get("sales"), "date": up[0]} if up else None}
 

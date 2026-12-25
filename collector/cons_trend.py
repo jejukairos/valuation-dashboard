@@ -26,10 +26,23 @@ def parse(js):
     return {d.replace("/", "-"): round(v, 1) for d, v in zip(c["categories"], c["avg"]) if v is not None}
 
 
+def extra(js):
+    """같은 응답에 들어 있는 EPS 추이(chart1)와 지금 가장 높은·낮은 예상(min_max 마지막 칸) — 🧮 컨센서스 탭 (12/25, 접속은 안 늘어남)."""
+    e = json.loads(js.get("chart1") or "{}")
+    eps = {d.replace("/", "-"): round(v) for d, v in zip(e.get("categories") or [], e.get("avg") or []) if v is not None}
+    hl = {}
+    for k, c in (("eps", e), ("item", json.loads(js["chart2"]))):
+        m = next((x for x in reversed(c.get("min_max") or []) if isinstance(x, list) and len(x) >= 2 and None not in x[-2:]), None)
+        if m:
+            hl[k] = [round(min(m[-2:]), 1), round(max(m[-2:]), 1)]
+    return eps, hl
+
+
 def fetch(code, fy, item):
     r = HTTP.get(f"{W}/ajax/cF5002.aspx?cmp_cd={code}&dt={now_kst():%Y%m%d}&yymm={fy}12&frq=Y&acc_cd={ITEM[item]}&fingubun=MAIN&chartType=svg",
                  headers={"Referer": f"{W}/c1050001.aspx?cmp_cd={code}"}, timeout=20, tries=2)
-    return parse(r.json())
+    js = r.json()
+    return parse(js), *extra(js)
 
 
 def total(H, codes, y, item):
@@ -58,7 +71,11 @@ def collect():
         for y in ys:
             for item in ITEM:
                 try:
-                    H.setdefault(code, {}).setdefault(y, {}).setdefault(item, {}).update(fetch(code, "20" + y, item))
+                    v, eps, hl = fetch(code, "20" + y, item)
+                    r = H.setdefault(code, {}).setdefault(y, {})
+                    r.setdefault(item, {}).update(v)
+                    r.setdefault("eps", {}).update(eps)
+                    r.setdefault("hl", {}).update({("sales" if item == "rev" else item) if k == "item" else k: x for k, x in hl.items()})
                 except Exception as e:  # noqa: BLE001 - 컨센서스가 없는 종목(분석가 없음)·잠깐 오류는 쌓아 둔 그대로
                     if "단위" in str(e):
                         REPORT.block("업종 컨센서스", f"{h['name']} {y} {item}: {e}")
@@ -84,6 +101,8 @@ if __name__ == "__main__":
     if sys.argv[1:] == ["--test"]:
         js = {"chart2": json.dumps({"item_unit": "억원", "categories": ["2025/11/28", "2026/11/04"], "avg": [480.52, None]})}
         assert parse(js) == {"2025-11-28": 480.5}, parse(js)
+        js["chart1"] = json.dumps({"categories": ["2026/12/24"], "avg": [-26.4], "min_max": [None, [18, -53]]})
+        assert extra(js) == ({"2026-12-24": -26}, {"eps": [-53, 18]}), extra(js)
         H = {"a": {"26": {"op": {"2026-01": 1, "2026-02": 2, "2026-03": 3}}}, "b": {"26": {"op": {"2026-02": 10, "2026-03": 20}}}, "c": {"26": {"op": {"2026-03": 5}}}}
         assert total(H, ["a", "b", "c"], "26", "op") == ([["2026-02", 12], ["2026-03", 23]], ["a", "b"]), total(H, ["a", "b", "c"], "26", "op")
         assert group("정유·2차전지") == "2차전지" and group("방산·철도") == "방산" and group("전력") == "전력"

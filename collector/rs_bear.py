@@ -122,14 +122,12 @@ US_SEC = {"XLK": "정보기술", "SMH": "반도체", "XLC": "커뮤니케이션"
           "XLV": "헬스케어", "XLI": "산업재", "XLB": "소재", "XLRE": "부동산", "XLU": "유틸리티"}
 
 
-def us(P, spy, meta):
-    """P = {티커: 일봉 DataFrame} (S&P500) · spy = SPY 종가 Series · meta = {티커: (이름, 섹터, 세부)} → 우리 미국 종목 + 🛡🚀 큰 회사 + 섹터 ETF.
-    줄 세우기 = S&P500 종목끼리 (우리 종목 중 S&P500 밖은 그 사이 자리만 셈)."""
-    from board import us_ohlcv
-    sd = lambda x: {d.strftime("%Y%m%d"): float(c) for d, c in x.dropna().items()}  # noqa: E731
-    b = sd(spy)
-    p, l = window(b)
-    L = legs(b, p)
+def sd(x):
+    return {d.strftime("%Y%m%d"): float(c) for d, c in x.dropna().items()}
+
+
+def us_closes(P):
+    """S&P500 일봉 + 우리 미국 종목 캔들 파일 → ({티커: {날짜: 종가}}, {우리 티커: 이름}) — 🧭 주도주 단계(leader.py)도 같이 씀."""
     sy = load_yaml("stocks.yaml") or {}
     mine = {str(h["code"]): h["name"] for k in ("holdings", "watchlist", "joint") for h in sy.get(k) or [] if str(h.get("market", "")).upper() == "US"}
     S = {t: sd(d["Close"]) for t, d in P.items()}
@@ -139,6 +137,17 @@ def us(P, spy, meta):
             S[t] = {"20" + x.replace("-", ""): float(c) for x, c in zip(o["t"], o["c"])}
     if "GOOG" in mine and "GOOGL" in S:
         S["GOOG"] = S["GOOGL"]
+    return S, mine
+
+
+def us(P, spy, meta):
+    """P = {티커: 일봉 DataFrame} (S&P500) · spy = SPY 종가 Series · meta = {티커: (이름, 섹터, 세부)} → 우리 미국 종목 + 🛡🚀 큰 회사 + 섹터 ETF.
+    줄 세우기 = S&P500 종목끼리 (우리 종목 중 S&P500 밖은 그 사이 자리만 셈)."""
+    from board import us_ohlcv
+    b = sd(spy)
+    p, l = window(b)
+    L = legs(b, p)
+    S, mine = us_closes(P)
     rows = []
     for t, s in S.items():
         if (t in mine or t in meta) and (r := rel(s, b, p, l, L)):

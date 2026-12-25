@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["collector/global_pe.py", "collector/employees.py", "collector/segq.py", "collector/lithium.py", "collector/naver_trend.py", "collector/turnover.py", "collector/dram.py", "collector/cons_trend.py", "collector/peer_floor.py", "collector/rev_week.py","config/global_peers.yaml", ".github/workflows/gpe.yml"]
+    paths: ["collector/global_pe.py", "collector/employees.py", "collector/segq.py", "collector/lithium.py", "collector/naver_trend.py", "collector/turnover.py", "collector/dram.py", "collector/cons_trend.py", "collector/consensus.py", "collector/peer_floor.py", "collector/rev_week.py","config/global_peers.yaml", ".github/workflows/gpe.yml"]
 
 permissions:
   contents: write
@@ -71,6 +71,12 @@ jobs:
         env:
           PYTHONIOENCODING: utf-8
         run: cd collector && python -u cons_trend.py
+      - name: 🧮 별도 재무제표 (OpenDART — 새 보고서만)
+        if: always()
+        env:
+          DART_KEY: ${{ secrets.DART_KEY }}
+          PYTHONIOENCODING: utf-8
+        run: cd collector && python -u consensus.py ofs
       - name: 📊 주간 이익 추정치 (와이즈리포트 · 시총 3,000억+ · 6일에 한 번만 새로 셈)
         if: always()
         env:
@@ -92,6 +98,7 @@ jobs:
           git add site/data/naver_trend.json 2>/dev/null || true
           git add site/data/lithium.json site/data/turnover.json site/data/cons_ind.json cache/cons_hist.json 2>/dev/null || true
           git add site/data/dram.json cache/dram_hist.json 2>/dev/null || true
+          git add site/data/ofs.json 2>/dev/null || true
           git add site/data/peer_floor.json 2>/dev/null || true
           git add site/data/rev_week.json cache/revw_hist.json 2>/dev/null || true
           if git diff --cached --quiet; then echo "변경 없음"; exit 0; fi

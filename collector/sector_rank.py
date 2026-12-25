@@ -433,6 +433,11 @@ def build():
         rs_bear.save("kr", rs_bear.kr(px, bench, MKT, every, plan, mine, sec_of))
     except Exception as e:  # noqa: BLE001
         print("  🛡🚀 약세장 강한 종목 실패:", str(e)[:200])
+    try:  # 🧭 주도주 단계 (사용자 12/25) — 위와 같은 일봉으로
+        import leader
+        leader.save("kr", leader.kr(px, bench, MKT, every, mine, sec_of))
+    except Exception as e:  # noqa: BLE001
+        print("  🧭 주도주 단계 실패:", str(e)[:200])
     key = lambda e: (e["sec"], e["code"], e["typ"], e["r0"] if e["typ"] != "down" else int((e.get("p") or 0) // 10))  # noqa: E731 시총 빠짐은 10%p 구간마다 한 번
     newt = {key(e): e["t"] for e in log_new if e.get("code")}
     old = [{**e, "t": newt.get(key(e), e["t"])} if e["d"] == today and e.get("code") else e for e in prev.get("log") or []]  # 오늘 이미 적힌 줄도 새 글(전체 순위 포함)로

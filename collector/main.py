@@ -601,6 +601,9 @@ def stock_detail(h, rates_now, fx):
                 wq = kr_stock.wise_annual(code, freq="Q")
                 det["kq"]["fwd"] = [{"q": kq.label(qk) + "E", "est": True, **{f: r.get(f) for f in ("sales", "op", "ni", "eps")}}
                                     for qk, r in sorted(wq.items()) if r.get("estimate") and kq.label(qk) > det["kq"]["latest"]]
+                # 🧮 컨센서스 탭 표 (consensus.py): 방금 받은 연간·분기 표를 그대로 — BPS·PER·PBR·ROE 까지
+                W8 = lambda r: {"est": bool(r.get("estimate")), **{f: r.get(f) for f in ("sales", "op", "ni", "eps", "bps", "per", "pbr", "roe")}}  # noqa: E731
+                det["wt"] = {"y": {str(yy)[2:]: W8(r) for yy, r in sorted((wise or {}).items())}, "q": {kq.label(qk): W8(r) for qk, r in sorted(wq.items())}}
             except Exception as e:  # noqa: BLE001
                 REPORT.block("와이즈리포트 분기 추정", f"{name}: {str(e)[:60]}")
     det["seg"] = None  # 부문별 매출 (🧩 제품·부문별 매출 칸 · 돈의 흐름 왼쪽)
@@ -1230,6 +1233,13 @@ def main():
     write_json(CACHE / "q_cons.json", kq.CONS)  # 발표 전 컨센서스 (예상 대비 계산용)
     write_json(CACHE / "q_hist.json", kq.HIST)
     write_json(DATA / "somong.json", somong_lines())  # 강의 체크리스트 (지갑털이·올리고폴리·아무나이겨라·굿보스 등)  # 기업 프로필 (한 줄 설명·매출 비중·점유율·IR 링크, 조사해서 적는 값)
+
+    print("■ 🧮 컨센서스 탭 (추정치 날짜별로 쌓기)")
+    try:
+        import consensus
+        consensus.build()
+    except Exception as e:  # noqa: BLE001 - 못 만들면 화면은 직전 값 그대로
+        REPORT.block("🧮 컨센서스 탭", str(e)[:80])
 
     print("■ 동종업계")
     import peers

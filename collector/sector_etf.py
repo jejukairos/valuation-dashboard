@@ -10,6 +10,7 @@ from datetime import date, datetime, timezone
 from common import DATA, REPORT, now_kst, read_json, write_json
 
 FIX = [("시장 지수", "069500", "KODEX 200"), ("시장 지수", "229200", "KODEX 코스닥150")]  # 지수 두 개는 늘 맨 앞
+KEEP = [{"sec": "⭐ 중국 로봇", "c": "0053L0", "n": "TIGER 차이나휴머노이드로봇", "a2": None}]  # 사용자가 콕 집어 챙기는 ETF (12/25 "이 ETF 도 팔로우업") — 업종 1등 고르기와 상관없이 늘 넣음
 # (업종 이름, 이름에 든 말, 빼는 말) — 위에서부터 고르고, 이미 뽑힌 ETF 는 다음 업종에서 건너뜀 (태양광·신재생처럼 겹칠 때)
 SEC = [("반도체", r"반도체", r"소부장|장비|소재"), ("반도체 소부장", r"소부장|반도체장비|반도체소재", ""),
        ("바이오·헬스케어", r"바이오|헬스케어|제약", ""), ("2차전지", r"2차전지|이차전지|배터리", ""), ("자동차", r"자동차|모빌리티", ""),
@@ -32,7 +33,7 @@ FALL = FIX + [("반도체", "396500", "TIGER 반도체TOP10"), ("반도체 소�
 US = [("S&P 500", "SPY"), ("나스닥100", "QQQ"),("기술", "VGT"), ("반도체", "SMH"), ("소프트웨어", "IGV"), ("사이버보안", "CIBR"), ("사이버보안", "BUG"),
       ("금융", "XLF"), ("헬스케어", "XLV"), ("바이오", "XBI"), ("리츠", "VNQ"), ("에너지", "XLE"), ("산업재", "XLI"), ("방산·항공", "ITA"),
       ("유틸리티", "XLU"), ("우라늄·원전", "URA"), ("경기소비재", "XLY"), ("통신·미디어", "XLC"), ("필수소비재", "XLP"), ("소재", "XLB"),
-      ("금광", "GDX"), ("K-뷰티", "KBTY")]
+      ("금광", "GDX"), ("K-뷰티", "KBTY"), ("⭐ 휴머노이드 로봇", "HUMN")]  # HUMN = 사용자 12/25 로봇 ETF 차트
 
 
 def screen(items):
@@ -162,7 +163,7 @@ def collect():
     pick = pick or [{"sec": s, "c": c, "n": nm, "a2": None} for s, c, nm in FALL]
     hold0 = {r["c"]: r.get("hold") for r in prev.get("rows") or [] if r.get("hold")}
     rows = []
-    for p in pick:
+    for p in pick + KEEP:
         try:
             df = kr_ohlcv(p["c"], years=2.1)  # 약 500거래일 — 🌡 과열판 1년 그림에 200일선이 처음부터 (12/22, 예전 1.25년)
             if len(df) < 2:
@@ -185,7 +186,7 @@ def collect():
         us = prev.get("us") or []
         REPORT.block("📊 미국 대표 ETF", str(e)[:60])
     write_json(DATA / "sector_etf.json", {"updated_at": now_kst().strftime("%Y-%m-%d %H:%M"), "pick_d": pick_d, "pick": pick, "rows": rows, "us": us})
-    print(f"📊 섹터별 대표 ETF {len(rows)}/{len(pick)}개 · 미국 {len(us)}/{len(US)}개 · {rows[0]['d']} · 고른 날 {pick_d}")
+    print(f"📊 섹터별 대표 ETF {len(rows)}/{len(pick) + len(KEEP)}개 · 미국 {len(us)}/{len(US)}개 · {rows[0]['d']} · 고른 날 {pick_d}")
 
 
 if __name__ == "__main__":
@@ -213,6 +214,7 @@ if __name__ == "__main__":
         assert h["top"] == [["SK하이닉스", "000660", 26.86]] and h["dev"] == -0.09 and h["flow"] == {"1w": "-197억"}, h
         assert len({c for _, c, _ in FALL}) == len(FALL) == 24
         assert len({t for _, t in US}) == len(US), "미국 티커 겹침"
+        assert not {p["c"] for p in KEEP} & {c for _, c, _ in FALL} and all(BAD.search(p["n"]) for p in KEEP)  # 업종 1등 고르기에 안 걸리는 해외 ETF 라 겹쳐 뽑힐 일 없음
         assert [_short(x) for x in ["Taiwan Semiconductor Manufacturing Co Ltd ADR", "JPMorgan Chase & Co", "Eli Lilly and Co",
                                     "Johnson & Johnson", "Alphabet Inc Class A", "ExxonMobil Holdings Corp"]] == \
             ["Taiwan Semiconductor Manufacturing", "JPMorgan Chase", "Eli Lilly", "Johnson & Johnson", "Alphabet", "ExxonMobil"]

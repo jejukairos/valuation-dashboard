@@ -6574,7 +6574,7 @@ async function etfHTML(keep) {
     <div class="kidbox" style="margin-top:6px">🐣 업종마다 그 업종에서 <b>시가총액이 가장 큰 ETF</b> 하나씩이라 (사람들이 그 업종에서 가장 많이 담은 ETF), 오늘 돈이 어느 업종으로 갔는지 한눈에 보여요. <b>일봉</b>: 가운데 회색 세로선 = 어제 종가, 가로선 = 오늘 최저가 ~ 최고가, 네모 = 시가 → 종가 (빨강 = 시가보다 올라서 끝남, 파랑 = 내려서 끝남). 모든 줄이 같은 눈금 (어제 종가 ±${n(S, 1)}%).${hasMa ? `<br><b>세모 3개</b> = 지금 값이 차례로 <b>20일선</b>(한 달 흐름) · <b>20주선</b>(다섯 달 흐름) · <b>200일선</b>(1년 가까운 큰 흐름)보다 위면 <span style="color:var(--bad)">▲</span>, 아래면 <span style="color:var(--s1)">▼</span>예요. 세 개가 다 ▲ 면 짧게·길게 모두 오르는 흐름, 다 ▼ 면 모두 내리는 흐름이에요. <b>거래대금</b>이 클수록 그날 돈이 많이 오간 업종이에요.` : ""}</div>
     ${heatHTML(R, sn, US)}
     ${US ? cyberHTML(E.us) : ""}
-    ${US ? `<div class="note src">고르는 법 = 업종마다 순자산이 가장 큰 ETF 하나 (11/30 손으로 고름 · ✏️ 내 차트 📊 지수·ETF 와 같은 목록) + 사이버보안 CIBR·BUG 둘 다 (사용자 12/6) · 자동으로 다시 고르지는 않아요 · 가격 = 야후 일봉 (분배금 안 뺀 실제 가격) · 시가총액 = 순자산 · 거래대금 = 그날 종가 × 거래량 · 둘 다 $B (10억 달러) · 원화 = 오늘 환율 ·비중 = 야후 위 10종목 · ${esc(E.updated_at || "")} · 사고팔라는 신호가 아님</div></div>` : `<div class="note src">고르는 법 (사용자 12/5) = 네이버 ETF 목록의 국내 업종·테마 ETF 중 업종 말이 이름에 든 것의 <b>시가총액 1등</b> (레버리지·인버스·커버드콜·해외 ETF 는 뺌) · 7일마다 다시 골라요 · 코스피200·코스닥150 은 늘 맨 앞 · 가격 = 네이버 · 시가총액·거래대금 = 억원 · 20주선 = 금요일 종가 20개 평균 (이번 주 포함) · 데이터 갱신 때마다 (장 마감 뒤 18:30 무렵 = 그날 종가) · ${esc(E.updated_at || "")} · 사고팔라는 신호가 아님</div></div>`}`;
+    ${US ? `<div class="note src">고르는 법 = 업종마다 순자산이 가장 큰 ETF 하나 (11/30 손으로 고름 · ✏️ 내 차트 📊 지수·ETF 와 같은 목록) + 사이버보안 CIBR·BUG 둘 다 (사용자 12/6) + ⭐ 휴머노이드 로봇 HUMN (12/25) · 자동으로 다시 고르지는 않아요 · 가격 = 야후 일봉 (분배금 안 뺀 실제 가격) · 시가총액 = 순자산 · 거래대금 = 그날 종가 × 거래량 · 둘 다 $B (10억 달러) · 원화 = 오늘 환율 ·비중 = 야후 위 10종목 · ${esc(E.updated_at || "")} · 사고팔라는 신호가 아님</div></div>` : `<div class="note src">고르는 법 (사용자 12/5) = 네이버 ETF 목록의 국내 업종·테마 ETF 중 업종 말이 이름에 든 것의 <b>시가총액 1등</b> (레버리지·인버스·커버드콜·해외 ETF 는 뺌) · 7일마다 다시 골라요 · ⭐ = 따로 챙기는 ETF (12/25 중국 로봇) · 코스피200·코스닥150 은 늘 맨 앞 · 가격 = 네이버 · 시가총액·거래대금 = 억원 · 20주선 = 금요일 종가 20개 평균 (이번 주 포함) · 데이터 갱신 때마다 (장 마감 뒤 18:30 무렵 = 그날 종가) · ${esc(E.updated_at || "")} · 사고팔라는 신호가 아님</div></div>`}`;
 }
 /* ---------- 📡 신호 탭 🇰🇷 한국 / 🇺🇸 미국 (사용자 11/13) — 미국 = 빅테크 8곳 고점 대비 하락률 · 올해 수익률 (전달 그림 2장 본뜸, 매일) ← data/bigtech.json (collector/bigtech.py) ---------- */
 let BIGT = null;
@@ -7086,6 +7086,37 @@ async function rsBearHTML() {
     ${mk.map((k) => `${mk.length > 1 ? `<h3 style="margin:10px 0 0">${k === "kr" ? "🇰🇷 한국" : "🇺🇸 미국"}</h3>` : ""}${rsbMarket(RSB[k], k === "us")}`).join("")}
     <div class="note src">규칙: 지수 고점(최근 1년 안)부터 하락·상승 구간을 나눔 (고점→저점 낙폭의 35%만큼 되돌리면 꺾인 걸로 · 3~12% 안 — 지금 코스피 12%, S&amp;P500 4%) → 종목마다 하락 구간들 동안·상승 구간들 동안 수익률을 곱해 전 종목과 줄 세움 (그래서 \"빠질 때\" 지수 숫자가 고점→저점보다 큼 — 중간 반등을 뺀 하락만 이어 붙임) (${"한국 = 코스피 구간으로 코스피·코스닥 함께 · 미국 = S&P500 구간"}) · 🛡 = 하락 구간만 상위 40% · 🚀 = 상승 구간만 · ⚠ = 둘 다 하위 40% · 약세장엔 많이 빠진 종목이 반등 때 많이 올라서 🛡🚀 는 드물어요 · 평일 아침·장 마감 뒤 자동 · 지난 흐름일 뿐 앞으로를 보장하지 않아요 (사고팔라는 신호가 아님)</div></div>`;
 }
+// 🧭 주도주 단계 (사용자 12/25 '쟁곳간 시장맥 — 주도주 탐색' 그림 + "신호 탭에 넣어 활용 · 네가 다 찾아 주고 조건도 네가 정해서 설명") ← data/leader.json (collector/leader.py)
+const LD_K = { r: ["🟢", "부상", "새로 힘이 붙기 시작"], l: ["🟡", "주도", "앞서가는 게 이어지는 중"], f: ["🟠", "집중", "며칠 새 한꺼번에 몰림"], h: ["🔴", "과열", "너무 빨리 오름 — 쫓아가기 조심"], o: ["🔵", "이탈", "앞서다가 힘이 빠짐"], q: ["⚪", "잠복", "아직 조용"] };
+const ldEst = (r) => (r.e == null ? `<span class="src">-</span>` : Math.abs(r.e) < 0.5 ? `<span class="src">그대로</span>` : `<b class="${kcol(r.e)}">${sg(r.e, 1)}</b>`);
+async function ldrHTML() {
+  const J = await (await fetch("data/leader.json?t=" + Date.now(), { cache: "no-store" })).json(), U = J.rule, mk = ["kr", "us"].filter((k) => J[k]?.rows);
+  if (!mk.length) return "";
+  const G = Object.fromEntries(DASH.stocks.map((c) => [c.code, grp(c)])), gi = { 보유: "💼", 관심: "⭐", 공동: "🤝" }, act = (r) => "rlf".includes(r.k), star = (r) => r.my && act(r) && r.e >= U.est;
+  const small = (r) => r.cap && r.cap < U.min_cap ? ` <span class="src" title="시총 1조원 미만 — 📚 형님 원칙: 작은 회사는 크게 흔들려요">⚠1조↓</span>` : "";
+  const nm = (r, us) => (G[r.code] ? `${gi[G[r.code]] || ""} <a href="#stock/${esc(r.code)}">${esc(r.name)}</a>${small(r)}` : `<a href="${us ? `https://finviz.com/quote.ashx?t=${esc(r.code)}` : `https://finance.naver.com/item/main.naver?code=${esc(r.code)}`}" target="_blank" rel="noopener">${esc(r.name)}</a>`);
+  const strip = (h) => `<span style="font-size:9px;letter-spacing:-1px;white-space:nowrap">${[...h].slice(-10).map((x) => LD_K[x][0]).join("")}</span>`;
+  const tbl = (rs, us, ix) => `<div class="tbl-wrap"><table class="compact" style="width:100%"><thead><tr><th style="text-align:left">종목</th><th>며칠째</th><th>5일<br><span class="src">${ix}보다</span></th><th>20일<br><span class="src">${ix}보다</span></th><th>이익 예상<br><span class="src">한 달 새</span></th><th style="text-align:left">최근 10일 단계</th></tr></thead><tbody>${rs.map((r) => `<tr${star(r) ? ' style="background:var(--warn-bg)"' : ""}><td style="text-align:left;white-space:normal;min-width:7em">${star(r) ? "🌟 " : ""}${nm(r, us)}${r.sec ? `<br><span class="src">${esc(r.sec)}</span>` : ""}</td><td>${r.d}일</td><td><b class="${kcol(r.x5)}">${sg(r.x5, 0)}</b></td><td><b class="${kcol(r.x20)}">${sg(r.x20, 0)}</b></td><td>${ldEst(r)}</td><td style="text-align:left">${strip(r.h)}</td></tr>`).join("")}</tbody></table></div>`;
+  const one = (k) => {
+    const X = J[k], us = k === "us", ix = us ? "S&P500" : "지수", my = X.rows.filter((r) => r.my), S = my.filter(star), oth = X.rows.filter((r) => !r.my);
+    const box = (z, open) => { const rs = my.filter((r) => r.k === z).sort((a, b) => star(b) - star(a) || b.p - a.p); return rs.length ? `<details class="fvt"${open ? " open" : ""} style="margin-top:6px"><summary class="chart-title"><b>${LD_K[z][0]} ${LD_K[z][1]} ${rs.length}곳</b> <span class="src">${LD_K[z][2]}${open ? "" : ` · ${rs.slice(0, 4).map((r) => esc(r.name)).join("·")}${rs.length > 4 ? "…" : ""}`}</span></summary>${tbl(rs, us, ix)}</details>` : ""; };
+    const B = X.bt, bl = (t, v, b) => (v ? `<tr${b ? ' style="background:var(--warn-bg)"' : ""}><td style="text-align:left">${t}</td><td>${n(v[0], 0)}번</td><td><b class="${kcol(v[1])}">${sg(v[1], 1)}</b></td><td>${v[2]}%</td></tr>` : "");
+    return `${mk.length > 1 ? `<h3 style="margin:12px 0 0">${us ? "🇺🇸 미국" : "🇰🇷 한국"} <span class="src">${esc(X.date)} 종가 · ${n(X.n, 0)}곳과 비교</span></h3>` : ""}
+      <div class="kidbox" style="margin:6px 0">🌟 <b>힘이 붙었고 이익 예상도 오르는 내 종목</b>: ${S.length ? S.map((r) => `<a href="#stock/${esc(r.code)}"><b>${esc(r.name)}</b></a> (${LD_K[r.k][0]}${LD_K[r.k][1]} · 예상 ${sg(r.e, 1)}${r.cap && r.cap < U.min_cap ? " · ⚠1조↓" : ""})`).join(" · ") : "오늘은 없어요"}</div>
+      ${["r", "l", "f", "h", "o"].map((z) => box(z, z === "r" || z === "f")).join("")}
+      ${oth.length ? `<details class="fvt" style="margin-top:6px"><summary class="chart-title"><b>🔭 내 종목 밖에서 찾은 곳 ${oth.length}곳</b> <span class="src">${us ? "S&P500" : "시총 1조 이상"} · 이익 예상은 내 종목만 셈</span></summary>${["r", "l", "f", "h"].map((z) => { const rs = oth.filter((r) => r.k === z); return rs.length ? `<div style="margin:8px 0 2px"><b>${LD_K[z][0]} ${LD_K[z][1]}</b></div><div class="chips">${rs.map((r) => `<span class="chip">${nm(r, us)} <span class="src">${esc(r.sec)}${us ? "" : ` ${n(r.cap / 1e4, 1)}조`} · 20일 ${sg(r.x20, 0)}</span></span>`).join("")}</div>` : ""; }).join("")}</details>` : ""}
+      <details class="fvt" style="margin-top:6px"><summary class="chart-title"><b>📋 이 단계, 과거엔 맞았나</b> <span class="src">단계에 처음 든 날부터 20거래일(한 달) 뒤</span></summary>
+        <div class="tbl-wrap"><table class="compact"><thead><tr><th style="text-align:left">단계</th><th>횟수</th><th>평균보다</th><th>이긴 비율</th></tr></thead><tbody>${"rlfhoq".split("").map((z) => bl(`${LD_K[z][0]} ${LD_K[z][1]}`, B[z])).join("")}${bl("🌟 🟢🟡🟠 + 이익 예상 오름", B.up, 1)}${bl("🟢🟡🟠 + 예상 그대로", B.flat)}${bl("🟢🟡🟠 + 예상 내림", B.dn)}</tbody></table></div>
+        <div class="note src">평균보다 = 같은 날 ${n(X.n, 0)}곳 평균 수익률과의 차이 · 이긴 비율 50%면 동전 던지기와 같아요 · 최근 ${n(X.days, 0)}거래일 기록 (갱신 때마다 다시 셈) · ${B.up ? "🌟 줄은 이익 예상 기록이 있는 내 종목만 (최근 1년) — 내가 고른 종목이라 실제보다 좋게 나왔을 수 있어요" : "이익 예상 기록이 짧아 🌟 성적은 아직 못 내요"}</div></details>`;
+  };
+  const li = (z, t) => `<li>${LD_K[z][0]} <b>${LD_K[z][1]}</b> — ${t}</li>`;
+  return `<div class="card" style="margin-bottom:10px" id="leadBox" data-jump="lead" data-jname="🧭 주도주 단계"><div class="chart-title"><b>🧭 주도주 단계 — 지금 힘이 붙는 종목</b> <span class="src">${esc(J[mk[0]].at)} · 평일 아침·장 마감 뒤 자동</span></div>
+    <div class="note">${"rlfhoq".split("").map((z) => `${LD_K[z][0]}${LD_K[z][1]}`).join(" → ").replace("→ ⚪잠복", "· ⚪잠복")} · 단계만으로는 한 달 뒤 성적이 평균과 비슷했고, <b>이익 예상까지 오른 종목(🌟)</b>만 달랐어요. 그래서 🌟 를 맨 위에 둬요.</div>
+    ${mk.map(one).join("")}
+    <details class="fvt" style="margin-top:6px"><summary class="chart-title"><b>⚙ 조건은 이렇게 정했어요</b></summary><div class="note"><b>힘 순위</b> = 최근 20거래일 수익률로 전 종목을 줄 세운 자리 (100 = 1등)<ul class="irl">
+      ${li("r", `힘 순위 ${U.p} 이상인데 10거래일 전보다 ${U.up}계단 넘게 뛰어오름 + 20일선 위`)}${li("l", `힘 순위 ${U.p} 이상이 최근 15일 중 10일 넘게 이어짐 + 20일선 위`)}${li("f", `5일 힘 순위 ${U.p5} 이상 + RSI ${U.rsi} 이상 (며칠 새 한꺼번에 몰림)`)}${li("h", `20일선보다 ${U.hot}% 넘게 위 + RSI ${U.rsi} 이상`)}${li("o", `40일 안에 주도·집중·과열이었는데 지금은 힘 순위 ${U.low} 아래 + 20일선 아래`)}${li("q", "나머지")}</ul>
+      🌟 = 부상·주도·집중 + 내년 이익 예상(한국 영업이익 · 미국 EPS)이 한 달 새 ${U.est}% 넘게 오름<br><span class="src">본뜬 그림: 쟁곳간 '주도주 탐색' (12/24) — 조건은 공개돼 있지 않아 우리가 정했어요 · 단계는 '어디부터 살펴볼지' 순서일 뿐, 사고팔라는 신호가 아님</span></div></details></div>`;
+}
 // 🧭 신호 탭 바로가기 (사용자 12/5 "신호 탭 아래 항목 키워드를 만들어 누르면 바로 이동") — 칸들이 따로따로 늦게 그려져서 #sigMain 이 바뀔 때마다 다시 만듦
 let SIGNAV = [], SIGOBS = null;
 function sigNavBuild() {
@@ -7131,6 +7162,7 @@ async function loadPBR() {
   }
   signalHTML().then((h) => { $("#signalBody").innerHTML = h; }).catch(() => { $("#signalBody").innerHTML = `<div class="empty">신호 표를 못 그렸어요.</div>`; });
   quietHTML().then((h) => { $("#sigQuiet").innerHTML = h; }).catch(() => {});
+  ldrHTML().then((h) => { $("#sigLead").innerHTML = h; }).catch(() => {});  // 🧭 주도주 단계 (12/25)
   rsBearHTML().then((h) => { $("#sigRS").innerHTML = h; }).catch(() => {});  // 🛡🚀 약세장 강한 종목 (12/16)
   srSigHTML().then((h) => { $("#sigBoard").innerHTML = h[0] || ""; $("#sigRank").innerHTML = h[1] || ""; }).catch(() => {});
   feedGet().then(async (F) => { await repGet().catch(() => {});  // 📈 내 종목 이익 추정치 (새 소식과 같은 칸 · 종목마다 가장 최근 것만)
