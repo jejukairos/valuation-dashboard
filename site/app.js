@@ -6462,17 +6462,20 @@ function etfDonut(top) {
   const s10 = T.reduce((s, x) => s + x[2], 0);
   return `<svg viewBox="0 0 140 140" width="150" height="150" role="img" aria-label="ETF 안 종목 비중 도넛">${g}<text x="70" y="66" text-anchor="middle" class="qx" style="font-size:10px">위 10종목</text><text x="70" y="82" text-anchor="middle" style="font-size:15px;font-weight:700;fill:var(--ink)">${n(s10, 0)}%</text></svg>`;
 }
+// 중국 회사는 네이버가 영어 줄임말로만 줘서 한글 이름 + 하는 일 (12/25 ⭐ 중국 로봇) — 앞 낱말로 찾음, 없으면 받은 이름 그대로
+const ETF_CN = { DOBOT: "도봇 (협동로봇)", LINGYI: "링이아이테크 (정밀 부품)", IFLYTEK: "아이플라이텍 (음성 AI)", SANHUA: "싼화 (열관리·로봇 관절 부품)", UBTECH: "유비테크 (휴머노이드 로봇)", LUXSHARE: "럭스쉐어 (커넥터·조립)", INOVANCE: "이노밴스 (모터 제어)", OMNIVISION: "옴니비전 (카메라 센서)", EVERWIN: "에버윈정밀 (정밀 금속 부품)", WOLONG: "우룽전기 (모터)" };
+const etfNm = (s) => { const k = String(s || "").split(/\s+/).find((w) => ETF_CN[w]); return k ? ETF_CN[k] : s; };
 function etfHoldHTML(r) {
   const h = r?.hold;
   if (!h?.top?.length) return r ? `<div class="card" style="margin-bottom:10px"><b>🍩 ${esc(r.n)}</b> <span class="src">안에 든 종목 비중을 아직 못 받았어요 (다음 갱신 때 다시)</span></div>` : "";
   const us = /^[A-Z]{1,5}$/.test(r.c), own = (k) => k && (DASH?.stocks || []).find((x) => x.code === k || (k === "GOOGL" && x.code === "GOOG"));  // 미국 = 티커 (사용자 12/6) · 알파벳은 우리 코드가 GOOG
   const mine = (c) => (c ? ` <span class="src">${{ 보유: "💼", 관심: "⭐", 공동: "🤝" }[grp(c)] || ""}</span>` : "");
-  const rows = h.top.map((x, i) => { const c = own(x[1]); return `<tr><td style="text-align:left">${i < 5 ? `<span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${ETF_COL[i]};margin-right:4px"></span>` : `<span style="display:inline-block;width:13px"></span>`}${c ? `<a href="#stock/${esc(c.code)}">${esc(c.name)}</a>` : esc(x[0])}${us ? ` <span class="src">${esc(x[1] || "")}</span>` : ""}${mine(c)}</td><td><b>${x[2] == null ? "-" : n(x[2], 1) + "%"}</b></td></tr>`; }).join("");
+  const rows = h.top.map((x, i) => { const c = own(x[1]); return `<tr><td style="text-align:left">${i < 5 ? `<span style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${ETF_COL[i]};margin-right:4px"></span>` : `<span style="display:inline-block;width:13px"></span>`}${c ? `<a href="#stock/${esc(c.code)}">${esc(c.name)}</a>` : esc(etfNm(x[0]))}${us ? ` <span class="src">${esc(x[1] || "")}</span>` : ""}${mine(c)}</td><td><b>${x[2] == null ? "-" : n(x[2], 1) + "%"}</b></td></tr>`; }).join("");
   const R_ = h.ret || {}, rp = (k) => (R_[k] == null ? "-" : `<span style="color:${R_[k] > 0 ? "var(--bad)" : R_[k] < 0 ? "var(--s1)" : "var(--ink)"}">${R_[k] > 0 ? "+" : ""}${n(R_[k], 1)}%</span>`);
   const F = h.flow || {}, fl = (k) => esc(F[k] || "-"), ld = h.lst ? `${h.lst.slice(0, 4)}.${h.lst.slice(4, 6)}.${h.lst.slice(6)}` : "-";
   const secw = (h.secw || []).slice(0, 4).map(([k, w]) => `${esc(ETF_SEC[k] || k)} ${n(w, 0)}%`).join(" · ");
   return `<div class="card" style="margin-bottom:10px"><div class="chart-title" style="margin-top:0"><b>🍩 ${esc(r.n)} 안에 든 종목 비중</b> <span class="src">${esc(r.sec || "")}${h.ln ? ` · ${esc(h.ln)}` : ""} · ${us ? "야후 파이낸스" : "네이버 증권 ETF 분석"} · ${esc(h.rd || "")} 기준</span></div>
-    <div style="display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-top:4px">${etfDonut(h.top)}
+    <div style="display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-top:4px">${h.top.some((x) => x[2]) ? etfDonut(h.top) : `<div class="src" style="max-width:170px">비중 숫자는 네이버가 안 줘서 (중국 주식 ETF) 담긴 종목 이름만 보여요</div>`}
       <div class="tbl-wrap" style="flex:1;min-width:210px"><table class="compact" style="width:100%"><thead><tr><th style="text-align:left">종목</th><th>비중</th></tr></thead><tbody>${rows}</tbody></table><div class="src">💼 보유 · ⭐ 관심 · 🤝 공동 · 이름 누르면 그 종목 상세</div></div></div>
     <div class="note" style="margin-top:6px">📈 수익률 <span class="src">(${esc(h.rd || "")}${us ? " · 주가 기준, 분배금 뺌" : ""})</span> 1주 ${rp("W1")} · 1개월 ${rp("M1")} · 3개월 ${rp("M3")} · 6개월 ${rp("M6")} · 1년 ${rp("Y1")} · 올해 ${rp("YTD")}</div>
     ${us ? "" : `<div class="note">💧 들어온 돈 (순유입) <span class="src">(${esc(h.fd || "")})</span> 1주 ${fl("1w")} · 1개월 ${fl("1m")} · 3개월 ${fl("3m")} · 1년 ${fl("1y")}</div>`}
