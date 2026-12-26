@@ -68,7 +68,7 @@ def us_ohlcv(tickers, period="10y", adj=True, least=61):
         df = yf.download(part, period=period, interval="1d", auto_adjust=adj, group_by="ticker", threads=True, progress=False)
         for t in part:
             try:
-                d = (df[t] if len(part) > 1 else df).dropna(subset=["Close"])
+                d = (df[t] if df.columns.nlevels > 1 else df).dropna(subset=["Close"])
                 if len(d) >= least:
                     d.index = d.index.tz_localize(None) if d.index.tz else d.index
                     out[t] = d[["Open", "High", "Low", "Close", "Volume"]]
@@ -405,7 +405,7 @@ def vol_shelf(h, l, c, v, n=250, bins=40):
 
 def draw():
     """DRAW 종목마다 캔들 + 이평선 + 컵위드핸들·채널·200일선 계산 (배당 안 깎은 가격 = 증권사 차트와 같은 숫자)."""
-    px = us_ohlcv([t for t, *_ in DRAW], period="max", adj=False)  # 여러 티커라야 받힘 (한 개면 열 이름이 달라 빠짐) · 월봉·연봉 때문에 처음부터
+    px = us_ohlcv([t for t, *_ in DRAW], period="max", adj=False)  # 월봉·연봉 때문에 처음부터
     out = []
     for sym, name, tf, memo, *opt in DRAW:
         o = opt[0] if opt else {}

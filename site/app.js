@@ -8611,7 +8611,7 @@ async function loadIndustry() {
   const xpL = (k, t) => `<div class="note" style="margin-top:8px"><a href="#exports" data-kc="xp-${k}">📦 ${t} (1~10일 잠정 · 월별 · 나라별, 1개월~전체) → 수출입 탭</a></div>`;  // 11/11 수출입 탭으로 옮김
   const secs = [["📈 업종 컨센서스 한눈에", consIndHTML], ["🔗 밸류체인·티어 모음", vcIndex], ["💄 화장품", () => key("화장품") + mktIndHTML() + consSec(["화장품"]) + xpL("cosmetics", "화장품 수출") + gpeCard("화장품") + amzHTML()],
     ["🍜 라면·음식료", () => key("음식료") + consSec(["음식료"]) + xpL("ramen", "라면 수출") + expHTML("food")],
-    ["💾 반도체", () => memIndHTML() + `<div class="note" style="margin-top:8px">💾 D램 칩·모듈 현물 가격은 <a href="#signal/data">📡 신호 탭 📦 수출·가격</a>에서 매일 추적해요 (사용자 11/30).</div>` + `<div class="card" style="margin-top:8px">${cycHTML("005930")}${cycHTML("000660")}</div>` + idxPeCard("SOX") + consSec(["반도체"]) + expHTML("tech") + key("반도체")], ["🔧 전공정", () => idxPeCard("반도체장비") + febHTML() + key("전공정")], ["⚡ 전력기기", () => consSec(["전력기기"]) + expHTML("power") + bbHTML("전력기기")], ["🔋 2차전지·ESS", () => essHTML() + liHTML() + consSec(["2차전지", "ESS"]) + key("2차전지")], ["🧱 기판·CCL", () => cmp3HTML() + consSec(["기판"]) + key("기판") + gpeCard("CCL·기판")],
+    ["💾 반도체", () => memIndHTML() + `<div class="note" style="margin-top:8px">💾 D램 칩·모듈 현물 가격은 <a href="#signal/data">📡 신호 탭 📦 수출·가격</a>에서 매일 추적해요 (사용자 11/30).</div>` + `<div class="card" style="margin-top:8px">${cycHTML("005930")}${cycHTML("000660")}${cycHTML("NVDA")}</div>` + idxPeCard("SOX") + consSec(["반도체"]) + expHTML("tech") + key("반도체")], ["🔧 전공정", () => idxPeCard("반도체장비") + febHTML() + key("전공정")], ["⚡ 전력기기", () => consSec(["전력기기"]) + expHTML("power") + bbHTML("전력기기")], ["🔋 2차전지·ESS", () => essHTML() + liHTML() + consSec(["2차전지", "ESS"]) + key("2차전지")], ["🧱 기판·CCL", () => cmp3HTML() + consSec(["기판"]) + key("기판") + gpeCard("CCL·기판")],
     ["🛡 방산", () => consSec(["방산"]) + key("방산") + gpeCard("방산") + defenseHTML()], ["🤖 AI·빅테크", () => gpeCard("M7") + key("AI 자금줄") + capexHTML()], ["👓 AI 글라스", () => key("AI 글라스")], ["🤖 에이전트 AI 결제", () => key("에이전트 AI 결제")],
     ["🏬 백화점", () => key("백화점") + consSec(["유통"]) + gpeCard("백화점")], ["🏦 증권", () => tovHTML() + consSec(["증권"]) + key("증권")], ["🎤 엔터", () => key("엔터")], ["🚗 자동차", () => autosalesHTML() + consSec(["자동차"]) + key("자동차") + expHTML("car") + gpeCard("자동차")], ["🦾 로봇", () => key("로봇") + gpeCard("로봇")]]
     .map(([t, f]) => [t, (SR.sec || []).filter((s) => s.ind && t.includes(s.ind)).map((s) => srCard(s, false)).join("") + f()]);  // 🏁 시총 순위 = 업종 칸 맨 위 (sector_rank.yaml ind)
@@ -9574,7 +9574,11 @@ function patSVG(d) {  // 최근 3년 주봉 종가 + 추세선·전고점·손�
 // x = 고점 뒤 몇 개월 · y = 고점 대비 % · 빨강 굵은 선 = 지금 · 점 = 각 사이클 바닥 · 종목 상세(주봉 모양 위) + 🏭 산업 탭 반도체
 let CYC = null;
 const CYC_COL = ["#a3a3a3", "#c9a27a", "#9cb8d8", "#5b8fd1", "#2a9d8f", "#b39ddb", "#e0a458", "#7fb8a8"];
-const CYC_NOTE = {  // 전달받은 시각 (닫힘) — 사용자 11/7
+const CYC_NOTE = {  // 전달받은 시각 (닫힘) — 삼성전자 11/7 · 엔비디아 12/26 (첫 줄 = 글, 나머지 = 우리 자료로 맞춰 본 것)
+  NVDA: ["12/26 글: 매물을 소화하며 반등 시도 중 — 다만 2018~19년처럼 팔려는 물량을 다 받아 내려면 시간이 꽤 걸릴 것 같다 · 19년에도 상반기 내내 박스권이다가 하반기에 크게 올랐다 · 길게 보면 모으는 구간이라고도 볼 수 있다 (반도체 + AI 인프라)",
+    "✅ 맞는 부분: 18/12/24 바닥 $3.18 → 19년 상반기 내내 $3.20~4.80 박스 → 하반기 +43% → 옛 고점은 20년 2월에야 되찾음 (고점 뒤 16개월)",
+    "⚠ 박스 안에서 한 번 더 내려왔음: 19/6/3 $3.35 — 첫 바닥보다 5% 위까지", "⚠ 반도체 지수(SOX)는 달랐음: 19년 3월에 벌써 옛 고점을 넘음 — 긴 박스는 엔비디아 이야기",
+    "🔍 그때와 다른 점: 그때는 1년 이익(EPS)이 $0.17 → $0.11 로 실제로 줄었고, 지금은 28회계연도 예상이 두 달 새 $15.91 → $16.64 로 오르는 중 (12/25). 이 예상이 꺾이면 그때와 비슷해져요"],
   "005930": ["최악이면 '진짜 바닥'은 10만원 중후반으로 봄 — 28년 이익 60% 넘게 역성장 + PBR 0.9배를 가정", "컨센서스를 안 믿고 28년을 보수적으로 잡아도 PBR 은 1배 수준", "지금 50% 넘는 고점 대비 낙폭은 닷컴버블 수준 — 'AI 버블'이 이미 터진 걸 가정한 주가·밸류라는 시각 (연쇄 청산이 나면 더 빠질 수도)", "내년 배당수익률이 10% 가까울 수 있다고 봄"],
 };
 // 🏷 역사상 반토막(고점 대비 −50%) — 사용자 전달 글 11/20: [이름, 글의 '몇 개월 만에', 우리 사이클 고점 해 (null = 우리 일봉 자료 밖) 또는 "now"]
@@ -9585,7 +9589,7 @@ function cycHTML(code, open = false) {
   const cur = S.cycles.find((x) => x.now), past = S.cycles.filter((x) => !x.now), L = S.last;
   const all = S.cycles.flatMap((x) => x.pts.map((p) => p[1])), lo = Math.max(-95, Math.floor(Math.min(-60, ...all) / 10) * 10), hi = 30;
   const W = 640, x0 = 44, x1 = 600, top = 12, bot = 250, X = (m) => x0 + ((x1 - x0) * Math.min(m, 30)) / 30, Y = (v) => bot - ((Math.min(v, hi) - lo) / (hi - lo)) * (bot - top);
-  const lab = (x) => `${x.peak_d.slice(0, 4)}.${+x.peak_d.slice(5, 7)}`, wonK = (v) => (v >= 10000 ? `${n(v / 10000, 2)}만원` : `${n(v, 0)}원`);
+  const lab = (x) => `${x.peak_d.slice(0, 4)}.${+x.peak_d.slice(5, 7)}`, wonK = (v) => (/^[A-Z]/.test(code) ? `$${n(v, 2)}` : v >= 10000 ? `${n(v / 10000, 2)}만원` : `${n(v, 0)}원`);
   let g = "";
   for (let v = lo; v <= hi; v += 20) g += `<line x1="${x0}" x2="${x1}" y1="${Y(v)}" y2="${Y(v)}" stroke="${v === 0 ? "var(--ink-2)" : "var(--grid)"}"/><text x="${x0 - 4}" y="${Y(v) + 4}" text-anchor="end" class="qx">${v > 0 ? "+" : ""}${v}%</text>`;
   for (let m = 0; m <= 30; m += 5) g += `<text x="${X(m)}" y="${bot + 16}" text-anchor="middle" class="qx">${m}</text>`;
@@ -9621,8 +9625,8 @@ function cycHTML(code, open = false) {
     <ul class="irl" style="margin-top:6px">${lines.map((x) => `<li>${x}</li>`).join("")}</ul>
     ${halfHTML}
     <div class="kidbox" style="margin-top:6px">🐣 고점을 0%로 놓고, 고점 뒤 몇 달 동안 얼마나 빠졌는지를 사이클마다 겹쳐 그린 거예요. 빨간 굵은 선(지금)이 과거 선들 중 어디쯤 있는지 보면 '이번 하락이 얼마나 깊고 빠른지'를 비교할 수 있어요. 과거에 여기서 멈췄다고 이번에도 멈춘다는 뜻은 아니에요.</div>
-    ${note ? `<details class="fvt"><summary class="chart-title">📌 전달받은 시각 (11/7) <span class="src">그 글의 생각 · 추천 아님 · 눌러서 보기</span></summary><ul class="irl">${note.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></details>` : ""}
-    <div class="note src">고점 = 앞 1년 중 가장 높은 종가이면서 그 뒤 30개월 안에 33% 넘게 빠진 자리 · 바닥 = 고점 뒤 30개월 안 가장 낮은 종가 · 일봉 종가(장중 저가 아님) · ${esc(CYC.src || "")} · ${esc(CYC.updated_at || "")}</div></details>`;
+    ${note ? `<details class="fvt"><summary class="chart-title">📌 전달받은 시각 <span class="src">그 글의 생각 · 추천 아님 · 눌러서 보기</span></summary><ul class="irl">${note.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></details>` : ""}
+    <div class="note src">고점 = 앞 1년 중 가장 높은 종가이면서 그 뒤 30개월 안에 33% 넘게 빠진 자리 · 바닥 = 고점 뒤 30개월 안 가장 낮은 종가 · 일봉 종가(장중 저가 아님) · ${esc(S.src || CYC.src || "")} · ${esc(CYC.updated_at || "")}</div></details>`;
 }
 // 📊 실적 한눈에 4칸 + 💸 비용 구조 4칸 (사용자 11/14: 이오테크닉스 그림 2장 '너무 깔끔' → 보유·관심·공동 전 종목 상세 맨 위)
 //   d.longq (한국 억원 · 미국 백만 달러, 11분기) · d.segq.geo (국내/해외) · d.qtrs (야후 분기 재무상태, 원·달러) — 판관비 = 매출총이익 − 영업이익 (계산)
