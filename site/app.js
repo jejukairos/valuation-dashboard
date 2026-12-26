@@ -6736,7 +6736,7 @@ async function janHTML() {
   const g = (r) => (r.m[1] == null ? null : ((1 + r.m[1] / 100) * (1 + (r.m[2] || 0) / 100) - 1) * 100);  // 2월부터 지금(6월)까지
   const mine = (nm) => { const L = ((R.sec || []).find((s) => s.n === nm)?.rows || []).map((r) => DASH.stocks.find((c) => c.code === r.code)).filter((c) => c && c.group !== "공동").sort((a, b) => (b.group === "보유") - (a.group === "보유")); return L.length ? `<div class="src">${L.slice(0, 3).map((c) => `${c.group === "보유" ? "💼" : "⭐"}${esc(c.name)}`).join(" ")}${L.length > 3 ? ` 외 ${L.length - 3}` : ""}</div>` : ""; };
   const tr = (r, i) => `<tr${i < 2 ? ' style="background:var(--warn-bg)"' : ""}><td><b>${i + 1}</b></td><td style="text-align:left;white-space:normal"><b>${esc(r.n)}</b>${mine(r.n)}</td>${r.m.map((v) => `<td>${pv(v)}</td>`).join("")}<td><b>${pv(g(r))}</b></td></tr>`;
-  const base = (t, m) => `<tr style="border-top:2px solid var(--border)"><td></td><td style="text-align:left" class="src">${t}</td>${m.map((v) => `<td>${pv(v)}</td>`).join("")}<td>${pv(g({ m }))}</td></tr>`;
+  const base = (t, m, tot = g({ m })) => `<tr style="border-top:2px solid var(--border)"><td></td><td style="text-align:left" class="src">${t}</td>${m.map((v) => `<td>${pv(v)}</td>`).join("")}<td>${pv(tot)}</td></tr>`;
   const tbl = (b) => `<div class="tbl-wrap"><table class="compact" style="width:100%"><thead><tr><th>1월<br>등수</th><th style="text-align:left">업종</th>${P.map((p, i) => `<th>${p}${i === J.done ? '<br><span class="src">진행 중</span>' : ""}</th>`).join("")}<th>2월부터</th></tr></thead><tbody>${b}</tbody></table></div>`;
   const all = J.rows.map(tr), best = J.rows.map((r, i) => [r, i]).sort((a, b) => (g(b[0]) ?? -999) - (g(a[0]) ?? -999))[0], [A, B] = J.rows;
   const now = J.done === 3 ? `${J.y}년은 끝났어요 — 1월 1·2등은 그 뒤 6월까지 <b>${esc(A.n)} ${sg(g(A), 0)}</b>, <b>${esc(B.n)} ${sg(g(B), 0)}</b> (업종 평균 ${sg(avg(J.rows.map(g)), 0)}) · 진짜 1등은 <b>${esc(best[0].n)} ${sg(g(best[0]), 0)}</b> (1월엔 ${best[1] + 1}등)이었어요. <b>${J.y + 1}년은 1월 첫 거래일부터 저절로 새로 세요.</b>`
@@ -6747,7 +6747,7 @@ async function janHTML() {
   const hit = H.filter((h) => h.best[2] <= 5).length;
   return `<details class="card" style="margin-bottom:10px"${J.done < 3 || new Date().getMonth() === 11 ? " open" : ""}><summary class="chart-title" style="cursor:pointer"><b>🗓 1월 효과</b> <span class="src">1월에 강한 업종이 상반기 주도 업종이 될까 · ${J.y}년 · ${esc(J.last)} 종가 · 평일 아침·장 마감 뒤 자동</span></summary>
     <div class="kidbox" style="margin:6px 0">🐣 ${now}</div>
-    ${tbl(all.slice(0, 5).join("") + `<tr><td colspan="6" class="src" style="text-align:center">⋯</td></tr>` + all.slice(-2).join("") + base("업종 평균", [0, 1, 2].map((i) => avg(J.rows.map((r) => r.m[i])))) + base("코스피", J.kospi))}
+    ${tbl(all.slice(0, 5).join("") + `<tr><td colspan="6" class="src" style="text-align:center">⋯</td></tr>` + all.slice(-2).join("") + base("업종 평균", [0, 1, 2].map((i) => avg(J.rows.map((r) => r.m[i]))), avg(J.rows.map(g))) + base("코스피", J.kospi))}
     <details class="fvt"><summary class="chart-title"><b>업종 ${N}개 모두 보기</b></summary>${tbl(all.join(""))}</details>
     ${H.length ? `<details class="fvt" open><summary class="chart-title"><b>📋 이 말, 지난 ${H.length}년 동안 맞았나</b> <span class="src">${H[0].y}~${H.at(-1).y}년 · 우리 업종 25개로 다시 센 것</span></summary>
       <div class="tbl-wrap"><table class="compact"><thead><tr><th style="text-align:left">1월 등수</th><th>2~6월, 업종 평균보다<br>(평균)</th><th>가운데 해</th><th>평균보다 나았던 해</th></tr></thead><tbody>${st("위 2개", "top")}${st("아래 2개", "bot")}</tbody></table></div>
