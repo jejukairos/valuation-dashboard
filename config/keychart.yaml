@@ -5329,6 +5329,7 @@ leadtime:  # ⏱ AI 서버 부품 리드타임 (사용자 11/17 "리드타임 �
         kid: "창고에 며칠 치 물건이 있는지예요. 40일쯤이 알맞은데 지금은 21일 치뿐이에요 — 만드는 대로 바로 팔려 나간다는 뜻이에요. 거꾸로 이 선이 다시 올라가 40일에 가까워지면 물건이 남기 시작한다는 신호라 ⚠ 로 알려 드려요."
   # news = 📡 신호 탭 '📰 트렌드포스 새 소식 (최근 7일)' — 우리 업종 글만 쉬운 한국어 한 줄 {d, k 부품·주제, t, u} · 매일 점검이 새 글을 넣고 7일 지난 줄은 지움 (earnings_task.md 3-15)
   news:
+    - {d: "2026-12-25", k: "AI 칩", t: "중국 AI 회사 미니맥스가 중국 칩 설계 프로그램(EDA) 회사 4곳과 손잡음 · 함께 만든 AI 칩 시제품이 이미 영상 AI 추론 일부를 맡는 중 = 중국 AI 칩 자급 움직임", u: "https://www.trendforce.com/news/2026/12/25/news-minimax-forms-strategic-partnerships-with-four-chinese-eda-companies/"}
     - {d: "2026-12-25", k: "메모리 중국 위험", t: "⚠ 중국 빅테크가 삼성·하이닉스와 맺은 다년 계약의 물량·값을 낮추자고 요구한다는 보도 (10월엔 2035년까지 계약을 원했음) · 1~9월 중국 매출 비중 삼성 22.9%·하이닉스 23.7% · 마이크론은 27년 중국 한 자릿수 %", u: "https://www.trendforce.com/news/2026/12/25/deep-dive-demand-and-policy-risks-mount-mapping-the-china-footprints-of-samsung-sk-hynix-and-micron/"}
     - {d: "2026-12-24", k: "AI 서버 수요", t: "⚠ 미국 '원격 사용' 규제(11/19 시행): 중국 회사가 동남아 데이터센터에서 AI 칩을 빌려 쓰려면 허가 필요 · 인니·말레이·싱가포르·태국·브라질 대상, 지금 서비스도 27/2/17 까지 허가", u: "https://insights.trendforce.com/p/new-us-rule-leaves-chinese-ai-data"}
     - {d: "2026-12-24", k: "HBM 점유율", t: "⚠ 트렌드포스: 27년 HBM 매출 몫 삼성 34 → 40%로 1등 탈환, SK하이닉스 45 → 32% (엔비디아 HBM4 값이 조금 낮아서), 마이크론 21 → 23%", u: "https://www.trendforce.com/presscenter/news/20261224-13372.html"}
