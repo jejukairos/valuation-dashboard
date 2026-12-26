@@ -351,6 +351,73 @@ def phase(c):
             "sp": {"c": sp(lambda t: c[t]), "m10": sp(lambda t: ma(10, t)), "m20": sp(lambda t: ma(20, t))}}
 
 
+# 🗓 1월 효과 (사용자 12/26 하나증권 그림 '1월 수익률 위 2개 업종 = 그해 상반기 주도 업종' — "1월 모니터링 · 신호 쪽에 꼭 트래킹")
+JAN_SKIP = {"반도체 소부장", "바이오시밀러·CDMO·헬스케어", "에이전트 AI 결제"}  # 다른 묶음과 통째로 겹쳐서 등수에선 뺌
+JAN_E = ("0131", "0331", "0630")  # 1월 · 2~3월 · 4~6월 끝
+
+
+def span(mem, px, a, b):
+    """묶음 수익률 % (a 날 종가 → b 날 종가, a 때 시총 가중). mem = [(코드, 지금 시총)] · 그날 봉이 없으면 그 앞 봉 · a 때 상장 전이면 뺌."""
+    at = lambda v, d: next((x[1] for x in reversed(v) if x[0] <= d), None)  # noqa: E731
+    A = B = 0.0
+    for c, cap in mem:
+        v = px.get(c) or []
+        p = at(v, a)
+        if p:
+            A, B = A + cap * p / v[-1][1], B + cap * at(v, b) / v[-1][1]
+    return round((B / A - 1) * 100, 1) if A else None
+
+
+def jan(mems, px, days):
+    """그해 1월 등수와 2~3월·4~6월 수익률 (평일마다 처음부터 다시 셈 — 일봉 400일이라 한 해 내내 됨). mems = {업종: [(코드, 시총)]} · px 에 "KOSPI" 도 · days = 거래일
+    → {y, last, done 끝난 구간 수, rows [{n, m [1월, 2~3월, 4~6월]}] 1월 등수 순, kospi}"""
+    last, y = days[-1], days[-1][:4]
+    if days[0] >= y + "0101":
+        return None
+    nxt = datetime.strptime(last, "%Y%m%d") + timedelta(days=1)
+    while nxt.weekday() > 4:
+        nxt += timedelta(days=1)
+    st, en = [str(int(y) - 1) + "1231"] + [y + e for e in JAN_E[:2]], [y + e for e in JAN_E]
+    ms = lambda mem: [span(mem, px, a, b) if last > a else None for a, b in zip(st, en)]  # noqa: E731
+    rows = sorted(({"n": n, "m": ms(mem)} for n, mem in mems.items() if n not in JAN_SKIP), key=lambda r: -(r["m"][0] if r["m"][0] is not None else -999))
+    return {"y": int(y), "last": iso(last), "done": sum(nxt.strftime("%Y%m%d") > e for e in en), "rows": rows, "kospi": ms([("KOSPI", 1)])}
+
+
+def jan_log(j, today):
+    """구간이 막 끝났으면(열흘 안) 🔔 새 소식 한 줄."""
+    i = j["done"] - 1
+    if i < 0 or (datetime.strptime(j["last"], "%Y-%m-%d") - datetime.strptime(str(j["y"]) + JAN_E[i], "%Y%m%d")).days > 10:
+        return []
+    a, b, z = j["rows"][0], j["rows"][1], j["rows"][-1]
+    if i == 0:
+        t = f"{j['y']}년 1월 업종 1등 {a['n']} {a['m'][0]:+.0f}% · 2등 {b['n']} {b['m'][0]:+.0f}% (꼴찌 {z['n']} {z['m'][0]:+.0f}%) — 6월까지 앞서는지 따라가요"
+    else:
+        v = [r["m"][i] for r in j["rows"] if r["m"][i] is not None]
+        t = f"1월 1·2등이던 {a['n']}, {b['n']}의 {('2~3월', '4~6월')[i - 1]} 성적 {a['m'][i]:+.0f}% · {b['m'][i]:+.0f}% (업종 평균 {sum(v) / len(v):+.0f}%)"
+    return [{"d": today, "sec": "1월 효과", "typ": "jan", "h": 0, "code": "", "name": a["n"], "r0": j["y"] * 10 + i, "rh": 0, "t": t}]
+
+
+def jan_hist(y0=2007):
+    """지난 해들도 같은 방법으로 (PC 에서 손으로, 해마다 7월 초: python sector_rank.py --jan) — 월봉 → site/data/jan_hist.json [{y, 위 2개·아래 2개 [이름, 1월, 2~6월], 업종 평균, 코스피, 2~6월 1등 [이름, 수익률, 1월 등수, 업종 수]}]"""
+    cfg, ses = load_yaml("sector_rank.yaml") or {}, requests.Session()
+    ind = industries(ses, cfg)
+    every = {c: (nm, cap) for rows in ind.values() for c, nm, cap in rows}
+    mems = {s["n"]: [(c, v[1]) for c, v in members(s, ind, every).items() if v[1] >= float(cfg.get("min_cap", 1000)) and not PREF.search(v[0])] for s in cfg["sectors"] if s["n"] not in JAN_SKIP}
+    codes = sorted({c for m in mems.values() for c, _ in m}) + ["KOSPI"]
+    Y = now_kst().year if now_kst().month > 6 else now_kst().year - 1
+    with ThreadPoolExecutor(8) as ex:
+        px = dict(zip(codes, ex.map(lambda c: _safe(closes, ses, c, 366 * (Y - y0 + 2), "month"), codes)))
+    out = []
+    for y in range(y0, Y + 1):
+        a, b, e = f"{y - 1}1231", f"{y}0131", f"{y}0630"
+        T = sorted(([n, span(m, px, a, b), span(m, px, b, e)] for n, m in mems.items() if sum(1 for c, _ in m if px.get(c) and px[c][0][0] <= a) >= 3), key=lambda t: -t[1])
+        best = max(T, key=lambda t: t[2])
+        out.append({"y": y, "top": T[:2], "bot": T[-2:], "avg": round(sum(t[2] for t in T) / len(T), 1), "kospi": span([("KOSPI", 1)], px, b, e), "best": [best[0], best[2], T.index(best) + 1, len(T)]})
+    write_json(DATA / "jan_hist.json", {"updated_at": now_kst().strftime("%Y-%m-%d"), "rows": out})
+    for r in out:
+        print(r)
+
+
 def build():
     cfg = load_yaml("sector_rank.yaml") or {}
     mn = float(cfg.get("min_cap", 1000))
@@ -438,6 +505,14 @@ def build():
         leader.save("kr", leader.kr(px, bench, MKT, every, mine, sec_of))
     except Exception as e:  # noqa: BLE001
         print("  🧭 주도주 단계 실패:", str(e)[:200])
+    jn = None
+    try:  # 🗓 1월 효과 (사용자 12/26)
+        px["KOSPI"] = closes(ses, "KOSPI", 400)
+        jn = jan({s["n"]: [(c, v[1]) for c, v in mem[:FETCH_TOP]] for s, mem in plan}, px, [d for d, *_ in px["KOSPI"]])
+        log_new += jan_log(jn, today) if jn else []
+    except Exception as e:  # noqa: BLE001
+        print("  🗓 1월 효과 실패:", str(e)[:200])
+    jn = jn or prev.get("jan")
     key = lambda e: (e["sec"], e["code"], e["typ"], e["r0"] if e["typ"] != "down" else int((e.get("p") or 0) // 10))  # noqa: E731 시총 빠짐은 10%p 구간마다 한 번
     newt = {key(e): e["t"] for e in log_new if e.get("code")}
     old = [{**e, "t": newt.get(key(e), e["t"])} if e["d"] == today and e.get("code") else e for e in prev.get("log") or []]  # 오늘 이미 적힌 줄도 새 글(전체 순위 포함)로
@@ -447,7 +522,7 @@ def build():
     log = [{**e, **({"seed": 1} if seed else {})} for e in log_new if key(e) not in have] + [e for e in old if e["d"] >= cut]
     date = max((cl[-1][0] for cl in px.values() if cl), default="")
     return {"updated_at": now_kst().strftime("%Y-%m-%d %H:%M"), "date": f"{date[:4]}-{date[4:6]}-{date[6:]}" if date else "", "min_cap": mn,
-            "fetched": sum(1 for v in px.values() if v), "need": len(need), "sec": secs, "wk": [[iso(a), iso(b)] for _, a, b in wk], "phd": [iso(d) for d in days_all[-PH_H:]], "log": log[:300], "wt": wt, **({"mk": mk} if mk else {})}
+            "fetched": sum(1 for v in px.values() if v), "need": len(need), "sec": secs, "wk": [[iso(a), iso(b)] for _, a, b in wk], "phd": [iso(d) for d in days_all[-PH_H:]], "log": log[:300], "wt": wt, **({"mk": mk} if mk else {}), **({"jan": jn} if jn else {})}
 
 
 def iso(d):
@@ -521,6 +596,16 @@ def _test():
     assert len(t10["sp"]["c"]) == len(t10["sp"]["m20"]) == 31 and len(phase(rise(40))["sp"]["c"]) == PH_SP
     px_ = {"a": [("1", 10.0), ("2", 11.0), ("3", 12.0)], "b": [("2", 5.0), ("3", 5.0)], "c": [("1", 4.0), ("3", 8.0)]}
     assert sec_index([("a", 120), ("b", 50), ("c", 80)], px_) == ([140.0, 150.0, 200.0], 2)  # b 는 첫날 상장 전이라 뺌 · c 는 쉰 날 앞 종가
+    # 🗓 1월 효과: 가 = 1월 10→12 (+20%) · 나 = 그대로 → 2~3월 +50% · 새내기(2월 상장)는 1월에서 뺌 · 1/29(금) = 다음 평일이 2월이라 1월 끝
+    J = {"a": [("20261230", 10.0), ("20270129", 12.0), ("20270331", 12.0)], "b": [("20261230", 10.0), ("20270129", 10.0), ("20270331", 15.0)], "n": [("20270210", 5.0), ("20270331", 10.0)]}
+    J["KOSPI"] = J["b"]
+    mm = {"나": [("b", 100)], "가": [("a", 100), ("n", 900)], "반도체 소부장": [("a", 1)]}
+    j3 = jan(mm, J, ["20261230", "20270129", "20270331"])
+    assert [(r["n"], r["m"]) for r in j3["rows"]] == [("가", [20.0, 0.0, None]), ("나", [0.0, 50.0, None])] and j3["done"] == 2 and j3["kospi"] == [0.0, 50.0, None], j3
+    j1 = jan(mm, {k: v[:2] if k != "n" else [] for k, v in J.items()}, ["20261230", "20270129"])
+    assert j1["done"] == 1 and j1["rows"][0]["m"] == [20.0, None, None] and "1등 가 +20%" in jan_log(j1, "d")[0]["t"], j1
+    assert jan(mm, J, ["20261230", "20270128"])["done"] == 0 and not jan_log({**j1, "last": "2027-02-20"}, "d") and jan(mm, J, ["20270104"]) is None
+    assert "업종 평균 +25%" in jan_log(j3, "d")[0]["t"], jan_log(j3, "d")
     # ⛰ 구간: 10이 12달 + 지금 → 평균·σ 안에서 🔥 과열 칸을 나오면 한 줄, 높음 ↔ 보통처럼 특이 칸이 아니면 조용
     v = [10.0] * 12 + [20.0, 14.0]
     assert wz_zone(v, 20.0)[0] == 0 and wz_zone(v, 14.0)[0] == 1 and wz_zone(v, 10.0)[0] == 2, (wz_zone(v, 20.0), wz_zone(v, 14.0))
@@ -531,4 +616,4 @@ def _test():
 
 
 if __name__ == "__main__":
-    _test() if "--test" in sys.argv else backfill() if "--backfill" in sys.argv else main()
+    _test() if "--test" in sys.argv else backfill() if "--backfill" in sys.argv else jan_hist() if "--jan" in sys.argv else main()

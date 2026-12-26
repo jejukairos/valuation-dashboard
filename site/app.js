@@ -6726,6 +6726,36 @@ function srBoard(R) {
     <span class="seg srpsel" style="margin-left:6px">${SR_PD.map(([k, t]) => `<button data-p="${k}" class="${k === sp ? "on" : ""}">${t}</button>`).join("")}</span></div>${h}
     <div class="note src">줄 = 시총 순위 · 이름 옆 ▲▼ = 이번 주(지난주 마지막 종가 → 지금) 순위가 몇 칸 올랐나·내렸나 · 상자 아래 🔄 = 이번 주·지난주에 바뀐 순서 (누르면 자세히) · % = 등락률 (위 단추: 일간 = 그날 · 주간 = 최근 5거래일 · 월간 = 최근 20거래일 · 기본은 일간, 고른 것은 이 기기에 기억) · 작은 캔들 = 그날 시가·고가·저가·종가 (점선 = 전날 종가) · 업종 옆 % = 상자 안 12곳 시총 가중 평균 · 노란 줄 = 💼 보유 · 회색 줄 = ⭐ 관심·🤝 공동 (12등 밖이면 ⋯ 밑에) · 미국 종목·묶음에 없는 업종(정유·전력·지주 등)은 아직 없음 · 네이버 증권 업종 기준</div></div>` : "";
 }
+// 🗓 1월 효과 (사용자 12/26 하나증권 그림 '1월 수익률 위 2개 업종 = 그해 상반기 주도 업종': "1월 모니터링 · 신호 쪽에 꼭 트래킹")
+//   ← sector_rank.json jan {y, last, done 끝난 구간 수, rows [{n, m [1월, 2~3월, 4~6월]}], kospi} (sector_rank.py jan, 평일 두 번) · jan_hist.json = 지난 20년 (해마다 7월 초 손으로 sector_rank.py --jan)
+async function janHTML() {
+  const R = await srGet(), J = R.jan;
+  if (!J?.rows?.length) return "";
+  const H = (await (await fetch("data/jan_hist.json")).json().catch(() => ({}))).rows || [], P = ["1월", "2~3월", "4~6월"], N = J.rows.length;
+  const pv = (v) => (v == null ? '<span class="src">-</span>' : `<span class="${kcol(v)}">${sg(v, 0)}</span>`), avg = (L) => { const x = L.filter((v) => v != null); return x.length ? x.reduce((a, b) => a + b, 0) / x.length : null; };
+  const g = (r) => (r.m[1] == null ? null : ((1 + r.m[1] / 100) * (1 + (r.m[2] || 0) / 100) - 1) * 100);  // 2월부터 지금(6월)까지
+  const mine = (nm) => { const L = ((R.sec || []).find((s) => s.n === nm)?.rows || []).map((r) => DASH.stocks.find((c) => c.code === r.code)).filter((c) => c && c.group !== "공동").sort((a, b) => (b.group === "보유") - (a.group === "보유")); return L.length ? `<div class="src">${L.slice(0, 3).map((c) => `${c.group === "보유" ? "💼" : "⭐"}${esc(c.name)}`).join(" ")}${L.length > 3 ? ` 외 ${L.length - 3}` : ""}</div>` : ""; };
+  const tr = (r, i) => `<tr${i < 2 ? ' style="background:var(--warn-bg)"' : ""}><td><b>${i + 1}</b></td><td style="text-align:left;white-space:normal"><b>${esc(r.n)}</b>${mine(r.n)}</td>${r.m.map((v) => `<td>${pv(v)}</td>`).join("")}<td><b>${pv(g(r))}</b></td></tr>`;
+  const base = (t, m) => `<tr style="border-top:2px solid var(--border)"><td></td><td style="text-align:left" class="src">${t}</td>${m.map((v) => `<td>${pv(v)}</td>`).join("")}<td>${pv(g({ m }))}</td></tr>`;
+  const tbl = (b) => `<div class="tbl-wrap"><table class="compact" style="width:100%"><thead><tr><th>1월<br>등수</th><th style="text-align:left">업종</th>${P.map((p, i) => `<th>${p}${i === J.done ? '<br><span class="src">진행 중</span>' : ""}</th>`).join("")}<th>2월부터</th></tr></thead><tbody>${b}</tbody></table></div>`;
+  const all = J.rows.map(tr), best = J.rows.map((r, i) => [r, i]).sort((a, b) => (g(b[0]) ?? -999) - (g(a[0]) ?? -999))[0], [A, B] = J.rows;
+  const now = J.done === 3 ? `${J.y}년은 끝났어요 — 1월 1·2등은 그 뒤 6월까지 <b>${esc(A.n)} ${sg(g(A), 0)}</b>, <b>${esc(B.n)} ${sg(g(B), 0)}</b> (업종 평균 ${sg(avg(J.rows.map(g)), 0)}) · 진짜 1등은 <b>${esc(best[0].n)} ${sg(g(best[0]), 0)}</b> (1월엔 ${best[1] + 1}등)이었어요. <b>${J.y + 1}년은 1월 첫 거래일부터 저절로 새로 세요.</b>`
+    : J.done === 0 ? `지금 1·2등은 <b>${esc(A.n)} ${sg(A.m[0], 0)}, ${esc(B.n)} ${sg(B.m[0], 0)}</b> — 1월 마지막 거래일에 정해지고 🔔 새 소식에도 떠요.`
+      : `1월 1·2등은 2월부터 지금까지 — <b>${esc(A.n)} ${sg(g(A), 0)}</b>, <b>${esc(B.n)} ${sg(g(B), 0)}</b> (업종 평균 ${sg(avg(J.rows.map(g)), 0)}).`;
+  const ex = (k) => H.map((h) => avg(h[k].map((t) => t[2])) - h.avg), md = (L) => { const x = [...L].sort((a, b) => a - b), i = x.length >> 1; return x.length % 2 ? x[i] : (x[i - 1] + x[i]) / 2; };
+  const st = (t, k) => { const L = ex(k); return `<tr><td style="text-align:left"><b>${t}</b></td><td>${pv(avg(L))}</td><td>${pv(md(L))}</td><td><b>${L.filter((v) => v > 0).length}번</b> / ${L.length}번</td></tr>`; };
+  const hit = H.filter((h) => h.best[2] <= 5).length;
+  return `<details class="card" style="margin-bottom:10px"${J.done < 3 || new Date().getMonth() === 11 ? " open" : ""}><summary class="chart-title" style="cursor:pointer"><b>🗓 1월 효과</b> <span class="src">1월에 강한 업종이 상반기 주도 업종이 될까 · ${J.y}년 · ${esc(J.last)} 종가 · 평일 아침·장 마감 뒤 자동</span></summary>
+    <div class="kidbox" style="margin:6px 0">🐣 ${now}</div>
+    ${tbl(all.slice(0, 5).join("") + `<tr><td colspan="6" class="src" style="text-align:center">⋯</td></tr>` + all.slice(-2).join("") + base("업종 평균", [0, 1, 2].map((i) => avg(J.rows.map((r) => r.m[i])))) + base("코스피", J.kospi))}
+    <details class="fvt"><summary class="chart-title"><b>업종 ${N}개 모두 보기</b></summary>${tbl(all.join(""))}</details>
+    ${H.length ? `<details class="fvt" open><summary class="chart-title"><b>📋 이 말, 지난 ${H.length}년 동안 맞았나</b> <span class="src">${H[0].y}~${H.at(-1).y}년 · 우리 업종 25개로 다시 센 것</span></summary>
+      <div class="tbl-wrap"><table class="compact"><thead><tr><th style="text-align:left">1월 등수</th><th>2~6월, 업종 평균보다<br>(평균)</th><th>가운데 해</th><th>평균보다 나았던 해</th></tr></thead><tbody>${st("위 2개", "top")}${st("아래 2개", "bot")}</tbody></table></div>
+      <ul class="irl"><li>평균은 좋지만 <b>몇 해가 크게 끌어올린 것</b>이에요. 해마다 세면 반을 조금 넘게 맞았어요.</li><li>2~6월에 <b>진짜 1등이 된 업종이 1월에 5등 안이었던 해는 ${H.length}번 중 ${hit}번</b>뿐이에요. 1월에 안 보이던 업종이 치고 나오는 일이 더 많았어요.</li><li>업종 ETF 로도 재 봤어요 (12~26년): 위 2개 15번 중 8번, 아래 2개는 15번 중 4번만 평균보다 나았어요 → <b>'1월 꼴찌는 조심' 쪽이 더 잘 맞았어요.</b></li></ul>
+      <details class="fvt"><summary class="chart-title"><b>해마다 보기</b></summary><div class="tbl-wrap"><table class="compact" style="width:100%"><thead><tr><th>해</th><th style="text-align:left">1월 1·2등 → 2~6월</th><th>업종 평균</th><th style="text-align:left">2~6월 진짜 1등 (1월 등수)</th></tr></thead><tbody>${[...H].reverse().map((h) => `<tr><td>${h.y}</td><td style="text-align:left">${h.top.map((t) => `${esc(t[0])} ${pv(t[2])}`).join(" · ")}</td><td>${pv(h.avg)}</td><td style="text-align:left">${esc(h.best[0])} ${pv(h.best[1])} <span class="src">(${h.best[2]}등)</span></td></tr>`).join("")}</tbody></table></div></details></details>` : ""}
+    <details class="fvt"><summary class="chart-title"><b>📌 하나증권 그림</b> <span class="src">07~26년 평균 · 사용자 전달 12/26</span></summary><div class="tbl-wrap"><table class="compact"><thead><tr><th style="text-align:left">1월 등수 (29개 업종)</th><th>1월</th><th>2~3월</th><th>4~6월</th></tr></thead><tbody>${[["1등", 17, 3, 8], ["2등", 12, 4, 20], ["28등", -9, 5, 2], ["29등", -11, 3, 2]].map(([t, ...v]) => `<tr><td style="text-align:left">${t}</td>${v.map((x) => `<td>${pv(x)}</td>`).join("")}</tr>`).join("")}</tbody></table></div><div class="src">2~3월은 아래 2개(+5·+3%)가 위 2개(+3·+4%)보다 못하지 않았어요 — 차이는 4~6월에 났어요 · 자료: 에프앤가이드, <a href="https://t.me/HANAStrategy" target="_blank" rel="noopener">하나증권</a></div></details>
+    <div class="note src">업종 수익률 = 시총 가중 (그 구간 첫날 시총, 업종마다 큰 30곳 · 해마다 보기는 1,000억 이상 전부) · 1월 = 작년 마지막 종가 → 1월 마지막 종가 · 지금 있는 회사와 지금 분류로 옛날을 잰 거라 없어진 회사는 빠져 있어요 (실제보다 좋게 나올 수 있음) · 원전·건설, 로봇·자동차처럼 겹치는 회사가 있어요 · 사고팔라는 신호가 아니에요</div></details>`;
+}
 async function srSigHTML() {
   const R = await srGet(), S = R.sec || [];
   if (!S.length) return "";
@@ -7167,6 +7197,7 @@ async function loadPBR() {
   quietHTML().then((h) => { $("#sigQuiet").innerHTML = h; }).catch(() => {});
   ldrHTML().then((h) => { $("#sigLead").innerHTML = h; }).catch(() => {});  // 🧭 주도주 단계 (12/25)
   rsBearHTML().then((h) => { $("#sigRS").innerHTML = h; }).catch(() => {});  // 🛡🚀 약세장 강한 종목 (12/16)
+  janHTML().then((h) => { $("#sigJan").innerHTML = h; }).catch(() => {});  // 🗓 1월 효과 (12/26)
   srSigHTML().then((h) => { $("#sigBoard").innerHTML = h[0] || ""; $("#sigRank").innerHTML = h[1] || ""; }).catch(() => {});
   feedGet().then(async (F) => { await repGet().catch(() => {});  // 📈 내 종목 이익 추정치 (새 소식과 같은 칸 · 종목마다 가장 최근 것만)
     const E = (F.items || []).filter((x) => x.k === "📈 추정치").filter((x, i, a) => a.findIndex((y) => y.code === x.code) === i);

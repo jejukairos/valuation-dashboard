@@ -291,7 +291,7 @@ def build(today=None, days=DAYS, git=True):
         if (e.get("d") or "") >= cut and not e.get("seed"):
             code = e.get("code", "")
             items.append({"d": e["d"], "hm": "", "code": code if code in S else "", "name": S.get(code, ("", ""))[0], "g": S[code][1] if code in S else "공통",
-                          "k": {"up": "🏁 시총 순위 ↑", "down": "🏁 시총 빠짐", "king": "🏁 업종 1등 바뀜", "wz": "⛰ 업종 비중 구간", "mkup": "📈 시총 순위 계속 ↑", "mkdn": "📉 시총 순위 계속 ↓"}.get(e.get("typ"), "🏁 시총 순위"), "t": e.get("t", ""),
+                          "k": {"up": "🏁 시총 순위 ↑", "down": "🏁 시총 빠짐", "king": "🏁 업종 1등 바뀜", "wz": "⛰ 업종 비중 구간", "mkup": "📈 시총 순위 계속 ↑", "mkdn": "📉 시총 순위 계속 ↓", "jan": "🗓 1월 효과"}.get(e.get("typ"), "🏁 시총 순위"), "t": e.get("t", ""),
                           "go": "#signal", **({"bad": 1} if e.get("typ") == "down" or e.get("bad") else {}), "nm": e.get("name", ""), **({"cap": CAP[code]} if CAP.get(code) else {})})
     # 🧲 일봉 눌림 (ma_signal.py pbl = 우리 종목에 눌림 신호가 처음 보인 날 · 첫날 한꺼번에 잡힌 seed 는 뺌) — 사용자 12/13 "일봉 기준 눌림 나오면 꼭 언급 · 강조 음영" → hl = 노란 칸
     for e in _j("ma_signals").get("pbl") or []:
